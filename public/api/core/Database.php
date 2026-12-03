@@ -27,7 +27,6 @@ class Database
             }
         }
 
-        // Graceful fallback ONLY if pdo_sqlite is unavailable
         $this->engine = 'json_fallback';
         $this->initJsonFallback();
     }
@@ -50,6 +49,31 @@ class Database
         return $this->pdo !== null && $this->engine === 'pdo_sqlite';
     }
 
+    public function getSqliteSizeBytes(): int
+    {
+        if (is_file(SQLITE_PATH)) {
+            $sz = (int)@filesize(SQLITE_PATH);
+            $wal = SQLITE_PATH . '-wal';
+            if (is_file($wal)) {
+                $sz += (int)@filesize($wal);
+            }
+            return $sz;
+        }
+        return 0;
+    }
+
+    public static function bdtMonthKey(int $unixTs): string
+    {
+        return gmdate('Y-m', $unixTs + 21600);
+    }
+
+    public static function bdtTodayStartUnix(int $unixTs): int
+    {
+        $bdtTs = $unixTs + 21600;
+        $bdtMidnight = gmmktime(0, 0, 0, (int)gmdate('n', $bdtTs), (int)gmdate('j', $bdtTs), (int)gmdate('Y', $bdtTs));
+        return $bdtMidnight - 21600;
+    }
+
     private function ensureStorageDirectory(): void
     {
         if (!is_dir(STORAGE_DIR)) {
@@ -70,14 +94,49 @@ class Database
             CREATE TABLE IF NOT EXISTS live_snapshot (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 vps_status TEXT NOT NULL DEFAULT 'OFFLINE',
+                state_code TEXT NOT NULL DEFAULT 'OFFLINE_GAP',
                 vps_mode TEXT NOT NULL DEFAULT 'SCHEDULED_11_20',
+                lid_state TEXT NOT NULL DEFAULT 'UNKNOWN',
                 last_heartbeat INTEGER NOT NULL DEFAULT 0,
+                next_wake_iso TEXT,
                 power_json TEXT,
+                system_health_json TEXT,
+                mt5_connection_json TEXT,
                 account_json TEXT,
                 positions_json TEXT,
                 symbols_json TEXT,
                 mt5_error TEXT,
                 updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS state_intervals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                month_key TEXT NOT NULL,
+                state_type TEXT NOT NULL,
+                start_unix INTEGER NOT NULL,
+                end_unix INTEGER NOT NULL,
+                duration_sec INTEGER NOT NULL DEFAULT 0,
+                reason TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_state_intervals_month ON state_intervals(month_key, id);
+
+            CREATE TABLE IF NOT EXISTS monthly_archives (
+                month_key TEXT PRIMARY KEY,
+                active_sec INTEGER NOT NULL DEFAULT 0,
+                night_sleep_sec INTEGER NOT NULL DEFAULT 0,
+                power_cut_sleep_sec INTEGER NOT NULL DEFAULT 0,
+                offline_gap_sec INTEGER NOT NULL DEFAULT 0,
+                power_cut_count INTEGER NOT NULL DEFAULT 0,
+                avg_cpu REAL,
+                avg_ram REAL,
+                archived_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS month_metrics (
+                month_key TEXT PRIMARY KEY,
+                cpu_sum REAL NOT NULL DEFAULT 0,
+                ram_sum REAL NOT NULL DEFAULT 0,
+                sample_count INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS downtime_logs (
@@ -118,14 +177,31 @@ class Database
             );
         ");
 
+        // Safe idempotent column migration for existing vps.sqlite files
+        $cols = [];
+        foreach ($this->pdo->query("PRAGMA table_info(live_snapshot)")->fetchAll() as $col) {
+            $cols[$col['name']] = true;
+        }
+        $migrations = [
+            'state_code' => "TEXT NOT NULL DEFAULT 'ACTIVE'",
+            'lid_state' => "TEXT NOT NULL DEFAULT 'UNKNOWN'",
+            'next_wake_iso' => 'TEXT',
+            'system_health_json' => 'TEXT',
+            'mt5_connection_json' => 'TEXT',
+        ];
+        foreach ($migrations as $name => $def) {
+            if (!isset($cols[$name])) {
+                $this->pdo->exec("ALTER TABLE live_snapshot ADD COLUMN {$name} {$def}");
+            }
+        }
+
         $nowIso = gmdate('c');
         $stmt = $this->pdo->prepare("
-            INSERT OR IGNORE INTO live_snapshot (id, vps_status, vps_mode, last_heartbeat, updated_at)
-            VALUES (1, 'OFFLINE', 'SCHEDULED_11_20', 0, :now)
+            INSERT OR IGNORE INTO live_snapshot (id, vps_status, state_code, vps_mode, lid_state, last_heartbeat, updated_at)
+            VALUES (1, 'OFFLINE', 'OFFLINE_GAP', 'SCHEDULED_11_20', 'UNKNOWN', 0, :now)
         ");
         $stmt->execute([':now' => $nowIso]);
 
-        // Seed default admin if admins table is empty
         $count = (int)$this->pdo->query("SELECT COUNT(*) FROM admins")->fetchColumn();
         if ($count === 0) {
             $ins = $this->pdo->prepare("
@@ -149,15 +225,23 @@ class Database
                 'live_snapshot' => [
                     'id' => 1,
                     'vps_status' => 'OFFLINE',
+                    'state_code' => 'OFFLINE_GAP',
                     'vps_mode' => 'SCHEDULED_11_20',
+                    'lid_state' => 'UNKNOWN',
                     'last_heartbeat' => 0,
+                    'next_wake_iso' => null,
                     'power_json' => null,
+                    'system_health_json' => null,
+                    'mt5_connection_json' => null,
                     'account_json' => null,
                     'positions_json' => '[]',
                     'symbols_json' => '[]',
                     'mt5_error' => null,
                     'updated_at' => gmdate('c'),
                 ],
+                'state_intervals' => [],
+                'monthly_archives' => [],
+                'month_metrics' => [],
                 'downtime_logs' => [],
                 'commands' => [],
                 'admins' => [[
@@ -170,7 +254,7 @@ class Database
                     'created_at' => gmdate('c'),
                 ]],
                 'sessions' => [],
-                'seq' => ['downtime_logs' => 0, 'commands' => 0, 'admins' => 1],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1],
             ];
             $this->saveJson($data);
         }
@@ -189,9 +273,9 @@ class Database
 
     private function saveJson(array $data): void
     {
-        $data['downtime_logs'] = array_slice($data['downtime_logs'], -10);
+        $data['downtime_logs'] = array_slice($data['downtime_logs'] ?? [], -10);
         $cutoff = time() - 60;
-        $data['commands'] = array_values(array_filter($data['commands'], function ($c) use ($cutoff) {
+        $data['commands'] = array_values(array_filter($data['commands'] ?? [], function ($c) use ($cutoff) {
             return ($c['status'] ?? 'PENDING') === 'PENDING' || (($c['completed_at'] ?? time()) >= $cutoff);
         }));
         @file_put_contents(JSON_FALLBACK_PATH, json_encode($data, JSON_PRETTY_PRINT), LOCK_EX);
@@ -203,21 +287,208 @@ class Database
         if (!$this->isSqlite()) {
             return;
         }
-        // Keep max 10 recent downtime logs
         $this->pdo->exec("
             DELETE FROM downtime_logs
             WHERE id NOT IN (SELECT id FROM downtime_logs ORDER BY id DESC LIMIT 10)
         ");
-        // Auto-delete completed/failed commands older than 60 seconds
         $cutoff = time() - 60;
         $stmt = $this->pdo->prepare("
             DELETE FROM commands
             WHERE status != 'PENDING' AND completed_at IS NOT NULL AND completed_at < :cutoff
         ");
         $stmt->execute([':cutoff' => $cutoff]);
-        // Auto-delete expired sessions
         $s2 = $this->pdo->prepare("DELETE FROM sessions WHERE expires_at < :now");
         $s2->execute([':now' => time()]);
+    }
+
+    // ---------- Monthly State Intervals & Automatic Static Month Rollover ----------
+    public function rolloverOldMonths(string $currentMonthKey): void
+    {
+        if (!$this->isSqlite()) {
+            return;
+        }
+        $stmt = $this->pdo->prepare("SELECT DISTINCT month_key FROM state_intervals WHERE month_key < :cur ORDER BY month_key ASC");
+        $stmt->execute([':cur' => $currentMonthKey]);
+        $oldMonths = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if (empty($oldMonths)) {
+            return;
+        }
+
+        $nowIso = gmdate('c');
+        foreach ($oldMonths as $mk) {
+            $agg = $this->pdo->prepare("
+                SELECT
+                    COALESCE(SUM(CASE WHEN state_type = 'ACTIVE' THEN duration_sec ELSE 0 END), 0) AS active_sec,
+                    COALESCE(SUM(CASE WHEN state_type = 'NIGHT_SLEEP' THEN duration_sec ELSE 0 END), 0) AS night_sleep_sec,
+                    COALESCE(SUM(CASE WHEN state_type = 'POWER_CUT_SLEEP' THEN duration_sec ELSE 0 END), 0) AS power_cut_sleep_sec,
+                    COALESCE(SUM(CASE WHEN state_type = 'OFFLINE_GAP' THEN duration_sec ELSE 0 END), 0) AS offline_gap_sec,
+                    COALESCE(SUM(CASE WHEN state_type = 'POWER_CUT_SLEEP' THEN 1 ELSE 0 END), 0) AS power_cut_count
+                FROM state_intervals
+                WHERE month_key = :mk
+            ");
+            $agg->execute([':mk' => $mk]);
+            $row = $agg->fetch() ?: [];
+
+            $mStmt = $this->pdo->prepare("SELECT cpu_sum, ram_sum, sample_count FROM month_metrics WHERE month_key = :mk");
+            $mStmt->execute([':mk' => $mk]);
+            $mRow = $mStmt->fetch();
+            $avgCpu = ($mRow && (int)$mRow['sample_count'] > 0) ? round(((float)$mRow['cpu_sum']) / (int)$mRow['sample_count'], 1) : null;
+            $avgRam = ($mRow && (int)$mRow['sample_count'] > 0) ? round(((float)$mRow['ram_sum']) / (int)$mRow['sample_count'], 1) : null;
+
+            $ins = $this->pdo->prepare("
+                INSERT OR REPLACE INTO monthly_archives (
+                    month_key, active_sec, night_sleep_sec, power_cut_sleep_sec,
+                    offline_gap_sec, power_cut_count, avg_cpu, avg_ram, archived_at
+                ) VALUES (:mk, :act, :ns, :pc, :og, :pcc, :cpu, :ram, :at)
+            ");
+            $ins->execute([
+                ':mk' => $mk,
+                ':act' => (int)($row['active_sec'] ?? 0),
+                ':ns' => (int)($row['night_sleep_sec'] ?? 0),
+                ':pc' => (int)($row['power_cut_sleep_sec'] ?? 0),
+                ':og' => (int)($row['offline_gap_sec'] ?? 0),
+                ':pcc' => (int)($row['power_cut_count'] ?? 0),
+                ':cpu' => $avgCpu,
+                ':ram' => $avgRam,
+                ':at' => $nowIso,
+            ]);
+
+            // Permanently prune raw state intervals & temp accumulators from archived month
+            $del = $this->pdo->prepare("DELETE FROM state_intervals WHERE month_key = :mk");
+            $del->execute([':mk' => $mk]);
+            $delM = $this->pdo->prepare("DELETE FROM month_metrics WHERE month_key = :mk");
+            $delM->execute([':mk' => $mk]);
+        }
+    }
+
+    public function recordStateHeartbeat(
+        int $nowUnix,
+        string $stateType,
+        ?float $cpuPercent = null,
+        ?float $ramPercent = null,
+        string $reason = ''
+    ): void {
+        $validTypes = ['ACTIVE', 'NIGHT_SLEEP', 'POWER_CUT_SLEEP', 'OFFLINE_GAP'];
+        $stateType = in_array($stateType, $validTypes, true) ? $stateType : 'ACTIVE';
+        $curMonth = self::bdtMonthKey($nowUnix);
+
+        if (!$this->isSqlite()) {
+            return;
+        }
+
+        // 1. Archive & purge any previous finished months
+        $this->rolloverOldMonths($curMonth);
+
+        // 2. Accumulate lightweight CPU/RAM running average for current month
+        if ($cpuPercent !== null && $ramPercent !== null) {
+            $mUp = $this->pdo->prepare("
+                INSERT INTO month_metrics (month_key, cpu_sum, ram_sum, sample_count)
+                VALUES (:mk, :cpu, :ram, 1)
+                ON CONFLICT(month_key) DO UPDATE SET
+                    cpu_sum = cpu_sum + excluded.cpu_sum,
+                    ram_sum = ram_sum + excluded.ram_sum,
+                    sample_count = sample_count + 1
+            ");
+            $mUp->execute([':mk' => $curMonth, ':cpu' => $cpuPercent, ':ram' => $ramPercent]);
+        }
+
+        // 3. Extend open interval IN PLACE (zero bloat!) or insert transition/gap row
+        $last = $this->pdo->query("SELECT * FROM state_intervals ORDER BY id DESC LIMIT 1")->fetch();
+        if (!$last) {
+            $this->insertStateInterval($curMonth, $stateType, $nowUnix, $nowUnix, 0, $reason ?: $stateType);
+            return;
+        }
+
+        $lastId = (int)$last['id'];
+        $lastMonth = (string)$last['month_key'];
+        $lastType = (string)$last['state_type'];
+        $lastStart = (int)$last['start_unix'];
+        $lastEnd = (int)$last['end_unix'];
+        $gap = max(0, $nowUnix - $lastEnd);
+
+        if ($gap > 30) {
+            // Classify the gap accurately based on last announced state
+            $gapType = ($lastType === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP'
+                : (($lastType === 'POWER_CUT_SLEEP') ? 'POWER_CUT_SLEEP' : 'OFFLINE_GAP');
+
+            if ($lastType === $gapType && $lastMonth === $curMonth) {
+                $this->extendStateInterval($lastId, $nowUnix, max(0, $nowUnix - $lastStart));
+            } else {
+                $this->insertStateInterval($curMonth, $gapType, $lastEnd, $nowUnix, $gap, $gapType);
+            }
+
+            if ($stateType !== $gapType) {
+                $this->insertStateInterval($curMonth, $stateType, $nowUnix, $nowUnix, 0, $reason ?: $stateType);
+            }
+            return;
+        }
+
+        // Normal 3s heartbeat (gap <= 30s): extend in-place if same state & same month
+        if ($lastType === $stateType && $lastMonth === $curMonth) {
+            $this->extendStateInterval($lastId, $nowUnix, max(0, $nowUnix - $lastStart));
+        } else {
+            $this->insertStateInterval($curMonth, $stateType, $nowUnix, $nowUnix, 0, $reason ?: $stateType);
+        }
+    }
+
+    private function insertStateInterval(
+        string $monthKey,
+        string $stateType,
+        int $startUnix,
+        int $endUnix,
+        int $durationSec,
+        string $reason
+    ): void {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO state_intervals (month_key, state_type, start_unix, end_unix, duration_sec, reason)
+            VALUES (:mk, :st, :s, :e, :d, :r)
+        ");
+        $stmt->execute([
+            ':mk' => $monthKey,
+            ':st' => $stateType,
+            ':s' => $startUnix,
+            ':e' => $endUnix,
+            ':d' => max(0, $durationSec),
+            ':r' => $reason,
+        ]);
+    }
+
+    private function extendStateInterval(int $id, int $endUnix, int $durationSec): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE state_intervals SET end_unix = :e, duration_sec = :d WHERE id = :id
+        ");
+        $stmt->execute([':e' => $endUnix, ':d' => max(0, $durationSec), ':id' => $id]);
+    }
+
+    public function getCurrentMonthIntervals(string $monthKey): array
+    {
+        if (!$this->isSqlite()) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare("SELECT * FROM state_intervals WHERE month_key = :mk ORDER BY id ASC");
+        $stmt->execute([':mk' => $monthKey]);
+        return $stmt->fetchAll();
+    }
+
+    public function getRecentStateEvents(string $monthKey, int $limit = 15): array
+    {
+        if (!$this->isSqlite()) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare("SELECT * FROM state_intervals WHERE month_key = :mk ORDER BY id DESC LIMIT :lim");
+        $stmt->bindValue(':mk', $monthKey, PDO::PARAM_STR);
+        $stmt->bindValue(':lim', min(max(1, $limit), 30), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function getMonthlyArchives(): array
+    {
+        if (!$this->isSqlite()) {
+            return [];
+        }
+        return $this->pdo->query("SELECT * FROM monthly_archives ORDER BY month_key DESC")->fetchAll();
     }
 
     // ---------- Live Snapshot (SINGLE ROW id=1) ----------
@@ -237,9 +508,14 @@ class Database
         $nowIso = gmdate('c');
 
         $vpsStatus = $fields['vps_status'] ?? ($current['vps_status'] ?? 'ONLINE');
+        $stateCode = $fields['state_code'] ?? ($current['state_code'] ?? 'ACTIVE');
         $vpsMode = $fields['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_11_20');
+        $lidState = $fields['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN');
         $lastHeartbeat = $fields['last_heartbeat'] ?? ($current['last_heartbeat'] ?? time());
+        $nextWakeIso = array_key_exists('next_wake_iso', $fields) ? $fields['next_wake_iso'] : ($current['next_wake_iso'] ?? null);
         $powerJson = array_key_exists('power_json', $fields) ? $fields['power_json'] : ($current['power_json'] ?? null);
+        $sysHealthJson = array_key_exists('system_health_json', $fields) ? $fields['system_health_json'] : ($current['system_health_json'] ?? null);
+        $mt5ConnJson = array_key_exists('mt5_connection_json', $fields) ? $fields['mt5_connection_json'] : ($current['mt5_connection_json'] ?? null);
         $accountJson = array_key_exists('account_json', $fields) ? $fields['account_json'] : ($current['account_json'] ?? null);
         $positionsJson = array_key_exists('positions_json', $fields) ? $fields['positions_json'] : ($current['positions_json'] ?? '[]');
         $symbolsJson = (array_key_exists('symbols_json', $fields) && $fields['symbols_json'] !== null)
@@ -250,15 +526,21 @@ class Database
         if ($this->isSqlite()) {
             $stmt = $this->pdo->prepare("
                 INSERT OR REPLACE INTO live_snapshot (
-                    id, vps_status, vps_mode, last_heartbeat, power_json,
+                    id, vps_status, state_code, vps_mode, lid_state, last_heartbeat, next_wake_iso,
+                    power_json, system_health_json, mt5_connection_json,
                     account_json, positions_json, symbols_json, mt5_error, updated_at
-                ) VALUES (1, :st, :md, :hb, :pw, :ac, :ps, :sy, :er, :up)
+                ) VALUES (1, :st, :sc, :md, :lid, :hb, :nw, :pw, :sh, :mc, :ac, :ps, :sy, :er, :up)
             ");
             $stmt->execute([
                 ':st' => $vpsStatus,
+                ':sc' => $stateCode,
                 ':md' => $vpsMode,
+                ':lid' => $lidState,
                 ':hb' => (int)$lastHeartbeat,
+                ':nw' => $nextWakeIso,
                 ':pw' => $powerJson,
+                ':sh' => $sysHealthJson,
+                ':mc' => $mt5ConnJson,
                 ':ac' => $accountJson,
                 ':ps' => $positionsJson,
                 ':sy' => $symbolsJson,
@@ -273,9 +555,14 @@ class Database
         $data['live_snapshot'] = [
             'id' => 1,
             'vps_status' => $vpsStatus,
+            'state_code' => $stateCode,
             'vps_mode' => $vpsMode,
+            'lid_state' => $lidState,
             'last_heartbeat' => (int)$lastHeartbeat,
+            'next_wake_iso' => $nextWakeIso,
             'power_json' => $powerJson,
+            'system_health_json' => $sysHealthJson,
+            'mt5_connection_json' => $mt5ConnJson,
             'account_json' => $accountJson,
             'positions_json' => $positionsJson,
             'symbols_json' => $symbolsJson,

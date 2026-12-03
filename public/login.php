@@ -5,20 +5,22 @@ declare(strict_types=1);
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign In — MT5 Personal VPS</title>
-  <link rel="stylesheet" href="assets/style.css" />
+  <title>Sign In — MT5 Personal VPS NOC</title>
+  <link rel="stylesheet" href="assets/style.css?v=6" />
 </head>
 <body class="auth-body">
   <main class="auth-card">
-    <div class="brand-row">
-      <div class="brand-icon">⚡</div>
+    <div class="auth-header">
+      <div class="brand-mark">
+        <span class="brand-dot"></span>
+      </div>
       <div>
-        <h1>MT5 Personal VPS</h1>
-        <p class="muted">trade.ponnostack.shop · Quant Control</p>
+        <h1 class="auth-title">MT5 Personal VPS</h1>
+        <p class="auth-sub">Network Operations Center · trade.ponnostack.shop</p>
       </div>
     </div>
 
-    <div id="login-error" class="alert alert-danger hidden"></div>
+    <div id="login-error" class="inline-alert inline-alert-danger hidden"></div>
 
     <form id="login-form" class="form-stack">
       <label class="field">
@@ -27,10 +29,12 @@ declare(strict_types=1);
       </label>
       <label class="field">
         <span>Password</span>
-        <input type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••" required />
+        <input type="password" id="password" name="password" autocomplete="current-password" placeholder="Enter password" required />
       </label>
-      <button type="submit" id="login-btn" class="btn btn-primary btn-full">Sign In</button>
+      <button type="submit" id="login-btn" class="btn btn-primary btn-full">Sign In to NOC</button>
     </form>
+
+    <div class="auth-foot">Protected pure PHP + SQLite personal infrastructure console</div>
   </main>
 
   <script>
@@ -59,7 +63,7 @@ declare(strict_types=1);
           });
           const data = await res.json();
           if (!res.ok || !data.success) {
-            throw new Error(data.message || 'Login failed');
+            throw new Error(data.message || 'Invalid credentials');
           }
           localStorage.setItem('quant_token', data.data.token);
           localStorage.setItem('quant_admin', JSON.stringify(data.data.admin));
@@ -68,7 +72,7 @@ declare(strict_types=1);
           errBox.textContent = err.message || 'Unable to sign in';
           errBox.classList.remove('hidden');
           btn.disabled = false;
-          btn.textContent = 'Sign In';
+          btn.textContent = 'Sign In to NOC';
         }
       });
     })();

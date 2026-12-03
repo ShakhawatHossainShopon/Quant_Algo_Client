@@ -10,6 +10,16 @@ class VpsController
         $this->db = $db;
     }
 
+    private function normalizeStateCode(string $rawCode, string $rawStatus): string
+    {
+        $c = strtoupper(trim($rawCode ?: $rawStatus));
+        if ($c === 'ONLINE' || $c === 'ACTIVE') return 'ACTIVE';
+        if ($c === 'NIGHT_SLEEP') return 'NIGHT_SLEEP';
+        if ($c === 'POWER_CUT_SLEEP' || $c === 'POWER_OUTAGE') return 'POWER_CUT_SLEEP';
+        if ($c === 'LOW_BATTERY_SHUTDOWN') return 'OFFLINE_GAP';
+        return 'ACTIVE';
+    }
+
     public function sync(array $body, ?string $vpsKey): void
     {
         if (!verify_vps_key($vpsKey)) {
@@ -23,11 +33,12 @@ class VpsController
 
         // Auto-record downtime gap when VPS comes back online after > 60s gap
         if ($prevHb > 0 && ($now - $prevHb) > 60) {
-            $reason = ($prevStatus === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP' : (($prevStatus === 'LOW_BATTERY_SHUTDOWN') ? 'LOW_BATTERY_SHUTDOWN' : 'OFFLINE_GAP');
+            $reason = ($prevStatus === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP'
+                : (($prevStatus === 'POWER_CUT_SLEEP') ? 'POWER_CUT_SLEEP'
+                : (($prevStatus === 'LOW_BATTERY_SHUTDOWN') ? 'LOW_BATTERY_SHUTDOWN' : 'OFFLINE_GAP'));
             $this->db->recordDowntime(gmdate('c', $prevHb), gmdate('c', $now), $now - $prevHb, $reason);
         }
 
-        // Preserve remote mode if a SET_MODE command is pending; otherwise keep synced mode
         $pending = $this->db->getPendingCommands();
         $hasPendingMode = false;
         foreach ($pending as $c) {
@@ -43,11 +54,35 @@ class VpsController
         }
         $effectiveMode = $hasPendingMode ? (string)($current['vps_mode'] ?? $incomingMode) : $incomingMode;
 
+        $vpsStatus = (string)($body['vps_status'] ?? 'ONLINE');
+        $stateCode = $this->normalizeStateCode((string)($body['state_code'] ?? ''), $vpsStatus);
+        $lidState = strtoupper((string)($body['lid_state'] ?? ($body['power']['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN'))));
+
+        // Build minimal mt5_connection object cleanly
+        $mt5Conn = $body['mt5_connection'] ?? null;
+        if (!$mt5Conn && !empty($body['account']) && is_array($body['account'])) {
+            $acc = $body['account'];
+            $mt5Conn = [
+                'connected' => (bool)($acc['connected'] ?? false),
+                'login_masked' => $acc['login_masked'] ?? null,
+                'server' => $acc['server'] ?? null,
+                'account_category' => $acc['account_category'] ?? null,
+                'is_cent' => isset($acc['is_cent']) ? (bool)$acc['is_cent'] : null,
+                'account_unit' => $acc['account_unit'] ?? null,
+                'symbol_suffix' => $acc['symbol_suffix'] ?? null,
+            ];
+        }
+
         $update = [
-            'vps_status' => (string)($body['vps_status'] ?? 'ONLINE'),
+            'vps_status' => $vpsStatus,
+            'state_code' => $stateCode,
             'vps_mode' => $effectiveMode,
+            'lid_state' => $lidState,
             'last_heartbeat' => $now,
+            'next_wake_iso' => array_key_exists('next_wake_iso', $body) ? ($body['next_wake_iso'] ?: null) : null,
             'power_json' => isset($body['power']) ? json_encode($body['power']) : ($current['power_json'] ?? null),
+            'system_health_json' => isset($body['system_health']) ? json_encode($body['system_health']) : ($current['system_health_json'] ?? null),
+            'mt5_connection_json' => $mt5Conn ? json_encode($mt5Conn) : ($current['mt5_connection_json'] ?? null),
             'account_json' => array_key_exists('account', $body) ? ($body['account'] ? json_encode($body['account']) : null) : ($current['account_json'] ?? null),
             'positions_json' => isset($body['positions']) ? json_encode($body['positions']) : ($current['positions_json'] ?? '[]'),
             'mt5_error' => array_key_exists('mt5_error', $body) ? ($body['mt5_error'] !== null ? (string)$body['mt5_error'] : null) : null,
@@ -57,6 +92,13 @@ class VpsController
         }
 
         $this->db->upsertSnapshot($update);
+
+        // Record state interval (in-place extension for zero bloat) + automatic monthly rollover
+        $cpu = isset($body['system_health']['cpu_percent']) ? (float)$body['system_health']['cpu_percent']
+            : (isset($body['power']['cpu_percent']) ? (float)$body['power']['cpu_percent'] : null);
+        $ram = isset($body['system_health']['ram_percent']) ? (float)$body['system_health']['ram_percent']
+            : (isset($body['power']['ram_percent']) ? (float)$body['power']['ram_percent'] : null);
+        $this->db->recordStateHeartbeat($now, $stateCode, $cpu, $ram, $vpsStatus);
 
         if (!empty($body['downtime_logs']) && is_array($body['downtime_logs'])) {
             $existingLogs = $this->db->getDowntimeLogs(10);
@@ -93,6 +135,39 @@ class VpsController
         json_response(true, ['command_id' => $cmdId, 'updated' => $updated], 'Command result recorded');
     }
 
+    private function aggregateWindow(array $intervals, int $winStart, int $winEnd): array
+    {
+        $totals = [
+            'active_sec' => 0,
+            'night_sleep_sec' => 0,
+            'power_cut_sleep_sec' => 0,
+            'offline_gap_sec' => 0,
+            'gap_sec' => 0,
+            'power_cut_count' => 0,
+        ];
+        foreach ($intervals as $iv) {
+            $s = (int)$iv['start_unix'];
+            $e = (int)$iv['end_unix'];
+            $overlap = min($e, $winEnd) - max($s, $winStart);
+            if ($overlap <= 0) {
+                continue;
+            }
+            $type = (string)$iv['state_type'];
+            if ($type === 'ACTIVE') {
+                $totals['active_sec'] += $overlap;
+            } elseif ($type === 'NIGHT_SLEEP') {
+                $totals['night_sleep_sec'] += $overlap;
+            } elseif ($type === 'POWER_CUT_SLEEP') {
+                $totals['power_cut_sleep_sec'] += $overlap;
+                $totals['power_cut_count'] += 1;
+            } else {
+                $totals['offline_gap_sec'] += $overlap;
+            }
+        }
+        $totals['gap_sec'] = $totals['power_cut_sleep_sec'] + $totals['offline_gap_sec'];
+        return $totals;
+    }
+
     public function status(): void
     {
         $snap = $this->db->getSnapshot();
@@ -100,53 +175,156 @@ class VpsController
         $lastHb = (int)($snap['last_heartbeat'] ?? 0);
         $offlineSec = $lastHb > 0 ? max(0, $now - $lastHb) : null;
         $rawStatus = strtoupper((string)($snap['vps_status'] ?? 'OFFLINE'));
+        $stateCode = strtoupper((string)($snap['state_code'] ?? 'ACTIVE'));
         $mode = (string)($snap['vps_mode'] ?? 'SCHEDULED_11_20');
+        $lidState = strtoupper((string)($snap['lid_state'] ?? 'UNKNOWN'));
 
         if ($lastHb === 0) {
             $computedState = 'NEVER_CONNECTED';
-            $statusBadge = '⚪ Waiting for first VPS heartbeat';
+            $statusBadge = 'Waiting for first VPS heartbeat';
         } elseif ($rawStatus === 'LOW_BATTERY_SHUTDOWN') {
             $computedState = 'ACTION_REQUIRED';
-            $statusBadge = '🚨 ACTION REQUIRED: Manual Power-On Needed (Low Battery Shutdown)';
-        } elseif ($rawStatus === 'NIGHT_SLEEP' && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
+            $statusBadge = 'Manual Power-On Needed (Low Battery Shutdown)';
+        } elseif (($rawStatus === 'NIGHT_SLEEP' || $stateCode === 'NIGHT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
             $computedState = 'NIGHT_SLEEP';
-            $statusBadge = '🌙 Night Sleep Mode (Next Auto-Wake: 11:00 AM BDT)';
+            $statusBadge = 'Night Sleep Mode — Next Wake 11:00 AM BDT';
+        } elseif (($rawStatus === 'POWER_CUT_SLEEP' || $stateCode === 'POWER_CUT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS && $offlineSec <= ACTION_REQUIRED_OFFLINE_SECONDS) {
+            $computedState = 'POWER_CUT_SLEEP';
+            $statusBadge = 'Power-Cut Sleep (5m RTC Auto-Wake Loop)';
         } elseif ($offlineSec > ACTION_REQUIRED_OFFLINE_SECONDS) {
             $computedState = 'ACTION_REQUIRED';
-            $statusBadge = '🚨 ACTION REQUIRED: Manual Power-On Needed';
+            $statusBadge = 'Manual Power-On Required';
         } elseif ($offlineSec > OFFLINE_THRESHOLD_SECONDS) {
             $computedState = 'OFFLINE';
-            $statusBadge = '🔴 Inactive / Offline';
+            $statusBadge = 'Inactive / Offline';
         } else {
             $computedState = 'ONLINE';
-            $statusBadge = '🟢 Online';
+            $statusBadge = 'Online';
         }
 
         $power = !empty($snap['power_json']) ? json_decode($snap['power_json'], true) : null;
-        $account = !empty($snap['account_json']) ? json_decode($snap['account_json'], true) : null;
-        $positions = !empty($snap['positions_json']) ? json_decode($snap['positions_json'], true) : [];
-        $downtime = $this->db->getDowntimeLogs(10);
+        $systemHealth = !empty($snap['system_health_json']) ? json_decode($snap['system_health_json'], true) : null;
+        $mt5Connection = !empty($snap['mt5_connection_json']) ? json_decode($snap['mt5_connection_json'], true) : null;
+        if (!$mt5Connection && !empty($snap['account_json'])) {
+            $acc = json_decode($snap['account_json'], true);
+            if (is_array($acc)) {
+                $mt5Connection = [
+                    'connected' => (bool)($acc['connected'] ?? false),
+                    'login_masked' => $acc['login_masked'] ?? null,
+                    'server' => $acc['server'] ?? null,
+                    'account_category' => $acc['account_category'] ?? null,
+                    'is_cent' => isset($acc['is_cent']) ? (bool)$acc['is_cent'] : null,
+                    'account_unit' => $acc['account_unit'] ?? null,
+                    'symbol_suffix' => $acc['symbol_suffix'] ?? null,
+                ];
+            }
+        }
+
+        // Pure Time Analytics (NO percentages!)
+        $curMonthKey = Database::bdtMonthKey($now);
+        $intervals = $this->db->getCurrentMonthIntervals($curMonthKey);
+
+        // Append live ongoing offline/sleep segment if heartbeat is stale > 25s
+        if ($lastHb > 0 && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
+            $liveGapType = ($computedState === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP'
+                : (($computedState === 'POWER_CUT_SLEEP') ? 'POWER_CUT_SLEEP' : 'OFFLINE_GAP');
+            $intervals[] = [
+                'id' => 0,
+                'month_key' => $curMonthKey,
+                'state_type' => $liveGapType,
+                'start_unix' => $lastHb,
+                'end_unix' => $now,
+                'duration_sec' => $offlineSec,
+                'reason' => $liveGapType,
+            ];
+        }
+
+        $todayStart = Database::bdtTodayStartUnix($now);
+        $weekStart = $now - (7 * 86400);
+        $monthStart = 0;
+
+        $todayAgg = $this->aggregateWindow($intervals, $todayStart, $now);
+        $weekAgg = $this->aggregateWindow($intervals, $weekStart, $now);
+        $monthAgg = $this->aggregateWindow($intervals, $monthStart, $now);
+
+        // Continuous uptime (prefer active interval duration or sentinel continuous_vps_uptime_sec)
+        $continuousUptimeSec = 0;
+        if ($computedState === 'ONLINE') {
+            $sentinelCont = isset($systemHealth['continuous_vps_uptime_sec']) ? (int)$systemHealth['continuous_vps_uptime_sec'] : 0;
+            $intervalCont = 0;
+            if (!empty($intervals)) {
+                $lastIv = end($intervals);
+                if (($lastIv['state_type'] ?? '') === 'ACTIVE') {
+                    $intervalCont = max(0, (int)$lastIv['duration_sec']);
+                }
+            }
+            $continuousUptimeSec = max($sentinelCont, $intervalCont);
+        }
+
+        $recentEvents = array_map(function ($r) {
+            return [
+                'id' => (int)$r['id'],
+                'month_key' => $r['month_key'],
+                'state_type' => $r['state_type'],
+                'start_unix' => (int)$r['start_unix'],
+                'end_unix' => (int)$r['end_unix'],
+                'duration_sec' => (int)$r['duration_sec'],
+                'reason' => $r['reason'],
+            ];
+        }, $this->db->getRecentStateEvents($curMonthKey, 15));
+
+        $archives = $this->db->getMonthlyArchives();
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
             'php_version' => PHP_VERSION,
+            'sqlite_size_bytes' => $this->db->getSqliteSizeBytes(),
             'computed_state' => $computedState,
             'status_badge' => $statusBadge,
+            'state_code' => $stateCode,
             'raw_vps_status' => $rawStatus,
             'vps_mode' => $mode,
+            'next_wake_iso' => $snap['next_wake_iso'] ?? null,
+            'lid_state' => $lidState,
             'last_heartbeat_unix' => $lastHb,
             'last_heartbeat_iso' => $lastHb > 0 ? gmdate('c', $lastHb) : null,
             'server_time_unix' => $now,
             'offline_seconds' => $offlineSec,
             'offline_threshold_seconds' => OFFLINE_THRESHOLD_SECONDS,
             'action_required' => ($computedState === 'ACTION_REQUIRED'),
+            'continuous_uptime_sec' => $continuousUptimeSec,
             'power' => $power,
-            'account' => $account,
-            'positions_count' => is_array($positions) ? count($positions) : 0,
+            'system_health' => $systemHealth,
+            'gaps_and_uptime' => [
+                'today' => [
+                    'active_sec' => $todayAgg['active_sec'],
+                    'night_sleep_sec' => $todayAgg['night_sleep_sec'],
+                    'power_cut_sleep_sec' => $todayAgg['power_cut_sleep_sec'],
+                    'offline_gap_sec' => $todayAgg['offline_gap_sec'],
+                    'gap_sec' => $todayAgg['gap_sec'],
+                ],
+                'this_week' => [
+                    'active_sec' => $weekAgg['active_sec'],
+                    'night_sleep_sec' => $weekAgg['night_sleep_sec'],
+                    'power_cut_sleep_sec' => $weekAgg['power_cut_sleep_sec'],
+                    'offline_gap_sec' => $weekAgg['offline_gap_sec'],
+                    'gap_sec' => $weekAgg['gap_sec'],
+                ],
+                'this_month' => [
+                    'month_key' => $curMonthKey,
+                    'active_sec' => $monthAgg['active_sec'],
+                    'night_sleep_sec' => $monthAgg['night_sleep_sec'],
+                    'power_cut_sleep_sec' => $monthAgg['power_cut_sleep_sec'],
+                    'offline_gap_sec' => $monthAgg['offline_gap_sec'],
+                    'gap_sec' => $monthAgg['gap_sec'],
+                    'power_cut_count' => $monthAgg['power_cut_count'],
+                ],
+            ],
+            'recent_state_events' => $recentEvents,
+            'monthly_archives' => $archives,
+            'mt5_connection' => $mt5Connection,
             'mt5_error' => $snap['mt5_error'] ?? null,
-            'last_downtime' => $downtime[0] ?? null,
-            'downtime_logs' => $downtime,
-        ], 'VPS status retrieved');
+        ], 'VPS NOC status retrieved');
     }
 
     public function setMode(array $body): void
