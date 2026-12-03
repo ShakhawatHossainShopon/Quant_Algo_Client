@@ -1,0 +1,155 @@
+<?php
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-VPS-Key');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/core/Database.php';
+require_once __DIR__ . '/controllers/AuthController.php';
+require_once __DIR__ . '/controllers/Mt5Controller.php';
+require_once __DIR__ . '/controllers/VpsController.php';
+require_once __DIR__ . '/controllers/AdminController.php';
+
+function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
+    http_response_code($statusCode);
+    echo json_encode([
+        'success' => $success,
+        'data' => $data,
+        'message' => $message,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function read_json_body(): array {
+    $raw = file_get_contents('php://input');
+    if (!$raw) {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+function get_header_ci(string $name): ?string {
+    $target = strtolower($name);
+    if (function_exists('getallheaders')) {
+        foreach (getallheaders() as $k => $v) {
+            if (strtolower((string)$k) === $target) {
+                return trim((string)$v);
+            }
+        }
+    }
+    $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
+    if (!empty($_SERVER[$serverKey])) {
+        return trim((string)$_SERVER[$serverKey]);
+    }
+    $redirKey = 'REDIRECT_' . $serverKey;
+    if (!empty($_SERVER[$redirKey])) {
+        return trim((string)$_SERVER[$redirKey]);
+    }
+    return null;
+}
+
+function get_bearer_token(array $body = []): ?string {
+    $auth = get_header_ci('Authorization');
+    if ($auth && preg_match('/^Bearer\s+(.+)$/i', $auth, $m)) {
+        return trim($m[1]);
+    }
+    if (!empty($body['token']) && is_string($body['token'])) {
+        return trim($body['token']);
+    }
+    if (!empty($_GET['token']) && is_string($_GET['token'])) {
+        return trim($_GET['token']);
+    }
+    return null;
+}
+
+function require_admin(Database $db, array $body = []): array {
+    $token = get_bearer_token($body);
+    $admin = $db->getAdminByToken($token);
+    if (!$admin) {
+        json_response(false, null, 'Unauthorized', 401);
+    }
+    return $admin;
+}
+
+try {
+    $db = Database::getInstance();
+    $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    $uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $path = preg_replace('#^/api(?:/index\.php)?#', '', $uriPath);
+    $path = '/' . trim((string)$path, '/');
+    $body = read_json_body();
+
+    $authCtrl = new AuthController($db);
+    $mt5Ctrl = new Mt5Controller($db);
+    $vpsCtrl = new VpsController($db);
+    $adminCtrl = new AdminController($db);
+
+    switch ("$method $path") {
+        // Auth routes
+        case 'POST /auth/login':
+            $authCtrl->login($body);
+        case 'POST /auth/me':
+            $authCtrl->me($body);
+        case 'POST /auth/logout':
+            $authCtrl->logout($body);
+
+        // VPS routes
+        case 'POST /vps/sync':
+            $vpsCtrl->sync($body, get_header_ci('X-VPS-Key'));
+        case 'POST /vps/command-result':
+            $vpsCtrl->commandResult($body, get_header_ci('X-VPS-Key'));
+        case 'GET /vps/status':
+            $vpsCtrl->status();
+        case 'POST /vps/mode':
+            require_admin($db, $body);
+            $vpsCtrl->setMode($body);
+        case 'GET /vps/command':
+            require_admin($db, $body);
+            $vpsCtrl->getCommand((int)($_GET['id'] ?? 0));
+
+        // MT5 routes
+        case 'GET /mt5/account':
+            require_admin($db, $body);
+            $mt5Ctrl->account();
+        case 'GET /mt5/positions':
+            require_admin($db, $body);
+            $mt5Ctrl->positions();
+        case 'GET /mt5/symbols':
+            require_admin($db, $body);
+            $mt5Ctrl->symbols();
+        case 'POST /mt5/position/create':
+            require_admin($db, $body);
+            $mt5Ctrl->createPosition($body);
+        case 'POST /mt5/position/close':
+            require_admin($db, $body);
+            $mt5Ctrl->closePosition($body);
+
+        // Admin CRUD routes
+        case 'GET /admin/list':
+            require_admin($db, $body);
+            $adminCtrl->listAll();
+        case 'POST /admin/create':
+            require_admin($db, $body);
+            $adminCtrl->create($body);
+        case 'POST /admin/update':
+            require_admin($db, $body);
+            $adminCtrl->update($body);
+        case 'POST /admin/delete':
+            $me = require_admin($db, $body);
+            $adminCtrl->delete($body, (int)$me['id']);
+
+        default:
+            json_response(false, ['route' => "$method $path"], 'Endpoint not found', 404);
+    }
+} catch (Throwable $e) {
+    json_response(false, null, 'Server error: ' . $e->getMessage(), 500);
+}
