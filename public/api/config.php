@@ -28,7 +28,20 @@ define(
 define('TOKEN_TTL_SECONDS', 86400 * 7); // 7 days
 define('OFFLINE_THRESHOLD_SECONDS', 25);
 define('ACTION_REQUIRED_OFFLINE_SECONDS', 21600); // 6 hours
-define('VALID_VPS_MODES', ['SCHEDULED_11_20', 'FULL_24_7']);
+define('VALID_VPS_MODES', ['SCHEDULED_12_20', 'FULL_24_7']);
+define('DEFAULT_KWH_RATE_BDT', 11.0);
+define('NIGHT_SLEEP_WATTS', 0.8);
+
+function normalize_vps_mode(string $mode): string {
+    $m = strtoupper(trim($mode));
+    if ($m === 'SCHEDULED_11_20' || $m === 'SCHEDULED_12_20') {
+        return 'SCHEDULED_12_20';
+    }
+    if ($m === 'FULL_24_7') {
+        return 'FULL_24_7';
+    }
+    return 'SCHEDULED_12_20';
+}
 
 function verify_vps_key(?string $incoming): bool {
     if ($incoming === null || $incoming === '') {

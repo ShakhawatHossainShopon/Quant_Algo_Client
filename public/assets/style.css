@@ -307,6 +307,75 @@ body.is-loading .real-content { display: none !important; }
 .temp-warm { color: var(--amber) !important; }
 .temp-hot { color: var(--rose) !important; }
 
+/* ---------- Conditional Sleep Countdown Card ---------- */
+.countdown-card {
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+  padding: 13px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.countdown-text {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #92400E;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Electricity & BDT Bill Card ---------- */
+.energy-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tariff-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.tariff-label { font-size: 0.76rem; font-weight: 600; color: var(--text-secondary); }
+.tariff-inline input {
+  width: 66px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+}
+.btn-xs { padding: 4px 10px; font-size: 0.76rem; }
+.energy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.energy-tile {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.energy-cost {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .energy-grid { grid-template-columns: 1fr; }
+}
+
 /* ---------- Two-Column Sections ---------- */
 .two-col-grid {
   display: grid;

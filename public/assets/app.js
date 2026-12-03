@@ -125,7 +125,7 @@
         headline = `🚨 Manual Power-On Required (Low Battery · ${fmtLiveTimer(elapsed)} ago)`;
         bannerDetail.textContent = `Laptop shut down safely on critical low battery ${fmtLiveTimer(elapsed)} ago. Plug in AC power and turn on manually.`;
       } else if ((raw === 'NIGHT_SLEEP' || sc === 'NIGHT_SLEEP') && elapsed > 25) {
-        headline = '🌙 Night Sleep — Next Wake 11:00 AM BDT';
+        headline = '🌙 Night Sleep — Next Wake 12:00 PM BDT';
       } else if ((raw === 'POWER_CUT_SLEEP' || sc === 'POWER_CUT_SLEEP') && elapsed > 25 && elapsed <= 21600) {
         headline = `🔋 Power-Cut Sleep (${fmtLiveTimer(elapsed)} · 5m RTC Auto-Wake)`;
       } else if (elapsed > 21600) {
@@ -145,6 +145,34 @@
     const lastText = lastHb > 0 ? `${fmtBdtTime(lastHb)} BDT` : 'Never';
     const dbKb = s.sqlite_size_bytes ? `${(s.sqlite_size_bytes / 1024).toFixed(1)} KB` : '—';
     metaEl.textContent = `Last sync: ${lastText} · Engine: ${s.storage_engine || '—'} (${dbKb}) · Mode: ${s.vps_mode || '—'}`;
+
+    // Conditional Remaining Time Until Sleep Card (HIDDEN completely in FULL_24_7 mode!)
+    const cdCard = document.getElementById('sleep-countdown-card');
+    const cdText = document.getElementById('sleep-countdown-text');
+    const mode = (s.vps_mode || '').toUpperCase();
+    if (mode === 'SCHEDULED_12_20' || mode === 'SCHEDULED_11_20') {
+      const bdtNow = new Date((serverNow + 21600) * 1000);
+      const y = bdtNow.getUTCFullYear();
+      const m = bdtNow.getUTCMonth();
+      const d = bdtNow.getUTCDate();
+      const h = bdtNow.getUTCHours();
+
+      const today12 = Math.floor(Date.UTC(y, m, d, 12, 0, 0) / 1000) - 21600;
+      const today20 = Math.floor(Date.UTC(y, m, d, 20, 0, 0) / 1000) - 21600;
+      const tomorrow12 = today12 + 86400;
+
+      if (h >= 12 && h < 20) {
+        const rem = Math.max(0, today20 - serverNow);
+        cdText.textContent = `⏳ Time Until Sleep: ${fmtLiveTimer(rem)}`;
+      } else {
+        const targetWake = h >= 20 ? tomorrow12 : today12;
+        const rem = Math.max(0, targetWake - serverNow);
+        cdText.textContent = `⏳ Next Wake In: ${fmtLiveTimer(rem)}`;
+      }
+      cdCard.classList.remove('hidden');
+    } else {
+      cdCard.classList.add('hidden');
+    }
   }
 
   // ---------- Full NOC Renderer ----------
@@ -160,8 +188,28 @@
     renderLiveHeaderClock();
 
     // 1. Mode buttons
-    document.getElementById('btn-mode-day').classList.toggle('active-day', s.vps_mode === 'SCHEDULED_11_20');
+    const isScheduled = s.vps_mode === 'SCHEDULED_12_20' || s.vps_mode === 'SCHEDULED_11_20';
+    document.getElementById('btn-mode-day').classList.toggle('active-day', isScheduled);
     document.getElementById('btn-mode-247').classList.toggle('active-247', s.vps_mode === 'FULL_24_7');
+
+    // 2.5 Electricity & Estimated Bill (BDT)
+    const en = s.energy || {};
+    const liveW = Number(en.live_watts || 0);
+    document.getElementById('energy-live-watts-pill').textContent =
+      `${liveW.toFixed(1)} W · ${en.power_source || 'Load-Calibrated'}`;
+    const tariffEl = document.getElementById('tariff-input');
+    if (document.activeElement !== tariffEl && en.kwh_rate_bdt !== undefined) {
+      tariffEl.value = Number(en.kwh_rate_bdt).toFixed(1);
+    }
+    const enToday = en.today || {};
+    const enWeek = en.this_week || {};
+    const enMonth = en.this_month || {};
+    document.getElementById('energy-today-cost').textContent = `৳${Number(enToday.cost_bdt || 0).toFixed(2)}`;
+    document.getElementById('energy-today-kwh').textContent = `${Number(enToday.kwh || 0).toFixed(3)} kWh`;
+    document.getElementById('energy-week-cost').textContent = `৳${Number(enWeek.cost_bdt || 0).toFixed(2)}`;
+    document.getElementById('energy-week-kwh').textContent = `${Number(enWeek.kwh || 0).toFixed(3)} kWh`;
+    document.getElementById('energy-month-cost').textContent = `৳${Number(enMonth.cost_bdt || 0).toFixed(2)}`;
+    document.getElementById('energy-month-kwh').textContent = `${Number(enMonth.kwh || 0).toFixed(3)} kWh`;
 
     // 2. Pure-Time KPI Cards (ZERO Percentages!)
     const g = s.gaps_and_uptime || {};
@@ -340,6 +388,8 @@
                 <th>Power-Cut</th>
                 <th>Offline Gap</th>
                 <th>Cuts</th>
+                <th>Energy (kWh)</th>
+                <th>Bill (৳)</th>
               </tr>
             </thead>
             <tbody>
@@ -353,6 +403,8 @@
                     <td>${esc(fmtDuration(a.power_cut_sleep_sec))}</td>
                     <td>${esc(fmtDuration(a.offline_gap_sec))}</td>
                     <td>${esc(a.power_cut_count)}</td>
+                    <td>${Number(a.total_kwh || 0).toFixed(3)} kWh</td>
+                    <td><strong>৳${Number(a.total_cost_bdt || 0).toFixed(2)}</strong></td>
                   </tr>`
                 )
                 .join('')}
@@ -450,6 +502,22 @@
         showToast(err.message, true);
       }
     });
+  });
+
+  document.getElementById('form-tariff').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const rate = parseFloat(document.getElementById('tariff-input').value);
+    const btn = document.getElementById('btn-save-tariff');
+    btn.disabled = true;
+    try {
+      const res = await api('/vps/tariff', { method: 'POST', body: { kwh_rate_bdt: rate } });
+      showToast(res.message || `Tariff saved: ৳${rate}/Unit`);
+      pollStatus();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {

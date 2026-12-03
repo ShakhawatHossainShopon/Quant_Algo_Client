@@ -112,6 +112,9 @@ try {
         case 'POST /vps/mode':
             require_admin($db, $body);
             $vpsCtrl->setMode($body);
+        case 'POST /vps/tariff':
+            require_admin($db, $body);
+            $vpsCtrl->setTariff($body);
         case 'GET /vps/command':
             require_admin($db, $body);
             $vpsCtrl->getCommand((int)($_GET['id'] ?? 0));

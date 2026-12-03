@@ -20,6 +20,53 @@ class VpsController
         return 'ACTIVE';
     }
 
+    private function computeSchedule(string $mode, int $nowUnix): array
+    {
+        $mode = normalize_vps_mode($mode);
+        if ($mode === 'FULL_24_7') {
+            return [
+                'mode' => 'FULL_24_7',
+                'start_hour_bdt' => 12,
+                'end_hour_bdt' => 20,
+                'in_active_window' => true,
+                'seconds_until_sleep' => null,
+                'seconds_until_wake' => null,
+            ];
+        }
+
+        // Compute exact Bangladesh Time (UTC+6) boundaries for 12:00 PM - 8:00 PM BDT
+        $bdtTs = $nowUnix + 21600;
+        $y = (int)gmdate('Y', $bdtTs);
+        $m = (int)gmdate('n', $bdtTs);
+        $d = (int)gmdate('j', $bdtTs);
+        $h = (int)gmdate('G', $bdtTs);
+
+        $today12Unix = gmmktime(12, 0, 0, $m, $d, $y) - 21600;
+        $today20Unix = gmmktime(20, 0, 0, $m, $d, $y) - 21600;
+        $tomorrow12Unix = $today12Unix + 86400;
+
+        if ($h >= 12 && $h < 20) {
+            return [
+                'mode' => 'SCHEDULED_12_20',
+                'start_hour_bdt' => 12,
+                'end_hour_bdt' => 20,
+                'in_active_window' => true,
+                'seconds_until_sleep' => max(0, $today20Unix - $nowUnix),
+                'seconds_until_wake' => null,
+            ];
+        }
+
+        $nextWakeUnix = ($h >= 20) ? $tomorrow12Unix : $today12Unix;
+        return [
+            'mode' => 'SCHEDULED_12_20',
+            'start_hour_bdt' => 12,
+            'end_hour_bdt' => 20,
+            'in_active_window' => false,
+            'seconds_until_sleep' => null,
+            'seconds_until_wake' => max(0, $nextWakeUnix - $nowUnix),
+        ];
+    }
+
     public function sync(array $body, ?string $vpsKey): void
     {
         if (!verify_vps_key($vpsKey)) {
@@ -29,14 +76,19 @@ class VpsController
         $now = time();
         $current = $this->db->getSnapshot();
         $prevHb = (int)($current['last_heartbeat'] ?? 0);
-        $prevStatus = (string)($current['vps_status'] ?? 'OFFLINE');
+        $prevStatus = strtoupper((string)($current['vps_status'] ?? 'OFFLINE'));
 
-        // Auto-record downtime gap when VPS comes back online after > 60s gap
+        // Auto-record downtime gap & credit completed NIGHT_SLEEP energy (0.8W) when returning after >60s
         if ($prevHb > 0 && ($now - $prevHb) > 60) {
+            $gapSec = $now - $prevHb;
             $reason = ($prevStatus === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP'
                 : (($prevStatus === 'POWER_CUT_SLEEP') ? 'POWER_CUT_SLEEP'
                 : (($prevStatus === 'LOW_BATTERY_SHUTDOWN') ? 'LOW_BATTERY_SHUTDOWN' : 'OFFLINE_GAP'));
-            $this->db->recordDowntime(gmdate('c', $prevHb), gmdate('c', $now), $now - $prevHb, $reason);
+            $this->db->recordDowntime(gmdate('c', $prevHb), gmdate('c', $now), $gapSec, $reason);
+
+            if ($prevStatus === 'NIGHT_SLEEP') {
+                $this->db->recordEnergySample($now, $gapSec, NIGHT_SLEEP_WATTS, true);
+            }
         }
 
         $pending = $this->db->getPendingCommands();
@@ -48,17 +100,13 @@ class VpsController
             }
         }
 
-        $incomingMode = (string)($body['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_11_20'));
-        if (!in_array($incomingMode, VALID_VPS_MODES, true)) {
-            $incomingMode = 'SCHEDULED_11_20';
-        }
-        $effectiveMode = $hasPendingMode ? (string)($current['vps_mode'] ?? $incomingMode) : $incomingMode;
+        $incomingMode = normalize_vps_mode((string)($body['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_12_20')));
+        $effectiveMode = $hasPendingMode ? normalize_vps_mode((string)($current['vps_mode'] ?? $incomingMode)) : $incomingMode;
 
         $vpsStatus = (string)($body['vps_status'] ?? 'ONLINE');
         $stateCode = $this->normalizeStateCode((string)($body['state_code'] ?? ''), $vpsStatus);
         $lidState = strtoupper((string)($body['lid_state'] ?? ($body['power']['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN'))));
 
-        // Build minimal mt5_connection object cleanly
         $mt5Conn = $body['mt5_connection'] ?? null;
         if (!$mt5Conn && !empty($body['account']) && is_array($body['account'])) {
             $acc = $body['account'];
@@ -93,12 +141,20 @@ class VpsController
 
         $this->db->upsertSnapshot($update);
 
-        // Record state interval (in-place extension for zero bloat) + automatic monthly rollover
+        // Record state interval + automatic monthly rollover
         $cpu = isset($body['system_health']['cpu_percent']) ? (float)$body['system_health']['cpu_percent']
             : (isset($body['power']['cpu_percent']) ? (float)$body['power']['cpu_percent'] : null);
         $ram = isset($body['system_health']['ram_percent']) ? (float)$body['system_health']['ram_percent']
             : (isset($body['power']['ram_percent']) ? (float)$body['power']['ram_percent'] : null);
         $this->db->recordStateHeartbeat($now, $stateCode, $cpu, $ram, $vpsStatus);
+
+        // Credit daily energy rollup (dt capped at 60s per active sync)
+        $incomingWatts = isset($body['power']['estimated_watts']) ? (float)$body['power']['estimated_watts'] : null;
+        if ($incomingWatts !== null && $incomingWatts >= 0) {
+            $dtSec = ($prevHb > 0) ? min(60, max(1, $now - $prevHb)) : 3;
+            $isNight = ($stateCode === 'NIGHT_SLEEP');
+            $this->db->recordEnergySample($now, $dtSec, $isNight ? NIGHT_SLEEP_WATTS : $incomingWatts, $isNight);
+        }
 
         if (!empty($body['downtime_logs']) && is_array($body['downtime_logs'])) {
             $existingLogs = $this->db->getDowntimeLogs(10);
@@ -176,7 +232,7 @@ class VpsController
         $offlineSec = $lastHb > 0 ? max(0, $now - $lastHb) : null;
         $rawStatus = strtoupper((string)($snap['vps_status'] ?? 'OFFLINE'));
         $stateCode = strtoupper((string)($snap['state_code'] ?? 'ACTIVE'));
-        $mode = (string)($snap['vps_mode'] ?? 'SCHEDULED_11_20');
+        $mode = normalize_vps_mode((string)($snap['vps_mode'] ?? 'SCHEDULED_12_20'));
         $lidState = strtoupper((string)($snap['lid_state'] ?? 'UNKNOWN'));
 
         if ($lastHb === 0) {
@@ -187,7 +243,7 @@ class VpsController
             $statusBadge = 'Manual Power-On Needed (Low Battery Shutdown)';
         } elseif (($rawStatus === 'NIGHT_SLEEP' || $stateCode === 'NIGHT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
             $computedState = 'NIGHT_SLEEP';
-            $statusBadge = 'Night Sleep Mode — Next Wake 11:00 AM BDT';
+            $statusBadge = 'Night Sleep Mode — Next Wake 12:00 PM BDT';
         } elseif (($rawStatus === 'POWER_CUT_SLEEP' || $stateCode === 'POWER_CUT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS && $offlineSec <= ACTION_REQUIRED_OFFLINE_SECONDS) {
             $computedState = 'POWER_CUT_SLEEP';
             $statusBadge = 'Power-Cut Sleep (5m RTC Auto-Wake Loop)';
@@ -220,11 +276,10 @@ class VpsController
             }
         }
 
-        // Pure Time Analytics (NO percentages!)
+        // Pure Time Analytics (ZERO percentages!)
         $curMonthKey = Database::bdtMonthKey($now);
         $intervals = $this->db->getCurrentMonthIntervals($curMonthKey);
 
-        // Append live ongoing offline/sleep segment if heartbeat is stale > 25s
         if ($lastHb > 0 && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
             $liveGapType = ($computedState === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP'
                 : (($computedState === 'POWER_CUT_SLEEP') ? 'POWER_CUT_SLEEP' : 'OFFLINE_GAP');
@@ -241,13 +296,11 @@ class VpsController
 
         $todayStart = Database::bdtTodayStartUnix($now);
         $weekStart = $now - (7 * 86400);
-        $monthStart = 0;
 
         $todayAgg = $this->aggregateWindow($intervals, $todayStart, $now);
         $weekAgg = $this->aggregateWindow($intervals, $weekStart, $now);
-        $monthAgg = $this->aggregateWindow($intervals, $monthStart, $now);
+        $monthAgg = $this->aggregateWindow($intervals, 0, $now);
 
-        // Continuous uptime (prefer active interval duration or sentinel continuous_vps_uptime_sec)
         $continuousUptimeSec = 0;
         if ($computedState === 'ONLINE') {
             $sentinelCont = isset($systemHealth['continuous_vps_uptime_sec']) ? (int)$systemHealth['continuous_vps_uptime_sec'] : 0;
@@ -275,6 +328,24 @@ class VpsController
 
         $archives = $this->db->getMonthlyArchives();
 
+        // Live Energy & Cost Summary (BDT)
+        $energySummary = $this->db->getEnergySummary($now);
+        $liveWatts = ($computedState === 'NIGHT_SLEEP') ? NIGHT_SLEEP_WATTS
+            : (($computedState === 'POWER_CUT_SLEEP' || $computedState === 'OFFLINE' || $computedState === 'ACTION_REQUIRED') ? 0.0
+            : (isset($power['estimated_watts']) ? round((float)$power['estimated_watts'], 1) : 0.0));
+        $powerSource = (string)($power['power_source'] ?? 'Load-Calibrated');
+
+        $energyPayload = [
+            'live_watts' => $liveWatts,
+            'power_source' => $powerSource,
+            'kwh_rate_bdt' => $energySummary['kwh_rate_bdt'],
+            'today' => $energySummary['today'],
+            'this_week' => $energySummary['this_week'],
+            'this_month' => $energySummary['this_month'],
+        ];
+
+        $schedulePayload = $this->computeSchedule($mode, $now);
+
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
             'php_version' => PHP_VERSION,
@@ -293,6 +364,8 @@ class VpsController
             'offline_threshold_seconds' => OFFLINE_THRESHOLD_SECONDS,
             'action_required' => ($computedState === 'ACTION_REQUIRED'),
             'continuous_uptime_sec' => $continuousUptimeSec,
+            'schedule' => $schedulePayload,
+            'energy' => $energyPayload,
             'power' => $power,
             'system_health' => $systemHealth,
             'gaps_and_uptime' => [
@@ -329,14 +402,25 @@ class VpsController
 
     public function setMode(array $body): void
     {
-        $mode = strtoupper(trim((string)($body['mode'] ?? '')));
-        if (!in_array($mode, VALID_VPS_MODES, true)) {
-            json_response(false, null, 'Invalid mode. Use SCHEDULED_11_20 or FULL_24_7', 400);
+        $raw = strtoupper(trim((string)($body['mode'] ?? '')));
+        if (!in_array($raw, ['SCHEDULED_12_20', 'SCHEDULED_11_20', 'FULL_24_7'], true)) {
+            json_response(false, null, 'Invalid mode. Use SCHEDULED_12_20 or FULL_24_7', 400);
         }
+        $mode = normalize_vps_mode($raw);
 
         $this->db->setVpsMode($mode);
         $cmd = $this->db->enqueueCommand('SET_MODE', ['mode' => $mode]);
         json_response(true, ['vps_mode' => $mode, 'command' => $cmd], "Mode switched to {$mode}");
+    }
+
+    public function setTariff(array $body): void
+    {
+        $rate = isset($body['kwh_rate_bdt']) ? (float)$body['kwh_rate_bdt'] : 0.0;
+        if ($rate <= 0 || $rate > 500) {
+            json_response(false, null, 'kwh_rate_bdt must be between 0.01 and 500', 400);
+        }
+        $saved = $this->db->setKwhRateBdt($rate);
+        json_response(true, ['kwh_rate_bdt' => $saved], "Electricity tariff updated to ৳{$saved}/Unit");
     }
 
     public function getCommand(int $id): void

@@ -67,6 +67,11 @@ class Database
         return gmdate('Y-m', $unixTs + 21600);
     }
 
+    public static function bdtDayKey(int $unixTs): string
+    {
+        return gmdate('Y-m-d', $unixTs + 21600);
+    }
+
     public static function bdtTodayStartUnix(int $unixTs): int
     {
         $bdtTs = $unixTs + 21600;
@@ -129,7 +134,27 @@ class Database
                 power_cut_count INTEGER NOT NULL DEFAULT 0,
                 avg_cpu REAL,
                 avg_ram REAL,
+                total_kwh REAL NOT NULL DEFAULT 0,
+                total_cost_bdt REAL NOT NULL DEFAULT 0,
+                kwh_rate_bdt REAL NOT NULL DEFAULT 11.0,
                 archived_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS energy_daily (
+                day_key TEXT PRIMARY KEY,
+                month_key TEXT NOT NULL,
+                active_wh REAL NOT NULL DEFAULT 0,
+                sleep_wh REAL NOT NULL DEFAULT 0,
+                total_wh REAL NOT NULL DEFAULT 0,
+                sample_watts_sum REAL NOT NULL DEFAULT 0,
+                sample_count INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_energy_daily_month ON energy_daily(month_key);
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS month_metrics (
@@ -195,12 +220,30 @@ class Database
             }
         }
 
+        // Safe migration for monthly_archives energy/cost columns
+        $archCols = [];
+        foreach ($this->pdo->query("PRAGMA table_info(monthly_archives)")->fetchAll() as $col) {
+            $archCols[$col['name']] = true;
+        }
+        foreach ([
+            'total_kwh' => 'REAL NOT NULL DEFAULT 0',
+            'total_cost_bdt' => 'REAL NOT NULL DEFAULT 0',
+            'kwh_rate_bdt' => 'REAL NOT NULL DEFAULT 11.0',
+        ] as $name => $def) {
+            if (!isset($archCols[$name])) {
+                $this->pdo->exec("ALTER TABLE monthly_archives ADD COLUMN {$name} {$def}");
+            }
+        }
+
         $nowIso = gmdate('c');
         $stmt = $this->pdo->prepare("
             INSERT OR IGNORE INTO live_snapshot (id, vps_status, state_code, vps_mode, lid_state, last_heartbeat, updated_at)
-            VALUES (1, 'OFFLINE', 'OFFLINE_GAP', 'SCHEDULED_11_20', 'UNKNOWN', 0, :now)
+            VALUES (1, 'OFFLINE', 'OFFLINE_GAP', 'SCHEDULED_12_20', 'UNKNOWN', 0, :now)
         ");
         $stmt->execute([':now' => $nowIso]);
+
+        $sSet = $this->pdo->prepare("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('kwh_rate_bdt', :v, :now)");
+        $sSet->execute([':v' => (string)DEFAULT_KWH_RATE_BDT, ':now' => $nowIso]);
 
         $count = (int)$this->pdo->query("SELECT COUNT(*) FROM admins")->fetchColumn();
         if ($count === 0) {
@@ -307,14 +350,21 @@ class Database
         if (!$this->isSqlite()) {
             return;
         }
-        $stmt = $this->pdo->prepare("SELECT DISTINCT month_key FROM state_intervals WHERE month_key < :cur ORDER BY month_key ASC");
-        $stmt->execute([':cur' => $currentMonthKey]);
+        $stmt = $this->pdo->prepare("
+            SELECT DISTINCT month_key FROM (
+                SELECT month_key FROM state_intervals WHERE month_key < :cur1
+                UNION
+                SELECT month_key FROM energy_daily WHERE month_key < :cur2
+            ) ORDER BY month_key ASC
+        ");
+        $stmt->execute([':cur1' => $currentMonthKey, ':cur2' => $currentMonthKey]);
         $oldMonths = $stmt->fetchAll(PDO::FETCH_COLUMN);
         if (empty($oldMonths)) {
             return;
         }
 
         $nowIso = gmdate('c');
+        $rateBdt = $this->getKwhRateBdt();
         foreach ($oldMonths as $mk) {
             $agg = $this->pdo->prepare("
                 SELECT
@@ -335,11 +385,18 @@ class Database
             $avgCpu = ($mRow && (int)$mRow['sample_count'] > 0) ? round(((float)$mRow['cpu_sum']) / (int)$mRow['sample_count'], 1) : null;
             $avgRam = ($mRow && (int)$mRow['sample_count'] > 0) ? round(((float)$mRow['ram_sum']) / (int)$mRow['sample_count'], 1) : null;
 
+            $eStmt = $this->pdo->prepare("SELECT COALESCE(SUM(total_wh), 0) AS sum_wh FROM energy_daily WHERE month_key = :mk");
+            $eStmt->execute([':mk' => $mk]);
+            $sumWh = (float)($eStmt->fetchColumn() ?: 0);
+            $totalKwh = round($sumWh / 1000.0, 3);
+            $totalCostBdt = round($totalKwh * $rateBdt, 2);
+
             $ins = $this->pdo->prepare("
                 INSERT OR REPLACE INTO monthly_archives (
                     month_key, active_sec, night_sleep_sec, power_cut_sleep_sec,
-                    offline_gap_sec, power_cut_count, avg_cpu, avg_ram, archived_at
-                ) VALUES (:mk, :act, :ns, :pc, :og, :pcc, :cpu, :ram, :at)
+                    offline_gap_sec, power_cut_count, avg_cpu, avg_ram,
+                    total_kwh, total_cost_bdt, kwh_rate_bdt, archived_at
+                ) VALUES (:mk, :act, :ns, :pc, :og, :pcc, :cpu, :ram, :kwh, :cost, :rate, :at)
             ");
             $ins->execute([
                 ':mk' => $mk,
@@ -350,12 +407,17 @@ class Database
                 ':pcc' => (int)($row['power_cut_count'] ?? 0),
                 ':cpu' => $avgCpu,
                 ':ram' => $avgRam,
+                ':kwh' => $totalKwh,
+                ':cost' => $totalCostBdt,
+                ':rate' => $rateBdt,
                 ':at' => $nowIso,
             ]);
 
-            // Permanently prune raw state intervals & temp accumulators from archived month
+            // Permanently prune raw state intervals, daily energy & temp accumulators from archived month
             $del = $this->pdo->prepare("DELETE FROM state_intervals WHERE month_key = :mk");
             $del->execute([':mk' => $mk]);
+            $delE = $this->pdo->prepare("DELETE FROM energy_daily WHERE month_key = :mk");
+            $delE->execute([':mk' => $mk]);
             $delM = $this->pdo->prepare("DELETE FROM month_metrics WHERE month_key = :mk");
             $delM->execute([':mk' => $mk]);
         }
@@ -489,6 +551,110 @@ class Database
             return [];
         }
         return $this->pdo->query("SELECT * FROM monthly_archives ORDER BY month_key DESC")->fetchAll();
+    }
+
+    // ---------- Settings & Daily Energy Ledger (Zero-Bloat, Current Month Only) ----------
+    public function getKwhRateBdt(): float
+    {
+        if (!$this->isSqlite()) {
+            return DEFAULT_KWH_RATE_BDT;
+        }
+        $stmt = $this->pdo->prepare("SELECT value FROM settings WHERE key = 'kwh_rate_bdt' LIMIT 1");
+        $stmt->execute();
+        $v = $stmt->fetchColumn();
+        $rate = ($v !== false) ? (float)$v : DEFAULT_KWH_RATE_BDT;
+        return ($rate > 0 && $rate <= 500) ? round($rate, 2) : DEFAULT_KWH_RATE_BDT;
+    }
+
+    public function setKwhRateBdt(float $rate): float
+    {
+        $clean = round($rate, 2);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO settings (key, value, updated_at) VALUES ('kwh_rate_bdt', :v, :now)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            ");
+            $stmt->execute([':v' => (string)$clean, ':now' => gmdate('c')]);
+        }
+        return $clean;
+    }
+
+    public function recordEnergySample(int $nowUnix, int $dtSec, float $watts, bool $isNightSleep = false): void
+    {
+        if (!$this->isSqlite() || $dtSec <= 0 || $watts < 0) {
+            return;
+        }
+        $dayKey = self::bdtDayKey($nowUnix);
+        $monthKey = self::bdtMonthKey($nowUnix);
+        $deltaWh = ($watts * $dtSec) / 3600.0;
+        $activeWh = $isNightSleep ? 0.0 : $deltaWh;
+        $sleepWh = $isNightSleep ? $deltaWh : 0.0;
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO energy_daily (day_key, month_key, active_wh, sleep_wh, total_wh, sample_watts_sum, sample_count)
+            VALUES (:dk, :mk, :awh, :swh, :twh, :w, 1)
+            ON CONFLICT(day_key) DO UPDATE SET
+                active_wh = active_wh + excluded.active_wh,
+                sleep_wh = sleep_wh + excluded.sleep_wh,
+                total_wh = total_wh + excluded.total_wh,
+                sample_watts_sum = sample_watts_sum + excluded.sample_watts_sum,
+                sample_count = sample_count + 1
+        ");
+        $stmt->execute([
+            ':dk' => $dayKey,
+            ':mk' => $monthKey,
+            ':awh' => $activeWh,
+            ':swh' => $sleepWh,
+            ':twh' => $deltaWh,
+            ':w' => $watts,
+        ]);
+    }
+
+    public function getEnergySummary(int $nowUnix): array
+    {
+        $rate = $this->getKwhRateBdt();
+        $todayKey = self::bdtDayKey($nowUnix);
+        $weekStartKey = self::bdtDayKey($nowUnix - (6 * 86400));
+        $monthKey = self::bdtMonthKey($nowUnix);
+
+        $todayWh = 0.0;
+        $weekWh = 0.0;
+        $monthWh = 0.0;
+
+        if ($this->isSqlite()) {
+            $s1 = $this->pdo->prepare("SELECT COALESCE(total_wh, 0) FROM energy_daily WHERE day_key = :dk");
+            $s1->execute([':dk' => $todayKey]);
+            $todayWh = (float)($s1->fetchColumn() ?: 0);
+
+            $s2 = $this->pdo->prepare("SELECT COALESCE(SUM(total_wh), 0) FROM energy_daily WHERE day_key >= :wk AND day_key <= :tk");
+            $s2->execute([':wk' => $weekStartKey, ':tk' => $todayKey]);
+            $weekWh = (float)($s2->fetchColumn() ?: 0);
+
+            $s3 = $this->pdo->prepare("SELECT COALESCE(SUM(total_wh), 0) FROM energy_daily WHERE month_key = :mk");
+            $s3->execute([':mk' => $monthKey]);
+            $monthWh = (float)($s3->fetchColumn() ?: 0);
+        }
+
+        $todayKwh = round($todayWh / 1000.0, 3);
+        $weekKwh = round($weekWh / 1000.0, 3);
+        $monthKwh = round($monthWh / 1000.0, 3);
+
+        return [
+            'kwh_rate_bdt' => $rate,
+            'today' => [
+                'kwh' => $todayKwh,
+                'cost_bdt' => round($todayKwh * $rate, 2),
+            ],
+            'this_week' => [
+                'kwh' => $weekKwh,
+                'cost_bdt' => round($weekKwh * $rate, 2),
+            ],
+            'this_month' => [
+                'month_key' => $monthKey,
+                'kwh' => $monthKwh,
+                'cost_bdt' => round($monthKwh * $rate, 2),
+            ],
+        ];
     }
 
     // ---------- Live Snapshot (SINGLE ROW id=1) ----------
