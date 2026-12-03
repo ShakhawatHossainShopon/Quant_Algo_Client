@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=11" />
+  <link rel="stylesheet" href="assets/style.css?v=12" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -355,7 +355,7 @@ declare(strict_types=1);
             <div class="skeleton skel-row"></div>
             <div class="skeleton skel-row"></div>
             <div class="skeleton skel-row"></div>
-            <div class="table-wrap real-content">
+            <div class="table-wrap scrollable-table-wrap real-content">
               <table class="noc-table">
                 <thead>
                   <tr>
