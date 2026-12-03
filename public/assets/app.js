@@ -227,8 +227,30 @@
 
     document.getElementById('hw-disk-text').textContent =
       sh.disk_c_total_gb ? `${sh.disk_c_free_gb} GB free / ${sh.disk_c_total_gb} GB` : '—';
-    document.getElementById('hw-temp-text').textContent =
-      sh.cpu_temp_c !== null && sh.cpu_temp_c !== undefined ? `${sh.cpu_temp_c} °C` : 'N/A';
+    const tempEl = document.getElementById('hw-temp-text');
+    if (sh.cpu_temp_c !== null && sh.cpu_temp_c !== undefined) {
+      const tc = Number(sh.cpu_temp_c);
+      let label = 'Cool · Safe';
+      let cls = 'temp-cool';
+      if (tc >= 90) {
+        label = 'Critical · Overheating';
+        cls = 'temp-hot';
+      } else if (tc >= 80) {
+        label = 'Hot · Warning';
+        cls = 'temp-hot';
+      } else if (tc >= 65) {
+        label = 'Warm · Watch';
+        cls = 'temp-warm';
+      } else if (tc >= 45) {
+        label = 'Normal';
+        cls = 'temp-cool';
+      }
+      tempEl.textContent = `${tc.toFixed(1)} °C (${label})`;
+      tempEl.className = cls;
+    } else {
+      tempEl.textContent = 'N/A';
+      tempEl.className = '';
+    }
 
     document.getElementById('hw-wifi').textContent =
       sh.wifi_ssid ? `${sh.wifi_ssid}${sh.wifi_signal_pct !== null ? ` (${sh.wifi_signal_pct}%)` : ''}` : 'N/A';

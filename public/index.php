@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=6" />
+  <link rel="stylesheet" href="assets/style.css?v=7" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -159,6 +159,7 @@ declare(strict_types=1);
                 <div class="meter-track"><div id="hw-ram-bar" class="meter-fill meter-emerald" style="width:0%"></div></div>
                 <div class="kv-row"><span>Disk C: Free / Total</span><strong id="hw-disk-text">—</strong></div>
                 <div class="kv-row"><span>CPU Thermal</span><strong id="hw-temp-text">—</strong></div>
+                <div class="thermal-legend">Cool &lt;45°C · Normal 45–65°C · Warm 65–80°C · Hot 80–90°C · Critical &gt;90°C</div>
               </div>
             </div>
           </div>
@@ -381,6 +382,6 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=6"></script>
+  <script src="assets/app.js?v=7"></script>
 </body>
 </html>
