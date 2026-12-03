@@ -383,6 +383,21 @@
       typePill.textContent = '—';
     }
 
+    const balEl = document.getElementById('mt5-balance');
+    if (mc.connected && mc.balance !== null && mc.balance !== undefined) {
+      const balRaw = Number(mc.balance);
+      const balUsd = Number(mc.balance_usd ?? (mc.is_cent ? balRaw / 100 : balRaw));
+      const usdStr = `$${balUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      if (mc.is_cent === true) {
+        const uscStr = Math.round(balRaw).toLocaleString('en-US');
+        balEl.textContent = `${uscStr} ${mc.currency || 'USC'} (${usdStr})`;
+      } else {
+        balEl.textContent = usdStr;
+      }
+    } else {
+      balEl.textContent = '—';
+    }
+
     // 6. Current Month State Log (with Cause / Reason)
     const eventsTbody = document.getElementById('state-events-tbody');
     const events = s.recent_state_events || [];

@@ -335,6 +335,7 @@ declare(strict_types=1);
               <div class="kv-row"><span>Account Number</span><strong id="mt5-login">—</strong></div>
               <div class="kv-row"><span>Broker Server</span><strong id="mt5-server">—</strong></div>
               <div class="kv-row"><span>Account Type</span><span id="mt5-type-pill" class="pill pill-neutral">—</span></div>
+              <div class="kv-row"><span>Balance</span><strong id="mt5-balance">—</strong></div>
             </div>
           </div>
         </div>
@@ -461,6 +462,6 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=11"></script>
+  <script src="assets/app.js?v=13"></script>
 </body>
 </html>

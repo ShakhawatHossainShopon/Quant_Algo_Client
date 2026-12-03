@@ -110,8 +110,8 @@ class VpsController
         $lidState = strtoupper((string)($body['lid_state'] ?? ($body['power']['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN'))));
 
         $mt5Conn = $body['mt5_connection'] ?? null;
-        if (!$mt5Conn && !empty($body['account']) && is_array($body['account'])) {
-            $acc = $body['account'];
+        $acc = (!empty($body['account']) && is_array($body['account'])) ? $body['account'] : null;
+        if (!$mt5Conn && $acc) {
             $mt5Conn = [
                 'connected' => (bool)($acc['connected'] ?? false),
                 'login_masked' => $acc['login_masked'] ?? null,
@@ -120,7 +120,21 @@ class VpsController
                 'is_cent' => isset($acc['is_cent']) ? (bool)$acc['is_cent'] : null,
                 'account_unit' => $acc['account_unit'] ?? null,
                 'symbol_suffix' => $acc['symbol_suffix'] ?? null,
+                'currency' => $acc['currency'] ?? null,
+                'balance' => isset($acc['balance']) ? (float)$acc['balance'] : null,
+                'balance_usd' => isset($acc['balance_usd']) ? (float)$acc['balance_usd'] : null,
             ];
+        } elseif (is_array($mt5Conn) && $acc) {
+            // Backfill balance/currency fields from account payload if older sender omitted them
+            if (!array_key_exists('currency', $mt5Conn) || $mt5Conn['currency'] === null) {
+                $mt5Conn['currency'] = $acc['currency'] ?? null;
+            }
+            if (!array_key_exists('balance', $mt5Conn) || $mt5Conn['balance'] === null) {
+                $mt5Conn['balance'] = isset($acc['balance']) ? (float)$acc['balance'] : null;
+            }
+            if (!array_key_exists('balance_usd', $mt5Conn) || $mt5Conn['balance_usd'] === null) {
+                $mt5Conn['balance_usd'] = isset($acc['balance_usd']) ? (float)$acc['balance_usd'] : null;
+            }
         }
 
         // Enforce strict readiness on server side too
@@ -263,19 +277,24 @@ class VpsController
         $power = !empty($snap['power_json']) ? json_decode($snap['power_json'], true) : null;
         $systemHealth = !empty($snap['system_health_json']) ? json_decode($snap['system_health_json'], true) : null;
         $mt5Connection = !empty($snap['mt5_connection_json']) ? json_decode($snap['mt5_connection_json'], true) : null;
-        if (!$mt5Connection && !empty($snap['account_json'])) {
-            $acc = json_decode($snap['account_json'], true);
-            if (is_array($acc)) {
-                $mt5Connection = [
-                    'connected' => (bool)($acc['connected'] ?? false),
-                    'login_masked' => $acc['login_masked'] ?? null,
-                    'server' => $acc['server'] ?? null,
-                    'account_category' => $acc['account_category'] ?? null,
-                    'is_cent' => isset($acc['is_cent']) ? (bool)$acc['is_cent'] : null,
-                    'account_unit' => $acc['account_unit'] ?? null,
-                    'symbol_suffix' => $acc['symbol_suffix'] ?? null,
-                ];
-            }
+        $snapAcc = !empty($snap['account_json']) ? json_decode($snap['account_json'], true) : null;
+        if (!$mt5Connection && is_array($snapAcc)) {
+            $mt5Connection = [
+                'connected' => (bool)($snapAcc['connected'] ?? false),
+                'login_masked' => $snapAcc['login_masked'] ?? null,
+                'server' => $snapAcc['server'] ?? null,
+                'account_category' => $snapAcc['account_category'] ?? null,
+                'is_cent' => isset($snapAcc['is_cent']) ? (bool)$snapAcc['is_cent'] : null,
+                'account_unit' => $snapAcc['account_unit'] ?? null,
+                'symbol_suffix' => $snapAcc['symbol_suffix'] ?? null,
+                'currency' => $snapAcc['currency'] ?? null,
+                'balance' => isset($snapAcc['balance']) ? (float)$snapAcc['balance'] : null,
+                'balance_usd' => isset($snapAcc['balance_usd']) ? (float)$snapAcc['balance_usd'] : null,
+            ];
+        } elseif (is_array($mt5Connection) && is_array($snapAcc)) {
+            if (!isset($mt5Connection['currency'])) $mt5Connection['currency'] = $snapAcc['currency'] ?? null;
+            if (!isset($mt5Connection['balance'])) $mt5Connection['balance'] = isset($snapAcc['balance']) ? (float)$snapAcc['balance'] : null;
+            if (!isset($mt5Connection['balance_usd'])) $mt5Connection['balance_usd'] = isset($snapAcc['balance_usd']) ? (float)$snapAcc['balance_usd'] : null;
         }
 
         $storedReason = trim((string)($snap['state_reason'] ?? ''));
