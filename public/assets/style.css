@@ -179,6 +179,7 @@ body.is-loading .real-content { display: none !important; }
   margin-bottom: 6px;
 }
 .status-headline { font-size: 1.32rem; font-weight: 800; color: var(--text); letter-spacing: -0.01em; }
+.status-reason { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin-top: 3px; }
 .meta-line { font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px; }
 
 .hero-right { display: flex; flex-direction: column; align-items: flex-end; }

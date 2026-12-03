@@ -94,6 +94,7 @@
   function stateLabel(code) {
     switch ((code || '').toUpperCase()) {
       case 'ACTIVE': return { text: 'Active Running', cls: 'pill-emerald' };
+      case 'TRYING_ACTIVE': return { text: 'Trying to Activate', cls: 'pill-amber' };
       case 'NIGHT_SLEEP': return { text: 'Night Sleep', cls: 'pill-indigo' };
       case 'POWER_CUT_SLEEP': return { text: 'Power-Cut Sleep', cls: 'pill-amber' };
       default: return { text: 'Offline Gap', cls: 'pill-rose' };
@@ -106,6 +107,7 @@
     if (!s) return;
 
     const badgeEl = document.getElementById('vps-status-badge');
+    const reasonEl = document.getElementById('vps-status-reason');
     const metaEl = document.getElementById('vps-sync-meta');
     const bannerEl = document.getElementById('action-required-banner');
     const bannerDetail = document.getElementById('action-required-detail');
@@ -115,31 +117,43 @@
     const elapsed = lastHb > 0 ? Math.max(0, serverNow - lastHb) : null;
     const raw = (s.raw_vps_status || '').toUpperCase();
     const sc = (s.state_code || '').toUpperCase();
+    const computed = (s.computed_state || '').toUpperCase();
 
     let actionRequired = false;
     let headline = '⚪ Waiting for first VPS heartbeat';
+    let reasonText = s.status_reason || '';
 
     if (lastHb > 0) {
       if (raw === 'LOW_BATTERY_SHUTDOWN') {
         actionRequired = true;
         headline = `🚨 Manual Power-On Required (Low Battery · ${fmtLiveTimer(elapsed)} ago)`;
+        reasonText = 'Cause: Critical Low Battery Shutdown (<=15% on DC)';
         bannerDetail.textContent = `Laptop shut down safely on critical low battery ${fmtLiveTimer(elapsed)} ago. Plug in AC power and turn on manually.`;
       } else if ((raw === 'NIGHT_SLEEP' || sc === 'NIGHT_SLEEP') && elapsed > 25) {
         headline = '🌙 Night Sleep — Next Wake 12:00 PM BDT';
+        reasonText = 'Cause: Scheduled Night Sleep (9:00 PM – 12:00 PM BDT)';
       } else if ((raw === 'POWER_CUT_SLEEP' || sc === 'POWER_CUT_SLEEP') && elapsed > 25 && elapsed <= 21600) {
         headline = `🔋 Power-Cut Sleep (${fmtLiveTimer(elapsed)} · 5m RTC Auto-Wake)`;
+        reasonText = 'Cause: AC Electricity Outage — Laptop in S3 Sleep on Battery';
       } else if (elapsed > 21600) {
         actionRequired = true;
         headline = `🚨 Manual Power-On Required (Offline ${fmtLiveTimer(elapsed)})`;
+        reasonText = 'Cause: Unexpectedly Offline > 6 Hours (Power Loss or Wi-Fi Down)';
         bannerDetail.textContent = `Laptop VPS has been unexpectedly offline for ${fmtLiveTimer(elapsed)} (> 6 hours). Manual power-on needed.`;
       } else if (elapsed > 25) {
         headline = `🔴 Inactive for ${fmtLiveTimer(elapsed)}`;
+        reasonText = 'Cause: No Heartbeat — Wi-Fi / Internet Drop, Restart, or Power Loss';
+      } else if (computed === 'TRYING_ACTIVE' || sc === 'TRYING_ACTIVE') {
+        headline = '🟡 Trying to Activate';
+        reasonText = `Cause: ${s.status_reason || 'Waiting for MT5 Terminal & Broker Connection'}`;
       } else {
-        headline = '🟢 Online';
+        headline = '🟢 Active · Online';
+        reasonText = 'All Systems Connected: Wi-Fi + MT5 Terminal + Broker Ready';
       }
     }
 
     badgeEl.textContent = headline;
+    reasonEl.textContent = reasonText;
     bannerEl.classList.toggle('hidden', !actionRequired);
 
     const lastText = lastHb > 0 ? `${fmtBdtTime(lastHb)} BDT` : 'Never';
@@ -303,8 +317,24 @@
 
     document.getElementById('hw-wifi').textContent =
       sh.wifi_ssid ? `${sh.wifi_ssid}${sh.wifi_signal_pct !== null ? ` (${sh.wifi_signal_pct}%)` : ''}` : 'N/A';
-    document.getElementById('hw-latency').textContent =
-      sh.net_latency_ms !== null && sh.net_latency_ms !== undefined ? `${sh.net_latency_ms} ms` : '—';
+    const latEl = document.getElementById('hw-latency');
+    if (sh.net_latency_ms !== null && sh.net_latency_ms !== undefined) {
+      const ms = Number(sh.net_latency_ms);
+      let latLabel = 'Good';
+      let latCls = 'temp-cool';
+      if (ms > 180) {
+        latLabel = 'High · ISP/Wi-Fi congestion';
+        latCls = 'temp-hot';
+      } else if (ms >= 80) {
+        latLabel = 'Fair · Slight jitter';
+        latCls = 'temp-warm';
+      }
+      latEl.textContent = `${ms} ms (${latLabel})`;
+      latEl.className = latCls;
+    } else {
+      latEl.textContent = '—';
+      latEl.className = '';
+    }
     document.getElementById('hw-win-uptime').textContent =
       sh.windows_uptime_sec ? fmtDuration(sh.windows_uptime_sec) : '—';
     document.getElementById('hw-sentinel-uptime').textContent =
@@ -317,11 +347,13 @@
     // 4. Laptop State Time Breakdown (Pure Time Only)
     document.getElementById('breakdown-month-pill').textContent = month.month_key || 'Current Month';
     document.getElementById('bd-today-active').textContent = fmtDuration(today.active_sec || 0);
+    document.getElementById('bd-today-trying').textContent = fmtDuration(today.trying_active_sec || 0);
     document.getElementById('bd-today-night').textContent = fmtDuration(today.night_sleep_sec || 0);
     document.getElementById('bd-today-powercut').textContent = fmtDuration(today.power_cut_sleep_sec || 0);
     document.getElementById('bd-today-gap').textContent = fmtDuration(today.offline_gap_sec || 0);
 
     document.getElementById('bd-month-active').textContent = fmtDuration(month.active_sec || 0);
+    document.getElementById('bd-month-trying').textContent = fmtDuration(month.trying_active_sec || 0);
     document.getElementById('bd-month-night').textContent = fmtDuration(month.night_sleep_sec || 0);
     document.getElementById('bd-month-powercut').textContent = fmtDuration(month.power_cut_sleep_sec || 0);
     document.getElementById('bd-month-gap').textContent = fmtDuration(month.offline_gap_sec || 0);
@@ -351,18 +383,20 @@
       typePill.textContent = '—';
     }
 
-    // 6. Current Month State Log
+    // 6. Current Month State Log (with Cause / Reason)
     const eventsTbody = document.getElementById('state-events-tbody');
     const events = s.recent_state_events || [];
     if (events.length === 0) {
-      eventsTbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No state transitions recorded yet</td></tr>';
+      eventsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No state transitions recorded yet</td></tr>';
     } else {
       eventsTbody.innerHTML = events
         .map((ev) => {
           const meta = stateLabel(ev.state_type);
+          const cause = ev.reason || meta.text;
           return `
             <tr>
               <td><span class="pill ${meta.cls}">${esc(meta.text)}</span></td>
+              <td>${esc(cause)}</td>
               <td>${esc(fmtBdtTime(ev.start_unix))}</td>
               <td>${esc(fmtBdtTime(ev.end_unix))}</td>
               <td><strong>${esc(fmtDuration(ev.duration_sec))}</strong></td>

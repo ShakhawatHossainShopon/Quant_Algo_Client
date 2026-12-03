@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=9" />
+  <link rel="stylesheet" href="assets/style.css?v=10" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -49,6 +49,7 @@ declare(strict_types=1);
             <div class="skeleton skel-headline"></div>
             <div id="vps-status-badge" class="status-headline real-content">Waiting for heartbeat...</div>
           </div>
+          <div id="vps-status-reason" class="status-reason real-content"></div>
           <div class="skel-wrap">
             <div class="skeleton skel-sub"></div>
             <div id="vps-sync-meta" class="meta-line real-content">Last sync: —</div>
@@ -247,6 +248,7 @@ declare(strict_types=1);
               <div class="kv-list real-content">
                 <div class="kv-row"><span>Wi-Fi Network</span><strong id="hw-wifi">—</strong></div>
                 <div class="kv-row"><span>Network Latency</span><strong id="hw-latency">—</strong></div>
+                <div class="thermal-legend">BD→SG CDN RTT: &lt;80ms Good · 80–180ms Fair · &gt;180ms High</div>
                 <div class="kv-row"><span>Windows Uptime</span><strong id="hw-win-uptime">—</strong></div>
                 <div class="kv-row"><span>Sentinel Uptime</span><strong id="hw-sentinel-uptime">—</strong></div>
                 <div class="kv-row"><span>MT5 Process</span><strong id="hw-mt5-proc">—</strong></div>
@@ -287,6 +289,11 @@ declare(strict_types=1);
                     <td><span class="dot dot-emerald"></span>Active Running</td>
                     <td id="bd-today-active">0m</td>
                     <td id="bd-month-active">0m</td>
+                  </tr>
+                  <tr>
+                    <td><span class="dot dot-amber"></span>Trying to Activate</td>
+                    <td id="bd-today-trying">0m</td>
+                    <td id="bd-month-trying">0m</td>
                   </tr>
                   <tr>
                     <td><span class="dot dot-indigo"></span>Night Sleep</td>
@@ -355,13 +362,14 @@ declare(strict_types=1);
                 <thead>
                   <tr>
                     <th>State</th>
+                    <th>Cause / Reason</th>
                     <th>Start (BDT)</th>
                     <th>End (BDT)</th>
                     <th>Duration</th>
                   </tr>
                 </thead>
                 <tbody id="state-events-tbody">
-                  <tr><td colspan="4" class="empty-cell">No intervals recorded yet</td></tr>
+                  <tr><td colspan="5" class="empty-cell">No intervals recorded yet</td></tr>
                 </tbody>
               </table>
             </div>
@@ -455,6 +463,6 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=9"></script>
+  <script src="assets/app.js?v=10"></script>
 </body>
 </html>

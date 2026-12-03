@@ -14,6 +14,7 @@ class VpsController
     {
         $c = strtoupper(trim($rawCode ?: $rawStatus));
         if ($c === 'ONLINE' || $c === 'ACTIVE') return 'ACTIVE';
+        if ($c === 'TRYING_ACTIVE') return 'TRYING_ACTIVE';
         if ($c === 'NIGHT_SLEEP') return 'NIGHT_SLEEP';
         if ($c === 'POWER_CUT_SLEEP' || $c === 'POWER_OUTAGE') return 'POWER_CUT_SLEEP';
         if ($c === 'LOW_BATTERY_SHUTDOWN') return 'OFFLINE_GAP';
@@ -105,6 +106,7 @@ class VpsController
 
         $vpsStatus = (string)($body['vps_status'] ?? 'ONLINE');
         $stateCode = $this->normalizeStateCode((string)($body['state_code'] ?? ''), $vpsStatus);
+        $stateReason = trim((string)($body['state_reason'] ?? ''));
         $lidState = strtoupper((string)($body['lid_state'] ?? ($body['power']['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN'))));
 
         $mt5Conn = $body['mt5_connection'] ?? null;
@@ -121,9 +123,29 @@ class VpsController
             ];
         }
 
+        // Enforce strict readiness on server side too
+        $mt5ProcOk = isset($body['system_health']['mt5_process_running']) ? (bool)$body['system_health']['mt5_process_running'] : true;
+        $mt5BrokerOk = is_array($mt5Conn) ? (bool)($mt5Conn['connected'] ?? false) : false;
+        $mt5ErrStr = array_key_exists('mt5_error', $body) && $body['mt5_error'] !== null ? (string)$body['mt5_error'] : null;
+        if ($stateCode === 'ACTIVE' && (!$mt5ProcOk || !$mt5BrokerOk || !empty($mt5ErrStr))) {
+            $stateCode = 'TRYING_ACTIVE';
+            $vpsStatus = 'TRYING_ACTIVE';
+            if (!$mt5ProcOk) {
+                $stateReason = 'MT5 Terminal Starting / Not Running';
+            } elseif (!$mt5BrokerOk) {
+                $stateReason = 'MT5 Broker Disconnected / Reconnecting';
+            } else {
+                $stateReason = 'MT5 Sync Issue: ' . substr((string)$mt5ErrStr, 0, 80);
+            }
+        }
+        if ($stateReason === '') {
+            $stateReason = ($stateCode === 'ACTIVE') ? 'All Systems Connected (Wi-Fi + MT5 + Broker)' : $stateCode;
+        }
+
         $update = [
             'vps_status' => $vpsStatus,
             'state_code' => $stateCode,
+            'state_reason' => $stateReason,
             'vps_mode' => $effectiveMode,
             'lid_state' => $lidState,
             'last_heartbeat' => $now,
@@ -133,7 +155,7 @@ class VpsController
             'mt5_connection_json' => $mt5Conn ? json_encode($mt5Conn) : ($current['mt5_connection_json'] ?? null),
             'account_json' => array_key_exists('account', $body) ? ($body['account'] ? json_encode($body['account']) : null) : ($current['account_json'] ?? null),
             'positions_json' => isset($body['positions']) ? json_encode($body['positions']) : ($current['positions_json'] ?? '[]'),
-            'mt5_error' => array_key_exists('mt5_error', $body) ? ($body['mt5_error'] !== null ? (string)$body['mt5_error'] : null) : null,
+            'mt5_error' => $mt5ErrStr,
         ];
         if (isset($body['symbols']) && is_array($body['symbols'])) {
             $update['symbols_json'] = json_encode($body['symbols']);
@@ -146,7 +168,7 @@ class VpsController
             : (isset($body['power']['cpu_percent']) ? (float)$body['power']['cpu_percent'] : null);
         $ram = isset($body['system_health']['ram_percent']) ? (float)$body['system_health']['ram_percent']
             : (isset($body['power']['ram_percent']) ? (float)$body['power']['ram_percent'] : null);
-        $this->db->recordStateHeartbeat($now, $stateCode, $cpu, $ram, $vpsStatus);
+        $this->db->recordStateHeartbeat($now, $stateCode, $cpu, $ram, $stateReason);
 
         // Credit daily energy rollup (dt capped at 60s per active sync)
         $incomingWatts = isset($body['power']['estimated_watts']) ? (float)$body['power']['estimated_watts'] : null;
@@ -195,6 +217,7 @@ class VpsController
     {
         $totals = [
             'active_sec' => 0,
+            'trying_active_sec' => 0,
             'night_sleep_sec' => 0,
             'power_cut_sleep_sec' => 0,
             'offline_gap_sec' => 0,
@@ -211,6 +234,8 @@ class VpsController
             $type = (string)$iv['state_type'];
             if ($type === 'ACTIVE') {
                 $totals['active_sec'] += $overlap;
+            } elseif ($type === 'TRYING_ACTIVE') {
+                $totals['trying_active_sec'] += $overlap;
             } elseif ($type === 'NIGHT_SLEEP') {
                 $totals['night_sleep_sec'] += $overlap;
             } elseif ($type === 'POWER_CUT_SLEEP') {
@@ -235,29 +260,6 @@ class VpsController
         $mode = normalize_vps_mode((string)($snap['vps_mode'] ?? 'SCHEDULED_12_20'));
         $lidState = strtoupper((string)($snap['lid_state'] ?? 'UNKNOWN'));
 
-        if ($lastHb === 0) {
-            $computedState = 'NEVER_CONNECTED';
-            $statusBadge = 'Waiting for first VPS heartbeat';
-        } elseif ($rawStatus === 'LOW_BATTERY_SHUTDOWN') {
-            $computedState = 'ACTION_REQUIRED';
-            $statusBadge = 'Manual Power-On Needed (Low Battery Shutdown)';
-        } elseif (($rawStatus === 'NIGHT_SLEEP' || $stateCode === 'NIGHT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
-            $computedState = 'NIGHT_SLEEP';
-            $statusBadge = 'Night Sleep Mode — Next Wake 12:00 PM BDT';
-        } elseif (($rawStatus === 'POWER_CUT_SLEEP' || $stateCode === 'POWER_CUT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS && $offlineSec <= ACTION_REQUIRED_OFFLINE_SECONDS) {
-            $computedState = 'POWER_CUT_SLEEP';
-            $statusBadge = 'Power-Cut Sleep (5m RTC Auto-Wake Loop)';
-        } elseif ($offlineSec > ACTION_REQUIRED_OFFLINE_SECONDS) {
-            $computedState = 'ACTION_REQUIRED';
-            $statusBadge = 'Manual Power-On Required';
-        } elseif ($offlineSec > OFFLINE_THRESHOLD_SECONDS) {
-            $computedState = 'OFFLINE';
-            $statusBadge = 'Inactive / Offline';
-        } else {
-            $computedState = 'ONLINE';
-            $statusBadge = 'Online';
-        }
-
         $power = !empty($snap['power_json']) ? json_decode($snap['power_json'], true) : null;
         $systemHealth = !empty($snap['system_health_json']) ? json_decode($snap['system_health_json'], true) : null;
         $mt5Connection = !empty($snap['mt5_connection_json']) ? json_decode($snap['mt5_connection_json'], true) : null;
@@ -274,6 +276,53 @@ class VpsController
                     'symbol_suffix' => $acc['symbol_suffix'] ?? null,
                 ];
             }
+        }
+
+        $storedReason = trim((string)($snap['state_reason'] ?? ''));
+        $mt5ProcRunning = isset($systemHealth['mt5_process_running']) ? (bool)$systemHealth['mt5_process_running'] : false;
+        $mt5BrokerConnected = is_array($mt5Connection) ? (bool)($mt5Connection['connected'] ?? false) : false;
+        $mt5Err = !empty($snap['mt5_error']) ? (string)$snap['mt5_error'] : null;
+
+        if ($lastHb === 0) {
+            $computedState = 'NEVER_CONNECTED';
+            $statusBadge = 'Waiting for first VPS heartbeat';
+            $statusReason = 'Laptop Sentinel has not synced yet';
+        } elseif ($rawStatus === 'LOW_BATTERY_SHUTDOWN') {
+            $computedState = 'ACTION_REQUIRED';
+            $statusBadge = 'Manual Power-On Needed';
+            $statusReason = 'Critical Low Battery Shutdown (<=15% on DC)';
+        } elseif (($rawStatus === 'NIGHT_SLEEP' || $stateCode === 'NIGHT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS) {
+            $computedState = 'NIGHT_SLEEP';
+            $statusBadge = 'Night Sleep Mode — Next Wake 12:00 PM BDT';
+            $statusReason = 'Scheduled Night Sleep (9:00 PM – 12:00 PM BDT)';
+        } elseif (($rawStatus === 'POWER_CUT_SLEEP' || $stateCode === 'POWER_CUT_SLEEP') && $offlineSec > OFFLINE_THRESHOLD_SECONDS && $offlineSec <= ACTION_REQUIRED_OFFLINE_SECONDS) {
+            $computedState = 'POWER_CUT_SLEEP';
+            $statusBadge = 'Power-Cut Sleep (5m RTC Auto-Wake Loop)';
+            $statusReason = 'AC Power Cut — Sleeping on Battery to Conserve Charge';
+        } elseif ($offlineSec > ACTION_REQUIRED_OFFLINE_SECONDS) {
+            $computedState = 'ACTION_REQUIRED';
+            $statusBadge = 'Manual Power-On Required';
+            $statusReason = 'Unexpectedly Offline > 6 Hours (Possible Power Loss or Wi-Fi Down)';
+        } elseif ($offlineSec > OFFLINE_THRESHOLD_SECONDS) {
+            $computedState = 'OFFLINE';
+            $statusBadge = 'Inactive / Offline';
+            $statusReason = 'No Heartbeat — Wi-Fi / Internet Drop, Restart, or Power Loss';
+        } elseif (!$mt5ProcRunning || !$mt5BrokerConnected || $mt5Err !== null || $stateCode === 'TRYING_ACTIVE') {
+            $computedState = 'TRYING_ACTIVE';
+            $statusBadge = 'Trying to Activate';
+            if ($storedReason !== '' && $stateCode === 'TRYING_ACTIVE') {
+                $statusReason = $storedReason;
+            } elseif (!$mt5ProcRunning) {
+                $statusReason = 'MT5 Terminal Starting / Not Running';
+            } elseif (!$mt5BrokerConnected) {
+                $statusReason = 'MT5 Broker Disconnected / Reconnecting';
+            } else {
+                $statusReason = 'MT5 Sync Issue: ' . substr((string)$mt5Err, 0, 80);
+            }
+        } else {
+            $computedState = 'ONLINE';
+            $statusBadge = 'Active · All Systems Ready';
+            $statusReason = 'Wi-Fi + MT5 Terminal + Broker Connected';
         }
 
         // Pure Time Analytics (ZERO percentages!)
@@ -352,6 +401,7 @@ class VpsController
             'sqlite_size_bytes' => $this->db->getSqliteSizeBytes(),
             'computed_state' => $computedState,
             'status_badge' => $statusBadge,
+            'status_reason' => $statusReason,
             'state_code' => $stateCode,
             'raw_vps_status' => $rawStatus,
             'vps_mode' => $mode,
@@ -371,6 +421,7 @@ class VpsController
             'gaps_and_uptime' => [
                 'today' => [
                     'active_sec' => $todayAgg['active_sec'],
+                    'trying_active_sec' => $todayAgg['trying_active_sec'],
                     'night_sleep_sec' => $todayAgg['night_sleep_sec'],
                     'power_cut_sleep_sec' => $todayAgg['power_cut_sleep_sec'],
                     'offline_gap_sec' => $todayAgg['offline_gap_sec'],
@@ -378,6 +429,7 @@ class VpsController
                 ],
                 'this_week' => [
                     'active_sec' => $weekAgg['active_sec'],
+                    'trying_active_sec' => $weekAgg['trying_active_sec'],
                     'night_sleep_sec' => $weekAgg['night_sleep_sec'],
                     'power_cut_sleep_sec' => $weekAgg['power_cut_sleep_sec'],
                     'offline_gap_sec' => $weekAgg['offline_gap_sec'],
@@ -386,6 +438,7 @@ class VpsController
                 'this_month' => [
                     'month_key' => $curMonthKey,
                     'active_sec' => $monthAgg['active_sec'],
+                    'trying_active_sec' => $monthAgg['trying_active_sec'],
                     'night_sleep_sec' => $monthAgg['night_sleep_sec'],
                     'power_cut_sleep_sec' => $monthAgg['power_cut_sleep_sec'],
                     'offline_gap_sec' => $monthAgg['offline_gap_sec'],

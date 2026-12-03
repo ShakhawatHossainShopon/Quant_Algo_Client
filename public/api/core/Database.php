@@ -209,6 +209,7 @@ class Database
         }
         $migrations = [
             'state_code' => "TEXT NOT NULL DEFAULT 'ACTIVE'",
+            'state_reason' => "TEXT NOT NULL DEFAULT ''",
             'lid_state' => "TEXT NOT NULL DEFAULT 'UNKNOWN'",
             'next_wake_iso' => 'TEXT',
             'system_health_json' => 'TEXT',
@@ -430,7 +431,7 @@ class Database
         ?float $ramPercent = null,
         string $reason = ''
     ): void {
-        $validTypes = ['ACTIVE', 'NIGHT_SLEEP', 'POWER_CUT_SLEEP', 'OFFLINE_GAP'];
+        $validTypes = ['ACTIVE', 'TRYING_ACTIVE', 'NIGHT_SLEEP', 'POWER_CUT_SLEEP', 'OFFLINE_GAP'];
         $stateType = in_array($stateType, $validTypes, true) ? $stateType : 'ACTIVE';
         $curMonth = self::bdtMonthKey($nowUnix);
 
@@ -469,14 +470,25 @@ class Database
         $gap = max(0, $nowUnix - $lastEnd);
 
         if ($gap > 30) {
-            // Classify the gap accurately based on last announced state
-            $gapType = ($lastType === 'NIGHT_SLEEP') ? 'NIGHT_SLEEP'
-                : (($lastType === 'POWER_CUT_SLEEP') ? 'POWER_CUT_SLEEP' : 'OFFLINE_GAP');
+            // Classify the gap accurately with human-readable cause
+            if ($lastType === 'NIGHT_SLEEP') {
+                $gapType = 'NIGHT_SLEEP';
+                $gapReason = 'Scheduled Night Sleep (9 PM - 12 PM BDT)';
+            } elseif ($lastType === 'POWER_CUT_SLEEP') {
+                $gapType = 'POWER_CUT_SLEEP';
+                $gapReason = 'AC Power Cut (Battery S3 Sleep)';
+            } elseif ($gap <= 90) {
+                $gapType = 'OFFLINE_GAP';
+                $gapReason = 'Brief Sentinel Restart or Wi-Fi Flicker';
+            } else {
+                $gapType = 'OFFLINE_GAP';
+                $gapReason = 'Wi-Fi / Internet Drop or Unexpected Shutdown';
+            }
 
             if ($lastType === $gapType && $lastMonth === $curMonth) {
-                $this->extendStateInterval($lastId, $nowUnix, max(0, $nowUnix - $lastStart));
+                $this->extendStateInterval($lastId, $nowUnix, max(0, $nowUnix - $lastStart), $gapReason);
             } else {
-                $this->insertStateInterval($curMonth, $gapType, $lastEnd, $nowUnix, $gap, $gapType);
+                $this->insertStateInterval($curMonth, $gapType, $lastEnd, $nowUnix, $gap, $gapReason);
             }
 
             if ($stateType !== $gapType) {
@@ -487,7 +499,7 @@ class Database
 
         // Normal 3s heartbeat (gap <= 30s): extend in-place if same state & same month
         if ($lastType === $stateType && $lastMonth === $curMonth) {
-            $this->extendStateInterval($lastId, $nowUnix, max(0, $nowUnix - $lastStart));
+            $this->extendStateInterval($lastId, $nowUnix, max(0, $nowUnix - $lastStart), $reason ?: (string)$last['reason']);
         } else {
             $this->insertStateInterval($curMonth, $stateType, $nowUnix, $nowUnix, 0, $reason ?: $stateType);
         }
@@ -515,8 +527,15 @@ class Database
         ]);
     }
 
-    private function extendStateInterval(int $id, int $endUnix, int $durationSec): void
+    private function extendStateInterval(int $id, int $endUnix, int $durationSec, ?string $reason = null): void
     {
+        if ($reason !== null && $reason !== '') {
+            $stmt = $this->pdo->prepare("
+                UPDATE state_intervals SET end_unix = :e, duration_sec = :d, reason = :r WHERE id = :id
+            ");
+            $stmt->execute([':e' => $endUnix, ':d' => max(0, $durationSec), ':r' => $reason, ':id' => $id]);
+            return;
+        }
         $stmt = $this->pdo->prepare("
             UPDATE state_intervals SET end_unix = :e, duration_sec = :d WHERE id = :id
         ");
@@ -675,7 +694,8 @@ class Database
 
         $vpsStatus = $fields['vps_status'] ?? ($current['vps_status'] ?? 'ONLINE');
         $stateCode = $fields['state_code'] ?? ($current['state_code'] ?? 'ACTIVE');
-        $vpsMode = $fields['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_11_20');
+        $stateReason = array_key_exists('state_reason', $fields) ? (string)$fields['state_reason'] : (string)($current['state_reason'] ?? '');
+        $vpsMode = $fields['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_12_21');
         $lidState = $fields['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN');
         $lastHeartbeat = $fields['last_heartbeat'] ?? ($current['last_heartbeat'] ?? time());
         $nextWakeIso = array_key_exists('next_wake_iso', $fields) ? $fields['next_wake_iso'] : ($current['next_wake_iso'] ?? null);
@@ -692,14 +712,15 @@ class Database
         if ($this->isSqlite()) {
             $stmt = $this->pdo->prepare("
                 INSERT OR REPLACE INTO live_snapshot (
-                    id, vps_status, state_code, vps_mode, lid_state, last_heartbeat, next_wake_iso,
+                    id, vps_status, state_code, state_reason, vps_mode, lid_state, last_heartbeat, next_wake_iso,
                     power_json, system_health_json, mt5_connection_json,
                     account_json, positions_json, symbols_json, mt5_error, updated_at
-                ) VALUES (1, :st, :sc, :md, :lid, :hb, :nw, :pw, :sh, :mc, :ac, :ps, :sy, :er, :up)
+                ) VALUES (1, :st, :sc, :sr, :md, :lid, :hb, :nw, :pw, :sh, :mc, :ac, :ps, :sy, :er, :up)
             ");
             $stmt->execute([
                 ':st' => $vpsStatus,
                 ':sc' => $stateCode,
+                ':sr' => $stateReason,
                 ':md' => $vpsMode,
                 ':lid' => $lidState,
                 ':hb' => (int)$lastHeartbeat,
