@@ -323,7 +323,28 @@ body.is-loading .real-content { display: none !important; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Electricity & BDT Bill Card ---------- */
+/* ---------- Electricity & BDT Bill Card (Collapsible) ---------- */
+.collapsible-head {
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 0;
+}
+.energy-card:not(.is-collapsed) .collapsible-head {
+  margin-bottom: 14px;
+}
+.energy-card.is-collapsed .collapsible-body {
+  display: none;
+}
+.tariff-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .energy-head-right {
   display: flex;
   align-items: center;

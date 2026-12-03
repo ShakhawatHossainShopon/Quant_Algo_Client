@@ -150,7 +150,7 @@
     const cdCard = document.getElementById('sleep-countdown-card');
     const cdText = document.getElementById('sleep-countdown-text');
     const mode = (s.vps_mode || '').toUpperCase();
-    if (mode === 'SCHEDULED_12_20' || mode === 'SCHEDULED_11_20') {
+    if (mode === 'SCHEDULED_12_21' || mode === 'SCHEDULED_12_20' || mode === 'SCHEDULED_11_20') {
       const bdtNow = new Date((serverNow + 21600) * 1000);
       const y = bdtNow.getUTCFullYear();
       const m = bdtNow.getUTCMonth();
@@ -158,14 +158,14 @@
       const h = bdtNow.getUTCHours();
 
       const today12 = Math.floor(Date.UTC(y, m, d, 12, 0, 0) / 1000) - 21600;
-      const today20 = Math.floor(Date.UTC(y, m, d, 20, 0, 0) / 1000) - 21600;
+      const today21 = Math.floor(Date.UTC(y, m, d, 21, 0, 0) / 1000) - 21600;
       const tomorrow12 = today12 + 86400;
 
-      if (h >= 12 && h < 20) {
-        const rem = Math.max(0, today20 - serverNow);
+      if (h >= 12 && h < 21) {
+        const rem = Math.max(0, today21 - serverNow);
         cdText.textContent = `⏳ Time Until Sleep: ${fmtLiveTimer(rem)}`;
       } else {
-        const targetWake = h >= 20 ? tomorrow12 : today12;
+        const targetWake = h >= 21 ? tomorrow12 : today12;
         const rem = Math.max(0, targetWake - serverNow);
         cdText.textContent = `⏳ Next Wake In: ${fmtLiveTimer(rem)}`;
       }
@@ -188,7 +188,7 @@
     renderLiveHeaderClock();
 
     // 1. Mode buttons
-    const isScheduled = s.vps_mode === 'SCHEDULED_12_20' || s.vps_mode === 'SCHEDULED_11_20';
+    const isScheduled = s.vps_mode === 'SCHEDULED_12_21' || s.vps_mode === 'SCHEDULED_12_20' || s.vps_mode === 'SCHEDULED_11_20';
     document.getElementById('btn-mode-day').classList.toggle('active-day', isScheduled);
     document.getElementById('btn-mode-247').classList.toggle('active-247', s.vps_mode === 'FULL_24_7');
 
@@ -204,6 +204,7 @@
     const enToday = en.today || {};
     const enWeek = en.this_week || {};
     const enMonth = en.this_month || {};
+    document.getElementById('energy-header-summary').textContent = `Month: ৳${Number(enMonth.cost_bdt || 0).toFixed(2)}`;
     document.getElementById('energy-today-cost').textContent = `৳${Number(enToday.cost_bdt || 0).toFixed(2)}`;
     document.getElementById('energy-today-kwh').textContent = `${Number(enToday.kwh || 0).toFixed(3)} kWh`;
     document.getElementById('energy-week-cost').textContent = `৳${Number(enWeek.cost_bdt || 0).toFixed(2)}`;
@@ -502,6 +503,23 @@
         showToast(err.message, true);
       }
     });
+  });
+
+  // Collapsible Estimated Bill toggle
+  const energyCard = document.getElementById('energy-card');
+  const energyHeader = document.getElementById('energy-toggle-header');
+  const energyChevron = document.getElementById('energy-chevron');
+  function toggleEnergyCard() {
+    const collapsed = energyCard.classList.toggle('is-collapsed');
+    energyHeader.setAttribute('aria-expanded', String(!collapsed));
+    energyChevron.textContent = collapsed ? '▾' : '▴';
+  }
+  energyHeader.addEventListener('click', toggleEnergyCard);
+  energyHeader.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleEnergyCard();
+    }
   });
 
   document.getElementById('form-tariff').addEventListener('submit', async (e) => {

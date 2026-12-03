@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=8" />
+  <link rel="stylesheet" href="assets/style.css?v=9" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -58,7 +58,7 @@ declare(strict_types=1);
         <div class="hero-right">
           <div class="eyebrow">OPERATING MODE (1-CLICK)</div>
           <div class="mode-segmented">
-            <button id="btn-mode-day" class="btn-seg" data-mode="SCHEDULED_12_20">☀️ 8-Hour (12 PM – 8 PM BDT)</button>
+            <button id="btn-mode-day" class="btn-seg" data-mode="SCHEDULED_12_21">☀️ Fixed (12 PM – 9 PM BDT)</button>
             <button id="btn-mode-247" class="btn-seg" data-mode="FULL_24_7">🔥 24/7 Full VPS</button>
           </div>
         </div>
@@ -120,60 +120,69 @@ declare(strict_types=1);
         </article>
       </section>
 
-      <!-- 2.5 Electricity & Estimated Bill (BDT) Card -->
-      <section class="card energy-card">
-        <div class="section-head compact-head">
+      <!-- 2.5 Collapsible Electricity & Estimated Bill (BDT) Card -->
+      <section id="energy-card" class="card energy-card is-collapsed">
+        <div id="energy-toggle-header" class="section-head compact-head collapsible-head" role="button" tabindex="0" aria-expanded="false">
           <div>
             <h2 class="section-title">⚡ Electricity &amp; Estimated Bill (BDT)</h2>
-            <p class="section-sub">Real-time load-calibrated wall draw and daily BDT electricity rollup</p>
+            <p class="section-sub">Real-time load-calibrated wall draw &amp; BDT bill (click to expand)</p>
           </div>
           <div class="energy-head-right">
             <div class="skel-wrap">
               <div class="skeleton skel-pill"></div>
               <span id="energy-live-watts-pill" class="pill pill-indigo real-content">0.0 W · Load-Calibrated</span>
             </div>
+            <span id="energy-header-summary" class="pill pill-emerald real-content">Month: ৳0.00</span>
+            <button type="button" id="btn-toggle-energy" class="btn btn-outline btn-xs collapse-btn" aria-label="Toggle Estimated Bill">
+              <span id="energy-chevron">▾</span> Details
+            </button>
+          </div>
+        </div>
+
+        <div id="energy-collapsible-body" class="collapsible-body">
+          <div class="tariff-bar">
             <form id="form-tariff" class="tariff-inline">
-              <label for="tariff-input" class="tariff-label">Rate (৳/Unit)</label>
+              <label for="tariff-input" class="tariff-label">Electricity Rate (৳ / Unit)</label>
               <input type="number" id="tariff-input" step="0.1" min="0.1" max="500" value="11.0" required />
               <button type="submit" id="btn-save-tariff" class="btn btn-outline btn-xs">Save</button>
             </form>
           </div>
-        </div>
 
-        <div class="energy-grid">
-          <div class="energy-tile">
-            <div class="kpi-label">Today</div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-kpi"></div>
-              <div id="energy-today-cost" class="energy-cost real-content">৳0.00</div>
+          <div class="energy-grid">
+            <div class="energy-tile">
+              <div class="kpi-label">Today</div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-kpi"></div>
+                <div id="energy-today-cost" class="energy-cost real-content">৳0.00</div>
+              </div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-meta"></div>
+                <div id="energy-today-kwh" class="kpi-sub real-content">0.000 kWh</div>
+              </div>
             </div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-meta"></div>
-              <div id="energy-today-kwh" class="kpi-sub real-content">0.000 kWh</div>
-            </div>
-          </div>
 
-          <div class="energy-tile">
-            <div class="kpi-label">This Week (7d)</div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-kpi"></div>
-              <div id="energy-week-cost" class="energy-cost real-content">৳0.00</div>
+            <div class="energy-tile">
+              <div class="kpi-label">This Week (7d)</div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-kpi"></div>
+                <div id="energy-week-cost" class="energy-cost real-content">৳0.00</div>
+              </div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-meta"></div>
+                <div id="energy-week-kwh" class="kpi-sub real-content">0.000 kWh</div>
+              </div>
             </div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-meta"></div>
-              <div id="energy-week-kwh" class="kpi-sub real-content">0.000 kWh</div>
-            </div>
-          </div>
 
-          <div class="energy-tile">
-            <div class="kpi-label">This Month</div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-kpi"></div>
-              <div id="energy-month-cost" class="energy-cost real-content">৳0.00</div>
-            </div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-meta"></div>
-              <div id="energy-month-kwh" class="kpi-sub real-content">0.000 kWh</div>
+            <div class="energy-tile">
+              <div class="kpi-label">This Month</div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-kpi"></div>
+                <div id="energy-month-cost" class="energy-cost real-content">৳0.00</div>
+              </div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-meta"></div>
+                <div id="energy-month-kwh" class="kpi-sub real-content">0.000 kWh</div>
+              </div>
             </div>
           </div>
         </div>
@@ -446,6 +455,6 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=8"></script>
+  <script src="assets/app.js?v=9"></script>
 </body>
 </html>

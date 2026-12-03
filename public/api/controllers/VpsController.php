@@ -27,14 +27,14 @@ class VpsController
             return [
                 'mode' => 'FULL_24_7',
                 'start_hour_bdt' => 12,
-                'end_hour_bdt' => 20,
+                'end_hour_bdt' => 21,
                 'in_active_window' => true,
                 'seconds_until_sleep' => null,
                 'seconds_until_wake' => null,
             ];
         }
 
-        // Compute exact Bangladesh Time (UTC+6) boundaries for 12:00 PM - 8:00 PM BDT
+        // Fixed Bangladesh Time (UTC+6) boundaries for 12:00 PM - 9:00 PM BDT
         $bdtTs = $nowUnix + 21600;
         $y = (int)gmdate('Y', $bdtTs);
         $m = (int)gmdate('n', $bdtTs);
@@ -42,25 +42,25 @@ class VpsController
         $h = (int)gmdate('G', $bdtTs);
 
         $today12Unix = gmmktime(12, 0, 0, $m, $d, $y) - 21600;
-        $today20Unix = gmmktime(20, 0, 0, $m, $d, $y) - 21600;
+        $today21Unix = gmmktime(21, 0, 0, $m, $d, $y) - 21600;
         $tomorrow12Unix = $today12Unix + 86400;
 
-        if ($h >= 12 && $h < 20) {
+        if ($h >= 12 && $h < 21) {
             return [
-                'mode' => 'SCHEDULED_12_20',
+                'mode' => 'SCHEDULED_12_21',
                 'start_hour_bdt' => 12,
-                'end_hour_bdt' => 20,
+                'end_hour_bdt' => 21,
                 'in_active_window' => true,
-                'seconds_until_sleep' => max(0, $today20Unix - $nowUnix),
+                'seconds_until_sleep' => max(0, $today21Unix - $nowUnix),
                 'seconds_until_wake' => null,
             ];
         }
 
-        $nextWakeUnix = ($h >= 20) ? $tomorrow12Unix : $today12Unix;
+        $nextWakeUnix = ($h >= 21) ? $tomorrow12Unix : $today12Unix;
         return [
-            'mode' => 'SCHEDULED_12_20',
+            'mode' => 'SCHEDULED_12_21',
             'start_hour_bdt' => 12,
-            'end_hour_bdt' => 20,
+            'end_hour_bdt' => 21,
             'in_active_window' => false,
             'seconds_until_sleep' => null,
             'seconds_until_wake' => max(0, $nextWakeUnix - $nowUnix),
@@ -403,8 +403,8 @@ class VpsController
     public function setMode(array $body): void
     {
         $raw = strtoupper(trim((string)($body['mode'] ?? '')));
-        if (!in_array($raw, ['SCHEDULED_12_20', 'SCHEDULED_11_20', 'FULL_24_7'], true)) {
-            json_response(false, null, 'Invalid mode. Use SCHEDULED_12_20 or FULL_24_7', 400);
+        if (!in_array($raw, ['SCHEDULED_12_21', 'SCHEDULED_12_20', 'SCHEDULED_11_20', 'FULL_24_7'], true)) {
+            json_response(false, null, 'Invalid mode. Use SCHEDULED_12_21 or FULL_24_7', 400);
         }
         $mode = normalize_vps_mode($raw);
 
