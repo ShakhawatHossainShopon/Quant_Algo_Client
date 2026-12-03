@@ -308,17 +308,17 @@ body.is-loading .real-content { display: none !important; }
 .temp-warm { color: var(--amber) !important; }
 .temp-hot { color: var(--rose) !important; }
 
-/* ---------- Conditional Sleep Countdown Card ---------- */
-.countdown-card {
-  background: var(--amber-bg);
-  border-color: var(--amber-border);
-  padding: 13px 20px;
-  display: flex;
+/* ---------- Compact Conditional Sleep Countdown Pill ---------- */
+.countdown-pill {
+  margin-top: 8px;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-}
-.countdown-text {
-  font-size: 1.02rem;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  font-size: 0.78rem;
   font-weight: 700;
   color: #92400E;
   font-variant-numeric: tabular-nums;

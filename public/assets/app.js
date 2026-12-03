@@ -177,11 +177,11 @@
 
       if (h >= 12 && h < 21) {
         const rem = Math.max(0, today21 - serverNow);
-        cdText.textContent = `⏳ Time Until Sleep: ${fmtLiveTimer(rem)}`;
+        cdText.textContent = `⏳ Sleep at 9 PM · ${fmtLiveTimer(rem)} left`;
       } else {
         const targetWake = h >= 21 ? tomorrow12 : today12;
         const rem = Math.max(0, targetWake - serverNow);
-        cdText.textContent = `⏳ Next Wake In: ${fmtLiveTimer(rem)}`;
+        cdText.textContent = `⏳ Wake at 12 PM · ${fmtLiveTimer(rem)} left`;
       }
       cdCard.classList.remove('hidden');
     } else {

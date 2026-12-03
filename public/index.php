@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=10" />
+  <link rel="stylesheet" href="assets/style.css?v=11" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -62,12 +62,10 @@ declare(strict_types=1);
             <button id="btn-mode-day" class="btn-seg" data-mode="SCHEDULED_12_21">☀️ Fixed (12 PM – 9 PM BDT)</button>
             <button id="btn-mode-247" class="btn-seg" data-mode="FULL_24_7">🔥 24/7 Full VPS</button>
           </div>
+          <div id="sleep-countdown-card" class="countdown-pill hidden">
+            <span id="sleep-countdown-text">⏳ Sleep in —</span>
+          </div>
         </div>
-      </section>
-
-      <!-- Conditional Remaining Time Until Sleep Card (HIDDEN completely in FULL_24_7 mode) -->
-      <section id="sleep-countdown-card" class="card countdown-card hidden">
-        <div id="sleep-countdown-text" class="countdown-text">⏳ Time Until Sleep: —</div>
       </section>
 
       <!-- 2. Uptime & Gap KPI Cards (PURE TIME ONLY — ZERO PERCENTAGES) -->
@@ -463,6 +461,6 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=10"></script>
+  <script src="assets/app.js?v=11"></script>
 </body>
 </html>
