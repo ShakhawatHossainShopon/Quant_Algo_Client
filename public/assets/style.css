@@ -49,19 +49,46 @@ body {
 .mobile-header {
   display: block;
 }
+.mobile-bottom-nav {
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 .workspace-shell {
   padding-left: 0;
+  padding-bottom: 5.25rem;
 }
 @media (min-width: 1024px) {
   .desktop-sidebar {
     display: flex;
   }
-  .mobile-header {
-    display: none;
+  .mobile-header,
+  .mobile-bottom-nav,
+  .mobile-sheet-root {
+    display: none !important;
   }
   .workspace-shell {
     padding-left: 16rem;
+    padding-bottom: 0;
   }
+}
+
+/* Mobile Bottom Nav Active State */
+.tw-bnav-item {
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.tw-bnav-item.active {
+  color: #4F46E5 !important;
+  font-weight: 700 !important;
+}
+.tw-bnav-item.active .tw-bnav-icon-wrap {
+  background-color: #EEF2FF;
+  color: #4F46E5;
+}
+.tw-sheet-item.active {
+  background-color: #EEF2FF !important;
+  border-color: #C7D2FE !important;
+  color: #3730A3 !important;
+  font-weight: 600 !important;
 }
 
 /* Tailwind App Shell Nav Active & Segmented Mode States (preserves app.js class toggles) */

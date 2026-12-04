@@ -22,7 +22,7 @@ declare(strict_types=1);
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/style.css?v=26" />
+  <link rel="stylesheet" href="assets/style.css?v=27" />
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
   <!-- Desktop Fixed Institutional Sidebar (always visible on >= 1024px) -->
@@ -115,35 +115,95 @@ declare(strict_types=1);
     </div>
   </aside>
 
-  <!-- Mobile Sticky Topbar + 1-Tap Horizontal Quick Tabs (< 1024px) -->
-  <header class="mobile-header sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="flex items-center justify-between px-4 py-3">
+  <!-- Mobile Slim Sticky Topbar (< 1024px — navigation moved to Native App Bottom Bar) -->
+  <header class="mobile-header sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90">
+    <div class="flex items-center justify-between px-4 py-2.5">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="text-sm font-extrabold text-slate-900 leading-tight truncate">QUANT ALGO</div>
-          <div class="text-[10px] font-mono text-slate-500 truncate">VPS NOC · trade.ponnostack.shop</div>
+          <div class="text-[13px] font-extrabold tracking-tight text-slate-900 leading-tight truncate">QUANT ALGO</div>
+          <div id="mobile-page-subtitle" class="text-[10px] font-mono text-slate-500 truncate">VPS Overview · E40-70</div>
         </div>
       </div>
-      <button id="btn-mobile-logout" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
-        Sign Out
+      <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
+        <span>Sign Out</span>
       </button>
     </div>
-    <div class="flex items-center gap-1.5 px-3 pb-2.5 overflow-x-auto no-scrollbar">
-      <button type="button" class="tw-mob-pill active shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="noc">VPS Overview</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="algo-clients">Algo Clients</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="backtest">Backtest</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="strategies">Strategies</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="risk-models">Risk Models</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="daily-drawdown">Daily DD</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="console">Console</button>
-      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="admins">Admins</button>
-    </div>
   </header>
+
+  <!-- Native App-Style Mobile Bottom Navigation (< 1024px) -->
+  <nav class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-1 pt-1.5" aria-label="Mobile Navigation">
+    <button type="button" class="tw-bnav-item active flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="noc">
+      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7" /></svg>
+      </span>
+      <span>Overview</span>
+    </button>
+
+    <button type="button" class="tw-bnav-item flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="algo-clients">
+      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+      </span>
+      <span>Algos</span>
+    </button>
+
+    <button type="button" class="tw-bnav-item flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="backtest">
+      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+      </span>
+      <span>Backtest</span>
+    </button>
+
+    <button type="button" class="tw-bnav-item flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500 relative" data-tab="console">
+      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition relative">
+        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
+        <span id="mob-console-err-dot" class="hidden absolute -top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-600 ring-2 ring-white"></span>
+      </span>
+      <span>Console</span>
+    </button>
+
+    <button id="btn-mobile-more" type="button" class="tw-bnav-item flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" aria-expanded="false" aria-controls="mobile-more-sheet">
+      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
+      </span>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <!-- Mobile Slide-Up Bottom Sheet for Quant Blueprints & System (< 1024px) -->
+  <div id="mobile-more-sheet" class="mobile-sheet-root hidden fixed inset-0 z-50">
+    <div id="mobile-sheet-backdrop" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+    <div class="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl border-t border-slate-200 shadow-2xl px-4 pt-3 pb-6">
+      <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3.5"></div>
+      <div class="flex items-center justify-between mb-3 px-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Quant Blueprints &amp; System</span>
+        <button id="btn-close-mobile-sheet" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2 py-1 rounded-lg bg-slate-100">Close</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" class="tw-sheet-item flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="strategies">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3" /></svg>
+          <span>Strategies</span>
+        </button>
+        <button type="button" class="tw-sheet-item flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="risk-models">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
+          <span>Risk Models</span>
+        </button>
+        <button type="button" class="tw-sheet-item flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="daily-drawdown">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          <span>Daily Drawdown</span>
+        </button>
+        <button type="button" class="tw-sheet-item flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="admins">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
+          <span>Admins</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Main Workspace Container -->
   <div class="workspace-shell min-h-screen">
@@ -1790,6 +1850,7 @@ declare(strict_types=1);
       var mobOut = document.getElementById('btn-mobile-logout');
       var deskOut = document.getElementById('btn-logout');
       if (mobOut && deskOut) mobOut.addEventListener('click', function () { deskOut.click(); });
+
       var titleMap = {
         'noc': 'VPS Overview',
         'algo-clients': 'Algo Clients',
@@ -1800,14 +1861,48 @@ declare(strict_types=1);
         'console': 'Live Backend Console',
         'admins': 'Admin Access Control'
       };
+      var moreTabs = { 'strategies': true, 'risk-models': true, 'daily-drawdown': true, 'admins': true };
       var pageTitleEl = document.getElementById('workspace-page-title');
+      var mobSubEl = document.getElementById('mobile-page-subtitle');
+      var moreBtn = document.getElementById('btn-mobile-more');
+      var moreSheet = document.getElementById('mobile-more-sheet');
+      var sheetBackdrop = document.getElementById('mobile-sheet-backdrop');
+      var closeSheetBtn = document.getElementById('btn-close-mobile-sheet');
+
+      function closeMoreSheet() {
+        if (moreSheet) moreSheet.classList.add('hidden');
+        if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      }
+      function toggleMoreSheet() {
+        if (!moreSheet) return;
+        var isHidden = moreSheet.classList.toggle('hidden');
+        if (moreBtn) moreBtn.setAttribute('aria-expanded', String(!isHidden));
+      }
+
+      if (moreBtn) moreBtn.addEventListener('click', toggleMoreSheet);
+      if (sheetBackdrop) sheetBackdrop.addEventListener('click', closeMoreSheet);
+      if (closeSheetBtn) closeSheetBtn.addEventListener('click', closeMoreSheet);
+
       document.querySelectorAll('[data-tab]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          if (pageTitleEl && titleMap[btn.dataset.tab]) {
-            pageTitleEl.textContent = titleMap[btn.dataset.tab];
-          }
+          var t = btn.dataset.tab;
+          if (pageTitleEl && titleMap[t]) pageTitleEl.textContent = titleMap[t];
+          if (mobSubEl && titleMap[t]) mobSubEl.textContent = titleMap[t] + ' · E40-70';
+          if (moreBtn) moreBtn.classList.toggle('active', !!moreTabs[t]);
+          closeMoreSheet();
         });
       });
+
+      // Mirror desktop Console error badge onto Mobile Bottom Nav red dot
+      var deskBadge = document.getElementById('nav-console-err-badge');
+      var mobDot = document.getElementById('mob-console-err-dot');
+      if (deskBadge && mobDot && typeof MutationObserver !== 'undefined') {
+        var syncDot = function () {
+          mobDot.classList.toggle('hidden', deskBadge.classList.contains('hidden'));
+        };
+        new MutationObserver(syncDot).observe(deskBadge, { attributes: true, attributeFilter: ['class'] });
+        syncDot();
+      }
     })();
   </script>
 </body>
