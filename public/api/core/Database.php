@@ -2099,9 +2099,24 @@ class Database
         }
         $nowIso = gmdate('c');
         if ($this->isSqlite()) {
-            $stmt = $this->pdo->prepare("
+            // Protect status from in-flight telemetry overwrite while PAUSE/STOP/RESUME command is still PENDING
+            $pendingMap = [];
+            $pRows = $this->pdo->query("
+                SELECT DISTINCT client_id FROM algo_commands
+                WHERE status = 'PENDING' AND action IN ('PAUSE', 'STOP', 'RESUME')
+            ")->fetchAll();
+            foreach ($pRows as $pr) {
+                $pendingMap[(int)$pr['client_id']] = true;
+            }
+
+            $stmtFull = $this->pdo->prepare("
                 UPDATE algo_clients
                 SET status = :st, allocated_capital = :cap, telemetry_json = :tel, updated_at = :ua
+                WHERE id = :id
+            ");
+            $stmtKeepStatus = $this->pdo->prepare("
+                UPDATE algo_clients
+                SET allocated_capital = :cap, telemetry_json = :tel, updated_at = :ua
                 WHERE id = :id
             ");
             foreach ($snapshots as $snap) {
@@ -2112,7 +2127,11 @@ class Database
                 $st = strtoupper((string)($snap['status'] ?? 'RUNNING'));
                 $cap = isset($snap['allocated_capital']) ? round((float)$snap['allocated_capital'], 2) : 0.0;
                 $telJson = json_encode($snap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                $stmt->execute([':st' => $st, ':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
+                if (!empty($pendingMap[$cid])) {
+                    $stmtKeepStatus->execute([':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
+                } else {
+                    $stmtFull->execute([':st' => $st, ':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
+                }
             }
             return;
         }
