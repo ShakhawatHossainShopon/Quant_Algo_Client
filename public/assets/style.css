@@ -25,16 +25,61 @@
   --radius: 12px;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+/* Base reset delegated to Tailwind Preflight (@layer base) so Tailwind utilities work at full specificity */
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.5;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tailwind App Shell Nav Active & Segmented Mode States (preserves app.js class toggles) */
+.tw-nav-item {
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.tw-nav-item.active {
+  background-color: #EEF2FF !important;
+  color: #3730A3 !important;
+  border-color: #C7D2FE !important;
+  font-weight: 600 !important;
+}
+.tw-nav-item.active svg {
+  color: #4F46E5 !important;
+}
+.tw-mob-pill.active {
+  background-color: #0F172A !important;
+  color: #FFFFFF !important;
+  border-color: #0F172A !important;
+  font-weight: 600 !important;
+}
+.tw-seg.active-day {
+  background-color: #FFFBEB !important;
+  color: #B45309 !important;
+  border-color: #FCD34D !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  font-weight: 600 !important;
+}
+.tw-seg.active-247 {
+  background-color: #EEF2FF !important;
+  color: #3730A3 !important;
+  border-color: #C7D2FE !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  font-weight: 600 !important;
+}
+#energy-card.is-collapsed #energy-collapsible-body {
+  display: none !important;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 .hidden { display: none !important; }
 .stack-lg { display: flex; flex-direction: column; gap: 18px; }

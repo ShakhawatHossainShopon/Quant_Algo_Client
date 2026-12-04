@@ -5,401 +5,589 @@ declare(strict_types=1);
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=24" />
+  <title>Quant Algo VPS — trade.ponnostack.shop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="assets/style.css?v=25" />
 </head>
-<body class="is-loading">
-  <!-- Clean Sticky Light Topbar -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-cluster">
-        <div class="brand-mark"><span class="brand-dot"></span></div>
-        <div>
-          <div class="brand-title">Personal VPS NOC</div>
-          <div class="brand-sub">Lenovo E40-70 · trade.ponnostack.shop</div>
+<body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <!-- Desktop Fixed Institutional Sidebar -->
+  <aside class="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 lg:flex-col bg-white border-r border-slate-200/90 z-30">
+    <!-- Brand -->
+    <div class="px-5 py-5 border-b border-slate-100">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-bold tracking-tight text-slate-900 truncate">Quant Algo VPS</div>
+          <div class="text-[11px] font-medium text-slate-500 truncate">Lenovo E40-70 · NOC</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grouped Navigation (All 8 Pages Linked Cleanly) -->
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Infrastructure</div>
+        <div class="space-y-1">
+          <button type="button" class="tw-nav-item active w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="noc">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" /></svg>
+            <span>VPS Overview</span>
+          </button>
         </div>
       </div>
 
-      <nav class="topbar-nav">
-        <button class="btn btn-nav active" data-tab="noc">VPS Overview</button>
-        <button class="btn btn-nav" data-tab="algo-clients">Algo Clients</button>
-        <button class="btn btn-nav" data-tab="backtest">Backtest</button>
-        <button class="btn btn-nav" data-tab="strategies">Strategies</button>
-        <button class="btn btn-nav" data-tab="risk-models">Risk Models</button>
-        <button class="btn btn-nav" data-tab="daily-drawdown">Daily Drawdown</button>
-        <button class="btn btn-nav" data-tab="console">Console <span id="nav-console-err-badge" class="nav-err-badge hidden">0</span></button>
-        <button class="btn btn-nav" data-tab="admins">Admins</button>
-        <button id="btn-logout" class="btn btn-outline">Sign Out</button>
-      </nav>
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Trading Engine</div>
+        <div class="space-y-1">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+            <span>Algo Clients</span>
+          </button>
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="backtest">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+            <span>Backtest</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Quant Blueprints</div>
+        <div class="space-y-1">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="strategies">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" /></svg>
+            <span>Strategies</span>
+          </button>
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="risk-models">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
+            <span>Risk Models</span>
+          </button>
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="daily-drawdown">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span>Daily Drawdown</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">System</div>
+        <div class="space-y-1">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="console">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
+            <span>Console</span>
+            <span id="nav-console-err-badge" class="nav-err-badge hidden ml-auto">0</span>
+          </button>
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="admins">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
+            <span>Admins</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Sidebar Footer -->
+    <div class="p-3 border-t border-slate-100 space-y-2">
+      <div class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/70">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Host</div>
+        <div class="text-xs font-mono font-medium text-slate-700 truncate">trade.ponnostack.shop</div>
+      </div>
+      <button id="btn-logout" type="button" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
+        <span>Sign Out</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Mobile Sticky Topbar + 1-Tap Horizontal Quick Tabs -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="flex items-center justify-between px-4 py-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-slate-900 leading-tight truncate">Quant Algo VPS</div>
+          <div class="text-[10px] font-medium text-slate-500 truncate">Lenovo E40-70 · trade.ponnostack.shop</div>
+        </div>
+      </div>
+      <button id="btn-mobile-logout" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
+        Sign Out
+      </button>
+    </div>
+    <div class="flex items-center gap-1.5 px-3 pb-2.5 overflow-x-auto no-scrollbar">
+      <button type="button" class="tw-mob-pill active shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="noc">VPS Overview</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="algo-clients">Algo Clients</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="backtest">Backtest</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="strategies">Strategies</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="risk-models">Risk Models</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="daily-drawdown">Daily DD</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="console">Console</button>
+      <button type="button" class="tw-mob-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200/80" data-tab="admins">Admins</button>
     </div>
   </header>
 
-  <main class="container">
-    <div id="toast" class="toast hidden"></div>
+  <!-- Main Workspace Container -->
+  <div class="lg:pl-64 min-h-screen">
+    <main class="max-w-[1340px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <div id="toast" class="toast hidden"></div>
 
-    <!-- Critical Action Required Banner -->
-    <section id="action-required-banner" class="critical-banner hidden">
-      <div class="critical-title">🚨 Manual Power-On Required</div>
-      <div id="action-required-detail" class="critical-detail">
-        The laptop VPS has shut down on low battery or been unexpectedly offline for over 6 hours.
+      <!-- Critical Action Required Banner -->
+      <section id="action-required-banner" class="hidden mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3.5 text-rose-900 shadow-sm">
+        <div class="text-sm font-bold text-rose-800">🚨 Manual Power-On Required</div>
+        <div id="action-required-detail" class="text-xs text-rose-700 mt-1 leading-relaxed">
+          The laptop VPS has shut down on low battery or been unexpectedly offline for over 6 hours.
+        </div>
+      </section>
+
+      <!-- =========================================================
+           PAGE 1: VPS NOC OVERVIEW (100% TAILWIND PURE LIGHT MODE)
+           ========================================================= -->
+      <div id="tab-noc" class="space-y-5">
+
+        <!-- 1. Executive Live Status & Operating Mode Command Bar -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div class="min-w-0 space-y-1">
+              <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Live Laptop Status</div>
+              <div class="skel-wrap">
+                <div class="skeleton skel-headline"></div>
+                <div id="vps-status-badge" class="real-content text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-snug">Waiting for heartbeat...</div>
+              </div>
+              <div id="vps-status-reason" class="real-content text-xs sm:text-[13px] font-medium text-slate-600"></div>
+              <div class="skel-wrap pt-0.5">
+                <div class="skeleton skel-sub"></div>
+                <div id="vps-sync-meta" class="real-content text-[11px] font-mono text-slate-500">Last sync: —</div>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:items-start xl:items-end gap-2 shrink-0">
+              <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Operating Mode (1-Click)</div>
+              <div class="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 w-full sm:w-auto">
+                <button id="btn-mode-day" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="SCHEDULED_12_21">☀️ Fixed (12 PM – 9 PM BDT)</button>
+                <button id="btn-mode-247" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="FULL_24_7">🔥 24/7 Full VPS</button>
+              </div>
+              <div id="sleep-countdown-card" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-mono font-semibold text-indigo-700">
+                <span id="sleep-countdown-text">⏳ Sleep in —</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. FIRST MAIN SECTION: Laptop Physical & Hardware Health -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div>
+              <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Laptop Physical &amp; Hardware Health</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Real-time chassis, power, resource, and process telemetry from Lenovo E40-70</p>
+            </div>
+            <div class="skel-wrap shrink-0">
+              <div class="skeleton skel-pill"></div>
+              <span id="lid-state-pill" class="pill pill-neutral real-content">Lid: Unknown</span>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Power & Battery -->
+            <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200/70">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Power &amp; Battery</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              </div>
+              <div class="skel-wrap flex-1">
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="real-content space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between gap-2 py-0.5">
+                    <span class="text-slate-500">AC Power</span>
+                    <strong id="hw-ac" class="font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 py-0.5 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">Battery Charge</span>
+                    <strong id="hw-battery-charge" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 py-0.5 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">Conservation Lock</span>
+                    <strong id="hw-conservation" class="font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 py-0.5 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">Battery Health</span>
+                    <strong id="hw-battery-health" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- System Resources -->
+            <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200/70">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">System Resources</span>
+                <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+              </div>
+              <div class="skel-wrap flex-1">
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="real-content space-y-2.5 text-xs">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <span class="text-slate-500">CPU Load</span>
+                      <strong id="hw-cpu-text" class="font-mono-num font-semibold text-slate-900">—</strong>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                      <div id="hw-cpu-bar" class="meter-fill meter-indigo h-full rounded-full transition-all duration-300" style="width:0%"></div>
+                    </div>
+                  </div>
+                  <div class="pt-1">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <span class="text-slate-500">Memory (RAM)</span>
+                      <strong id="hw-ram-text" class="font-mono-num font-semibold text-slate-900">—</strong>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                      <div id="hw-ram-bar" class="meter-fill meter-emerald h-full rounded-full transition-all duration-300" style="width:0%"></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">Disk C: Free / Total</span>
+                    <strong id="hw-disk-text" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="border-t border-slate-200/50 pt-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-slate-500">CPU Thermal</span>
+                      <strong id="hw-temp-text" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-1 leading-snug">Cool &lt;45°C · Normal 45–65°C · Warm 65–80°C · Hot 80–90°C · Crit &gt;90°C</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Connectivity & Runtime -->
+            <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200/70">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Connectivity &amp; Runtime</span>
+                <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+              </div>
+              <div class="skel-wrap flex-1">
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="real-content space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-slate-500">Wi-Fi Network</span>
+                    <strong id="hw-wifi" class="font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="border-t border-slate-200/50 pt-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-slate-500">Network Latency</span>
+                      <strong id="hw-latency" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-1 leading-snug">BD→SG CDN RTT: &lt;80ms Good · 80–180ms Fair · &gt;180ms High</div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">Windows Uptime</span>
+                    <strong id="hw-win-uptime" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">Sentinel Uptime</span>
+                    <strong id="hw-sentinel-uptime" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 border-t border-slate-200/50 pt-2">
+                    <span class="text-slate-500">MT5 Process</span>
+                    <strong id="hw-mt5-proc" class="font-mono-num font-semibold text-slate-900 text-right">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Pure-Time Uptime & Gap KPI Grid (ZERO PERCENTAGES) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Running Continuously</div>
+            <div class="skel-wrap mt-2">
+              <div class="skeleton skel-kpi"></div>
+              <div id="kpi-continuous" class="real-content text-2xl sm:text-[26px] font-bold font-mono-num tracking-tight text-slate-900">0m</div>
+            </div>
+            <div class="skel-wrap mt-1.5">
+              <div class="skeleton skel-meta"></div>
+              <div id="kpi-continuous-sub" class="real-content text-xs text-slate-500">Uninterrupted session</div>
+            </div>
+          </article>
+
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Today's Gap</div>
+            <div class="skel-wrap mt-2">
+              <div class="skeleton skel-kpi"></div>
+              <div id="kpi-today-gap" class="real-content text-2xl sm:text-[26px] font-bold font-mono-num tracking-tight text-slate-900">0m</div>
+            </div>
+            <div class="skel-wrap mt-1.5">
+              <div class="skeleton skel-meta"></div>
+              <div id="kpi-today-active" class="real-content text-xs font-mono-num text-slate-500">Active: 0m</div>
+            </div>
+          </article>
+
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">This Week's Gap (7d)</div>
+            <div class="skel-wrap mt-2">
+              <div class="skeleton skel-kpi"></div>
+              <div id="kpi-week-gap" class="real-content text-2xl sm:text-[26px] font-bold font-mono-num tracking-tight text-slate-900">0m</div>
+            </div>
+            <div class="skel-wrap mt-1.5">
+              <div class="skeleton skel-meta"></div>
+              <div id="kpi-week-active" class="real-content text-xs font-mono-num text-slate-500">Active: 0m</div>
+            </div>
+          </article>
+
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">This Month's Gap</div>
+            <div class="skel-wrap mt-2">
+              <div class="skeleton skel-kpi"></div>
+              <div id="kpi-month-gap" class="real-content text-2xl sm:text-[26px] font-bold font-mono-num tracking-tight text-slate-900">0m</div>
+            </div>
+            <div class="skel-wrap mt-1.5">
+              <div class="skeleton skel-meta"></div>
+              <div id="kpi-month-active" class="real-content text-xs font-mono-num text-slate-500">Active: 0m · Power cuts: 0</div>
+            </div>
+          </article>
+        </section>
+
+        <!-- 4. Collapsible Electricity & Estimated Bill (BDT) Card -->
+        <section id="energy-card" class="is-collapsed bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div id="energy-toggle-header" class="px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 cursor-pointer hover:bg-slate-50/70 transition select-none" role="button" tabindex="0" aria-expanded="false">
+            <div>
+              <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">⚡ Electricity &amp; Estimated Bill (BDT)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Real-time load-calibrated wall draw &amp; BDT bill (click to expand)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="skel-wrap">
+                <div class="skeleton skel-pill"></div>
+                <span id="energy-live-watts-pill" class="pill pill-indigo real-content font-mono-num">0.0 W · Load-Calibrated</span>
+              </div>
+              <span id="energy-header-summary" class="pill pill-emerald real-content font-mono-num">Month: ৳0.00</span>
+              <button type="button" id="btn-toggle-energy" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition" aria-label="Toggle Estimated Bill">
+                <span id="energy-chevron">▾</span> Details
+              </button>
+            </div>
+          </div>
+
+          <div id="energy-collapsible-body" class="border-t border-slate-100 px-4 sm:px-5 py-4 bg-slate-50/50 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <form id="form-tariff" class="inline-flex flex-wrap items-center gap-2">
+                <label for="tariff-input" class="text-xs font-semibold text-slate-600">Electricity Rate (৳ / Unit)</label>
+                <input type="number" id="tariff-input" step="0.1" min="0.1" max="500" value="11.0" required class="w-24 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-mono-num font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                <button type="submit" id="btn-save-tariff" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition">Save</button>
+              </form>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Today</div>
+                <div class="skel-wrap mt-1.5">
+                  <div class="skeleton skel-kpi"></div>
+                  <div id="energy-today-cost" class="real-content text-xl font-bold font-mono-num text-slate-900">৳0.00</div>
+                </div>
+                <div class="skel-wrap mt-1">
+                  <div class="skeleton skel-meta"></div>
+                  <div id="energy-today-kwh" class="real-content text-xs font-mono-num text-slate-500">0.000 kWh</div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">This Week (7d)</div>
+                <div class="skel-wrap mt-1.5">
+                  <div class="skeleton skel-kpi"></div>
+                  <div id="energy-week-cost" class="real-content text-xl font-bold font-mono-num text-slate-900">৳0.00</div>
+                </div>
+                <div class="skel-wrap mt-1">
+                  <div class="skeleton skel-meta"></div>
+                  <div id="energy-week-kwh" class="real-content text-xs font-mono-num text-slate-500">0.000 kWh</div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">This Month</div>
+                <div class="skel-wrap mt-1.5">
+                  <div class="skeleton skel-kpi"></div>
+                  <div id="energy-month-cost" class="real-content text-xl font-bold font-mono-num text-slate-900">৳0.00</div>
+                </div>
+                <div class="skel-wrap mt-1">
+                  <div class="skeleton skel-meta"></div>
+                  <div id="energy-month-kwh" class="real-content text-xs font-mono-num text-slate-500">0.000 kWh</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Laptop State Time Breakdown + MT5 Terminal Link -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- State Time Breakdown (7 cols) -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Laptop State Time Breakdown</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Exact cumulative time spent in each operating state (BDT UTC+6)</p>
+              </div>
+              <span id="breakdown-month-pill" class="pill pill-indigo font-mono-num shrink-0">—</span>
+            </div>
+
+            <div class="p-4 sm:p-5 skel-wrap">
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="real-content overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <th class="pb-2.5 pr-3">State</th>
+                      <th class="pb-2.5 px-3">Today</th>
+                      <th class="pb-2.5 pl-3">Current Month</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-slate-700">
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 font-medium"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-2"></span>Active Running</td>
+                      <td id="bd-today-active" class="py-2.5 px-3 font-mono-num font-semibold text-slate-900">0m</td>
+                      <td id="bd-month-active" class="py-2.5 pl-3 font-mono-num font-semibold text-slate-900">0m</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 font-medium"><span class="inline-block w-2 h-2 rounded-full bg-amber-500 mr-2"></span>Trying to Activate</td>
+                      <td id="bd-today-trying" class="py-2.5 px-3 font-mono-num font-semibold text-slate-900">0m</td>
+                      <td id="bd-month-trying" class="py-2.5 pl-3 font-mono-num font-semibold text-slate-900">0m</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 font-medium"><span class="inline-block w-2 h-2 rounded-full bg-indigo-500 mr-2"></span>Night Sleep</td>
+                      <td id="bd-today-night" class="py-2.5 px-3 font-mono-num font-semibold text-slate-900">0m</td>
+                      <td id="bd-month-night" class="py-2.5 pl-3 font-mono-num font-semibold text-slate-900">0m</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 font-medium"><span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-2"></span>Power-Cut Sleep</td>
+                      <td id="bd-today-powercut" class="py-2.5 px-3 font-mono-num font-semibold text-slate-900">0m</td>
+                      <td id="bd-month-powercut" class="py-2.5 pl-3 font-mono-num font-semibold text-slate-900">0m</td>
+                    </tr>
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="py-2.5 pr-3 font-medium"><span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-2"></span>Offline Gap</td>
+                      <td id="bd-today-gap" class="py-2.5 px-3 font-mono-num font-semibold text-slate-900">0m</td>
+                      <td id="bd-month-gap" class="py-2.5 pl-3 font-mono-num font-semibold text-slate-900">0m</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- MT5 Terminal Link Card (5 cols) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+            <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">MT5 Terminal Link</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Broker bridge connectivity &amp; live balance</p>
+              </div>
+              <div class="skel-wrap shrink-0">
+                <div class="skeleton skel-pill"></div>
+                <span id="mt5-conn-pill" class="pill pill-neutral real-content">Checking...</span>
+              </div>
+            </div>
+
+            <div class="p-4 sm:p-5 flex-1 skel-wrap">
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="real-content space-y-3 text-xs">
+                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                  <span class="text-slate-500">Account Number</span>
+                  <strong id="mt5-login" class="font-mono-num font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                  <span class="text-slate-500">Broker Server</span>
+                  <strong id="mt5-server" class="font-mono-num font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                  <span class="text-slate-500">Account Type</span>
+                  <span id="mt5-type-pill" class="pill pill-neutral">—</span>
+                </div>
+                <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-3 flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Live Balance</span>
+                  <strong id="mt5-balance" class="text-lg font-extrabold font-mono-num text-slate-900">—</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Current Month State Log (Scrollable) + Static Monthly Archives -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Current Month State Log (7 cols) -->
+          <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-5 py-4 border-b border-slate-100">
+              <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Current Month State Log</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Recent state intervals (bounded to current BDT month)</p>
+            </div>
+
+            <div class="p-4 sm:p-5 skel-wrap">
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div class="real-content overflow-x-auto max-h-[340px] overflow-y-auto rounded-xl border border-slate-200/70">
+                <table class="noc-table w-full text-left text-xs">
+                  <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
+                    <tr>
+                      <th class="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">State</th>
+                      <th class="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Cause / Reason</th>
+                      <th class="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Start (BDT)</th>
+                      <th class="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">End (BDT)</th>
+                      <th class="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Duration</th>
+                    </tr>
+                  </thead>
+                  <tbody id="state-events-tbody" class="divide-y divide-slate-100">
+                    <tr><td colspan="5" class="py-6 text-center text-slate-400">No intervals recorded yet</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Static Monthly Archives (5 cols) -->
+          <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <div class="px-4 sm:px-5 py-4 border-b border-slate-100">
+              <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Static Monthly Archives</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Permanent low-footprint summaries of completed months</p>
+            </div>
+
+            <div class="p-4 sm:p-5 skel-wrap">
+              <div class="skeleton skel-row"></div>
+              <div class="skeleton skel-row"></div>
+              <div id="monthly-archives-container" class="real-content">
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-4 text-xs text-slate-500">
+                  Current month active — first static archive locks at month end.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
-    </section>
-
-    <!-- VPS NOC OVERVIEW TAB -->
-    <div id="tab-noc" class="stack-lg">
-      <!-- 1. Hero Status & Operating Mode Control Bar -->
-      <section class="card hero-card">
-        <div class="hero-left">
-          <div class="eyebrow">LIVE LAPTOP STATUS</div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-headline"></div>
-            <div id="vps-status-badge" class="status-headline real-content">Waiting for heartbeat...</div>
-          </div>
-          <div id="vps-status-reason" class="status-reason real-content"></div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-sub"></div>
-            <div id="vps-sync-meta" class="meta-line real-content">Last sync: —</div>
-          </div>
-        </div>
-
-        <div class="hero-right">
-          <div class="eyebrow">OPERATING MODE (1-CLICK)</div>
-          <div class="mode-segmented">
-            <button id="btn-mode-day" class="btn-seg" data-mode="SCHEDULED_12_21">☀️ Fixed (12 PM – 9 PM BDT)</button>
-            <button id="btn-mode-247" class="btn-seg" data-mode="FULL_24_7">🔥 24/7 Full VPS</button>
-          </div>
-          <div id="sleep-countdown-card" class="countdown-pill hidden">
-            <span id="sleep-countdown-text">⏳ Sleep in —</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. Uptime & Gap KPI Cards (PURE TIME ONLY — ZERO PERCENTAGES) -->
-      <section class="kpi-grid">
-        <article class="card kpi-card">
-          <div class="kpi-label">Running Continuously</div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-kpi"></div>
-            <div id="kpi-continuous" class="kpi-value real-content">0m</div>
-          </div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-meta"></div>
-            <div id="kpi-continuous-sub" class="kpi-sub real-content">Uninterrupted session</div>
-          </div>
-        </article>
-
-        <article class="card kpi-card">
-          <div class="kpi-label">Today's Gap</div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-kpi"></div>
-            <div id="kpi-today-gap" class="kpi-value real-content">0m</div>
-          </div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-meta"></div>
-            <div id="kpi-today-active" class="kpi-sub real-content">Active: 0m</div>
-          </div>
-        </article>
-
-        <article class="card kpi-card">
-          <div class="kpi-label">This Week's Gap (7d)</div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-kpi"></div>
-            <div id="kpi-week-gap" class="kpi-value real-content">0m</div>
-          </div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-meta"></div>
-            <div id="kpi-week-active" class="kpi-sub real-content">Active: 0m</div>
-          </div>
-        </article>
-
-        <article class="card kpi-card">
-          <div class="kpi-label">This Month's Gap</div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-kpi"></div>
-            <div id="kpi-month-gap" class="kpi-value real-content">0m</div>
-          </div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-meta"></div>
-            <div id="kpi-month-active" class="kpi-sub real-content">Active: 0m · Power cuts: 0</div>
-          </div>
-        </article>
-      </section>
-
-      <!-- 2.5 Collapsible Electricity & Estimated Bill (BDT) Card -->
-      <section id="energy-card" class="card energy-card is-collapsed">
-        <div id="energy-toggle-header" class="section-head compact-head collapsible-head" role="button" tabindex="0" aria-expanded="false">
-          <div>
-            <h2 class="section-title">⚡ Electricity &amp; Estimated Bill (BDT)</h2>
-            <p class="section-sub">Real-time load-calibrated wall draw &amp; BDT bill (click to expand)</p>
-          </div>
-          <div class="energy-head-right">
-            <div class="skel-wrap">
-              <div class="skeleton skel-pill"></div>
-              <span id="energy-live-watts-pill" class="pill pill-indigo real-content">0.0 W · Load-Calibrated</span>
-            </div>
-            <span id="energy-header-summary" class="pill pill-emerald real-content">Month: ৳0.00</span>
-            <button type="button" id="btn-toggle-energy" class="btn btn-outline btn-xs collapse-btn" aria-label="Toggle Estimated Bill">
-              <span id="energy-chevron">▾</span> Details
-            </button>
-          </div>
-        </div>
-
-        <div id="energy-collapsible-body" class="collapsible-body">
-          <div class="tariff-bar">
-            <form id="form-tariff" class="tariff-inline">
-              <label for="tariff-input" class="tariff-label">Electricity Rate (৳ / Unit)</label>
-              <input type="number" id="tariff-input" step="0.1" min="0.1" max="500" value="11.0" required />
-              <button type="submit" id="btn-save-tariff" class="btn btn-outline btn-xs">Save</button>
-            </form>
-          </div>
-
-          <div class="energy-grid">
-            <div class="energy-tile">
-              <div class="kpi-label">Today</div>
-              <div class="skel-wrap">
-                <div class="skeleton skel-kpi"></div>
-                <div id="energy-today-cost" class="energy-cost real-content">৳0.00</div>
-              </div>
-              <div class="skel-wrap">
-                <div class="skeleton skel-meta"></div>
-                <div id="energy-today-kwh" class="kpi-sub real-content">0.000 kWh</div>
-              </div>
-            </div>
-
-            <div class="energy-tile">
-              <div class="kpi-label">This Week (7d)</div>
-              <div class="skel-wrap">
-                <div class="skeleton skel-kpi"></div>
-                <div id="energy-week-cost" class="energy-cost real-content">৳0.00</div>
-              </div>
-              <div class="skel-wrap">
-                <div class="skeleton skel-meta"></div>
-                <div id="energy-week-kwh" class="kpi-sub real-content">0.000 kWh</div>
-              </div>
-            </div>
-
-            <div class="energy-tile">
-              <div class="kpi-label">This Month</div>
-              <div class="skel-wrap">
-                <div class="skeleton skel-kpi"></div>
-                <div id="energy-month-cost" class="energy-cost real-content">৳0.00</div>
-              </div>
-              <div class="skel-wrap">
-                <div class="skeleton skel-meta"></div>
-                <div id="energy-month-kwh" class="kpi-sub real-content">0.000 kWh</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. Laptop Physical & Hardware Health Grid -->
-      <section class="card">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">Laptop Physical & Hardware Health</h2>
-            <p class="section-sub">Real-time chassis, power, resource, and process telemetry from Lenovo E40-70</p>
-          </div>
-          <div class="skel-wrap">
-            <div class="skeleton skel-pill"></div>
-            <span id="lid-state-pill" class="pill pill-neutral real-content">Lid: Unknown</span>
-          </div>
-        </div>
-
-        <div class="health-grid">
-          <!-- Power & Battery -->
-          <div class="health-box">
-            <div class="box-title">Power & Battery</div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="kv-list real-content">
-                <div class="kv-row"><span>AC Power</span><strong id="hw-ac">—</strong></div>
-                <div class="kv-row"><span>Battery Charge</span><strong id="hw-battery-charge">—</strong></div>
-                <div class="kv-row"><span>Conservation Lock</span><strong id="hw-conservation">—</strong></div>
-                <div class="kv-row"><span>Battery Health</span><strong id="hw-battery-health">—</strong></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- System Resources -->
-          <div class="health-box">
-            <div class="box-title">System Resources</div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="kv-list real-content">
-                <div class="kv-row"><span>CPU Load</span><strong id="hw-cpu-text">—</strong></div>
-                <div class="meter-track"><div id="hw-cpu-bar" class="meter-fill meter-indigo" style="width:0%"></div></div>
-                <div class="kv-row"><span>Memory (RAM)</span><strong id="hw-ram-text">—</strong></div>
-                <div class="meter-track"><div id="hw-ram-bar" class="meter-fill meter-emerald" style="width:0%"></div></div>
-                <div class="kv-row"><span>Disk C: Free / Total</span><strong id="hw-disk-text">—</strong></div>
-                <div class="kv-row"><span>CPU Thermal</span><strong id="hw-temp-text">—</strong></div>
-                <div class="thermal-legend">Cool &lt;45°C · Normal 45–65°C · Warm 65–80°C · Hot 80–90°C · Critical &gt;90°C</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Connectivity & Uptime -->
-          <div class="health-box">
-            <div class="box-title">Connectivity & Runtime</div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="kv-list real-content">
-                <div class="kv-row"><span>Wi-Fi Network</span><strong id="hw-wifi">—</strong></div>
-                <div class="kv-row"><span>Network Latency</span><strong id="hw-latency">—</strong></div>
-                <div class="thermal-legend">BD→SG CDN RTT: &lt;80ms Good · 80–180ms Fair · &gt;180ms High</div>
-                <div class="kv-row"><span>Windows Uptime</span><strong id="hw-win-uptime">—</strong></div>
-                <div class="kv-row"><span>Sentinel Uptime</span><strong id="hw-sentinel-uptime">—</strong></div>
-                <div class="kv-row"><span>MT5 Process</span><strong id="hw-mt5-proc">—</strong></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. State Time Breakdown (Pure Time Only) + Minimal MT5 Connection Card -->
-      <section class="two-col-grid">
-        <!-- State Time Breakdown -->
-        <div class="card">
-          <div class="section-head compact-head">
-            <div>
-              <h2 class="section-title">Laptop State Time Breakdown</h2>
-              <p class="section-sub">Exact cumulative time spent in each operating state (BDT UTC+6)</p>
-            </div>
-            <span id="breakdown-month-pill" class="pill pill-indigo">—</span>
-          </div>
-
-          <div class="skel-wrap">
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="table-wrap real-content">
-              <table class="noc-table">
-                <thead>
-                  <tr>
-                    <th>State</th>
-                    <th>Today</th>
-                    <th>Current Month</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><span class="dot dot-emerald"></span>Active Running</td>
-                    <td id="bd-today-active">0m</td>
-                    <td id="bd-month-active">0m</td>
-                  </tr>
-                  <tr>
-                    <td><span class="dot dot-amber"></span>Trying to Activate</td>
-                    <td id="bd-today-trying">0m</td>
-                    <td id="bd-month-trying">0m</td>
-                  </tr>
-                  <tr>
-                    <td><span class="dot dot-indigo"></span>Night Sleep</td>
-                    <td id="bd-today-night">0m</td>
-                    <td id="bd-month-night">0m</td>
-                  </tr>
-                  <tr>
-                    <td><span class="dot dot-amber"></span>Power-Cut Sleep</td>
-                    <td id="bd-today-powercut">0m</td>
-                    <td id="bd-month-powercut">0m</td>
-                  </tr>
-                  <tr>
-                    <td><span class="dot dot-rose"></span>Offline Gap</td>
-                    <td id="bd-today-gap">0m</td>
-                    <td id="bd-month-gap">0m</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Minimal MT5 Connection Card (NO trading controls, NO balance/equity) -->
-        <div class="card mt5-conn-card">
-          <div class="section-head compact-head">
-            <div>
-              <h2 class="section-title">MT5 Terminal Link</h2>
-              <p class="section-sub">Broker bridge connectivity status</p>
-            </div>
-            <div class="skel-wrap">
-              <div class="skeleton skel-pill"></div>
-              <span id="mt5-conn-pill" class="pill pill-neutral real-content">Checking...</span>
-            </div>
-          </div>
-
-          <div class="skel-wrap">
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="kv-list real-content">
-              <div class="kv-row"><span>Account Number</span><strong id="mt5-login">—</strong></div>
-              <div class="kv-row"><span>Broker Server</span><strong id="mt5-server">—</strong></div>
-              <div class="kv-row"><span>Account Type</span><span id="mt5-type-pill" class="pill pill-neutral">—</span></div>
-              <div class="kv-row"><span>Balance</span><strong id="mt5-balance">—</strong></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. Current Month State Log + Static Monthly Archives -->
-      <section class="two-col-grid">
-        <!-- Current Month State Log -->
-        <div class="card">
-          <div class="section-head compact-head">
-            <div>
-              <h2 class="section-title">Current Month State Log</h2>
-              <p class="section-sub">Recent state intervals (bounded to current BDT month)</p>
-            </div>
-          </div>
-
-          <div class="skel-wrap">
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div class="table-wrap scrollable-table-wrap real-content">
-              <table class="noc-table">
-                <thead>
-                  <tr>
-                    <th>State</th>
-                    <th>Cause / Reason</th>
-                    <th>Start (BDT)</th>
-                    <th>End (BDT)</th>
-                    <th>Duration</th>
-                  </tr>
-                </thead>
-                <tbody id="state-events-tbody">
-                  <tr><td colspan="5" class="empty-cell">No intervals recorded yet</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Static Monthly Archives -->
-        <div class="card">
-          <div class="section-head compact-head">
-            <div>
-              <h2 class="section-title">Static Monthly Archives</h2>
-              <p class="section-sub">Permanent low-footprint summaries of completed months</p>
-            </div>
-          </div>
-
-          <div class="skel-wrap">
-            <div class="skeleton skel-row"></div>
-            <div class="skeleton skel-row"></div>
-            <div id="monthly-archives-container" class="real-content">
-              <div class="empty-banner">Current month active — first static archive locks at month end.</div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
 
     <!-- ALGO CLIENTS TAB (LIVE EXECUTION + REMOTE SUPERVISION) -->
     <div id="tab-algo-clients" class="stack-lg hidden">
@@ -1515,6 +1703,7 @@ declare(strict_types=1);
       </section>
     </div>
   </main>
+  </div>
 
   <!-- ADD ADMIN MODAL -->
   <div id="modal-add-admin" class="modal-backdrop hidden">
@@ -1581,5 +1770,12 @@ declare(strict_types=1);
   <script src="assets/backtest.js?v=24"></script>
   <script src="assets/algo_clients.js?v=24"></script>
   <script src="assets/console.js?v=24"></script>
+  <script>
+    (function () {
+      var mobOut = document.getElementById('btn-mobile-logout');
+      var deskOut = document.getElementById('btn-logout');
+      if (mobOut && deskOut) mobOut.addEventListener('click', function () { deskOut.click(); });
+    })();
+  </script>
 </body>
 </html>
