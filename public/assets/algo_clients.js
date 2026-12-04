@@ -101,13 +101,18 @@
     const fmtMoney = shared().fmtMoney;
     const cap = parseFloat(document.getElementById('ac-rm-capital').value) || 0;
     const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
-    const rem = bal !== null ? Math.max(0, bal - Number(ac.totalAllocated || 0)) : null;
+    const availBefore = bal !== null ? Math.max(0, bal - Number(ac.totalAllocated || 0)) : null;
     const badge = document.getElementById('ac-alloc-pct-badge');
-    if (bal && bal > 0) {
+    if (bal && bal > 0 && availBefore !== null) {
       const pct = ((cap / bal) * 100).toFixed(1);
-      const over = rem !== null && cap > rem + 0.01;
-      badge.textContent = `${pct}% of MT5 Balance (Remaining: ${fmtMoney(rem)})`;
-      badge.className = `pill ${over ? 'pill-rose' : 'pill-indigo'}`;
+      const remAfter = Math.round((availBefore - cap) * 100) / 100;
+      if (remAfter < 0) {
+        badge.textContent = `${pct}% of MT5 Balance (Exceeds by ${fmtMoney(Math.abs(remAfter))})`;
+        badge.className = 'pill pill-rose';
+      } else {
+        badge.textContent = `${pct}% of MT5 Balance (Remaining: ${fmtMoney(remAfter)})`;
+        badge.className = remAfter === 0 ? 'pill pill-amber' : 'pill pill-indigo';
+      }
     } else {
       badge.textContent = `Allocated: ${fmtMoney(cap)}`;
       badge.className = 'pill pill-indigo';

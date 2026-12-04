@@ -1392,6 +1392,6 @@ declare(strict_types=1);
 
   <script src="assets/app.js?v=19"></script>
   <script src="assets/backtest.js?v=19"></script>
-  <script src="assets/algo_clients.js?v=19"></script>
+  <script src="assets/algo_clients.js?v=20"></script>
 </body>
 </html>
