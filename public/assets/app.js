@@ -544,31 +544,31 @@
     const entries = Object.entries(cfg)
       .map(
         ([k, v]) => `
-        <div class="bp-spec-tile">
-          <span>${esc(k)}</span>
-          <strong>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</strong>
+        <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${esc(k)}</div>
+          <div class="text-xs sm:text-sm font-extrabold font-mono text-slate-900 mt-1 break-all">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</div>
         </div>`
       )
       .join('');
     return `
-      <section class="card">
-        <div class="rm-card-header">
-          <div>
-            <div class="rm-title-row">
-              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-              <span class="rm-code-tag">${esc(m.model_id)}</span>
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(m.display_name)}</h3>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-600">${esc(m.model_id)}</span>
               <span class="pill pill-emerald">Code Blueprint</span>
             </div>
-            <p class="rm-model-desc">${esc(m.description || '')}</p>
+            <p class="text-xs text-slate-500 mt-1">${esc(m.description || '')}</p>
           </div>
-          <div class="rm-actions-btns">
-            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
-            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors" data-use-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition-colors" data-use-algo-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
           </div>
         </div>
-        <div class="bp-spec-grid-3">${entries}</div>
-        <div class="rm-actions-bar">
-          <span class="rm-updated-note">Synced from Laptop VPS: ${esc(fmtIsoToBdt(m.updated_at))} · Inputs are configured per Backtest / Algo run</span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${entries}</div>
+        <div class="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400">
+          Synced from Laptop VPS: ${esc(fmtIsoToBdt(m.updated_at))} · Inputs are configured per Backtest / Algo run
         </div>
       </section>`;
   }
@@ -616,51 +616,51 @@
       .join('');
 
     return `
-      <section class="card">
-        <div class="rm-card-header">
-          <div>
-            <div class="rm-title-row">
-              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-              <span class="rm-code-tag">${esc(m.model_id)}</span>
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(m.display_name)}</h3>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-600">${esc(m.model_id)}</span>
               <span class="pill pill-emerald">Code Blueprint</span>
             </div>
-            <p class="rm-model-desc">${esc(m.description || '')}</p>
+            <p class="text-xs text-slate-500 mt-1">${esc(m.description || '')}</p>
           </div>
-          <div class="rm-actions-btns">
-            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
-            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors" data-use-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition-colors" data-use-algo-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
           </div>
         </div>
 
-        <div class="bp-spec-grid">
-          <div class="bp-spec-tile"><span>Default Capital</span><strong>${esc(fmtMoney(capital))}</strong><small>Isolated per run</small></div>
-          <div class="bp-spec-tile"><span>Profit Target</span><strong>${esc(fmtMoney(target))}</strong><small>+${esc(fmtMoney(target - capital))} buffer</small></div>
-          <div class="bp-spec-tile"><span>Terminal Floor</span><strong>${esc(fmtMoney(floor))}</strong><small>-${esc(fmtMoney(capital - floor))} (16 losses)</small></div>
-          <div class="bp-spec-tile"><span>Default R:R</span><strong>1 : ${esc(rr)}</strong><small>Editable per run</small></div>
-          <div class="bp-spec-tile"><span>Max Open Trades</span><strong>${esc(maxOpen)}</strong><small>Simultaneous cap</small></div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Default Capital</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">${esc(fmtMoney(capital))}</div><div class="text-[11px] text-slate-500 mt-0.5">Isolated per run</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Profit Target</div><div class="text-sm sm:text-base font-extrabold font-mono text-emerald-600 mt-1">${esc(fmtMoney(target))}</div><div class="text-[11px] text-slate-500 mt-0.5">+${esc(fmtMoney(target - capital))} buffer</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Terminal Floor</div><div class="text-sm sm:text-base font-extrabold font-mono text-amber-600 mt-1">${esc(fmtMoney(floor))}</div><div class="text-[11px] text-slate-500 mt-0.5">-${esc(fmtMoney(capital - floor))} (16 losses)</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Default R:R</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">1 : ${esc(rr)}</div><div class="text-[11px] text-slate-500 mt-0.5">Editable per run</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Open Trades</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">${esc(maxOpen)}</div><div class="text-[11px] text-slate-500 mt-0.5">Simultaneous cap</div></div>
         </div>
 
-        <div class="rm-ladder-grid">
-          <div class="rm-ladder-box">
-            <div class="rm-ladder-head">
-              <div class="rm-ladder-title"><span class="dot dot-emerald"></span>4-Step Profit Scaling Blueprint</div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200/90 bg-white overflow-hidden">
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-emerald-50/60 border-b border-slate-200/80">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>4-Step Profit Scaling Blueprint</div>
               <span class="pill pill-emerald">min &le; bal &lt; max</span>
             </div>
-            <div class="table-wrap">
-              <table class="noc-table">
+            <div class="overflow-x-auto">
+              <table class="noc-table w-full">
                 <thead><tr><th>Step</th><th>Min</th><th>Max</th><th>Cushion</th><th>Risk</th><th>Reward (1:${esc(rr)})</th></tr></thead>
                 <tbody>${profitRows}</tbody>
               </table>
             </div>
           </div>
 
-          <div class="rm-ladder-box">
-            <div class="rm-ladder-head">
-              <div class="rm-ladder-title"><span class="dot dot-amber"></span>4-Step Drawdown Defense Blueprint</div>
+          <div class="rounded-xl border border-slate-200/90 bg-white overflow-hidden">
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-amber-50/60 border-b border-slate-200/80">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800"><span class="w-2 h-2 rounded-full bg-amber-500"></span>4-Step Drawdown Defense Blueprint</div>
               <span class="pill pill-amber">min &lt; bal &le; max</span>
             </div>
-            <div class="table-wrap">
-              <table class="noc-table">
+            <div class="overflow-x-auto">
+              <table class="noc-table w-full">
                 <thead><tr><th>Step</th><th>Max</th><th>Min</th><th>Cushion</th><th>Risk</th><th>Reward (1:${esc(rr)})</th></tr></thead>
                 <tbody>${ddRows}</tbody>
               </table>
@@ -668,8 +668,8 @@
           </div>
         </div>
 
-        <div class="rm-actions-bar">
-          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Customize freely inside Backtest / New Algo Wizard</span>
+        <div class="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400">
+          Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Customize freely inside Backtest / New Algo Wizard
         </div>
       </section>`;
   }
@@ -717,25 +717,25 @@
     }
     const tol = Number(cfg.risk_tolerance ?? 2.0);
     return `
-      <section class="card">
-        <div class="rm-card-header">
-          <div>
-            <div class="rm-title-row">
-              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-              <span class="rm-code-tag">${esc(m.model_id)}</span>
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(m.display_name)}</h3>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-600">${esc(m.model_id)}</span>
               <span class="pill pill-emerald">Code Blueprint</span>
             </div>
-            <p class="rm-model-desc">${esc(m.description || '')}</p>
+            <p class="text-xs text-slate-500 mt-1">${esc(m.description || '')}</p>
           </div>
-          <span class="pill pill-indigo">Highest Valid Lot &le; Target</span>
+          <span class="pill pill-indigo shrink-0 self-start">Highest Valid Lot &le; Target</span>
         </div>
-        <div class="bp-spec-grid-3">
-          <div class="bp-spec-tile"><span>Default Tolerance</span><strong>&plusmn;${esc(fmtMoney(tol))}</strong><small>[Target - ${esc(fmtMoney(tol))}, Target]</small></div>
-          <div class="bp-spec-tile"><span>Example Bands</span><strong>$13–$15 / $98–$100</strong><small>Always picks upper-bound lot</small></div>
-          <div class="bp-spec-tile"><span>Unmatched Behavior</span><strong>Block + Alert</strong><small>RISK_RANGE_NOT_MATCHED</small></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Default Tolerance</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">&plusmn;${esc(fmtMoney(tol))}</div><div class="text-[11px] text-slate-500 mt-0.5">[Target - ${esc(fmtMoney(tol))}, Target]</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Example Bands</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">$13–$15 / $98–$100</div><div class="text-[11px] text-slate-500 mt-0.5">Always picks upper-bound lot</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Unmatched Behavior</div><div class="text-sm sm:text-base font-extrabold text-rose-600 mt-1">Block + Alert</div><div class="text-[11px] font-mono text-slate-500 mt-0.5">RISK_RANGE_NOT_MATCHED</div></div>
         </div>
-        <div class="rm-actions-bar">
-          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Tolerance is editable per Backtest / Algo run</span>
+        <div class="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400">
+          Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Tolerance is editable per Backtest / Algo run
         </div>
       </section>`;
   }
@@ -785,31 +785,31 @@
     const spread = Number(cfg.max_spread_to_sl_pct ?? 0.15);
 
     return `
-      <section class="card">
-        <div class="rm-card-header">
-          <div>
-            <div class="rm-title-row">
-              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-              <span class="rm-code-tag">${esc(m.model_id)}</span>
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(m.display_name)}</h3>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-600">${esc(m.model_id)}</span>
               <span class="pill pill-emerald">Code Blueprint · Zero Repaint</span>
             </div>
-            <p class="rm-model-desc">${esc(m.description || '')}</p>
+            <p class="text-xs text-slate-500 mt-1">${esc(m.description || '')}</p>
           </div>
-          <div class="rm-actions-btns">
-            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
-            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition-colors" data-use-algo-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
           </div>
         </div>
-        <div class="bp-spec-grid-3">
-          <div class="bp-spec-tile"><span>Trend EMAs</span><strong>EMA ${esc(fast)} / ${esc(slow)}</strong><small>Fast pullback + slow trend</small></div>
-          <div class="bp-spec-tile"><span>ATR Stop-Loss</span><strong>${esc(atrM)}x ATR(${esc(atrP)})</strong><small>Dynamic Wilder ATR SL</small></div>
-          <div class="bp-spec-tile"><span>Default R:R</span><strong>1 : ${esc(rr)}</strong><small>Take-Profit multiplier</small></div>
-          <div class="bp-spec-tile"><span>Max Spread Guard</span><strong>${esc((spread * 100).toFixed(0))}% of SL</strong><small>Skips high-spread spikes</small></div>
-          <div class="bp-spec-tile"><span>Evaluation Mode</span><strong>Closed Candle</strong><small>Strictly iloc[-2] (no lookahead)</small></div>
-          <div class="bp-spec-tile"><span>Configuration</span><strong>Per-Run Custom</strong><small>Set inputs in Backtest / Algo Wizard</small></div>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Trend EMAs</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">EMA ${esc(fast)} / ${esc(slow)}</div><div class="text-[11px] text-slate-500 mt-0.5">Fast pullback + slow trend</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">ATR Stop-Loss</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">${esc(atrM)}x ATR(${esc(atrP)})</div><div class="text-[11px] text-slate-500 mt-0.5">Dynamic Wilder ATR SL</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Default R:R</div><div class="text-sm sm:text-base font-extrabold font-mono text-emerald-600 mt-1">1 : ${esc(rr)}</div><div class="text-[11px] text-slate-500 mt-0.5">Take-Profit multiplier</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Spread Guard</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">${esc((spread * 100).toFixed(0))}% of SL</div><div class="text-[11px] text-slate-500 mt-0.5">Skips high-spread spikes</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Evaluation Mode</div><div class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Closed Candle</div><div class="text-[11px] font-mono text-slate-500 mt-0.5">Strictly iloc[-2] (no lookahead)</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Configuration</div><div class="text-sm sm:text-base font-extrabold text-indigo-600 mt-1">Per-Run Custom</div><div class="text-[11px] text-slate-500 mt-0.5">Set inputs in Backtest / Algo Wizard</div></div>
         </div>
-        <div class="rm-actions-bar">
-          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+        <div class="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400">
+          Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))}
         </div>
       </section>`;
   }
@@ -858,30 +858,30 @@
     const minWr = Number(cfg.min_win_rate_pct ?? 40.0);
 
     return `
-      <section class="card">
-        <div class="rm-card-header">
-          <div>
-            <div class="rm-title-row">
-              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-              <span class="rm-code-tag">${esc(m.model_id)}</span>
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(m.display_name)}</h3>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-600">${esc(m.model_id)}</span>
               <span class="pill pill-emerald">Code Blueprint</span>
             </div>
-            <p class="rm-model-desc">${esc(m.description || '')}</p>
+            <p class="text-xs text-slate-500 mt-1">${esc(m.description || '')}</p>
           </div>
-          <div class="rm-actions-btns">
-            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
-            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors" data-use-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition-colors" data-use-algo-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
           </div>
         </div>
-        <div class="bp-spec-grid">
-          <div class="bp-spec-tile"><span>Auto Daily Reset</span><strong>${esc(fmtBdtHour(hr))}</strong><small>Asia/Dhaka (UTC+6)</small></div>
-          <div class="bp-spec-tile"><span>Max Trades Daily</span><strong>${esc(maxT)} / day</strong><small>Pauses until next reset</small></div>
-          <div class="bp-spec-tile"><span>Max Daily Losses</span><strong>${esc(maxL)} losses</strong><small>Daily loss-count lockout</small></div>
-          <div class="bp-spec-tile"><span>WR Check After</span><strong>${esc(minT)} trades</strong><small>Minimum sample size</small></div>
-          <div class="bp-spec-tile"><span>Min Win Rate</span><strong>${esc(minWr)}%</strong><small>Pauses if WR drops below</small></div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Auto Daily Reset</div><div class="text-sm sm:text-base font-extrabold font-mono text-indigo-600 mt-1">${esc(fmtBdtHour(hr))}</div><div class="text-[11px] text-slate-500 mt-0.5">Asia/Dhaka (UTC+6)</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Trades Daily</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">${esc(maxT)} / day</div><div class="text-[11px] text-slate-500 mt-0.5">Pauses until next reset</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Daily Losses</div><div class="text-sm sm:text-base font-extrabold font-mono text-rose-600 mt-1">${esc(maxL)} losses</div><div class="text-[11px] text-slate-500 mt-0.5">Daily loss-count lockout</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">WR Check After</div><div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1">${esc(minT)} trades</div><div class="text-[11px] text-slate-500 mt-0.5">Minimum sample size</div></div>
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Min Win Rate</div><div class="text-sm sm:text-base font-extrabold font-mono text-emerald-600 mt-1">${esc(minWr)}%</div><div class="text-[11px] text-slate-500 mt-0.5">Pauses if WR drops below</div></div>
         </div>
-        <div class="rm-actions-bar">
-          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Customize per Backtest / Algo run</span>
+        <div class="pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-400">
+          Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Customize per Backtest / Algo run
         </div>
       </section>`;
   }

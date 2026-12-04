@@ -58,7 +58,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       },
     };
   </script>
-  <link rel="stylesheet" href="/assets/style.css?v=31" />
+  <link rel="stylesheet" href="/assets/style.css?v=32" />
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900" data-initial-tab="<?= htmlspecialchars($activeTab, ENT_QUOTES, 'UTF-8') ?>">
   <!-- Desktop Fixed Institutional Sidebar (>= 1024px) -->
@@ -283,12 +283,12 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
 
   <!-- ADD ADMIN MODAL -->
   <div id="modal-add-admin" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>Add Admin User</h3>
-        <button class="btn-icon" data-close-modal="modal-add-admin">✕</button>
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-xl p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+        <h3 class="text-base font-extrabold text-slate-900">Add Admin User</h3>
+        <button type="button" class="w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 flex items-center justify-center text-sm" data-close-modal="modal-add-admin">✕</button>
       </div>
-      <form id="form-add-admin" class="form-stack">
+      <form id="form-add-admin" class="space-y-3.5 mt-4">
         <label class="field">
           <span>Username</span>
           <input type="text" id="new-admin-user" required />
@@ -308,9 +308,9 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
             <option value="superadmin">superadmin</option>
           </select>
         </label>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-outline" data-close-modal="modal-add-admin">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create Admin</button>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700" data-close-modal="modal-add-admin">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm">Create Admin</button>
         </div>
       </form>
     </div>
@@ -318,13 +318,13 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
 
   <!-- EDIT ALGO CLIENT CONFIG MODAL -->
   <div id="modal-edit-algo" class="modal-backdrop hidden">
-    <div class="modal-card" style="max-width:560px;">
-      <div class="modal-head">
-        <h3>Edit Per-Client Configuration</h3>
-        <button class="btn-icon" data-close-modal="modal-edit-algo">✕</button>
+    <div class="w-full max-w-xl bg-white rounded-2xl border border-slate-200/90 shadow-xl p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+        <h3 class="text-base font-extrabold text-slate-900">Edit Per-Client Configuration</h3>
+        <button type="button" class="w-8 h-8 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 flex items-center justify-center text-sm" data-close-modal="modal-edit-algo">✕</button>
       </div>
-      <form id="form-edit-algo" class="form-stack" novalidate>
-        <div class="rm-core-grid-2">
+      <form id="form-edit-algo" class="space-y-4 mt-4" novalidate>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <label class="field"><span>Allocated Capital ($)</span><input type="number" step="any" id="edit-ac-capital" /></label>
           <label class="field"><span>Profit Target ($)</span><input type="number" step="any" id="edit-ac-target" /></label>
           <label class="field"><span>Terminal Floor ($)</span><input type="number" step="any" id="edit-ac-floor" /></label>
@@ -334,18 +334,18 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
           <label class="field"><span>Max Trades Daily</span><input type="number" step="1" id="edit-ac-max-trades" /></label>
           <label class="field"><span>Max Daily Losses</span><input type="number" step="1" id="edit-ac-max-losses" /></label>
         </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-outline" data-close-modal="modal-edit-algo">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Client Config</button>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700" data-close-modal="modal-edit-algo">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm">Save Client Config</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script src="/assets/app.js?v=31"></script>
-  <script src="/assets/backtest.js?v=31"></script>
-  <script src="/assets/algo_clients.js?v=31"></script>
-  <script src="/assets/console.js?v=31"></script>
+  <script src="/assets/app.js?v=32"></script>
+  <script src="/assets/backtest.js?v=32"></script>
+  <script src="/assets/algo_clients.js?v=32"></script>
+  <script src="/assets/console.js?v=32"></script>
   <script>
     (function () {
       var mobOut = document.getElementById('btn-mobile-logout');
