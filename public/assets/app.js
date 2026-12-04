@@ -78,10 +78,12 @@
     const d = new Date((Number(unixSec) + 21600) * 1000);
     const mon = d.toUTCString().slice(8, 11);
     const day = String(d.getUTCDate()).padStart(2, '0');
-    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const hh24 = d.getUTCHours();
+    const ampm = hh24 >= 12 ? 'PM' : 'AM';
+    const hh = String(hh24 % 12 === 0 ? 12 : hh24 % 12).padStart(2, '0');
     const mm = String(d.getUTCMinutes()).padStart(2, '0');
     const ss = String(d.getUTCSeconds()).padStart(2, '0');
-    return `${day} ${mon} ${hh}:${mm}:${ss}`;
+    return `${day} ${mon} ${hh}:${mm}:${ss} ${ampm}`;
   }
 
   function esc(val) {

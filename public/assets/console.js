@@ -74,7 +74,7 @@
     document.getElementById('con-warn-pill').textContent = `Warnings: ${warnTot}`;
     document.getElementById('con-total-pill').textContent = `Showing ${filtered.length} / ${con.entries.length} lines`;
     document.getElementById('con-sync-meta').textContent = con.meta.updated_at
-      ? `Sanitized ring buffer (latest 120 lines) · Last Sync: ${shared().fmtIsoToBdt(con.meta.updated_at)} BDT · Total Errors: ${errTot}`
+      ? `Sanitized ring buffer (latest 120 lines) · Last Sync: ${shared().fmtIsoToBdt(con.meta.updated_at)} · Total Errors: ${errTot}`
       : 'Waiting for first backend log snapshot from Laptop VPS...';
 
     const vp = document.getElementById('con-log-viewport');
@@ -140,7 +140,7 @@
       return;
     }
     const lines = filtered.map((e) => {
-      const base = `#${e.seq} | ${shared().fmtIsoToBdt(e.ts_iso)} BDT | ${e.level} | ${e.source} | ${e.location} | ${e.message}`;
+      const base = `#${e.seq} | ${shared().fmtIsoToBdt(e.ts_iso)} | ${e.level} | ${e.source} | ${e.location} | ${e.message}`;
       return e.traceback ? `${base}\n${e.traceback}` : base;
     });
     const text = lines.join('\n');
