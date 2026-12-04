@@ -504,7 +504,7 @@
     }
   }
 
-  // ---------- Risk Models Pillar ----------
+  // ---------- Read-Only Blueprints Catalog (Risk Models, Position Sizers, Strategies, Daily Drawdown) ----------
   function fmtMoney(val) {
     const num = Number(val);
     if (!Number.isFinite(num)) return '$0.00';
@@ -518,33 +518,46 @@
     return `${fmtBdtTime(Math.floor(ms / 1000))} BDT`;
   }
 
-  function updateFourStepPreviews(formEl) {
-    const capital = parseFloat(formEl.querySelector('[name="allocated_capital"]')?.value) || 0;
-    const target = parseFloat(formEl.querySelector('[name="profit_target"]')?.value) || 0;
-    const floor = parseFloat(formEl.querySelector('[name="terminal_floor"]')?.value) || 0;
-    const rr = parseFloat(formEl.querySelector('[name="rr_ratio"]')?.value) || 0;
-    const maxOpen = parseInt(formEl.querySelector('[name="max_open_trades"]')?.value, 10) || 1;
-
-    const profitBuf = formEl.querySelector('[data-rm-summary="profit-buffer"]');
-    const ddBuf = formEl.querySelector('[data-rm-summary="dd-buffer"]');
-    const rrSum = formEl.querySelector('[data-rm-summary="rr-ratio"]');
-    const maxOpenSum = formEl.querySelector('[data-rm-summary="max-open"]');
-    if (profitBuf) profitBuf.textContent = `+${fmtMoney(Math.max(0, target - capital))}`;
-    if (ddBuf) ddBuf.textContent = `-${fmtMoney(Math.max(0, capital - floor))}`;
-    if (rrSum) rrSum.textContent = `1 : ${rr.toFixed(2).replace(/\.00$/, '')}`;
-    if (maxOpenSum) maxOpenSum.textContent = `${maxOpen} trade${maxOpen === 1 ? '' : 's'}`;
-
-    formEl.querySelectorAll('tr[data-tier-row]').forEach((tr) => {
-      const riskInput = tr.querySelector('[data-tier-field="risk"]');
-      const rewardCell = tr.querySelector('[data-tier-reward]');
-      if (!riskInput || !rewardCell) return;
-      const riskVal = parseFloat(riskInput.value) || 0;
-      rewardCell.textContent = fmtMoney(riskVal * rr);
-    });
+  function fmtBdtHour(hourVal) {
+    const h = ((parseInt(hourVal, 10) || 0) % 24 + 24) % 24;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${String(h12).padStart(2, '0')}:00 ${ampm} BDT`;
   }
 
-  function buildFourStepCardHtml(m) {
-    const cfg = m.saved_config || m.default_config || {};
+  function buildGenericBlueprintCardHtml(m, kind) {
+    const cfg = m.default_config || {};
+    const entries = Object.entries(cfg)
+      .map(
+        ([k, v]) => `
+        <div class="bp-spec-tile">
+          <span>${esc(k)}</span>
+          <strong>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</strong>
+        </div>`
+      )
+      .join('');
+    return `
+      <section class="card">
+        <div class="rm-card-header">
+          <div>
+            <div class="rm-title-row">
+              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+              <span class="rm-code-tag">${esc(m.model_id)}</span>
+              <span class="pill pill-emerald">Code Blueprint</span>
+            </div>
+            <p class="rm-model-desc">${esc(m.description || '')}</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
+        </div>
+        <div class="bp-spec-grid-3">${entries}</div>
+        <div class="rm-actions-bar">
+          <span class="rm-updated-note">Synced from Laptop VPS: ${esc(fmtIsoToBdt(m.updated_at))} · Inputs are configured per Backtest / Algo run</span>
+        </div>
+      </section>`;
+  }
+
+  function buildFourStepBlueprintHtml(m) {
+    const cfg = m.default_config || {};
     const rr = Number(cfg.rr_ratio ?? 1.5);
     const capital = Number(cfg.allocated_capital ?? 2000);
     const target = Number(cfg.profit_target ?? 2200);
@@ -558,13 +571,13 @@
         const step = Number(t.step ?? idx + 1);
         const risk = Number(t.risk ?? 0);
         return `
-          <tr data-tier-row="profit" data-tier-idx="${idx}" data-tier-step="${step}">
+          <tr>
             <td><span class="rm-step-badge">${esc(step)}</span></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="min" value="${esc(t.min)}" required /></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="max" value="${esc(t.max)}" required /></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="cushion" value="${esc(t.cushion)}" required /></td>
-            <td><input type="number" step="0.01" min="0.01" class="rm-table-input" data-tier-field="risk" value="${esc(risk)}" required /></td>
-            <td class="rm-reward-cell" data-tier-reward>${esc(fmtMoney(risk * rr))}</td>
+            <td>${esc(fmtMoney(t.min))}</td>
+            <td>${esc(fmtMoney(t.max))}</td>
+            <td>+${esc(fmtMoney(t.cushion))}</td>
+            <td><strong>${esc(fmtMoney(risk))}</strong></td>
+            <td class="rm-reward-cell">${esc(fmtMoney(risk * rr))}</td>
           </tr>`;
       })
       .join('');
@@ -574,159 +587,70 @@
         const step = Number(t.step ?? idx + 1);
         const risk = Number(t.risk ?? 0);
         return `
-          <tr data-tier-row="dd" data-tier-idx="${idx}" data-tier-step="${step}">
+          <tr>
             <td><span class="rm-step-badge">${esc(step)}</span></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="max" value="${esc(t.max)}" required /></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="min" value="${esc(t.min)}" required /></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="cushion" value="${esc(t.cushion)}" required /></td>
-            <td><input type="number" step="0.01" min="0.01" class="rm-table-input" data-tier-field="risk" value="${esc(risk)}" required /></td>
-            <td class="rm-reward-cell" data-tier-reward>${esc(fmtMoney(risk * rr))}</td>
+            <td>${esc(fmtMoney(t.max))}</td>
+            <td>${esc(fmtMoney(t.min))}</td>
+            <td>${esc(fmtMoney(t.cushion))}</td>
+            <td><strong>${esc(fmtMoney(risk))}</strong></td>
+            <td class="rm-reward-cell">${esc(fmtMoney(risk * rr))}</td>
           </tr>`;
       })
       .join('');
 
-    const statusBadge = m.has_custom_config
-      ? '<span class="pill pill-indigo">Custom Saved</span>'
-      : '<span class="pill pill-emerald">Default Spec</span>';
-
     return `
-      <section class="card" data-rm-card="${esc(m.model_id)}">
+      <section class="card">
         <div class="rm-card-header">
           <div>
             <div class="rm-title-row">
               <h3 class="rm-model-title">${esc(m.display_name)}</h3>
               <span class="rm-code-tag">${esc(m.model_id)}</span>
-              ${statusBadge}
+              <span class="pill pill-emerald">Code Blueprint</span>
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <span class="pill pill-neutral">Auto-Synced</span>
+          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
         </div>
 
-        <form class="rm-form" data-rm-form="${esc(m.model_id)}">
-          <div class="rm-summary-strip">
-            <div class="rm-summary-chip"><span>Profit Target Buffer</span><strong data-rm-summary="profit-buffer">+${esc(fmtMoney(Math.max(0, target - capital)))}</strong></div>
-            <div class="rm-summary-chip"><span>Terminal DD Buffer</span><strong data-rm-summary="dd-buffer">-${esc(fmtMoney(Math.max(0, capital - floor)))}</strong></div>
-            <div class="rm-summary-chip"><span>Active R:R</span><strong data-rm-summary="rr-ratio">1 : ${esc(rr)}</strong></div>
-            <div class="rm-summary-chip"><span>Max Open Trades</span><strong data-rm-summary="max-open">${esc(maxOpen)} trade${maxOpen === 1 ? '' : 's'}</strong></div>
-          </div>
-
-          <div class="rm-core-grid">
-            <div class="rm-field">
-              <label>Allocated Capital ($)</label>
-              <input type="number" name="allocated_capital" step="10" min="1" value="${esc(capital)}" required />
-              <small>Isolated base balance</small>
-            </div>
-            <div class="rm-field">
-              <label>Profit Target ($)</label>
-              <input type="number" name="profit_target" step="10" min="1" value="${esc(target)}" required />
-              <small>Cycle halt &amp; rollover target</small>
-            </div>
-            <div class="rm-field">
-              <label>Terminal Floor ($)</label>
-              <input type="number" name="terminal_floor" step="10" min="0" value="${esc(floor)}" required />
-              <small>Hard protection floor</small>
-            </div>
-            <div class="rm-field">
-              <label>Risk-to-Reward (1:X)</label>
-              <input type="number" name="rr_ratio" step="0.1" min="0.1" value="${esc(rr)}" required />
-              <small>Reward multiplier per 1R</small>
-            </div>
-            <div class="rm-field">
-              <label>Max Open Trades</label>
-              <input type="number" name="max_open_trades" step="1" min="1" value="${esc(maxOpen)}" required />
-              <small>Simultaneous limit</small>
-            </div>
-          </div>
-
-          <div class="rm-ladder-grid">
-            <div class="rm-ladder-box">
-              <div class="rm-ladder-head">
-                <div class="rm-ladder-title"><span class="dot dot-emerald"></span>4-Step Profit Scaling Ladder</div>
-                <span class="pill pill-emerald">min &le; bal &lt; max</span>
-              </div>
-              <div class="table-wrap">
-                <table class="rm-ladder-table">
-                  <thead>
-                    <tr>
-                      <th>Step</th>
-                      <th>Min ($)</th>
-                      <th>Max ($)</th>
-                      <th>Cushion ($)</th>
-                      <th>Risk ($)</th>
-                      <th>Target Reward</th>
-                    </tr>
-                  </thead>
-                  <tbody>${profitRows}</tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="rm-ladder-box">
-              <div class="rm-ladder-head">
-                <div class="rm-ladder-title"><span class="dot dot-amber"></span>4-Step Drawdown Defense Ladder</div>
-                <span class="pill pill-amber">min &lt; bal &le; max</span>
-              </div>
-              <div class="table-wrap">
-                <table class="rm-ladder-table">
-                  <thead>
-                    <tr>
-                      <th>Step</th>
-                      <th>Max ($)</th>
-                      <th>Min ($)</th>
-                      <th>Cushion ($)</th>
-                      <th>Risk ($)</th>
-                      <th>Target Reward</th>
-                    </tr>
-                  </thead>
-                  <tbody>${ddRows}</tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <div class="rm-actions-bar">
-            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-            <div class="rm-actions-btns">
-              <button type="button" class="btn btn-outline" data-rm-reset="${esc(m.model_id)}">Reset to Defaults</button>
-              <button type="submit" class="btn btn-primary" data-rm-save="${esc(m.model_id)}">Save Settings</button>
-            </div>
-          </div>
-        </form>
-      </section>`;
-  }
-
-  function buildGenericModelCardHtml(m) {
-    const cfg = m.saved_config || m.default_config || {};
-    const statusBadge = m.has_custom_config
-      ? '<span class="pill pill-indigo">Custom Saved</span>'
-      : '<span class="pill pill-emerald">Default Spec</span>';
-    return `
-      <section class="card" data-rm-card="${esc(m.model_id)}">
-        <div class="rm-card-header">
-          <div>
-            <div class="rm-title-row">
-              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-              <span class="rm-code-tag">${esc(m.model_id)}</span>
-              ${statusBadge}
-            </div>
-            <p class="rm-model-desc">${esc(m.description || '')}</p>
-          </div>
-          <span class="pill pill-neutral">Auto-Synced</span>
+        <div class="bp-spec-grid">
+          <div class="bp-spec-tile"><span>Default Capital</span><strong>${esc(fmtMoney(capital))}</strong><small>Isolated per run</small></div>
+          <div class="bp-spec-tile"><span>Profit Target</span><strong>${esc(fmtMoney(target))}</strong><small>+${esc(fmtMoney(target - capital))} buffer</small></div>
+          <div class="bp-spec-tile"><span>Terminal Floor</span><strong>${esc(fmtMoney(floor))}</strong><small>-${esc(fmtMoney(capital - floor))} (16 losses)</small></div>
+          <div class="bp-spec-tile"><span>Default R:R</span><strong>1 : ${esc(rr)}</strong><small>Editable per run</small></div>
+          <div class="bp-spec-tile"><span>Max Open Trades</span><strong>${esc(maxOpen)}</strong><small>Simultaneous cap</small></div>
         </div>
-        <form class="rm-form" data-rm-generic-form="${esc(m.model_id)}">
-          <label class="field" style="margin-bottom:14px;">
-            <span>Model Configuration (JSON)</span>
-            <textarea name="config_json" rows="8" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
-          </label>
-          <div class="rm-actions-bar">
-            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-            <div class="rm-actions-btns">
-              <button type="button" class="btn btn-outline" data-rm-reset="${esc(m.model_id)}">Reset to Defaults</button>
-              <button type="submit" class="btn btn-primary">Save Settings</button>
+
+        <div class="rm-ladder-grid">
+          <div class="rm-ladder-box">
+            <div class="rm-ladder-head">
+              <div class="rm-ladder-title"><span class="dot dot-emerald"></span>4-Step Profit Scaling Blueprint</div>
+              <span class="pill pill-emerald">min &le; bal &lt; max</span>
+            </div>
+            <div class="table-wrap">
+              <table class="noc-table">
+                <thead><tr><th>Step</th><th>Min</th><th>Max</th><th>Cushion</th><th>Risk</th><th>Reward (1:${esc(rr)})</th></tr></thead>
+                <tbody>${profitRows}</tbody>
+              </table>
             </div>
           </div>
-        </form>
+
+          <div class="rm-ladder-box">
+            <div class="rm-ladder-head">
+              <div class="rm-ladder-title"><span class="dot dot-amber"></span>4-Step Drawdown Defense Blueprint</div>
+              <span class="pill pill-amber">min &lt; bal &le; max</span>
+            </div>
+            <div class="table-wrap">
+              <table class="noc-table">
+                <thead><tr><th>Step</th><th>Max</th><th>Min</th><th>Cushion</th><th>Risk</th><th>Reward (1:${esc(rr)})</th></tr></thead>
+                <tbody>${ddRows}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="rm-actions-bar">
+          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Customize freely inside Backtest / New Algo Wizard</span>
+        </div>
       </section>`;
   }
 
@@ -735,57 +659,23 @@
     const countPill = document.getElementById('rm-count-pill');
     const models = state.riskModels || [];
 
-    countPill.textContent = `${models.length} Model${models.length === 1 ? '' : 's'} Synced`;
+    countPill.textContent = `${models.length} Blueprint${models.length === 1 ? '' : 's'}`;
     countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
 
     if (models.length === 0) {
-      listEl.innerHTML = `
-        <section class="card">
-          <div class="empty-banner">
-            No risk models synced yet. Waiting for Laptop VPS heartbeat from <code>quant/risk_management_model/</code>.
-          </div>
-        </section>`;
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No risk model blueprints synced yet from <code>quant/risk_management_model/</code>.</div></section>`;
       return;
     }
-
     listEl.innerHTML = models
-      .map((m) => (m.model_id === 'four_step_dynamic_risk_model' ? buildFourStepCardHtml(m) : buildGenericModelCardHtml(m)))
+      .map((m) => (m.model_id === 'four_step_dynamic_risk_model' ? buildFourStepBlueprintHtml(m) : buildGenericBlueprintCardHtml(m, 'risk')))
       .join('');
-
-    listEl.querySelectorAll('form[data-rm-form="four_step_dynamic_risk_model"]').forEach((formEl) => {
-      updateFourStepPreviews(formEl);
-      formEl.addEventListener('input', () => updateFourStepPreviews(formEl));
-    });
-  }
-
-  function collectFourStepConfig(formEl) {
-    const readTierRows = (type) =>
-      Array.from(formEl.querySelectorAll(`tr[data-tier-row="${type}"]`)).map((tr) => ({
-        step: parseInt(tr.dataset.tierStep, 10),
-        min: parseFloat(tr.querySelector('[data-tier-field="min"]').value),
-        max: parseFloat(tr.querySelector('[data-tier-field="max"]').value),
-        cushion: parseFloat(tr.querySelector('[data-tier-field="cushion"]').value),
-        risk: parseFloat(tr.querySelector('[data-tier-field="risk"]').value),
-      }));
-
-    return {
-      allocated_capital: parseFloat(formEl.querySelector('[name="allocated_capital"]').value),
-      profit_target: parseFloat(formEl.querySelector('[name="profit_target"]').value),
-      terminal_floor: parseFloat(formEl.querySelector('[name="terminal_floor"]').value),
-      rr_ratio: parseFloat(formEl.querySelector('[name="rr_ratio"]').value),
-      max_open_trades: parseInt(formEl.querySelector('[name="max_open_trades"]').value, 10),
-      profit_tiers: readTierRows('profit'),
-      dd_tiers: readTierRows('dd'),
-    };
   }
 
   async function loadRiskModels() {
     const loader = document.getElementById('risk-models-loading');
     const listEl = document.getElementById('risk-models-list');
     loader.classList.remove('hidden');
-    if (!state.riskModelsLoaded) {
-      listEl.classList.add('hidden');
-    }
+    if (!state.riskModelsLoaded) listEl.classList.add('hidden');
     try {
       const res = await api('/risk-models');
       state.riskModels = Array.isArray(res.data) ? res.data : [];
@@ -800,96 +690,33 @@
     }
   }
 
-  // ---------- Position Sizers, Strategies & Daily Drawdown Pillars ----------
-  function fmtBdtHour(hourVal) {
-    const h = ((parseInt(hourVal, 10) || 0) % 24 + 24) % 24;
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const h12 = h % 12 === 0 ? 12 : h % 12;
-    return `${String(h12).padStart(2, '0')}:00 ${ampm} BDT`;
-  }
-
-  function updatePositionSizerPreview(formEl) {
-    const tol = Math.max(0, parseFloat(formEl.querySelector('[name="risk_tolerance"]')?.value) || 0);
-    const bandEl = formEl.querySelector('[data-ps-summary="band"]');
-    const ex15El = formEl.querySelector('[data-ps-summary="ex15"]');
-    const ex100El = formEl.querySelector('[data-ps-summary="ex100"]');
-    if (bandEl) bandEl.textContent = `[Target - ${fmtMoney(tol)}, Target]`;
-    if (ex15El) ex15El.textContent = `${fmtMoney(Math.max(0, 15 - tol))} – $15.00`;
-    if (ex100El) ex100El.textContent = `${fmtMoney(Math.max(0, 100 - tol))} – $100.00`;
-  }
-
-  function buildPositionSizerCardHtml(m) {
-    const cfg = m.saved_config || m.default_config || {};
-    const statusBadge = m.has_custom_config
-      ? '<span class="pill pill-indigo">Custom Saved</span>'
-      : '<span class="pill pill-emerald">Default Spec</span>';
-
+  function buildPositionSizerBlueprintHtml(m) {
+    const cfg = m.default_config || {};
     if (m.model_id !== 'universal_position_sizer') {
-      return `
-        <section class="card" data-ps-card="${esc(m.model_id)}">
-          <div class="rm-card-header">
-            <div>
-              <div class="rm-title-row">
-                <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-                <span class="rm-code-tag">${esc(m.model_id)}</span>
-                ${statusBadge}
-              </div>
-              <p class="rm-model-desc">${esc(m.description || '')}</p>
-            </div>
-            <span class="pill pill-neutral">Auto-Synced</span>
-          </div>
-          <form class="ps-form" data-ps-generic-form="${esc(m.model_id)}">
-            <label class="field" style="margin-bottom:14px;">
-              <span>Configuration (JSON)</span>
-              <textarea name="config_json" rows="6" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
-            </label>
-            <div class="rm-actions-bar">
-              <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-              <div class="rm-actions-btns">
-                <button type="button" class="btn btn-outline" data-ps-reset="${esc(m.model_id)}">Reset to Defaults</button>
-                <button type="submit" class="btn btn-primary">Save Settings</button>
-              </div>
-            </div>
-          </form>
-        </section>`;
+      return buildGenericBlueprintCardHtml(m, 'risk');
     }
-
     const tol = Number(cfg.risk_tolerance ?? 2.0);
     return `
-      <section class="card" data-ps-card="${esc(m.model_id)}">
+      <section class="card">
         <div class="rm-card-header">
           <div>
             <div class="rm-title-row">
               <h3 class="rm-model-title">${esc(m.display_name)}</h3>
               <span class="rm-code-tag">${esc(m.model_id)}</span>
-              ${statusBadge}
+              <span class="pill pill-emerald">Code Blueprint</span>
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <span class="pill pill-emerald">Highest Lot &le; Target</span>
+          <span class="pill pill-indigo">Highest Valid Lot &le; Target</span>
         </div>
-        <form class="ps-form" data-ps-form="${esc(m.model_id)}">
-          <div class="rm-summary-strip">
-            <div class="rm-summary-chip"><span>Allowed Band</span><strong data-ps-summary="band">[Target - ${esc(fmtMoney(tol))}, Target]</strong></div>
-            <div class="rm-summary-chip"><span>$15 Target Example</span><strong data-ps-summary="ex15">${esc(fmtMoney(Math.max(0, 15 - tol)))} – $15.00</strong></div>
-            <div class="rm-summary-chip"><span>$100 Target Example</span><strong data-ps-summary="ex100">${esc(fmtMoney(Math.max(0, 100 - tol)))} – $100.00</strong></div>
-            <div class="rm-summary-chip"><span>Unmatched Alert</span><strong>RISK_RANGE_NOT_MATCHED</strong></div>
-          </div>
-          <div class="rm-core-grid-2">
-            <div class="rm-field">
-              <label>Risk Tolerance ($)</label>
-              <input type="number" name="risk_tolerance" step="0.5" min="0" value="${esc(tol)}" required />
-              <small>Enforces [max(0, target_risk - tolerance), target_risk] and always picks highest valid MT5 lot &le; target</small>
-            </div>
-          </div>
-          <div class="rm-actions-bar">
-            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-            <div class="rm-actions-btns">
-              <button type="button" class="btn btn-outline" data-ps-reset="${esc(m.model_id)}">Reset to Defaults</button>
-              <button type="submit" class="btn btn-primary">Save Settings</button>
-            </div>
-          </div>
-        </form>
+        <div class="bp-spec-grid-3">
+          <div class="bp-spec-tile"><span>Default Tolerance</span><strong>&plusmn;${esc(fmtMoney(tol))}</strong><small>[Target - ${esc(fmtMoney(tol))}, Target]</small></div>
+          <div class="bp-spec-tile"><span>Example Bands</span><strong>$13–$15 / $98–$100</strong><small>Always picks upper-bound lot</small></div>
+          <div class="bp-spec-tile"><span>Unmatched Behavior</span><strong>Block + Alert</strong><small>RISK_RANGE_NOT_MATCHED</small></div>
+        </div>
+        <div class="rm-actions-bar">
+          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Tolerance is editable per Backtest / Algo run</span>
+        </div>
       </section>`;
   }
 
@@ -897,18 +724,13 @@
     const listEl = document.getElementById('position-sizers-list');
     const countPill = document.getElementById('ps-count-pill');
     const models = state.positionSizers || [];
-    countPill.textContent = `${models.length} Sizer${models.length === 1 ? '' : 's'} Synced`;
+    countPill.textContent = `${models.length} Sizer Blueprint${models.length === 1 ? '' : 's'}`;
     countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
-
     if (models.length === 0) {
       listEl.innerHTML = `<section class="card"><div class="empty-banner">No position sizers synced yet from <code>quant/position_sizing/</code>.</div></section>`;
       return;
     }
-    listEl.innerHTML = models.map((m) => buildPositionSizerCardHtml(m)).join('');
-    listEl.querySelectorAll('form[data-ps-form="universal_position_sizer"]').forEach((formEl) => {
-      updatePositionSizerPreview(formEl);
-      formEl.addEventListener('input', () => updatePositionSizerPreview(formEl));
-    });
+    listEl.innerHTML = models.map((m) => buildPositionSizerBlueprintHtml(m)).join('');
   }
 
   async function loadPositionSizers() {
@@ -930,60 +752,11 @@
     }
   }
 
-  function updateStrategyPreview(formEl) {
-    const fast = parseInt(formEl.querySelector('[name="fast_ema"]')?.value, 10) || 20;
-    const slow = parseInt(formEl.querySelector('[name="slow_ema"]')?.value, 10) || 50;
-    const atrP = parseInt(formEl.querySelector('[name="atr_period"]')?.value, 10) || 14;
-    const atrM = parseFloat(formEl.querySelector('[name="atr_sl_multiplier"]')?.value) || 1.5;
-    const rr = parseFloat(formEl.querySelector('[name="rr_ratio"]')?.value) || 1.5;
-    const spread = parseFloat(formEl.querySelector('[name="max_spread_to_sl_pct"]')?.value) || 0.15;
-
-    const emaEl = formEl.querySelector('[data-strat-summary="ema"]');
-    const atrEl = formEl.querySelector('[data-strat-summary="atr"]');
-    const rrEl = formEl.querySelector('[data-strat-summary="rr"]');
-    const spEl = formEl.querySelector('[data-strat-summary="spread"]');
-    if (emaEl) emaEl.textContent = `EMA ${fast} / ${slow}`;
-    if (atrEl) atrEl.textContent = `${atrM.toFixed(2).replace(/\.00$/, '')}x ATR(${atrP})`;
-    if (rrEl) rrEl.textContent = `1 : ${rr.toFixed(2).replace(/\.00$/, '')}`;
-    if (spEl) spEl.textContent = `${(spread * 100).toFixed(1)}% of SL`;
-  }
-
-  function buildStrategyCardHtml(m) {
-    const cfg = m.saved_config || m.default_config || {};
-    const statusBadge = m.has_custom_config
-      ? '<span class="pill pill-indigo">Custom Saved</span>'
-      : '<span class="pill pill-emerald">Default Spec</span>';
-
+  function buildStrategyBlueprintHtml(m) {
+    const cfg = m.default_config || {};
     if (m.model_id !== 'ema_trend_pullback_atr') {
-      return `
-        <section class="card" data-strat-card="${esc(m.model_id)}">
-          <div class="rm-card-header">
-            <div>
-              <div class="rm-title-row">
-                <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-                <span class="rm-code-tag">${esc(m.model_id)}</span>
-                ${statusBadge}
-              </div>
-              <p class="rm-model-desc">${esc(m.description || '')}</p>
-            </div>
-            <span class="pill pill-neutral">Auto-Synced</span>
-          </div>
-          <form class="strat-form" data-strat-generic-form="${esc(m.model_id)}">
-            <label class="field" style="margin-bottom:14px;">
-              <span>Strategy Configuration (JSON)</span>
-              <textarea name="config_json" rows="7" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
-            </label>
-            <div class="rm-actions-bar">
-              <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-              <div class="rm-actions-btns">
-                <button type="button" class="btn btn-outline" data-strat-reset="${esc(m.model_id)}">Reset to Defaults</button>
-                <button type="submit" class="btn btn-primary">Save Settings</button>
-              </div>
-            </div>
-          </form>
-        </section>`;
+      return buildGenericBlueprintCardHtml(m, 'strategy');
     }
-
     const fast = parseInt(cfg.fast_ema ?? 20, 10);
     const slow = parseInt(cfg.slow_ema ?? 50, 10);
     const atrP = parseInt(cfg.atr_period ?? 14, 10);
@@ -992,68 +765,29 @@
     const spread = Number(cfg.max_spread_to_sl_pct ?? 0.15);
 
     return `
-      <section class="card" data-strat-card="${esc(m.model_id)}">
+      <section class="card">
         <div class="rm-card-header">
           <div>
             <div class="rm-title-row">
               <h3 class="rm-model-title">${esc(m.display_name)}</h3>
               <span class="rm-code-tag">${esc(m.model_id)}</span>
-              ${statusBadge}
+              <span class="pill pill-emerald">Code Blueprint · Zero Repaint</span>
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <span class="pill pill-emerald">Closed Candle · Zero Repaint</span>
+          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
         </div>
-
-        <form class="strat-form" data-strat-form="${esc(m.model_id)}">
-          <div class="rm-summary-strip">
-            <div class="rm-summary-chip"><span>Trend Filter</span><strong data-strat-summary="ema">EMA ${esc(fast)} / ${esc(slow)}</strong></div>
-            <div class="rm-summary-chip"><span>Stop-Loss</span><strong data-strat-summary="atr">${esc(atrM)}x ATR(${esc(atrP)})</strong></div>
-            <div class="rm-summary-chip"><span>Risk-to-Reward</span><strong data-strat-summary="rr">1 : ${esc(rr)}</strong></div>
-            <div class="rm-summary-chip"><span>Spread Guard</span><strong data-strat-summary="spread">${esc((spread * 100).toFixed(1))}% of SL</strong></div>
-          </div>
-
-          <div class="rm-core-grid-3">
-            <div class="rm-field">
-              <label>Fast EMA Period</label>
-              <input type="number" name="fast_ema" step="1" min="2" value="${esc(fast)}" required />
-              <small>Pullback &amp; fast trend EMA</small>
-            </div>
-            <div class="rm-field">
-              <label>Slow EMA Period</label>
-              <input type="number" name="slow_ema" step="1" min="5" value="${esc(slow)}" required />
-              <small>Primary trend direction EMA</small>
-            </div>
-            <div class="rm-field">
-              <label>ATR Period</label>
-              <input type="number" name="atr_period" step="1" min="2" value="${esc(atrP)}" required />
-              <small>Wilder ATR volatility window</small>
-            </div>
-            <div class="rm-field">
-              <label>ATR SL Multiplier</label>
-              <input type="number" name="atr_sl_multiplier" step="0.1" min="0.1" value="${esc(atrM)}" required />
-              <small>SL distance = multiplier &times; ATR</small>
-            </div>
-            <div class="rm-field">
-              <label>Risk-to-Reward (1:X)</label>
-              <input type="number" name="rr_ratio" step="0.1" min="0.1" value="${esc(rr)}" required />
-              <small>Take-Profit multiplier per 1R</small>
-            </div>
-            <div class="rm-field">
-              <label>Max Spread / SL Ratio</label>
-              <input type="number" name="max_spread_to_sl_pct" step="0.01" min="0.01" max="1" value="${esc(spread)}" required />
-              <small>Skip entry if spread/SL exceeds limit (0.15 = 15%)</small>
-            </div>
-          </div>
-
-          <div class="rm-actions-bar">
-            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-            <div class="rm-actions-btns">
-              <button type="button" class="btn btn-outline" data-strat-reset="${esc(m.model_id)}">Reset to Defaults</button>
-              <button type="submit" class="btn btn-primary">Save Settings</button>
-            </div>
-          </div>
-        </form>
+        <div class="bp-spec-grid-3">
+          <div class="bp-spec-tile"><span>Trend EMAs</span><strong>EMA ${esc(fast)} / ${esc(slow)}</strong><small>Fast pullback + slow trend</small></div>
+          <div class="bp-spec-tile"><span>ATR Stop-Loss</span><strong>${esc(atrM)}x ATR(${esc(atrP)})</strong><small>Dynamic Wilder ATR SL</small></div>
+          <div class="bp-spec-tile"><span>Default R:R</span><strong>1 : ${esc(rr)}</strong><small>Take-Profit multiplier</small></div>
+          <div class="bp-spec-tile"><span>Max Spread Guard</span><strong>${esc((spread * 100).toFixed(0))}% of SL</strong><small>Skips high-spread spikes</small></div>
+          <div class="bp-spec-tile"><span>Evaluation Mode</span><strong>Closed Candle</strong><small>Strictly iloc[-2] (no lookahead)</small></div>
+          <div class="bp-spec-tile"><span>Configuration</span><strong>Per-Run Custom</strong><small>Set inputs in Backtest / Algo Wizard</small></div>
+        </div>
+        <div class="rm-actions-bar">
+          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+        </div>
       </section>`;
   }
 
@@ -1061,18 +795,13 @@
     const listEl = document.getElementById('strategies-list');
     const countPill = document.getElementById('strat-count-pill');
     const models = state.strategies || [];
-    countPill.textContent = `${models.length} Strateg${models.length === 1 ? 'y' : 'ies'} Synced`;
+    countPill.textContent = `${models.length} Blueprint${models.length === 1 ? '' : 's'}`;
     countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
-
     if (models.length === 0) {
-      listEl.innerHTML = `<section class="card"><div class="empty-banner">No strategies synced yet. Waiting for Laptop VPS heartbeat from <code>quant/strategies/</code>.</div></section>`;
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No strategy blueprints synced yet from <code>quant/strategies/</code>.</div></section>`;
       return;
     }
-    listEl.innerHTML = models.map((m) => buildStrategyCardHtml(m)).join('');
-    listEl.querySelectorAll('form[data-strat-form="ema_trend_pullback_atr"]').forEach((formEl) => {
-      updateStrategyPreview(formEl);
-      formEl.addEventListener('input', () => updateStrategyPreview(formEl));
-    });
+    listEl.innerHTML = models.map((m) => buildStrategyBlueprintHtml(m)).join('');
   }
 
   async function loadStrategies() {
@@ -1094,59 +823,11 @@
     }
   }
 
-  function updateDailyDrawdownPreview(formEl) {
-    const hr = parseInt(formEl.querySelector('[name="reset_hour_bdt"]')?.value, 10) || 0;
-    const maxT = parseInt(formEl.querySelector('[name="max_trades_daily"]')?.value, 10) || 6;
-    const maxL = parseInt(formEl.querySelector('[name="max_daily_losses"]')?.value, 10) || 4;
-    const minT = parseInt(formEl.querySelector('[name="min_trades_for_win_rate"]')?.value, 10) || 5;
-    const minWr = parseFloat(formEl.querySelector('[name="min_win_rate_pct"]')?.value) || 40;
-
-    const resetEl = formEl.querySelector('[data-dd-summary="reset"]');
-    const tradesEl = formEl.querySelector('[data-dd-summary="trades"]');
-    const lossesEl = formEl.querySelector('[data-dd-summary="losses"]');
-    const wrEl = formEl.querySelector('[data-dd-summary="wr"]');
-    if (resetEl) resetEl.textContent = fmtBdtHour(hr);
-    if (tradesEl) tradesEl.textContent = `${maxT} trades / day`;
-    if (lossesEl) lossesEl.textContent = `${maxL} losses -> Pause`;
-    if (wrEl) wrEl.textContent = `< ${minWr.toFixed(1).replace(/\.0$/, '')}% after ${minT} trades`;
-  }
-
-  function buildDailyDrawdownCardHtml(m) {
-    const cfg = m.saved_config || m.default_config || {};
-    const statusBadge = m.has_custom_config
-      ? '<span class="pill pill-indigo">Custom Saved</span>'
-      : '<span class="pill pill-emerald">Default Spec</span>';
-
+  function buildDailyDrawdownBlueprintHtml(m) {
+    const cfg = m.default_config || {};
     if (m.model_id !== 'daily_trade_safeguard') {
-      return `
-        <section class="card" data-dd-card="${esc(m.model_id)}">
-          <div class="rm-card-header">
-            <div>
-              <div class="rm-title-row">
-                <h3 class="rm-model-title">${esc(m.display_name)}</h3>
-                <span class="rm-code-tag">${esc(m.model_id)}</span>
-                ${statusBadge}
-              </div>
-              <p class="rm-model-desc">${esc(m.description || '')}</p>
-            </div>
-            <span class="pill pill-neutral">Auto-Synced</span>
-          </div>
-          <form class="dd-form" data-dd-generic-form="${esc(m.model_id)}">
-            <label class="field" style="margin-bottom:14px;">
-              <span>Guard Configuration (JSON)</span>
-              <textarea name="config_json" rows="7" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
-            </label>
-            <div class="rm-actions-bar">
-              <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-              <div class="rm-actions-btns">
-                <button type="button" class="btn btn-outline" data-dd-reset="${esc(m.model_id)}">Reset to Defaults</button>
-                <button type="submit" class="btn btn-primary">Save Settings</button>
-              </div>
-            </div>
-          </form>
-        </section>`;
+      return buildGenericBlueprintCardHtml(m, 'dd');
     }
-
     const hr = parseInt(cfg.reset_hour_bdt ?? 3, 10);
     const maxT = parseInt(cfg.max_trades_daily ?? 6, 10);
     const maxL = parseInt(cfg.max_daily_losses ?? 4, 10);
@@ -1154,63 +835,28 @@
     const minWr = Number(cfg.min_win_rate_pct ?? 40.0);
 
     return `
-      <section class="card" data-dd-card="${esc(m.model_id)}">
+      <section class="card">
         <div class="rm-card-header">
           <div>
             <div class="rm-title-row">
               <h3 class="rm-model-title">${esc(m.display_name)}</h3>
               <span class="rm-code-tag">${esc(m.model_id)}</span>
-              ${statusBadge}
+              <span class="pill pill-emerald">Code Blueprint</span>
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <span class="pill pill-amber">Daily Circuit Breaker</span>
+          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
         </div>
-
-        <form class="dd-form" data-dd-form="${esc(m.model_id)}">
-          <div class="rm-summary-strip">
-            <div class="rm-summary-chip"><span>Auto Daily Reset</span><strong data-dd-summary="reset">${esc(fmtBdtHour(hr))}</strong></div>
-            <div class="rm-summary-chip"><span>Daily Trade Cap</span><strong data-dd-summary="trades">${esc(maxT)} trades / day</strong></div>
-            <div class="rm-summary-chip"><span>Loss Lockout</span><strong data-dd-summary="losses">${esc(maxL)} losses &rarr; Pause</strong></div>
-            <div class="rm-summary-chip"><span>Win-Rate Guard</span><strong data-dd-summary="wr">&lt; ${esc(minWr)}% after ${esc(minT)} trades</strong></div>
-          </div>
-
-          <div class="rm-core-grid">
-            <div class="rm-field">
-              <label>Reset Hour (BDT 0-23)</label>
-              <input type="number" name="reset_hour_bdt" step="1" min="0" max="23" value="${esc(hr)}" required />
-              <small>Default 3 = 03:00 AM BDT</small>
-            </div>
-            <div class="rm-field">
-              <label>Max Trades Daily</label>
-              <input type="number" name="max_trades_daily" step="1" min="1" value="${esc(maxT)}" required />
-              <small>Daily trade limit per asset</small>
-            </div>
-            <div class="rm-field">
-              <label>Max Daily Losses</label>
-              <input type="number" name="max_daily_losses" step="1" min="1" value="${esc(maxL)}" required />
-              <small>Pause for day at N losses</small>
-            </div>
-            <div class="rm-field">
-              <label>Min Trades for WR</label>
-              <input type="number" name="min_trades_for_win_rate" step="1" min="1" value="${esc(minT)}" required />
-              <small>Check WR once N trades close</small>
-            </div>
-            <div class="rm-field">
-              <label>Min Win Rate (%)</label>
-              <input type="number" name="min_win_rate_pct" step="1" min="0" max="100" value="${esc(minWr)}" required />
-              <small>Pause if WR drops below %</small>
-            </div>
-          </div>
-
-          <div class="rm-actions-bar">
-            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
-            <div class="rm-actions-btns">
-              <button type="button" class="btn btn-outline" data-dd-reset="${esc(m.model_id)}">Reset to Defaults</button>
-              <button type="submit" class="btn btn-primary">Save Settings</button>
-            </div>
-          </div>
-        </form>
+        <div class="bp-spec-grid">
+          <div class="bp-spec-tile"><span>Auto Daily Reset</span><strong>${esc(fmtBdtHour(hr))}</strong><small>Asia/Dhaka (UTC+6)</small></div>
+          <div class="bp-spec-tile"><span>Max Trades Daily</span><strong>${esc(maxT)} / day</strong><small>Pauses until next reset</small></div>
+          <div class="bp-spec-tile"><span>Max Daily Losses</span><strong>${esc(maxL)} losses</strong><small>Daily loss-count lockout</small></div>
+          <div class="bp-spec-tile"><span>WR Check After</span><strong>${esc(minT)} trades</strong><small>Minimum sample size</small></div>
+          <div class="bp-spec-tile"><span>Min Win Rate</span><strong>${esc(minWr)}%</strong><small>Pauses if WR drops below</small></div>
+        </div>
+        <div class="rm-actions-bar">
+          <span class="rm-updated-note">Read-only code default synced: ${esc(fmtIsoToBdt(m.updated_at))} · Customize per Backtest / Algo run</span>
+        </div>
       </section>`;
   }
 
@@ -1218,18 +864,13 @@
     const listEl = document.getElementById('daily-drawdown-list');
     const countPill = document.getElementById('dd-count-pill');
     const models = state.dailyDrawdown || [];
-    countPill.textContent = `${models.length} Guard${models.length === 1 ? '' : 's'} Synced`;
+    countPill.textContent = `${models.length} Blueprint${models.length === 1 ? '' : 's'}`;
     countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
-
     if (models.length === 0) {
-      listEl.innerHTML = `<section class="card"><div class="empty-banner">No daily drawdown guards synced yet. Waiting for Laptop VPS heartbeat from <code>quant/daily_drawdown/</code>.</div></section>`;
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No daily drawdown blueprints synced yet from <code>quant/daily_drawdown/</code>.</div></section>`;
       return;
     }
-    listEl.innerHTML = models.map((m) => buildDailyDrawdownCardHtml(m)).join('');
-    listEl.querySelectorAll('form[data-dd-form="daily_trade_safeguard"]').forEach((formEl) => {
-      updateDailyDrawdownPreview(formEl);
-      formEl.addEventListener('input', () => updateDailyDrawdownPreview(formEl));
-    });
+    listEl.innerHTML = models.map((m) => buildDailyDrawdownBlueprintHtml(m)).join('');
   }
 
   async function loadDailyDrawdown() {
@@ -1275,26 +916,43 @@
     }
   }
 
+  function switchToTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.getElementById('tab-noc').classList.toggle('hidden', tabName !== 'noc');
+    document.getElementById('tab-backtest').classList.toggle('hidden', tabName !== 'backtest');
+    document.getElementById('tab-strategies').classList.toggle('hidden', tabName !== 'strategies');
+    document.getElementById('tab-risk-models').classList.toggle('hidden', tabName !== 'risk-models');
+    document.getElementById('tab-daily-drawdown').classList.toggle('hidden', tabName !== 'daily-drawdown');
+    document.getElementById('tab-admins').classList.toggle('hidden', tabName !== 'admins');
+  }
+
   // ---------- Event Wiring ----------
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.activeTab = btn.dataset.tab;
-      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-      document.getElementById('tab-noc').classList.toggle('hidden', state.activeTab !== 'noc');
-      document.getElementById('tab-backtest').classList.toggle('hidden', state.activeTab !== 'backtest');
-      document.getElementById('tab-strategies').classList.toggle('hidden', state.activeTab !== 'strategies');
-      document.getElementById('tab-risk-models').classList.toggle('hidden', state.activeTab !== 'risk-models');
-      document.getElementById('tab-daily-drawdown').classList.toggle('hidden', state.activeTab !== 'daily-drawdown');
-      document.getElementById('tab-admins').classList.toggle('hidden', state.activeTab !== 'admins');
-      if (state.activeTab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
-      if (state.activeTab === 'strategies') loadStrategies();
-      if (state.activeTab === 'risk-models') {
+      const tab = btn.dataset.tab;
+      switchToTab(tab);
+      if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
+      if (tab === 'strategies') loadStrategies();
+      if (tab === 'risk-models') {
         loadRiskModels();
         loadPositionSizers();
       }
-      if (state.activeTab === 'daily-drawdown') loadDailyDrawdown();
-      if (state.activeTab === 'admins') loadAdmins();
+      if (tab === 'daily-drawdown') loadDailyDrawdown();
+      if (tab === 'admins') loadAdmins();
     });
+  });
+
+  // Clicking "Use in New Backtest ->" on any Read-Only Blueprint opens the Backtest Wizard pre-filled
+  document.addEventListener('click', (e) => {
+    const bpBtn = e.target.closest('[data-use-blueprint]');
+    if (!bpBtn) return;
+    const kind = bpBtn.dataset.useBlueprint;
+    const modelId = bpBtn.dataset.modelId;
+    switchToTab('backtest');
+    if (window.BacktestUI) {
+      window.BacktestUI.startWizardWithBlueprint(kind, modelId);
+    }
   });
 
   // Expose minimal shared helpers for modular Backtest UI
@@ -1318,237 +976,6 @@
   document.getElementById('btn-refresh-position-sizers').addEventListener('click', () => loadPositionSizers());
   document.getElementById('btn-refresh-strategies').addEventListener('click', () => loadStrategies());
   document.getElementById('btn-refresh-daily-drawdown').addEventListener('click', () => loadDailyDrawdown());
-
-  // Position Sizers Save & Reset
-  document.getElementById('position-sizers-list').addEventListener('submit', async (e) => {
-    const form = e.target.closest('form.ps-form');
-    if (!form) return;
-    e.preventDefault();
-    const modelId = form.dataset.psForm || form.dataset.psGenericForm;
-    const submitBtn = form.querySelector('button[type="submit"]');
-    let config;
-    try {
-      if (modelId === 'universal_position_sizer') {
-        config = { risk_tolerance: parseFloat(form.querySelector('[name="risk_tolerance"]').value) };
-      } else {
-        config = JSON.parse(form.querySelector('[name="config_json"]').value);
-      }
-    } catch (parseErr) {
-      showToast(`Invalid configuration: ${parseErr.message}`, true);
-      return;
-    }
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const res = await api('/position-sizers/save', { method: 'POST', body: { model_id: modelId, config } });
-      if (res.data) {
-        state.positionSizers = state.positionSizers.map((item) => (item.model_id === modelId ? res.data : item));
-        renderPositionSizers();
-      }
-      showToast(res.message || 'Position sizer settings saved');
-    } catch (err) {
-      showToast(err.message || 'Failed to save position sizer settings', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  });
-
-  document.getElementById('position-sizers-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-ps-reset]');
-    if (!btn) return;
-    const modelId = btn.dataset.psReset;
-    if (!confirm('Reset this position sizer back to its default production settings?')) return;
-    btn.disabled = true;
-    try {
-      const res = await api('/position-sizers/save', { method: 'POST', body: { model_id: modelId, reset: true } });
-      if (res.data) {
-        state.positionSizers = state.positionSizers.map((item) => (item.model_id === modelId ? res.data : item));
-        renderPositionSizers();
-      }
-      showToast(res.message || 'Position sizer reset to defaults');
-    } catch (err) {
-      showToast(err.message || 'Failed to reset position sizer', true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  // Strategies Save & Reset
-  document.getElementById('strategies-list').addEventListener('submit', async (e) => {
-    const form = e.target.closest('form.strat-form');
-    if (!form) return;
-    e.preventDefault();
-    const modelId = form.dataset.stratForm || form.dataset.stratGenericForm;
-    const submitBtn = form.querySelector('button[type="submit"]');
-    let config;
-    try {
-      if (modelId === 'ema_trend_pullback_atr') {
-        config = {
-          fast_ema: parseInt(form.querySelector('[name="fast_ema"]').value, 10),
-          slow_ema: parseInt(form.querySelector('[name="slow_ema"]').value, 10),
-          atr_period: parseInt(form.querySelector('[name="atr_period"]').value, 10),
-          atr_sl_multiplier: parseFloat(form.querySelector('[name="atr_sl_multiplier"]').value),
-          rr_ratio: parseFloat(form.querySelector('[name="rr_ratio"]').value),
-          max_spread_to_sl_pct: parseFloat(form.querySelector('[name="max_spread_to_sl_pct"]').value),
-        };
-      } else {
-        config = JSON.parse(form.querySelector('[name="config_json"]').value);
-      }
-    } catch (parseErr) {
-      showToast(`Invalid configuration: ${parseErr.message}`, true);
-      return;
-    }
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const res = await api('/strategies/save', { method: 'POST', body: { model_id: modelId, config } });
-      if (res.data) {
-        state.strategies = state.strategies.map((item) => (item.model_id === modelId ? res.data : item));
-        renderStrategies();
-      }
-      showToast(res.message || 'Strategy settings saved');
-    } catch (err) {
-      showToast(err.message || 'Failed to save strategy settings', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  });
-
-  document.getElementById('strategies-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-strat-reset]');
-    if (!btn) return;
-    const modelId = btn.dataset.stratReset;
-    if (!confirm('Reset this strategy back to its default production settings?')) return;
-    btn.disabled = true;
-    try {
-      const res = await api('/strategies/save', { method: 'POST', body: { model_id: modelId, reset: true } });
-      if (res.data) {
-        state.strategies = state.strategies.map((item) => (item.model_id === modelId ? res.data : item));
-        renderStrategies();
-      }
-      showToast(res.message || 'Strategy reset to defaults');
-    } catch (err) {
-      showToast(err.message || 'Failed to reset strategy', true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  // Daily Drawdown Save & Reset
-  document.getElementById('daily-drawdown-list').addEventListener('submit', async (e) => {
-    const form = e.target.closest('form.dd-form');
-    if (!form) return;
-    e.preventDefault();
-    const modelId = form.dataset.ddForm || form.dataset.ddGenericForm;
-    const submitBtn = form.querySelector('button[type="submit"]');
-    let config;
-    try {
-      if (modelId === 'daily_trade_safeguard') {
-        config = {
-          reset_hour_bdt: parseInt(form.querySelector('[name="reset_hour_bdt"]').value, 10),
-          max_trades_daily: parseInt(form.querySelector('[name="max_trades_daily"]').value, 10),
-          max_daily_losses: parseInt(form.querySelector('[name="max_daily_losses"]').value, 10),
-          min_trades_for_win_rate: parseInt(form.querySelector('[name="min_trades_for_win_rate"]').value, 10),
-          min_win_rate_pct: parseFloat(form.querySelector('[name="min_win_rate_pct"]').value),
-        };
-      } else {
-        config = JSON.parse(form.querySelector('[name="config_json"]').value);
-      }
-    } catch (parseErr) {
-      showToast(`Invalid configuration: ${parseErr.message}`, true);
-      return;
-    }
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const res = await api('/daily-drawdown-models/save', { method: 'POST', body: { model_id: modelId, config } });
-      if (res.data) {
-        state.dailyDrawdown = state.dailyDrawdown.map((item) => (item.model_id === modelId ? res.data : item));
-        renderDailyDrawdown();
-      }
-      showToast(res.message || 'Daily drawdown guard settings saved');
-    } catch (err) {
-      showToast(err.message || 'Failed to save daily drawdown guard settings', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  });
-
-  document.getElementById('daily-drawdown-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-dd-reset]');
-    if (!btn) return;
-    const modelId = btn.dataset.ddReset;
-    if (!confirm('Reset this daily drawdown guard back to its default production settings?')) return;
-    btn.disabled = true;
-    try {
-      const res = await api('/daily-drawdown-models/save', { method: 'POST', body: { model_id: modelId, reset: true } });
-      if (res.data) {
-        state.dailyDrawdown = state.dailyDrawdown.map((item) => (item.model_id === modelId ? res.data : item));
-        renderDailyDrawdown();
-      }
-      showToast(res.message || 'Daily drawdown guard reset to defaults');
-    } catch (err) {
-      showToast(err.message || 'Failed to reset daily drawdown guard', true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  document.getElementById('risk-models-list').addEventListener('submit', async (e) => {
-    const form = e.target.closest('form.rm-form');
-    if (!form) return;
-    e.preventDefault();
-    const modelId = form.dataset.rmForm || form.dataset.rmGenericForm;
-    const submitBtn = form.querySelector('button[type="submit"]');
-    let config;
-    try {
-      if (modelId === 'four_step_dynamic_risk_model') {
-        config = collectFourStepConfig(form);
-      } else {
-        config = JSON.parse(form.querySelector('[name="config_json"]').value);
-      }
-    } catch (parseErr) {
-      showToast(`Invalid configuration: ${parseErr.message}`, true);
-      return;
-    }
-
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const res = await api('/risk-models/save', {
-        method: 'POST',
-        body: { model_id: modelId, config },
-      });
-      if (res.data) {
-        state.riskModels = state.riskModels.map((item) => (item.model_id === modelId ? res.data : item));
-        renderRiskModels();
-      }
-      showToast(res.message || 'Risk model settings saved');
-    } catch (err) {
-      showToast(err.message || 'Failed to save risk model settings', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  });
-
-  document.getElementById('risk-models-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-rm-reset]');
-    if (!btn) return;
-    const modelId = btn.dataset.rmReset;
-    if (!confirm('Reset this risk model back to its default production settings?')) return;
-    btn.disabled = true;
-    try {
-      const res = await api('/risk-models/save', {
-        method: 'POST',
-        body: { model_id: modelId, reset: true },
-      });
-      if (res.data) {
-        state.riskModels = state.riskModels.map((item) => (item.model_id === modelId ? res.data : item));
-        renderRiskModels();
-      }
-      showToast(res.message || 'Risk model reset to defaults');
-    } catch (err) {
-      showToast(err.message || 'Failed to reset risk model', true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
 
   document.getElementById('btn-logout').addEventListener('click', async () => {
     try { await api('/auth/logout', { method: 'POST', body: {} }); } catch (_) {}

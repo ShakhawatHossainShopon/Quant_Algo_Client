@@ -5,6 +5,7 @@
 
   const bt = {
     initialized: false,
+    view: 'history', // 'history' | 'wizard' | 'detail'
     step: 1,
     symbols: [],
     riskModels: [],
@@ -13,12 +14,26 @@
     positionSizers: [],
     jobs: [],
     activeJobId: null,
+    activeJobData: null,
+    tradeFilter: 'ALL',
     pollTimer: null,
   };
 
   function isoDateOffset(daysAgo) {
     const d = new Date(Date.now() - daysAgo * 86400000);
     return d.toISOString().slice(0, 10);
+  }
+
+  function setView(viewName) {
+    bt.view = viewName;
+    document.getElementById('bt-history-view').classList.toggle('hidden', viewName !== 'history');
+    document.getElementById('bt-wizard-card').classList.toggle('hidden', viewName !== 'wizard');
+    document.getElementById('bt-detail-view').classList.toggle('hidden', viewName !== 'detail');
+    document.getElementById('btn-bt-back-history').classList.toggle('hidden', viewName === 'history');
+    document.getElementById('btn-bt-new-wizard').classList.toggle('hidden', viewName === 'wizard');
+    if (viewName !== 'detail') {
+      stopPollingJob();
+    }
   }
 
   function setQuickDates(days) {
@@ -119,7 +134,7 @@
   function applyRiskBlueprint(modelId) {
     const m = bt.riskModels.find((x) => x.model_id === modelId) || bt.riskModels[0];
     if (!m) return;
-    const c = m.saved_config || m.default_config || {};
+    const c = m.default_config || m.saved_config || {};
     document.getElementById('bt-rm-capital').value = c.allocated_capital ?? 2000;
     document.getElementById('bt-rm-target').value = c.profit_target ?? 2200;
     document.getElementById('bt-rm-floor').value = c.terminal_floor ?? 1800;
@@ -132,7 +147,7 @@
   function applyDdBlueprint(modelId) {
     const m = bt.ddModels.find((x) => x.model_id === modelId) || bt.ddModels[0];
     if (!m) return;
-    const c = m.saved_config || m.default_config || {};
+    const c = m.default_config || m.saved_config || {};
     document.getElementById('bt-dd-reset-hour').value = c.reset_hour_bdt ?? 3;
     document.getElementById('bt-dd-max-trades').value = c.max_trades_daily ?? 6;
     document.getElementById('bt-dd-max-losses').value = c.max_daily_losses ?? 4;
@@ -144,7 +159,7 @@
   function applyStrategyBlueprint(modelId) {
     const m = bt.strategies.find((x) => x.model_id === modelId) || bt.strategies[0];
     if (!m) return;
-    const c = m.saved_config || m.default_config || {};
+    const c = m.default_config || m.saved_config || {};
     document.getElementById('bt-st-fast-ema').value = c.fast_ema ?? 20;
     document.getElementById('bt-st-slow-ema').value = c.slow_ema ?? 50;
     document.getElementById('bt-st-atr-period').value = c.atr_period ?? 14;
@@ -156,7 +171,7 @@
   function applySizerBlueprint() {
     const m = bt.positionSizers[0];
     if (!m) return;
-    const c = m.saved_config || m.default_config || {};
+    const c = m.default_config || m.saved_config || {};
     document.getElementById('bt-ps-tolerance').value = c.risk_tolerance ?? 2.0;
   }
 
@@ -230,6 +245,321 @@
     };
   }
 
+  // ---------- Deep Analytics Computation (Day-by-Day, Risk Stages, Strategy BUY/SELL, Streaks) ----------
+  function bdtTradingDayFromIso(iso, resetHourBdt) {
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return 'Unknown';
+    // Shift UTC -> BDT (+6h) and subtract resetHourBdt so trading day aligns with DailyTradeSafeguard
+    const shifted = new Date(ms + (6 - resetHourBdt) * 3600000);
+    return shifted.toISOString().slice(0, 10);
+  }
+
+  function computeDeepAnalytics(job) {
+    const res = job.result || {};
+    const trades = Array.isArray(res.trades) ? res.trades : [];
+    const blocked = Array.isArray(res.blocked_events) ? res.blocked_events : [];
+    const cfg = job.config || {};
+    const ddCfg = cfg.daily_drawdown_config || {};
+    const resetHr = Number(ddCfg.reset_hour_bdt ?? 3);
+    const maxDailyTrades = Number(ddCfg.max_trades_daily ?? 6);
+    const maxDailyLosses = Number(ddCfg.max_daily_losses ?? 4);
+    const minTradesWr = Number(ddCfg.min_trades_for_win_rate ?? 5);
+    const minWrPct = Number(ddCfg.min_win_rate_pct ?? 40.0);
+
+    // 1. Day-by-Day + Daily Drawdown Breakdown
+    const dayMap = new Map();
+    for (const t of trades) {
+      const dayKey = bdtTradingDayFromIso(t.exit_time || t.entry_time, resetHr);
+      if (!dayMap.has(dayKey)) {
+        dayMap.set(dayKey, {
+          day: dayKey,
+          trades: 0,
+          wins: 0,
+          losses: 0,
+          pnl: 0,
+          spread: 0,
+          end_equity: Number(t.equity || 0),
+          guard_triggers: [],
+        });
+      }
+      const d = dayMap.get(dayKey);
+      const p = Number(t.pnl || 0);
+      d.trades += 1;
+      if (p > 0) d.wins += 1;
+      else d.losses += 1;
+      d.pnl += p;
+      d.spread += Number(t.spread_usd || 0);
+      d.end_equity = Number(t.equity || d.end_equity);
+    }
+
+    const dailyRows = Array.from(dayMap.values())
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .map((d) => {
+        const wr = d.trades > 0 ? Math.round((1000 * d.wins) / d.trades) / 10 : 0;
+        const triggers = [];
+        if (d.trades >= maxDailyTrades) triggers.push(`Max Trades (${d.trades}/${maxDailyTrades})`);
+        if (d.losses >= maxDailyLosses) triggers.push(`Max Losses (${d.losses}/${maxDailyLosses})`);
+        if (d.trades >= minTradesWr && wr < minWrPct) triggers.push(`WR < ${minWrPct}% (${wr}%)`);
+        return {
+          ...d,
+          win_rate_pct: wr,
+          pnl: Math.round(d.pnl * 100) / 100,
+          spread: Math.round(d.spread * 100) / 100,
+          guard_status: triggers.length > 0 ? `PAUSED: ${triggers.join(' · ')}` : 'Active / Safe',
+          guard_triggered: triggers.length > 0,
+        };
+      });
+
+    // 2. Risk Stage Breakdown
+    const stageMap = new Map();
+    for (const t of trades) {
+      const stage = String(t.tier || 'Unknown');
+      if (!stageMap.has(stage)) {
+        stageMap.set(stage, { stage, trades: 0, wins: 0, losses: 0, riskSum: 0, pnl: 0 });
+      }
+      const st = stageMap.get(stage);
+      const p = Number(t.pnl || 0);
+      st.trades += 1;
+      if (p > 0) st.wins += 1;
+      else st.losses += 1;
+      st.riskSum += Number(t.risk || 0);
+      st.pnl += p;
+    }
+    const riskStageRows = Array.from(stageMap.values()).map((st) => ({
+      stage: st.stage,
+      trades: st.trades,
+      wins: st.wins,
+      losses: st.losses,
+      win_rate_pct: st.trades > 0 ? Math.round((1000 * st.wins) / st.trades) / 10 : 0,
+      avg_risk: st.trades > 0 ? Math.round((st.riskSum / st.trades) * 100) / 100 : 0,
+      net_pnl: Math.round(st.pnl * 100) / 100,
+      avg_pnl: st.trades > 0 ? Math.round((st.pnl / st.trades) * 100) / 100 : 0,
+    }));
+
+    // 3. Strategy BUY vs SELL + Streaks + Expectancy
+    const calcSide = (label, list) => {
+      const n = list.length;
+      const wList = list.filter((x) => Number(x.pnl) > 0);
+      const lList = list.filter((x) => Number(x.pnl) <= 0);
+      const gp = wList.reduce((acc, x) => acc + Number(x.pnl), 0);
+      const gl = Math.abs(lList.reduce((acc, x) => acc + Number(x.pnl), 0));
+      const net = gp - gl;
+      return {
+        side: label,
+        trades: n,
+        wins: wList.length,
+        losses: lList.length,
+        win_rate_pct: n > 0 ? Math.round((1000 * wList.length) / n) / 10 : 0,
+        avg_win: wList.length > 0 ? Math.round((gp / wList.length) * 100) / 100 : 0,
+        avg_loss: lList.length > 0 ? Math.round((gl / lList.length) * 100) / 100 : 0,
+        pf: gl > 0 ? Math.round((gp / gl) * 100) / 100 : gp > 0 ? Math.round(gp * 100) / 100 : 0,
+        net_pnl: Math.round(net * 100) / 100,
+      };
+    };
+
+    const dirRows = [
+      calcSide('BUY', trades.filter((t) => t.direction === 'BUY')),
+      calcSide('SELL', trades.filter((t) => t.direction === 'SELL')),
+      calcSide('ALL', trades),
+    ];
+
+    let maxWinStreak = 0;
+    let maxLossStreak = 0;
+    let curW = 0;
+    let curL = 0;
+    let bestTrade = 0;
+    let worstTrade = 0;
+    for (const t of trades) {
+      const p = Number(t.pnl || 0);
+      if (p > bestTrade) bestTrade = p;
+      if (p < worstTrade) worstTrade = p;
+      if (p > 0) {
+        curW += 1;
+        curL = 0;
+        if (curW > maxWinStreak) maxWinStreak = curW;
+      } else {
+        curL += 1;
+        curW = 0;
+        if (curL > maxLossStreak) maxLossStreak = curL;
+      }
+    }
+
+    const allRow = dirRows[2];
+    const expectancy = allRow.trades > 0 ? Math.round((allRow.net_pnl / allRow.trades) * 100) / 100 : 0;
+    const realizedRR = allRow.avg_loss > 0 ? Math.round((allRow.avg_win / allRow.avg_loss) * 100) / 100 : 0;
+
+    return {
+      resetHr,
+      maxDailyTrades,
+      dailyRows,
+      riskStageRows,
+      dirRows,
+      maxWinStreak,
+      maxLossStreak,
+      bestTrade: Math.round(bestTrade * 100) / 100,
+      worstTrade: Math.round(worstTrade * 100) / 100,
+      expectancy,
+      realizedRR,
+      avgWin: allRow.avg_win,
+      avgLoss: allRow.avg_loss,
+      blockedCount: blocked.length,
+    };
+  }
+
+  // ---------- 6-Sheet Multi-Tab Excel Export (.xls SpreadsheetML — Zero External Libraries) ----------
+  function xmlEsc(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function makeXmlSheet(name, headers, rows) {
+    const safeName = name.replace(/[\\/?*[\]:]/g, '').slice(0, 31);
+    const cellXml = (val, isHeader = false) => {
+      const style = isHeader ? ' ss:StyleID="hdr"' : '';
+      if (!isHeader && typeof val === 'number' && Number.isFinite(val)) {
+        return `<Cell${style}><Data ss:Type="Number">${val}</Data></Cell>`;
+      }
+      return `<Cell${style}><Data ss:Type="String">${xmlEsc(val)}</Data></Cell>`;
+    };
+    const headerRow = `<Row>${headers.map((h) => cellXml(h, true)).join('')}</Row>`;
+    const bodyRows = rows.map((r) => `<Row>${r.map((c) => cellXml(c, false)).join('')}</Row>`).join('');
+    return `<Worksheet ss:Name="${xmlEsc(safeName)}"><Table>${headerRow}${bodyRows}</Table></Worksheet>`;
+  }
+
+  function exportJobToExcel(job) {
+    if (!job || !job.result || !job.result.summary) {
+      shared().showToast('Only completed backtests can be exported to Excel', true);
+      return;
+    }
+    const s = job.result.summary;
+    const cfg = job.config || {};
+    const rmCfg = cfg.risk_config || {};
+    const ddCfg = cfg.daily_drawdown_config || {};
+    const stCfg = cfg.strategy_config || {};
+    const psCfg = cfg.position_sizer_config || {};
+    const deep = computeDeepAnalytics(job);
+
+    const summaryRows = [
+      ['Run ID', job.id],
+      ['Run Name', job.run_name],
+      ['Symbol', s.symbol],
+      ['Timeframe', s.timeframe],
+      ['Date Range', `${s.date_from} to ${s.date_to}`],
+      ['Bars Scanned', Number(s.bars_scanned || 0)],
+      ['Auto-Rollover', s.auto_rollover ? 'Yes' : 'No (Halt at Target)'],
+      ['Allocated Capital ($)', Number(s.allocated_capital || 0)],
+      ['Live MT5 Balance Ref ($)', s.live_balance_usd ?? 'N/A'],
+      ['Allocated % of Main Balance', s.allocated_pct_of_main ?? 'N/A'],
+      ['Final Equity ($)', Number(s.final_equity || 0)],
+      ['Net PnL ($)', Number(s.net_pnl || 0)],
+      ['Return (%)', Number(s.return_pct || 0)],
+      ['Total Trades', Number(s.total_trades || 0)],
+      ['Wins', Number(s.wins || 0)],
+      ['Losses', Number(s.losses || 0)],
+      ['Win Rate (%)', Number(s.win_rate_pct || 0)],
+      ['Profit Factor', Number(s.profit_factor || 0)],
+      ['Expectancy / Trade ($)', deep.expectancy],
+      ['Realized Avg R:R', deep.realizedRR],
+      ['Best Trade ($)', deep.bestTrade],
+      ['Worst Trade ($)', deep.worstTrade],
+      ['Max Win Streak', deep.maxWinStreak],
+      ['Max Loss Streak', deep.maxLossStreak],
+      ['Max Drawdown ($)', Number(s.max_drawdown_usd || 0)],
+      ['Real Spread Paid ($)', Number(s.total_spread_paid_usd || 0)],
+      ['Ending Risk Stage', s.current_tier || ''],
+      ['Next Trade Risk ($)', Number(s.next_trade_risk || 0)],
+      ['Halt Reason', s.halt_reason || 'None'],
+      ['Cycles Completed', Number(s.cycles_completed || 0)],
+      ['Blocked: Daily Safeguard', Number(s.blocked_daily_safeguard || 0)],
+      ['Blocked: Position Sizer (RISK_RANGE_NOT_MATCHED)', Number(s.blocked_position_sizer || 0)],
+      ['Blocked: Spread Guard', Number(s.blocked_spread_guard || 0)],
+      ['--- STRATEGY CONFIG ---', cfg.strategy_id || 'ema_trend_pullback_atr'],
+      ['Fast EMA / Slow EMA', `${stCfg.fast_ema ?? 20} / ${stCfg.slow_ema ?? 50}`],
+      ['ATR Period / Multiplier', `${stCfg.atr_period ?? 14} / ${stCfg.atr_sl_multiplier ?? 1.5}x`],
+      ['Risk-to-Reward (1:X)', Number(stCfg.rr_ratio ?? 1.5)],
+      ['Max Spread / SL Ratio', Number(stCfg.max_spread_to_sl_pct ?? 0.15)],
+      ['--- RISK & SIZER CONFIG ---', cfg.risk_model_id || 'four_step_dynamic_risk_model'],
+      ['Profit Target / Terminal Floor ($)', `${rmCfg.profit_target ?? 2200} / ${rmCfg.terminal_floor ?? 1800}`],
+      ['Max Open Trades', Number(rmCfg.max_open_trades ?? 1)],
+      ['Position Sizer Tolerance ($)', Number(psCfg.risk_tolerance ?? 2.0)],
+      ['--- DAILY DRAWDOWN CONFIG ---', cfg.daily_drawdown_id || 'daily_trade_safeguard'],
+      ['Reset Hour (BDT)', shared().fmtBdtHour(ddCfg.reset_hour_bdt ?? 3)],
+      ['Max Trades Daily / Max Daily Losses', `${ddCfg.max_trades_daily ?? 6} / ${ddCfg.max_daily_losses ?? 4}`],
+      ['Min Trades for WR / Min WR (%)', `${ddCfg.min_trades_for_win_rate ?? 5} / ${ddCfg.min_win_rate_pct ?? 40}%`],
+    ];
+
+    const dayRows = deep.dailyRows.map((d) => [
+      d.day, d.trades, d.wins, d.losses, d.win_rate_pct, d.spread, d.pnl, d.end_equity, d.guard_status,
+    ]);
+
+    const riskRows = deep.riskStageRows.map((r) => [
+      r.stage, r.trades, r.wins, r.losses, r.win_rate_pct, r.avg_risk, r.net_pnl, r.avg_pnl,
+    ]);
+
+    const stratRows = deep.dirRows.map((r) => [
+      r.side, r.trades, r.wins, r.losses, r.win_rate_pct, r.avg_win, r.avg_loss, r.pf, r.net_pnl,
+    ]);
+
+    const tradeRows = (job.result.trades || []).map((t) => [
+      Number(t.trade_no),
+      shared().fmtIsoToBdt(t.entry_time),
+      shared().fmtIsoToBdt(t.exit_time),
+      t.direction,
+      Number(t.lot),
+      Number(t.entry),
+      Number(t.exit_price ?? ''),
+      Number(t.sl),
+      Number(t.tp),
+      Number(t.spread_usd),
+      t.tier,
+      Number(t.risk),
+      Number(t.pnl),
+      Number(t.balance),
+      Number(t.equity),
+      t.outcome,
+    ]);
+
+    const blockedRows = (job.result.blocked_events || []).map((b) => [
+      shared().fmtIsoToBdt(b.time),
+      b.code,
+      b.message,
+    ]);
+
+    const workbookXml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Calibri" ss:Size="11"/></Style>
+  <Style ss:ID="hdr"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#EEF2FF" ss:Pattern="Solid"/></Style>
+ </Styles>
+ ${makeXmlSheet('Summary & Config', ['Metric / Setting', 'Value'], summaryRows)}
+ ${makeXmlSheet('Day-by-Day & DD', ['Trading Day (BDT)', 'Trades', 'Wins', 'Losses', 'Daily WR (%)', 'Spread ($)', 'Daily PnL ($)', 'End Equity ($)', 'Daily Drawdown Guard Status'], dayRows)}
+ ${makeXmlSheet('Risk Stages', ['Risk Stage', 'Trades', 'Wins', 'Losses', 'Win Rate (%)', 'Avg Risk ($)', 'Net PnL ($)', 'Avg PnL ($)'], riskRows)}
+ ${makeXmlSheet('Strategy Breakdown', ['Direction', 'Trades', 'Wins', 'Losses', 'Win Rate (%)', 'Avg Win ($)', 'Avg Loss ($)', 'Profit Factor', 'Net PnL ($)'], stratRows)}
+ ${makeXmlSheet('Trade History', ['Trade #', 'Entry (BDT)', 'Exit (BDT)', 'Direction', 'Lot', 'Entry', 'Exit', 'SL', 'TP', 'Spread ($)', 'Risk Stage', 'Risk ($)', 'PnL ($)', 'Cycle Balance ($)', 'Equity ($)', 'Outcome'], tradeRows)}
+ ${makeXmlSheet('Blocked Alerts', ['Time (BDT)', 'Alert Code', 'Message'], blockedRows)}
+</Workbook>`;
+
+    const blob = new Blob([workbookXml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeFile = `Backtest_${job.id}_${s.symbol}_${s.timeframe}_${s.date_from}_to_${s.date_to}.xls`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    a.href = url;
+    a.download = safeFile;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    shared().showToast(`Exported 6-sheet Excel report: ${safeFile}`);
+  }
+
   // ---------- Searchable Symbol Picker ----------
   function renderSymbolDropdown(query) {
     const esc = shared().esc;
@@ -294,7 +624,6 @@
     const xOf = (idx) => padL + (idx / Math.max(1, points.length - 1)) * plotW;
     const yOf = (val) => padT + (1 - (val - minY) / (maxY - minY)) * plotH;
 
-    // Horizontal gridlines (4 ticks)
     let gridHtml = '';
     for (let g = 0; g <= 4; g++) {
       const val = minY + ((maxY - minY) * g) / 4;
@@ -362,7 +691,7 @@
     });
   }
 
-  // ---------- Jobs List & Active Result View ----------
+  // ---------- History Table View (Default Backtest Home) ----------
   function statusPillMeta(status) {
     switch ((status || '').toUpperCase()) {
       case 'COMPLETED': return { text: 'Completed', cls: 'pill-emerald' };
@@ -372,50 +701,135 @@
     }
   }
 
-  function renderJobsList() {
+  function renderHistoryTable() {
     const esc = shared().esc;
     const fmtMoney = shared().fmtMoney;
-    const listEl = document.getElementById('bt-jobs-list');
+    const container = document.getElementById('bt-history-container');
+    const countPill = document.getElementById('bt-history-count');
+    countPill.textContent = `${bt.jobs.length} Run${bt.jobs.length === 1 ? '' : 's'}`;
+
     if (!bt.jobs.length) {
-      listEl.innerHTML = '<div class="empty-banner">No backtest runs yet. Launch your first real MT5 backtest above.</div>';
+      container.innerHTML = `
+        <div class="empty-banner">
+          No saved backtests yet. Click <strong>+ New Backtest</strong> above to configure your 4-step run on real MT5 historical data.
+        </div>`;
       return;
     }
 
-    listEl.innerHTML = bt.jobs
-      .map((j) => {
-        const sm = statusPillMeta(j.status);
-        const s = j.summary || null;
-        const pnlText = s
-          ? `${Number(s.net_pnl) >= 0 ? '+' : '-'}${fmtMoney(Math.abs(Number(s.net_pnl)))} (${s.total_trades}T)`
-          : sm.text;
-        const pnlCls = s ? (Number(s.net_pnl) >= 0 ? 'bt-pos' : 'bt-neg') : '';
+    container.innerHTML = `
+      <div class="table-wrap">
+        <table class="noc-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Run Name</th>
+              <th>Asset / TF</th>
+              <th>Date Range</th>
+              <th>Status</th>
+              <th>Trades / WR</th>
+              <th>Net PnL</th>
+              <th>Ending Stage</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bt.jobs
+              .map((j) => {
+                const sm = statusPillMeta(j.status);
+                const s = j.summary || null;
+                const pnlHtml = s
+                  ? `<strong class="${Number(s.net_pnl) >= 0 ? 'bt-pos' : 'bt-neg'}">${Number(s.net_pnl) >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(Number(s.net_pnl))))} (${Number(s.return_pct) >= 0 ? '+' : ''}${esc(s.return_pct)}%)</strong>`
+                  : '—';
+                const trWr = s ? `${esc(s.total_trades)}T · ${esc(s.win_rate_pct)}%` : '—';
+                const stage = s ? esc(s.current_tier) : '—';
+                const canExcel = j.status === 'COMPLETED';
+                return `
+                  <tr>
+                    <td><strong>#${esc(j.id)}</strong></td>
+                    <td><strong>${esc(j.run_name)}</strong></td>
+                    <td><span class="pill pill-neutral">${esc(j.symbol)} · ${esc(j.timeframe)}</span></td>
+                    <td>${esc(j.date_from)} &rarr; ${esc(j.date_to)}</td>
+                    <td><span class="pill ${sm.cls}">${esc(sm.text)}</span></td>
+                    <td>${trWr}</td>
+                    <td>${pnlHtml}</td>
+                    <td>${stage}</td>
+                    <td>
+                      <div class="bt-row-actions">
+                        <button type="button" class="btn btn-primary btn-xs" data-open-job="${j.id}">View Details</button>
+                        ${canExcel ? `<button type="button" class="btn btn-outline btn-xs" data-excel-job="${j.id}">Excel</button>` : ''}
+                        <button type="button" class="btn btn-danger-soft" data-delete-job="${j.id}">Delete</button>
+                      </div>
+                    </td>
+                  </tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  // ---------- Deep Result Detail View ----------
+  function renderFilteredTrades() {
+    const esc = shared().esc;
+    const fmtMoney = shared().fmtMoney;
+    const job = bt.activeJobData;
+    const allTrades = (job && job.result && job.result.trades) || [];
+    const tbody = document.getElementById('bt-trades-tbody');
+
+    const list = allTrades.filter((t) => {
+      if (bt.tradeFilter === 'WIN') return Number(t.pnl) > 0;
+      if (bt.tradeFilter === 'LOSS') return Number(t.pnl) <= 0;
+      if (bt.tradeFilter === 'BUY') return t.direction === 'BUY';
+      if (bt.tradeFilter === 'SELL') return t.direction === 'SELL';
+      return true;
+    });
+
+    document.getElementById('bt-trades-sub').textContent =
+      `Showing ${list.length} of ${allTrades.length} simulated MT5 trades (exact Bid/Ask fills & real per-bar spread)`;
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="14" class="empty-cell">No trades match this filter</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list
+      .map((t) => {
+        const p = Number(t.pnl || 0);
+        const pCls = p >= 0 ? 'bt-pos' : 'bt-neg';
+        const outPill = t.outcome === 'WIN' ? 'pill-emerald' : t.outcome === 'LOSS' ? 'pill-rose' : 'pill-neutral';
         return `
-          <div class="bt-job-item ${j.id === bt.activeJobId ? 'active' : ''}" data-open-job="${j.id}">
-            <div class="bt-job-top">
-              <div class="bt-job-title">#${esc(j.id)} ${esc(j.run_name)}</div>
-              <span class="pill ${sm.cls}">${esc(sm.text)}</span>
-            </div>
-            <div class="bt-job-sub">
-              <span>${esc(j.symbol)} · ${esc(j.timeframe)} · ${esc(j.date_from)}</span>
-              <strong class="${pnlCls}">${esc(pnlText)}</strong>
-            </div>
-          </div>`;
+          <tr>
+            <td>${esc(t.trade_no)}</td>
+            <td>${esc(shared().fmtIsoToBdt(t.entry_time))}</td>
+            <td>${esc(shared().fmtIsoToBdt(t.exit_time))}</td>
+            <td><span class="pill ${t.direction === 'BUY' ? 'pill-emerald' : 'pill-rose'}">${esc(t.direction)}</span></td>
+            <td>${esc(t.lot)}</td>
+            <td>${esc(t.entry)}</td>
+            <td>${esc(t.exit_price ?? '—')}</td>
+            <td>${esc(t.sl)} / ${esc(t.tp)}</td>
+            <td>${esc(fmtMoney(t.spread_usd))}</td>
+            <td>${esc(t.tier)}</td>
+            <td>${esc(fmtMoney(t.risk))}</td>
+            <td class="${pCls}"><strong>${p >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(p)))}</strong></td>
+            <td><strong>${esc(fmtMoney(t.equity))}</strong></td>
+            <td><span class="pill ${outPill}">${esc(t.outcome)}</span></td>
+          </tr>`;
       })
       .join('');
   }
 
   function renderActiveJob(job) {
+    bt.activeJobData = job;
     const esc = shared().esc;
     const fmtMoney = shared().fmtMoney;
-    document.getElementById('bt-result-empty').classList.add('hidden');
-    document.getElementById('bt-result-body').classList.remove('hidden');
 
     document.getElementById('bt-res-title').textContent = `#${job.id} · ${job.run_name}`;
     const sm = statusPillMeta(job.status);
     const pill = document.getElementById('bt-res-status-pill');
     pill.textContent = sm.text;
     pill.className = `pill ${sm.cls}`;
-    document.getElementById('bt-res-meta').textContent = `${job.symbol} (${job.timeframe}) · ${job.date_from} to ${job.date_to} · Created ${shared().fmtIsoToBdt(job.created_at)}`;
+    document.getElementById('bt-res-meta').textContent =
+      `${job.symbol} (${job.timeframe}) · ${job.date_from} to ${job.date_to} · Created ${shared().fmtIsoToBdt(job.created_at)}`;
 
     const isPending = job.status === 'QUEUED' || job.status === 'RUNNING';
     document.getElementById('bt-running-banner').classList.toggle('hidden', !isPending);
@@ -434,20 +848,26 @@
       errBanner.classList.add('hidden');
     }
 
+    const exportBtn = document.getElementById('btn-bt-export-excel');
     const compView = document.getElementById('bt-completed-view');
     if (job.status !== 'COMPLETED' || !job.result || !job.result.summary) {
+      exportBtn.classList.add('hidden');
       compView.classList.add('hidden');
       return;
     }
 
+    exportBtn.classList.remove('hidden');
     compView.classList.remove('hidden');
+
     const s = job.result.summary;
+    const deep = computeDeepAnalytics(job);
     const netNum = Number(s.net_pnl || 0);
     const netCls = netNum >= 0 ? 'bt-pos' : 'bt-neg';
     const netSign = netNum >= 0 ? '+' : '-';
-    const allocPctStr = s.allocated_pct_of_main !== null && s.allocated_pct_of_main !== undefined
-      ? `${s.allocated_pct_of_main}% of $${Number(s.live_balance_usd || 0).toLocaleString('en-US')}`
-      : 'Isolated Capital';
+    const allocPctStr =
+      s.allocated_pct_of_main !== null && s.allocated_pct_of_main !== undefined
+        ? `${s.allocated_pct_of_main}% of $${Number(s.live_balance_usd || 0).toLocaleString('en-US')}`
+        : 'Isolated Capital';
 
     document.getElementById('bt-res-kpis').innerHTML = `
       <div class="bt-kpi-tile">
@@ -458,7 +878,7 @@
       <div class="bt-kpi-tile">
         <div class="kpi-label">Ending Risk Stage &amp; Next Risk</div>
         <div class="bt-kpi-val">${esc(s.current_tier)}</div>
-        <div class="kpi-sub">Next Trade Risk: <strong>${esc(fmtMoney(s.next_trade_risk))}</strong>${s.halt_reason ? ` · ${esc(s.halt_reason)}` : ''}${s.cycles_completed ? ` · Cycles: ${esc(s.cycles_completed)}` : ''}</div>
+        <div class="kpi-sub">Next Risk: <strong>${esc(fmtMoney(s.next_trade_risk))}</strong>${s.halt_reason ? ` · ${esc(s.halt_reason)}` : ''}${s.cycles_completed ? ` · Cycles: ${esc(s.cycles_completed)}` : ''}</div>
       </div>
       <div class="bt-kpi-tile">
         <div class="kpi-label">Allocated % of Main Balance</div>
@@ -482,38 +902,130 @@
       </div>
     `;
 
+    // Deep Analytics Strip
+    document.getElementById('bt-deep-analytics').innerHTML = `
+      <div class="bt-deep-tile"><span>Expectancy / Trade</span><strong class="${deep.expectancy >= 0 ? 'bt-pos' : 'bt-neg'}">${deep.expectancy >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(deep.expectancy)))}</strong></div>
+      <div class="bt-deep-tile"><span>Avg Win / Avg Loss (Realized R:R)</span><strong>+${esc(fmtMoney(deep.avgWin))} / -${esc(fmtMoney(deep.avgLoss))} (1:${esc(deep.realizedRR)})</strong></div>
+      <div class="bt-deep-tile"><span>Best / Worst Trade</span><strong><span class="bt-pos">+${esc(fmtMoney(deep.bestTrade))}</span> / <span class="bt-neg">-${esc(fmtMoney(Math.abs(deep.worstTrade)))}</span></strong></div>
+      <div class="bt-deep-tile"><span>Longest Win / Loss Streak</span><strong>${esc(deep.maxWinStreak)} Wins / ${esc(deep.maxLossStreak)} Losses</strong></div>
+    `;
+
     renderEquityChart(job.result.equity_curve || [], s.allocated_capital);
 
-    const trades = job.result.trades || [];
-    const tbody = document.getElementById('bt-trades-tbody');
-    if (!trades.length) {
-      tbody.innerHTML = '<tr><td colspan="13" class="empty-cell">No trades triggered in this date window</td></tr>';
+    // REPORT 1: Day-by-Day & Daily Drawdown Table
+    document.getElementById('bt-daily-sub').textContent =
+      `${deep.dailyRows.length} active BDT trading days (daily reset at ${shared().fmtBdtHour(deep.resetHr)} · cap ${deep.maxDailyTrades} trades/day)`;
+    const dailyTbody = document.getElementById('bt-daily-tbody');
+    if (!deep.dailyRows.length) {
+      dailyTbody.innerHTML = '<tr><td colspan="8" class="empty-cell">No trading days recorded</td></tr>';
     } else {
-      tbody.innerHTML = trades
-        .map((t) => {
-          const p = Number(t.pnl || 0);
-          const pCls = p >= 0 ? 'bt-pos' : 'bt-neg';
-          const outPill = t.outcome === 'WIN' ? 'pill-emerald' : t.outcome === 'LOSS' ? 'pill-rose' : 'pill-neutral';
+      dailyTbody.innerHTML = deep.dailyRows
+        .map((d) => {
+          const pCls = d.pnl >= 0 ? 'bt-pos' : 'bt-neg';
+          const badge = d.guard_triggered
+            ? `<span class="pill pill-amber">${esc(d.guard_status)}</span>`
+            : `<span class="pill pill-emerald">${esc(d.guard_status)}</span>`;
           return `
             <tr>
-              <td>${esc(t.trade_no)}</td>
-              <td>${esc(shared().fmtIsoToBdt(t.entry_time))}</td>
-              <td>${esc(shared().fmtIsoToBdt(t.exit_time))}</td>
-              <td><span class="pill ${t.direction === 'BUY' ? 'pill-emerald' : 'pill-rose'}">${esc(t.direction)}</span></td>
-              <td>${esc(t.lot)}</td>
-              <td>${esc(t.entry)}</td>
-              <td>${esc(t.sl)} / ${esc(t.tp)}</td>
-              <td>${esc(fmtMoney(t.spread_usd))}</td>
-              <td>${esc(t.tier)}</td>
-              <td>${esc(fmtMoney(t.risk))}</td>
-              <td class="${pCls}"><strong>${p >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(p)))}</strong></td>
-              <td><strong>${esc(fmtMoney(t.equity))}</strong></td>
-              <td><span class="pill ${outPill}">${esc(t.outcome)}</span></td>
+              <td><strong>${esc(d.day)}</strong></td>
+              <td><strong>${esc(d.trades)}</strong> / ${esc(deep.maxDailyTrades)}</td>
+              <td>${esc(d.wins)}W / ${esc(d.losses)}L</td>
+              <td>${esc(d.win_rate_pct)}%</td>
+              <td>${esc(fmtMoney(d.spread))}</td>
+              <td class="${pCls}"><strong>${d.pnl >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(d.pnl)))}</strong></td>
+              <td><strong>${esc(fmtMoney(d.end_equity))}</strong></td>
+              <td>${badge}</td>
             </tr>`;
         })
         .join('');
     }
 
+    // REPORT 2: Risk Management Stage Breakdown
+    const stageTbody = document.getElementById('bt-risk-stage-tbody');
+    if (!deep.riskStageRows.length) {
+      stageTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No risk stage data</td></tr>';
+    } else {
+      stageTbody.innerHTML = deep.riskStageRows
+        .map((r) => {
+          const pCls = r.net_pnl >= 0 ? 'bt-pos' : 'bt-neg';
+          return `
+            <tr>
+              <td><strong>${esc(r.stage)}</strong></td>
+              <td>${esc(r.trades)}</td>
+              <td>${esc(r.wins)}W / ${esc(r.losses)}L</td>
+              <td>${esc(r.win_rate_pct)}%</td>
+              <td>${esc(fmtMoney(r.avg_risk))}</td>
+              <td class="${pCls}"><strong>${r.net_pnl >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(r.net_pnl)))}</strong></td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    // REPORT 3: Strategy Direction Breakdown (BUY vs SELL)
+    const dirTbody = document.getElementById('bt-strat-dir-tbody');
+    dirTbody.innerHTML = deep.dirRows
+      .map((r) => {
+        const pCls = r.net_pnl >= 0 ? 'bt-pos' : 'bt-neg';
+        const sideBadge =
+          r.side === 'BUY'
+            ? '<span class="pill pill-emerald">BUY</span>'
+            : r.side === 'SELL'
+            ? '<span class="pill pill-rose">SELL</span>'
+            : '<span class="pill pill-indigo">ALL</span>';
+        return `
+          <tr>
+            <td>${sideBadge}</td>
+            <td><strong>${esc(r.trades)}</strong></td>
+            <td>${esc(r.wins)}W / ${esc(r.losses)}L</td>
+            <td>${esc(r.win_rate_pct)}%</td>
+            <td>+${esc(fmtMoney(r.avg_win))} / -${esc(fmtMoney(r.avg_loss))}</td>
+            <td>${esc(r.pf)}</td>
+            <td class="${pCls}"><strong>${r.net_pnl >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(r.net_pnl)))}</strong></td>
+          </tr>`;
+      })
+      .join('');
+
+    // Run Configuration Snapshot
+    const cfg = job.config || {};
+    const rmCfg = cfg.risk_config || {};
+    const ddCfg = cfg.daily_drawdown_config || {};
+    const stCfg = cfg.strategy_config || {};
+    const psCfg = cfg.position_sizer_config || {};
+    document.getElementById('bt-config-grid').innerHTML = `
+      <div class="bt-config-box">
+        <h5>Strategy (${esc(cfg.strategy_id || 'ema_trend_pullback_atr')})</h5>
+        <div class="bt-config-kv"><span>EMA Fast / Slow</span><strong>${esc(stCfg.fast_ema ?? 20)} / ${esc(stCfg.slow_ema ?? 50)}</strong></div>
+        <div class="bt-config-kv"><span>ATR Period / Mult</span><strong>${esc(stCfg.atr_period ?? 14)} / ${esc(stCfg.atr_sl_multiplier ?? 1.5)}x</strong></div>
+        <div class="bt-config-kv"><span>R:R / Max Spread</span><strong>1:${esc(stCfg.rr_ratio ?? 1.5)} / ${esc(((stCfg.max_spread_to_sl_pct ?? 0.15) * 100).toFixed(0))}%</strong></div>
+      </div>
+      <div class="bt-config-box">
+        <h5>Risk Model (${esc(cfg.risk_model_id || 'four_step')})</h5>
+        <div class="bt-config-kv"><span>Allocated Capital</span><strong>${esc(fmtMoney(rmCfg.allocated_capital ?? 2000))}</strong></div>
+        <div class="bt-config-kv"><span>Target / Floor</span><strong>${esc(fmtMoney(rmCfg.profit_target ?? 2200))} / ${esc(fmtMoney(rmCfg.terminal_floor ?? 1800))}</strong></div>
+        <div class="bt-config-kv"><span>Max Open / Rollover</span><strong>${esc(rmCfg.max_open_trades ?? 1)} / ${cfg.auto_rollover ? 'Auto' : 'Halt'}</strong></div>
+      </div>
+      <div class="bt-config-box">
+        <h5>Position Sizer</h5>
+        <div class="bt-config-kv"><span>Model</span><strong>${esc(cfg.position_sizer_id || 'universal')}</strong></div>
+        <div class="bt-config-kv"><span>Risk Tolerance</span><strong>&plusmn;${esc(fmtMoney(psCfg.risk_tolerance ?? 2.0))}</strong></div>
+        <div class="bt-config-kv"><span>Lot Rule</span><strong>Highest valid &le; Target</strong></div>
+      </div>
+      <div class="bt-config-box">
+        <h5>Daily Drawdown</h5>
+        <div class="bt-config-kv"><span>Reset (BDT)</span><strong>${esc(shared().fmtBdtHour(ddCfg.reset_hour_bdt ?? 3))}</strong></div>
+        <div class="bt-config-kv"><span>Max Trades / Losses</span><strong>${esc(ddCfg.max_trades_daily ?? 6)} / ${esc(ddCfg.max_daily_losses ?? 4)}</strong></div>
+        <div class="bt-config-kv"><span>WR Guard</span><strong>&ge; ${esc(ddCfg.min_win_rate_pct ?? 40)}% after ${esc(ddCfg.min_trades_for_win_rate ?? 5)}T</strong></div>
+      </div>
+    `;
+
+    // Trade History (with filter reset to ALL)
+    bt.tradeFilter = 'ALL';
+    document.querySelectorAll('#bt-trade-filters [data-bt-filter]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.btFilter === 'ALL');
+    });
+    renderFilteredTrades();
+
+    // Blocked Alerts
     const blocked = job.result.blocked_events || [];
     const blEl = document.getElementById('bt-blocked-list');
     if (!blocked.length) {
@@ -543,7 +1055,7 @@
 
   async function openJob(jobId) {
     bt.activeJobId = jobId;
-    renderJobsList();
+    setView('detail');
     stopPollingJob();
     try {
       const res = await shared().api(`/backtest/jobs/${jobId}`);
@@ -557,7 +1069,7 @@
                 renderActiveJob(r.data);
                 if (r.data.status !== 'QUEUED' && r.data.status !== 'RUNNING') {
                   stopPollingJob();
-                  loadJobs(false);
+                  loadJobs();
                 }
               }
             } catch (_) {
@@ -568,17 +1080,43 @@
       }
     } catch (err) {
       shared().showToast(err.message || 'Failed loading backtest job', true);
+      setView('history');
     }
   }
 
-  async function loadJobs(autoOpenFirst = true) {
+  async function deleteJobById(jobId) {
+    if (!confirm(`Permanently delete Backtest #${jobId} from history?`)) return;
+    try {
+      await shared().api(`/backtest/jobs/${jobId}`, { method: 'DELETE' });
+      shared().showToast(`Deleted Backtest #${jobId}`);
+      if (bt.activeJobId === jobId) {
+        bt.activeJobId = null;
+        bt.activeJobData = null;
+        stopPollingJob();
+        setView('history');
+      }
+      await loadJobs();
+    } catch (err) {
+      shared().showToast(err.message || 'Failed deleting backtest', true);
+    }
+  }
+
+  async function exportJobById(jobId) {
+    try {
+      const res = await shared().api(`/backtest/jobs/${jobId}`);
+      if (res.success && res.data) {
+        exportJobToExcel(res.data);
+      }
+    } catch (err) {
+      shared().showToast(err.message || 'Failed fetching backtest for Excel export', true);
+    }
+  }
+
+  async function loadJobs() {
     try {
       const res = await shared().api('/backtest/jobs');
       bt.jobs = Array.isArray(res.data) ? res.data : [];
-      renderJobsList();
-      if (autoOpenFirst && !bt.activeJobId && bt.jobs.length > 0) {
-        openJob(bt.jobs[0].id);
-      }
+      renderHistoryTable();
     } catch (err) {
       shared().showToast(err.message || 'Failed loading backtest history', true);
     }
@@ -660,12 +1198,21 @@
     document.getElementById('bt-dd-model-select').addEventListener('change', (e) => applyDdBlueprint(e.target.value));
     document.getElementById('bt-strategy-select').addEventListener('change', (e) => applyStrategyBlueprint(e.target.value));
 
-    document.getElementById('btn-bt-new-wizard').addEventListener('click', () => {
-      document.getElementById('bt-wizard-card').classList.remove('hidden');
+    document.getElementById('btn-bt-new-wizard').addEventListener('click', async () => {
+      await loadBlueprintsAndSymbols();
+      document.getElementById('bt-run-name').value = '';
       setStep(1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setView('wizard');
     });
-    document.getElementById('btn-bt-refresh').addEventListener('click', () => loadJobs(false));
+    document.getElementById('btn-bt-cancel-wizard').addEventListener('click', () => setView('history'));
+    document.getElementById('btn-bt-back-history').addEventListener('click', async () => {
+      setView('history');
+      await loadJobs();
+    });
+    document.getElementById('btn-bt-refresh').addEventListener('click', () => {
+      if (bt.view === 'detail' && bt.activeJobId) openJob(bt.activeJobId);
+      else loadJobs();
+    });
 
     document.getElementById('bt-wizard-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -675,7 +1222,7 @@
         const payload = collectWizardPayload();
         const res = await shared().api('/backtest/jobs', { method: 'POST', body: payload });
         shared().showToast(res.message || 'Backtest queued');
-        await loadJobs(false);
+        await loadJobs();
         if (res.data && res.data.id) {
           openJob(res.data.id);
         }
@@ -686,26 +1233,39 @@
       }
     });
 
-    document.getElementById('bt-jobs-list').addEventListener('click', (e) => {
-      const row = e.target.closest('[data-open-job]');
-      if (!row) return;
-      openJob(Number(row.dataset.openJob));
+    // History table actions: View Details / Excel / Delete
+    document.getElementById('bt-history-container').addEventListener('click', (e) => {
+      const openBtn = e.target.closest('[data-open-job]');
+      if (openBtn) {
+        openJob(Number(openBtn.dataset.openJob));
+        return;
+      }
+      const exBtn = e.target.closest('[data-excel-job]');
+      if (exBtn) {
+        exportJobById(Number(exBtn.dataset.excelJob));
+        return;
+      }
+      const delBtn = e.target.closest('[data-delete-job]');
+      if (delBtn) {
+        deleteJobById(Number(delBtn.dataset.deleteJob));
+      }
     });
 
-    document.getElementById('btn-bt-delete-active').addEventListener('click', async () => {
-      if (!bt.activeJobId) return;
-      if (!confirm(`Delete Backtest #${bt.activeJobId}?`)) return;
-      try {
-        await shared().api(`/backtest/jobs/${bt.activeJobId}`, { method: 'DELETE' });
-        shared().showToast(`Deleted Backtest #${bt.activeJobId}`);
-        stopPollingJob();
-        bt.activeJobId = null;
-        document.getElementById('bt-result-body').classList.add('hidden');
-        document.getElementById('bt-result-empty').classList.remove('hidden');
-        await loadJobs(true);
-      } catch (err) {
-        shared().showToast(err.message || 'Failed deleting backtest', true);
-      }
+    document.getElementById('btn-bt-export-excel').addEventListener('click', () => {
+      if (bt.activeJobData) exportJobToExcel(bt.activeJobData);
+    });
+    document.getElementById('btn-bt-delete-active').addEventListener('click', () => {
+      if (bt.activeJobId) deleteJobById(bt.activeJobId);
+    });
+
+    document.getElementById('bt-trade-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bt-filter]');
+      if (!btn) return;
+      bt.tradeFilter = btn.dataset.btFilter;
+      document.querySelectorAll('#bt-trade-filters [data-bt-filter]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderFilteredTrades();
     });
   }
 
@@ -715,11 +1275,30 @@
         bt.initialized = true;
         setQuickDates(7);
         wireEvents();
-        setStep(1);
       }
-      await Promise.all([loadBlueprintsAndSymbols(), loadJobs(true)]);
-      updateAllocatedPctBadge();
-      updateReviewStrip();
+      setView('history');
+      await Promise.all([loadBlueprintsAndSymbols(), loadJobs()]);
+    },
+    async startWizardWithBlueprint(kind, modelId) {
+      if (!bt.initialized) {
+        bt.initialized = true;
+        setQuickDates(7);
+        wireEvents();
+      }
+      await loadBlueprintsAndSymbols();
+      if (kind === 'risk' && modelId) {
+        document.getElementById('bt-risk-model-select').value = modelId;
+        applyRiskBlueprint(modelId);
+      } else if (kind === 'dd' && modelId) {
+        document.getElementById('bt-dd-model-select').value = modelId;
+        applyDdBlueprint(modelId);
+      } else if (kind === 'strategy' && modelId) {
+        document.getElementById('bt-strategy-select').value = modelId;
+        applyStrategyBlueprint(modelId);
+      }
+      document.getElementById('bt-run-name').value = '';
+      setStep(1);
+      setView('wizard');
     },
   };
 })();

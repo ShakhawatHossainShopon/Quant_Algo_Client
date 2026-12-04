@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=16" />
+  <link rel="stylesheet" href="assets/style.css?v=17" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -399,23 +399,46 @@ declare(strict_types=1);
       </section>
     </div>
 
-    <!-- BACKTEST TAB (4-STEP WIZARD + EQUITY LINE CHART + HISTORY) -->
+    <!-- BACKTEST TAB (HISTORY-FIRST -> NEW WIZARD -> DEEP RESULT + EXCEL EXPORT) -->
     <div id="tab-backtest" class="stack-lg hidden">
       <section class="card">
         <div class="section-head compact-head">
           <div>
             <h2 class="section-title">Unified 4-Pillar Backtest Engine</h2>
-            <p class="section-sub">Runs on real Laptop MT5 historical OHLCV + per-bar spread using independent per-run blueprints (never modifies global defaults)</p>
+            <p class="section-sub">Real Laptop MT5 historical OHLCV + per-bar spread · Independent per-run blueprints · Excel export &amp; deep trade inspection</p>
           </div>
           <div class="rm-head-actions">
+            <button type="button" id="btn-bt-back-history" class="btn btn-outline hidden">&larr; Back to History</button>
             <button type="button" id="btn-bt-new-wizard" class="btn btn-primary">+ New Backtest</button>
             <button type="button" id="btn-bt-refresh" class="btn btn-outline btn-xs">Refresh</button>
           </div>
         </div>
       </section>
 
-      <!-- 4-Step Backtest Creation Wizard -->
-      <section id="bt-wizard-card" class="card">
+      <!-- VIEW 1: BACKTEST HISTORY (DEFAULT VIEW) -->
+      <section id="bt-history-view" class="card">
+        <div class="section-head compact-head">
+          <div>
+            <h3 class="section-title">Saved Backtest History</h3>
+            <p id="bt-history-sub" class="section-sub">Click any run to inspect deep analytics, equity curve &amp; trades, export to Excel, or delete</p>
+          </div>
+          <span id="bt-history-count" class="pill pill-indigo">0 Runs</span>
+        </div>
+        <div id="bt-history-container">
+          <div class="empty-banner">Loading saved backtests...</div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: 4-STEP BACKTEST CREATION WIZARD (OPENED ONLY WHEN "+ New Backtest" CLICKED) -->
+      <section id="bt-wizard-card" class="card hidden">
+        <div class="section-head compact-head">
+          <div>
+            <h3 class="section-title">Create New Backtest</h3>
+            <p class="section-sub">Configure this run's Asset, Date Range, Risk Model, Daily Drawdown, and Strategy inputs (code defaults pre-filled)</p>
+          </div>
+          <button type="button" id="btn-bt-cancel-wizard" class="btn btn-outline btn-xs">Cancel</button>
+        </div>
+
         <div class="bt-stepper">
           <button type="button" class="bt-step-pill active" data-bt-step="1"><span>1</span> Basic &amp; Date</button>
           <button type="button" class="bt-step-pill" data-bt-step="2"><span>2</span> Risk &amp; Sizing</button>
@@ -623,113 +646,193 @@ declare(strict_types=1);
         </form>
       </section>
 
-      <!-- Backtest Workspace: Recent Runs + Active Result View -->
-      <div class="bt-workspace-grid">
-        <section class="card bt-history-card">
-          <div class="section-head compact-head">
+      <!-- VIEW 3: DEEP BACKTEST RESULT VIEW (OPENED WHEN A RUN IS SELECTED OR LAUNCHED) -->
+      <section id="bt-detail-view" class="card hidden">
+        <div class="stack-lg">
+          <div class="rm-card-header" style="margin-bottom:0;">
             <div>
-              <h3 class="section-title">Recent Backtests</h3>
-              <p class="section-sub">Latest 30 runs stored in SQLite</p>
-            </div>
-          </div>
-          <div id="bt-jobs-list" class="bt-jobs-list">
-            <div class="empty-banner">No backtest runs yet. Use the 4-step wizard above to run your first real MT5 backtest.</div>
-          </div>
-        </section>
-
-        <section id="bt-result-panel" class="card bt-result-card">
-          <div id="bt-result-empty" class="empty-banner">
-            Select a completed backtest from Recent Backtests or launch a new run above.
-          </div>
-
-          <div id="bt-result-body" class="hidden stack-lg">
-            <div class="rm-card-header" style="margin-bottom:0;">
-              <div>
-                <div class="rm-title-row">
-                  <h3 id="bt-res-title" class="rm-model-title">—</h3>
-                  <span id="bt-res-status-pill" class="pill pill-indigo">—</span>
-                </div>
-                <p id="bt-res-meta" class="rm-model-desc">—</p>
+              <div class="rm-title-row">
+                <h3 id="bt-res-title" class="rm-model-title">—</h3>
+                <span id="bt-res-status-pill" class="pill pill-indigo">—</span>
               </div>
+              <p id="bt-res-meta" class="rm-model-desc">—</p>
+            </div>
+            <div class="rm-actions-btns">
+              <button type="button" id="btn-bt-export-excel" class="btn btn-outline hidden">Export Excel (.xls)</button>
               <button type="button" id="btn-bt-delete-active" class="btn btn-danger-soft">Delete Run</button>
             </div>
+          </div>
 
-            <div id="bt-running-banner" class="bt-running-banner hidden">
-              <span class="bt-spinner"></span>
-              <span id="bt-running-text">Queued — waiting for Laptop VPS MT5 engine to pick up and execute historical bars...</span>
-            </div>
+          <div id="bt-running-banner" class="bt-running-banner hidden">
+            <span class="bt-spinner"></span>
+            <span id="bt-running-text">Queued — waiting for Laptop VPS MT5 engine to pick up and execute historical bars...</span>
+          </div>
 
-            <div id="bt-error-banner" class="inline-alert inline-alert-danger hidden"></div>
+          <div id="bt-error-banner" class="inline-alert inline-alert-danger hidden"></div>
 
-            <div id="bt-completed-view" class="stack-lg hidden">
-              <!-- Summary KPI Grid -->
-              <div class="bt-kpi-grid" id="bt-res-kpis"></div>
+          <div id="bt-completed-view" class="stack-lg hidden">
+            <!-- Summary KPI Grid -->
+            <div class="bt-kpi-grid" id="bt-res-kpis"></div>
 
-              <!-- Interactive Pure Light-Mode Equity Line Chart -->
-              <div class="bt-chart-box">
-                <div class="section-head compact-head">
-                  <div>
-                    <h4 class="section-title">Equity Curve (Trade-by-Trade)</h4>
-                    <p class="section-sub">Hover any marker for Trade #, Direction, Risk Stage, Lot, PnL, and Equity</p>
-                  </div>
-                  <div class="bt-chart-legend">
-                    <span><i class="dot dot-emerald"></i>Win</span>
-                    <span><i class="dot dot-rose"></i>Loss</span>
-                    <span><i class="dot dot-indigo"></i>Equity</span>
-                  </div>
+            <!-- Deep Analytics Strip (Long/Short, Streaks, Best/Worst, Expectancy) -->
+            <div class="bt-deep-strip" id="bt-deep-analytics"></div>
+
+            <!-- Interactive Pure Light-Mode Equity Line Chart -->
+            <div class="bt-chart-box">
+              <div class="section-head compact-head">
+                <div>
+                  <h4 class="section-title">Equity Curve (Trade-by-Trade)</h4>
+                  <p class="section-sub">Hover any marker for Trade #, Direction, Risk Stage, Lot, PnL, and Equity</p>
                 </div>
-                <div id="bt-equity-chart-wrap" class="bt-equity-chart-wrap">
-                  <svg id="bt-equity-svg" class="bt-equity-svg" viewBox="0 0 820 280" preserveAspectRatio="none"></svg>
-                  <div id="bt-chart-tooltip" class="bt-chart-tooltip hidden"></div>
+                <div class="bt-chart-legend">
+                  <span><i class="dot dot-emerald"></i>Win</span>
+                  <span><i class="dot dot-rose"></i>Loss</span>
+                  <span><i class="dot dot-indigo"></i>Equity</span>
                 </div>
               </div>
+              <div id="bt-equity-chart-wrap" class="bt-equity-chart-wrap">
+                <svg id="bt-equity-svg" class="bt-equity-svg" viewBox="0 0 820 280" preserveAspectRatio="none"></svg>
+                <div id="bt-chart-tooltip" class="bt-chart-tooltip hidden"></div>
+              </div>
+            </div>
 
-              <!-- Scrollable Trade History Table -->
-              <div>
-                <div class="section-head compact-head">
-                  <div>
-                    <h4 class="section-title">Trade History</h4>
-                    <p id="bt-trades-sub" class="section-sub">All simulated MT5 trades with exact Bid/Ask fills &amp; real per-bar spread</p>
-                  </div>
+            <!-- REPORT 1: Day-by-Day Trading & Daily Drawdown Performance -->
+            <div>
+              <div class="section-head compact-head">
+                <div>
+                  <h4 class="section-title">Day-by-Day &amp; Daily Drawdown Report (BDT Trading Days)</h4>
+                  <p id="bt-daily-sub" class="section-sub">Trades per day, daily Win Rate, PnL, and exact Daily Drawdown guard behavior (grouped by reset hour BDT)</p>
                 </div>
-                <div class="table-wrap bt-trades-scroll">
+              </div>
+              <div class="table-wrap bt-trades-scroll" style="max-height:280px;">
+                <table class="noc-table">
+                  <thead>
+                    <tr>
+                      <th>Trading Day (BDT)</th>
+                      <th>Trades</th>
+                      <th>Wins / Losses</th>
+                      <th>Daily WR</th>
+                      <th>Spread Paid</th>
+                      <th>Daily PnL</th>
+                      <th>End Equity</th>
+                      <th>Daily Drawdown Guard Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bt-daily-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- REPORT 2 & 3: Risk Management Stage Breakdown + Strategy Direction Performance -->
+            <div class="rm-ladder-grid">
+              <div class="rm-ladder-box">
+                <div class="rm-ladder-head">
+                  <div class="rm-ladder-title"><span class="dot dot-indigo"></span>Risk Management Performance (By Risk Stage)</div>
+                </div>
+                <div class="table-wrap">
                   <table class="noc-table">
                     <thead>
                       <tr>
-                        <th>#</th>
-                        <th>Entry (BDT)</th>
-                        <th>Exit (BDT)</th>
-                        <th>Side</th>
-                        <th>Lot</th>
-                        <th>Entry</th>
-                        <th>SL / TP</th>
-                        <th>Spread</th>
                         <th>Risk Stage</th>
-                        <th>Risk</th>
-                        <th>PnL</th>
-                        <th>Equity</th>
-                        <th>Outcome</th>
+                        <th>Trades</th>
+                        <th>W / L</th>
+                        <th>WR</th>
+                        <th>Avg Risk</th>
+                        <th>Net PnL</th>
                       </tr>
                     </thead>
-                    <tbody id="bt-trades-tbody"></tbody>
+                    <tbody id="bt-risk-stage-tbody"></tbody>
                   </table>
                 </div>
               </div>
 
-              <!-- Compact Blocked Alerts List -->
-              <div>
-                <div class="section-head compact-head">
-                  <div>
-                    <h4 class="section-title">Blocked &amp; Safeguard Alerts</h4>
-                    <p class="section-sub">Latest 30 skipped entries (`RISK_RANGE_NOT_MATCHED`, Daily Safeguard pauses, Spread Guard)</p>
-                  </div>
+              <div class="rm-ladder-box">
+                <div class="rm-ladder-head">
+                  <div class="rm-ladder-title"><span class="dot dot-emerald"></span>Strategy Performance (BUY vs SELL)</div>
                 </div>
-                <div id="bt-blocked-list" class="bt-blocked-list"></div>
+                <div class="table-wrap">
+                  <table class="noc-table">
+                    <thead>
+                      <tr>
+                        <th>Direction</th>
+                        <th>Trades</th>
+                        <th>W / L</th>
+                        <th>WR</th>
+                        <th>Avg Win / Loss</th>
+                        <th>PF</th>
+                        <th>Net PnL</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bt-strat-dir-tbody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
+
+            <!-- Run Configuration Snapshot (Exact Inputs Used for This Backtest) -->
+            <div class="bt-config-snapshot">
+              <div class="section-head compact-head">
+                <div>
+                  <h4 class="section-title">Run Configuration Snapshot</h4>
+                  <p class="section-sub">Exact independent Strategy, Risk Model, Position Sizer &amp; Daily Drawdown inputs used for this run</p>
+                </div>
+              </div>
+              <div id="bt-config-grid" class="bt-config-grid"></div>
+            </div>
+
+            <!-- Scrollable & Filterable Trade History Table -->
+            <div>
+              <div class="section-head compact-head">
+                <div>
+                  <h4 class="section-title">Trade History</h4>
+                  <p id="bt-trades-sub" class="section-sub">All simulated MT5 trades with exact Bid/Ask fills &amp; real per-bar spread</p>
+                </div>
+                <div class="bt-filter-group" id="bt-trade-filters">
+                  <button type="button" class="btn btn-outline btn-xs active" data-bt-filter="ALL">All</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-bt-filter="WIN">Wins</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-bt-filter="LOSS">Losses</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-bt-filter="BUY">BUY</button>
+                  <button type="button" class="btn btn-outline btn-xs" data-bt-filter="SELL">SELL</button>
+                </div>
+              </div>
+              <div class="table-wrap bt-trades-scroll">
+                <table class="noc-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Entry (BDT)</th>
+                      <th>Exit (BDT)</th>
+                      <th>Side</th>
+                      <th>Lot</th>
+                      <th>Entry</th>
+                      <th>Exit</th>
+                      <th>SL / TP</th>
+                      <th>Spread</th>
+                      <th>Risk Stage</th>
+                      <th>Risk</th>
+                      <th>PnL</th>
+                      <th>Equity</th>
+                      <th>Outcome</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bt-trades-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Compact Blocked Alerts List -->
+            <div>
+              <div class="section-head compact-head">
+                <div>
+                  <h4 class="section-title">Blocked &amp; Safeguard Alerts</h4>
+                  <p class="section-sub">Latest 30 skipped entries (<code>RISK_RANGE_NOT_MATCHED</code>, Daily Safeguard pauses, Spread Guard)</p>
+                </div>
+              </div>
+              <div id="bt-blocked-list" class="bt-blocked-list"></div>
+            </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
 
     <!-- RISK MODELS TAB -->
@@ -917,7 +1020,7 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=16"></script>
-  <script src="assets/backtest.js?v=16"></script>
+  <script src="assets/app.js?v=17"></script>
+  <script src="assets/backtest.js?v=17"></script>
 </body>
 </html>
