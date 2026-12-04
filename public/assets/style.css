@@ -1224,3 +1224,33 @@ body.is-loading .real-content { display: none !important; }
 @media (max-width: 640px) {
   .bp-spec-grid, .bp-spec-grid-3, .bt-deep-strip, .bt-config-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Live Algo Clients Styles ---------- */
+.ac-alloc-bar-wrap {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.ac-alloc-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.ac-symbol-field { position: relative; }
+.ac-sym-disabled {
+  opacity: 0.55;
+  cursor: not-allowed !important;
+  background: var(--surface-subtle) !important;
+}
+.ac-option-note {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}

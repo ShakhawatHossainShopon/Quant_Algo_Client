@@ -22,6 +22,7 @@ require_once __DIR__ . '/controllers/StrategyController.php';
 require_once __DIR__ . '/controllers/DailyDrawdownController.php';
 require_once __DIR__ . '/controllers/PositionSizerController.php';
 require_once __DIR__ . '/controllers/BacktestController.php';
+require_once __DIR__ . '/controllers/AlgoClientController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -102,6 +103,7 @@ try {
     $ddCtrl = new DailyDrawdownController($db);
     $sizerCtrl = new PositionSizerController($db);
     $btCtrl = new BacktestController($db);
+    $algoCtrl = new AlgoClientController($db);
 
     if (preg_match('#^/backtest/jobs/(\d+)$#', $path, $m)) {
         $jobId = (int)$m[1];
@@ -111,6 +113,24 @@ try {
         } elseif ($method === 'DELETE') {
             require_admin($db, $body);
             $btCtrl->deleteJob($jobId);
+        }
+    }
+
+    if (preg_match('#^/algo-clients/(\d+)(?:/(action|config))?$#', $path, $m)) {
+        $clientId = (int)$m[1];
+        $sub = $m[2] ?? '';
+        if ($sub === '' && $method === 'GET') {
+            require_admin($db, $body);
+            $algoCtrl->getOne($clientId);
+        } elseif ($sub === '' && $method === 'DELETE') {
+            require_admin($db, $body);
+            $algoCtrl->delete($clientId);
+        } elseif ($sub === 'action' && $method === 'POST') {
+            require_admin($db, $body);
+            $algoCtrl->action($clientId, $body);
+        } elseif ($sub === 'config' && $method === 'POST') {
+            require_admin($db, $body);
+            $algoCtrl->updateConfig($clientId, $body);
         }
     }
 
@@ -198,6 +218,16 @@ try {
             $btCtrl->createJob($body);
         case 'POST /backtest/report':
             $btCtrl->report($body, get_header_ci('X-VPS-Key'));
+
+        // Live Algo Client routes
+        case 'GET /algo-clients':
+            require_admin($db, $body);
+            $algoCtrl->listAll();
+        case 'POST /algo-clients':
+            require_admin($db, $body);
+            $algoCtrl->create($body);
+        case 'POST /algo-clients/command-ack':
+            $algoCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
 
         // Admin CRUD routes
         case 'GET /admin/list':

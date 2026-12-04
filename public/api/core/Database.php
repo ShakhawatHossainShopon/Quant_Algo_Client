@@ -264,6 +264,34 @@ class Database
                 completed_at TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_backtest_jobs_status ON backtest_jobs(status, id);
+
+            CREATE TABLE IF NOT EXISTS algo_clients (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                timeframe TEXT NOT NULL,
+                magic_number INTEGER NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'RUNNING',
+                allocated_capital REAL NOT NULL DEFAULT 0,
+                config_json TEXT NOT NULL,
+                telemetry_json TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_algo_clients_active_symbol
+                ON algo_clients(UPPER(symbol)) WHERE status != 'STOPPED';
+
+            CREATE TABLE IF NOT EXISTS algo_commands (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                client_id INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                payload_json TEXT,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                message TEXT,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_algo_commands_status ON algo_commands(status, id);
         ");
 
         // Safe idempotent column migration for existing vps.sqlite files
@@ -368,7 +396,10 @@ class Database
                 'position_sizers' => [],
                 'mt5_symbols' => [],
                 'backtest_jobs' => [],
-                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0],
+                'algo_clients' => [],
+                'algo_commands' => [],
+                'settings' => [],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0],
             ];
             $this->saveJson($data);
         }
@@ -1847,5 +1878,359 @@ class Database
         $data['backtest_jobs'] = array_values(array_filter($data['backtest_jobs'] ?? [], fn($r) => (int)$r['id'] !== $id));
         $this->saveJson($data);
         return count($data['backtest_jobs']) < $before;
+    }
+
+    // ---------- Generic Settings Helpers ----------
+    public function setSetting(string $key, string $value): void
+    {
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO settings (key, value, updated_at) VALUES (:k, :v, :u)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            ");
+            $stmt->execute([':k' => $key, ':v' => $value, ':u' => $nowIso]);
+            return;
+        }
+        $data = $this->loadJson();
+        $data['settings'][$key] = $value;
+        $this->saveJson($data);
+    }
+
+    public function getSetting(string $key, string $default = ''): string
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT value FROM settings WHERE key = :k LIMIT 1");
+            $stmt->execute([':k' => $key]);
+            $v = $stmt->fetchColumn();
+            return $v !== false ? (string)$v : $default;
+        }
+        $data = $this->loadJson();
+        return isset($data['settings'][$key]) ? (string)$data['settings'][$key] : $default;
+    }
+
+    // ---------- Live Algo Clients & Remote Command Queue ----------
+    private function formatAlgoClientRow(array $row): array
+    {
+        $cfg = !empty($row['config_json']) ? json_decode((string)$row['config_json'], true) : [];
+        $tel = !empty($row['telemetry_json']) ? json_decode((string)$row['telemetry_json'], true) : null;
+        return [
+            'id' => (int)$row['id'],
+            'name' => (string)$row['name'],
+            'symbol' => (string)$row['symbol'],
+            'timeframe' => (string)$row['timeframe'],
+            'magic_number' => (int)$row['magic_number'],
+            'status' => (string)$row['status'],
+            'allocated_capital' => round((float)$row['allocated_capital'], 2),
+            'config' => is_array($cfg) ? $cfg : [],
+            'telemetry' => is_array($tel) ? $tel : null,
+            'created_at' => (string)$row['created_at'],
+            'updated_at' => (string)$row['updated_at'],
+        ];
+    }
+
+    public function listAlgoClients(): array
+    {
+        if ($this->isSqlite()) {
+            $rows = $this->pdo->query("SELECT * FROM algo_clients ORDER BY id DESC")->fetchAll();
+            return array_map(fn($r) => $this->formatAlgoClientRow($r), $rows);
+        }
+        $data = $this->loadJson();
+        return array_map(fn($r) => $this->formatAlgoClientRow($r), array_reverse($data['algo_clients'] ?? []));
+    }
+
+    public function getAlgoClient(int $id): ?array
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM algo_clients WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            return $row ? $this->formatAlgoClientRow($row) : null;
+        }
+        $data = $this->loadJson();
+        foreach ($data['algo_clients'] ?? [] as $r) {
+            if ((int)$r['id'] === $id) {
+                return $this->formatAlgoClientRow($r);
+            }
+        }
+        return null;
+    }
+
+    public function getActiveAlgoClientBySymbol(string $symbol, int $excludeId = 0): ?array
+    {
+        $symUp = strtoupper(trim($symbol));
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                SELECT * FROM algo_clients
+                WHERE UPPER(symbol) = :sym AND status != 'STOPPED' AND id != :ex
+                LIMIT 1
+            ");
+            $stmt->execute([':sym' => $symUp, ':ex' => $excludeId]);
+            $row = $stmt->fetch();
+            return $row ? $this->formatAlgoClientRow($row) : null;
+        }
+        foreach ($this->listAlgoClients() as $c) {
+            if (strtoupper($c['symbol']) === $symUp && $c['status'] !== 'STOPPED' && $c['id'] !== $excludeId) {
+                return $c;
+            }
+        }
+        return null;
+    }
+
+    public function getTotalActiveAllocatedCapital(int $excludeId = 0): float
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                SELECT COALESCE(SUM(allocated_capital), 0) FROM algo_clients
+                WHERE status != 'STOPPED' AND id != :ex
+            ");
+            $stmt->execute([':ex' => $excludeId]);
+            return round((float)($stmt->fetchColumn() ?: 0), 2);
+        }
+        $sum = 0.0;
+        foreach ($this->listAlgoClients() as $c) {
+            if ($c['status'] !== 'STOPPED' && $c['id'] !== $excludeId) {
+                $sum += (float)$c['allocated_capital'];
+            }
+        }
+        return round($sum, 2);
+    }
+
+    public function createAlgoClient(string $name, string $symbol, string $timeframe, float $allocatedCapital, array $config): array
+    {
+        $nowIso = gmdate('c');
+        $cfgJson = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            // Reserve unique temp magic number then set final 810000 + id atomically
+            $tmpMagic = -1 * (int)(microtime(true) * 1000);
+            $stmt = $this->pdo->prepare("
+                INSERT INTO algo_clients (
+                    name, symbol, timeframe, magic_number, status, allocated_capital, config_json, created_at, updated_at
+                ) VALUES (:n, :s, :tf, :mg, 'RUNNING', :cap, :cfg, :ca, :ua)
+            ");
+            $stmt->execute([
+                ':n' => $name,
+                ':s' => $symbol,
+                ':tf' => $timeframe,
+                ':mg' => $tmpMagic,
+                ':cap' => round($allocatedCapital, 2),
+                ':cfg' => $cfgJson,
+                ':ca' => $nowIso,
+                ':ua' => $nowIso,
+            ]);
+            $id = (int)$this->pdo->lastInsertId();
+            $magic = 810000 + $id;
+            $upd = $this->pdo->prepare("UPDATE algo_clients SET magic_number = :mg WHERE id = :id");
+            $upd->execute([':mg' => $magic, ':id' => $id]);
+            return $this->getAlgoClient($id);
+        }
+
+        $data = $this->loadJson();
+        $data['seq']['algo_clients'] = ($data['seq']['algo_clients'] ?? 0) + 1;
+        $id = $data['seq']['algo_clients'];
+        $row = [
+            'id' => $id,
+            'name' => $name,
+            'symbol' => $symbol,
+            'timeframe' => $timeframe,
+            'magic_number' => 810000 + $id,
+            'status' => 'RUNNING',
+            'allocated_capital' => round($allocatedCapital, 2),
+            'config_json' => $cfgJson,
+            'telemetry_json' => null,
+            'created_at' => $nowIso,
+            'updated_at' => $nowIso,
+        ];
+        $data['algo_clients'][] = $row;
+        $this->saveJson($data);
+        return $this->formatAlgoClientRow($row);
+    }
+
+    public function updateAlgoClientConfig(int $id, float $allocatedCapital, array $config): ?array
+    {
+        $nowIso = gmdate('c');
+        $cfgJson = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE algo_clients
+                SET allocated_capital = :cap, config_json = :cfg, updated_at = :ua
+                WHERE id = :id
+            ");
+            $stmt->execute([':cap' => round($allocatedCapital, 2), ':cfg' => $cfgJson, ':ua' => $nowIso, ':id' => $id]);
+            return $this->getAlgoClient($id);
+        }
+        $data = $this->loadJson();
+        foreach ($data['algo_clients'] as &$r) {
+            if ((int)$r['id'] === $id) {
+                $r['allocated_capital'] = round($allocatedCapital, 2);
+                $r['config_json'] = $cfgJson;
+                $r['updated_at'] = $nowIso;
+                $this->saveJson($data);
+                return $this->formatAlgoClientRow($r);
+            }
+        }
+        return null;
+    }
+
+    public function updateAlgoClientStatus(int $id, string $status): void
+    {
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("UPDATE algo_clients SET status = :st, updated_at = :ua WHERE id = :id");
+            $stmt->execute([':st' => $status, ':ua' => $nowIso, ':id' => $id]);
+            return;
+        }
+        $data = $this->loadJson();
+        foreach ($data['algo_clients'] as &$r) {
+            if ((int)$r['id'] === $id) {
+                $r['status'] = $status;
+                $r['updated_at'] = $nowIso;
+                break;
+            }
+        }
+        $this->saveJson($data);
+    }
+
+    public function syncAlgoClientsTelemetry(array $snapshots): void
+    {
+        if (empty($snapshots)) {
+            return;
+        }
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE algo_clients
+                SET status = :st, allocated_capital = :cap, telemetry_json = :tel, updated_at = :ua
+                WHERE id = :id
+            ");
+            foreach ($snapshots as $snap) {
+                if (!is_array($snap) || empty($snap['client_id'])) {
+                    continue;
+                }
+                $cid = (int)$snap['client_id'];
+                $st = strtoupper((string)($snap['status'] ?? 'RUNNING'));
+                $cap = isset($snap['allocated_capital']) ? round((float)$snap['allocated_capital'], 2) : 0.0;
+                $telJson = json_encode($snap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $stmt->execute([':st' => $st, ':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
+            }
+            return;
+        }
+        $data = $this->loadJson();
+        $byId = [];
+        foreach ($snapshots as $s) {
+            if (is_array($s) && !empty($s['client_id'])) {
+                $byId[(int)$s['client_id']] = $s;
+            }
+        }
+        foreach ($data['algo_clients'] as &$r) {
+            $cid = (int)$r['id'];
+            if (isset($byId[$cid])) {
+                $r['status'] = strtoupper((string)($byId[$cid]['status'] ?? $r['status']));
+                $r['allocated_capital'] = isset($byId[$cid]['allocated_capital']) ? (float)$byId[$cid]['allocated_capital'] : $r['allocated_capital'];
+                $r['telemetry_json'] = json_encode($byId[$cid]);
+                $r['updated_at'] = $nowIso;
+            }
+        }
+        $this->saveJson($data);
+    }
+
+    public function deleteAlgoClient(int $id): bool
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("DELETE FROM algo_clients WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+        $data = $this->loadJson();
+        $before = count($data['algo_clients'] ?? []);
+        $data['algo_clients'] = array_values(array_filter($data['algo_clients'] ?? [], fn($r) => (int)$r['id'] !== $id));
+        $this->saveJson($data);
+        return count($data['algo_clients']) < $before;
+    }
+
+    public function enqueueAlgoCommand(int $clientId, string $action, array $payload = []): array
+    {
+        $nowIso = gmdate('c');
+        $act = strtoupper(trim($action));
+        $pJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO algo_commands (client_id, action, payload_json, status, created_at)
+                VALUES (:cid, :act, :p, 'PENDING', :ca)
+            ");
+            $stmt->execute([':cid' => $clientId, ':act' => $act, ':p' => $pJson, ':ca' => $nowIso]);
+            $id = (int)$this->pdo->lastInsertId();
+            return ['id' => $id, 'client_id' => $clientId, 'action' => $act, 'payload' => $payload, 'status' => 'PENDING', 'created_at' => $nowIso];
+        }
+        $data = $this->loadJson();
+        $data['seq']['algo_commands'] = ($data['seq']['algo_commands'] ?? 0) + 1;
+        $cmd = [
+            'id' => $data['seq']['algo_commands'],
+            'client_id' => $clientId,
+            'action' => $act,
+            'payload_json' => $pJson,
+            'status' => 'PENDING',
+            'message' => null,
+            'created_at' => $nowIso,
+            'completed_at' => null,
+        ];
+        $data['algo_commands'][] = $cmd;
+        $this->saveJson($data);
+        return ['id' => $cmd['id'], 'client_id' => $clientId, 'action' => $act, 'payload' => $payload, 'status' => 'PENDING', 'created_at' => $nowIso];
+    }
+
+    public function getPendingAlgoCommands(int $limit = 10): array
+    {
+        $limit = min(max(1, $limit), 20);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM algo_commands WHERE status = 'PENDING' ORDER BY id ASC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $rows = array_slice(array_values(array_filter($data['algo_commands'] ?? [], fn($c) => ($c['status'] ?? '') === 'PENDING')), 0, $limit);
+        }
+        return array_map(fn($r) => [
+            'id' => (int)$r['id'],
+            'client_id' => (int)$r['client_id'],
+            'action' => (string)$r['action'],
+            'payload' => !empty($r['payload_json']) ? json_decode((string)$r['payload_json'], true) : [],
+            'status' => (string)$r['status'],
+            'created_at' => (string)$r['created_at'],
+        ], $rows);
+    }
+
+    public function ackAlgoCommand(int $cmdId, string $status, string $message): bool
+    {
+        $nowIso = gmdate('c');
+        $st = in_array(strtoupper($status), ['DONE', 'FAILED'], true) ? strtoupper($status) : 'DONE';
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE algo_commands SET status = :st, message = :msg, completed_at = :ca WHERE id = :id
+            ");
+            $stmt->execute([':st' => $st, ':msg' => $message, ':ca' => $nowIso, ':id' => $cmdId]);
+            // Keep latest 50 finished algo commands (zero bloat)
+            $this->pdo->exec("
+                DELETE FROM algo_commands
+                WHERE status != 'PENDING' AND id NOT IN (SELECT id FROM algo_commands ORDER BY id DESC LIMIT 50)
+            ");
+            return $stmt->rowCount() > 0;
+        }
+        $data = $this->loadJson();
+        $found = false;
+        foreach ($data['algo_commands'] as &$c) {
+            if ((int)$c['id'] === $cmdId) {
+                $c['status'] = $st;
+                $c['message'] = $message;
+                $c['completed_at'] = $nowIso;
+                $found = true;
+                break;
+            }
+        }
+        $this->saveJson($data);
+        return $found;
     }
 }

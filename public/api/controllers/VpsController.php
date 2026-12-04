@@ -214,8 +214,15 @@ class VpsController
         if (!empty($body['mt5_symbols']) && is_array($body['mt5_symbols'])) {
             $this->db->upsertMt5Symbols($body['mt5_symbols']);
         }
+        if (!empty($body['mt5_account_mode']) && is_string($body['mt5_account_mode'])) {
+            $this->db->setSetting('mt5_account_mode', strtoupper(trim($body['mt5_account_mode'])));
+        }
+        if (isset($body['algo_clients_live']) && is_array($body['algo_clients_live'])) {
+            $this->db->syncAlgoClientsTelemetry($body['algo_clients_live']);
+        }
 
         $pendingBacktestJobs = $this->db->claimPendingBacktestJobs(3);
+        $pendingAlgoCommands = $this->db->getPendingAlgoCommands(10);
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
@@ -224,6 +231,7 @@ class VpsController
             'vps_mode' => $effectiveMode,
             'pending_commands' => $pending,
             'pending_backtest_jobs' => $pendingBacktestJobs,
+            'pending_algo_commands' => $pendingAlgoCommands,
         ], 'Snapshot synced');
     }
 

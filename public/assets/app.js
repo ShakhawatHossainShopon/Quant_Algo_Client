@@ -547,7 +547,10 @@
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
+          <div class="rm-actions-btns">
+            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="${esc(kind)}" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          </div>
         </div>
         <div class="bp-spec-grid-3">${entries}</div>
         <div class="rm-actions-bar">
@@ -609,7 +612,10 @@
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
+          <div class="rm-actions-btns">
+            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="risk" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          </div>
         </div>
 
         <div class="bp-spec-grid">
@@ -775,7 +781,10 @@
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
+          <div class="rm-actions-btns">
+            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="strategy" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          </div>
         </div>
         <div class="bp-spec-grid-3">
           <div class="bp-spec-tile"><span>Trend EMAs</span><strong>EMA ${esc(fast)} / ${esc(slow)}</strong><small>Fast pullback + slow trend</small></div>
@@ -845,7 +854,10 @@
             </div>
             <p class="rm-model-desc">${esc(m.description || '')}</p>
           </div>
-          <button type="button" class="btn btn-primary btn-xs" data-use-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in New Backtest &rarr;</button>
+          <div class="rm-actions-btns">
+            <button type="button" class="btn btn-outline btn-xs" data-use-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in Backtest &rarr;</button>
+            <button type="button" class="btn btn-primary btn-xs" data-use-algo-blueprint="dd" data-model-id="${esc(m.model_id)}">Use in New Algo Client &rarr;</button>
+          </div>
         </div>
         <div class="bp-spec-grid">
           <div class="bp-spec-tile"><span>Auto Daily Reset</span><strong>${esc(fmtBdtHour(hr))}</strong><small>Asia/Dhaka (UTC+6)</small></div>
@@ -920,11 +932,13 @@
     state.activeTab = tabName;
     document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
     document.getElementById('tab-noc').classList.toggle('hidden', tabName !== 'noc');
+    document.getElementById('tab-algo-clients').classList.toggle('hidden', tabName !== 'algo-clients');
     document.getElementById('tab-backtest').classList.toggle('hidden', tabName !== 'backtest');
     document.getElementById('tab-strategies').classList.toggle('hidden', tabName !== 'strategies');
     document.getElementById('tab-risk-models').classList.toggle('hidden', tabName !== 'risk-models');
     document.getElementById('tab-daily-drawdown').classList.toggle('hidden', tabName !== 'daily-drawdown');
     document.getElementById('tab-admins').classList.toggle('hidden', tabName !== 'admins');
+    if (tabName !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
   }
 
   // ---------- Event Wiring ----------
@@ -932,6 +946,7 @@
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
       switchToTab(tab);
+      if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
       if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
       if (tab === 'strategies') loadStrategies();
       if (tab === 'risk-models') {
@@ -943,24 +958,29 @@
     });
   });
 
-  // Clicking "Use in New Backtest ->" on any Read-Only Blueprint opens the Backtest Wizard pre-filled
+  // Clicking "Use in Backtest ->" or "Use in New Algo Client ->" on any Read-Only Blueprint
   document.addEventListener('click', (e) => {
     const bpBtn = e.target.closest('[data-use-blueprint]');
-    if (!bpBtn) return;
-    const kind = bpBtn.dataset.useBlueprint;
-    const modelId = bpBtn.dataset.modelId;
-    switchToTab('backtest');
-    if (window.BacktestUI) {
-      window.BacktestUI.startWizardWithBlueprint(kind, modelId);
+    if (bpBtn) {
+      switchToTab('backtest');
+      if (window.BacktestUI) window.BacktestUI.startWizardWithBlueprint(bpBtn.dataset.useBlueprint, bpBtn.dataset.modelId);
+      return;
+    }
+    const acBtn = e.target.closest('[data-use-algo-blueprint]');
+    if (acBtn) {
+      switchToTab('algo-clients');
+      if (window.AlgoClientsUI) window.AlgoClientsUI.startWizardWithBlueprint(acBtn.dataset.useAlgoBlueprint, acBtn.dataset.modelId);
     }
   });
 
-  // Expose minimal shared helpers for modular Backtest UI
+  // Expose minimal shared helpers for modular Backtest & Algo Clients UI
   window.QuantShared = {
     api,
     esc,
     showToast,
     fmtMoney,
+    fmtDuration,
+    fmtLiveTimer,
     fmtBdtTime,
     fmtIsoToBdt,
     fmtBdtHour,

@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=18" />
+  <link rel="stylesheet" href="assets/style.css?v=19" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -22,6 +22,7 @@ declare(strict_types=1);
 
       <nav class="topbar-nav">
         <button class="btn btn-nav active" data-tab="noc">VPS Overview</button>
+        <button class="btn btn-nav" data-tab="algo-clients">Algo Clients</button>
         <button class="btn btn-nav" data-tab="backtest">Backtest</button>
         <button class="btn btn-nav" data-tab="strategies">Strategies</button>
         <button class="btn btn-nav" data-tab="risk-models">Risk Models</button>
@@ -393,6 +394,344 @@ declare(strict_types=1);
             <div class="skeleton skel-row"></div>
             <div id="monthly-archives-container" class="real-content">
               <div class="empty-banner">Current month active — first static archive locks at month end.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ALGO CLIENTS TAB (LIVE EXECUTION + REMOTE SUPERVISION) -->
+    <div id="tab-algo-clients" class="stack-lg hidden">
+      <section class="card">
+        <div class="section-head compact-head">
+          <div>
+            <div class="rm-title-row">
+              <h2 class="section-title">Live Algo Clients</h2>
+              <span id="ac-account-mode-pill" class="pill pill-neutral">MT5: Checking...</span>
+            </div>
+            <p class="section-sub">Strict 1 Asset = 1 Active Algo Client · Unique MT5 Magic Number Isolation · Option A Pause/Stop</p>
+          </div>
+          <div class="rm-head-actions">
+            <button type="button" id="btn-ac-back-list" class="btn btn-outline hidden">&larr; All Algo Clients</button>
+            <button type="button" id="btn-ac-new-wizard" class="btn btn-primary">+ Create Algo Client</button>
+            <button type="button" id="btn-ac-refresh" class="btn btn-outline btn-xs">Refresh</button>
+          </div>
+        </div>
+        <div class="ac-alloc-bar-wrap">
+          <div class="ac-alloc-meta">
+            <span id="ac-alloc-summary">Allocated Capital: — / Live MT5 Balance: —</span>
+            <strong id="ac-unalloc-summary">Remaining Unallocated: —</strong>
+          </div>
+          <div class="meter-track" style="margin:6px 0 0;">
+            <div id="ac-alloc-meter" class="meter-fill meter-indigo" style="width:0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1: ALGO CLIENTS LIST (DEFAULT) -->
+      <section id="ac-list-view" class="card">
+        <div class="section-head compact-head">
+          <div>
+            <h3 class="section-title">Active &amp; Saved Algo Clients</h3>
+            <p class="section-sub">Click Supervise to monitor live positions, market brain, risk tier, daily safeguard &amp; real-time controls</p>
+          </div>
+          <span id="ac-count-pill" class="pill pill-indigo">0 Clients</span>
+        </div>
+        <div id="ac-clients-container">
+          <div class="empty-banner">Loading live Algo Clients...</div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: 4-STEP ALGO CLIENT CREATION WIZARD (NO DATE RANGE) -->
+      <section id="ac-wizard-card" class="card hidden">
+        <div class="section-head compact-head">
+          <div>
+            <h3 class="section-title">Create New Live Algo Client</h3>
+            <p class="section-sub">Independent per-client configuration · Enforces 1 Asset = 1 Active Algo &amp; Total Allocation &le; Live MT5 Balance</p>
+          </div>
+          <button type="button" id="btn-ac-cancel-wizard" class="btn btn-outline btn-xs">Cancel</button>
+        </div>
+
+        <div class="bt-stepper">
+          <button type="button" class="bt-step-pill active" data-ac-step="1"><span>1</span> Asset &amp; TF</button>
+          <button type="button" class="bt-step-pill" data-ac-step="2"><span>2</span> Risk &amp; Sizing</button>
+          <button type="button" class="bt-step-pill" data-ac-step="3"><span>3</span> Daily Drawdown</button>
+          <button type="button" class="bt-step-pill" data-ac-step="4"><span>4</span> Strategy &amp; Start</button>
+        </div>
+
+        <form id="ac-wizard-form" novalidate>
+          <!-- STEP 1 -->
+          <div class="ac-step-pane" data-ac-pane="1">
+            <div class="rm-core-grid-3">
+              <div class="rm-field">
+                <label>Algo Client Name</label>
+                <input type="text" id="ac-name" placeholder="e.g. BTC M5 Core Alpha" maxlength="120" />
+                <small>Optional (auto-named if blank)</small>
+              </div>
+              <div class="rm-field ac-symbol-field">
+                <label>MT5 Asset (1 Asset = 1 Active Algo)</label>
+                <input type="text" id="ac-symbol-search" autocomplete="off" placeholder="Search available MT5 symbol..." />
+                <div id="ac-symbol-dropdown" class="bt-symbol-dropdown hidden"></div>
+                <small id="ac-symbol-meta">Active symbols are marked In Use</small>
+              </div>
+              <div class="rm-field">
+                <label>Timeframe</label>
+                <select id="ac-timeframe" class="bt-select">
+                  <option value="M1">M1 (1 Minute)</option>
+                  <option value="M5" selected>M5 (5 Minutes)</option>
+                  <option value="M15">M15 (15 Minutes)</option>
+                  <option value="M30">M30 (30 Minutes)</option>
+                  <option value="H1">H1 (1 Hour)</option>
+                  <option value="H4">H4 (4 Hours)</option>
+                  <option value="D1">D1 (Daily)</option>
+                </select>
+                <small>Evaluated on closed candle only</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 2 -->
+          <div class="ac-step-pane hidden" data-ac-pane="2">
+            <div class="bt-pane-top">
+              <div class="rm-field" style="min-width:240px;">
+                <label>Risk Model Blueprint</label>
+                <select id="ac-risk-model-select" class="bt-select"></select>
+              </div>
+              <div class="bt-pane-badges">
+                <span id="ac-alloc-pct-badge" class="pill pill-indigo">Allocation: —</span>
+                <button type="button" id="btn-ac-autoscale" class="btn btn-outline btn-xs">Auto-Scale to Capital</button>
+              </div>
+            </div>
+
+            <div class="rm-core-grid">
+              <div class="rm-field">
+                <label>Allocated Capital ($)</label>
+                <input type="number" id="ac-rm-capital" step="any" min="1" value="500" />
+              </div>
+              <div class="rm-field">
+                <label>Profit Target ($)</label>
+                <input type="number" id="ac-rm-target" step="any" min="1" value="550" />
+              </div>
+              <div class="rm-field">
+                <label>Terminal Floor ($)</label>
+                <input type="number" id="ac-rm-floor" step="any" min="0" value="450" />
+              </div>
+              <div class="rm-field">
+                <label>Max Open Trades</label>
+                <input type="number" id="ac-rm-max-open" step="1" min="1" value="1" />
+              </div>
+              <div class="rm-field">
+                <label>Sizer Tolerance ($)</label>
+                <input type="number" id="ac-ps-tolerance" step="any" min="0" value="2" />
+              </div>
+            </div>
+
+            <div class="rm-ladder-grid">
+              <div class="rm-ladder-box">
+                <div class="rm-ladder-head"><div class="rm-ladder-title"><span class="dot dot-emerald"></span>4-Step Profit Scaling</div></div>
+                <div class="table-wrap">
+                  <table class="rm-ladder-table">
+                    <thead><tr><th>Step</th><th>Min ($)</th><th>Max ($)</th><th>Cushion ($)</th><th>Risk ($)</th></tr></thead>
+                    <tbody id="ac-profit-tiers-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="rm-ladder-box">
+                <div class="rm-ladder-head"><div class="rm-ladder-title"><span class="dot dot-amber"></span>4-Step Drawdown Defense</div></div>
+                <div class="table-wrap">
+                  <table class="rm-ladder-table">
+                    <thead><tr><th>Step</th><th>Max ($)</th><th>Min ($)</th><th>Cushion ($)</th><th>Risk ($)</th></tr></thead>
+                    <tbody id="ac-dd-tiers-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 3 -->
+          <div class="ac-step-pane hidden" data-ac-pane="3">
+            <div class="bt-pane-top">
+              <div class="rm-field" style="min-width:240px;">
+                <label>Daily Drawdown Blueprint</label>
+                <select id="ac-dd-model-select" class="bt-select"></select>
+              </div>
+              <span id="ac-dd-reset-badge" class="pill pill-amber">Auto Reset: 03:00 AM BDT</span>
+            </div>
+            <div class="rm-core-grid">
+              <div class="rm-field"><label>Reset Hour (BDT 0-23)</label><input type="number" id="ac-dd-reset-hour" step="1" min="0" max="23" value="3" /></div>
+              <div class="rm-field"><label>Max Trades Daily</label><input type="number" id="ac-dd-max-trades" step="1" min="1" value="6" /></div>
+              <div class="rm-field"><label>Max Daily Losses</label><input type="number" id="ac-dd-max-losses" step="1" min="1" value="4" /></div>
+              <div class="rm-field"><label>Min Trades for WR</label><input type="number" id="ac-dd-min-trades-wr" step="1" min="1" value="5" /></div>
+              <div class="rm-field"><label>Min Win Rate (%)</label><input type="number" id="ac-dd-min-wr" step="any" min="0" max="100" value="40" /></div>
+            </div>
+          </div>
+
+          <!-- STEP 4 -->
+          <div class="ac-step-pane hidden" data-ac-pane="4">
+            <div class="bt-pane-top">
+              <div class="rm-field" style="min-width:240px;">
+                <label>Strategy Blueprint</label>
+                <select id="ac-strategy-select" class="bt-select"></select>
+              </div>
+              <span class="pill pill-emerald">Closed Candle · Live Execution</span>
+            </div>
+            <div class="rm-core-grid-3">
+              <div class="rm-field"><label>Fast EMA Period</label><input type="number" id="ac-st-fast-ema" step="1" min="2" value="20" /></div>
+              <div class="rm-field"><label>Slow EMA Period</label><input type="number" id="ac-st-slow-ema" step="1" min="5" value="50" /></div>
+              <div class="rm-field"><label>ATR Period</label><input type="number" id="ac-st-atr-period" step="1" min="2" value="14" /></div>
+              <div class="rm-field"><label>ATR SL Multiplier</label><input type="number" id="ac-st-atr-mult" step="any" min="0.1" value="1.5" /></div>
+              <div class="rm-field"><label>Risk-to-Reward (1:X)</label><input type="number" id="ac-st-rr" step="any" min="0.1" value="1.5" /></div>
+              <div class="rm-field"><label>Max Spread / SL Ratio</label><input type="number" id="ac-st-spread" step="any" min="0.01" max="1" value="0.15" /></div>
+            </div>
+            <div id="ac-review-strip" class="rm-summary-strip"></div>
+          </div>
+
+          <div id="ac-submit-loader" class="bt-running-banner hidden" style="margin-bottom:12px;">
+            <span class="bt-spinner"></span>
+            <span>Starting Live Algo Client on Laptop VPS MetaTrader 5...</span>
+          </div>
+
+          <div class="rm-actions-bar">
+            <button type="button" id="btn-ac-prev" class="btn btn-outline hidden">&larr; Back</button>
+            <div class="rm-actions-btns" style="margin-left:auto;">
+              <button type="button" id="btn-ac-next" class="btn btn-primary">Next Step &rarr;</button>
+              <button type="submit" id="btn-ac-submit" class="btn btn-primary hidden">Create &amp; Start Algo Client</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- VIEW 3: LIVE SUPERVISION DASHBOARD (AUTO-REFRESHES EVERY 3s) -->
+      <section id="ac-detail-view" class="card hidden">
+        <div class="stack-lg">
+          <div class="rm-card-header" style="margin-bottom:0;">
+            <div>
+              <div class="rm-title-row">
+                <h3 id="ac-sup-title" class="rm-model-title">—</h3>
+                <span id="ac-sup-status-pill" class="pill pill-emerald">—</span>
+                <span id="ac-sup-mode-pill" class="pill pill-neutral">—</span>
+                <span id="ac-sup-magic-pill" class="rm-code-tag">Magic #—</span>
+              </div>
+              <p id="ac-sup-meta" class="rm-model-desc">—</p>
+            </div>
+            <div class="rm-actions-btns" id="ac-sup-controls">
+              <button type="button" id="btn-ac-pause" class="btn btn-outline btn-xs">Pause</button>
+              <button type="button" id="btn-ac-resume" class="btn btn-primary btn-xs hidden">Resume</button>
+              <button type="button" id="btn-ac-stop" class="btn btn-outline btn-xs">Stop</button>
+              <button type="button" id="btn-ac-force-close" class="btn btn-danger-soft hidden">Force Close Open Trades</button>
+              <button type="button" id="btn-ac-rollover" class="btn btn-primary btn-xs hidden">Manual Rollover</button>
+              <button type="button" id="btn-ac-edit-cfg" class="btn btn-outline btn-xs">Edit Config</button>
+              <button type="button" id="btn-ac-excel" class="btn btn-outline btn-xs">Export Excel</button>
+              <button type="button" id="btn-ac-delete" class="btn btn-danger-soft hidden">Delete</button>
+            </div>
+          </div>
+
+          <div class="ac-option-note">
+            <strong>Option A Safety:</strong> Pause &amp; Stop immediately block new entries while existing open trades stay managed by broker SL/TP. Use <strong>Force Close Open Trades</strong> to close only this client's isolated Magic Number at market.
+          </div>
+
+          <!-- Position Sizing Live Alert Banner -->
+          <div id="ac-sizer-alert-banner" class="critical-banner hidden">
+            <div class="critical-title">⚠️ Universal Position Sizer Alert — RISK_RANGE_NOT_MATCHED</div>
+            <div id="ac-sizer-alert-detail" class="critical-detail">—</div>
+          </div>
+
+          <!-- 6 Live Supervision KPIs -->
+          <div class="bt-kpi-grid" id="ac-sup-kpis"></div>
+
+          <!-- Live Open Positions Table -->
+          <div>
+            <div class="section-head compact-head">
+              <div>
+                <h4 class="section-title">Live Open MT5 Positions (Isolated by Magic Number)</h4>
+                <p id="ac-open-sub" class="section-sub">Real-time floating PnL &amp; committed open risk</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="noc-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Direction</th>
+                    <th>Lot</th>
+                    <th>Entry</th>
+                    <th>Live Price</th>
+                    <th>SL</th>
+                    <th>TP</th>
+                    <th>Committed Risk</th>
+                    <th>Floating PnL</th>
+                  </tr>
+                </thead>
+                <tbody id="ac-open-tbody">
+                  <tr><td colspan="9" class="empty-cell">No open positions</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Live Strategy & Market Brain Card -->
+          <div class="bt-config-snapshot">
+            <div class="section-head compact-head">
+              <div>
+                <h4 class="section-title">Live Strategy &amp; Market Brain</h4>
+                <p class="section-sub">Latest closed candle indicators, live spread guard &amp; last engine decision</p>
+              </div>
+              <span id="ac-brain-trend-pill" class="pill pill-neutral">—</span>
+            </div>
+            <div id="ac-brain-grid" class="bt-deep-strip"></div>
+          </div>
+
+          <!-- Interactive SVG Equity Curve -->
+          <div class="bt-chart-box">
+            <div class="section-head compact-head">
+              <div>
+                <h4 class="section-title">Live Equity Curve</h4>
+                <p class="section-sub">Reconciled trade-by-trade MT5 deals (hover dots for details)</p>
+              </div>
+              <div class="bt-chart-legend">
+                <span><i class="dot dot-emerald"></i>Win</span>
+                <span><i class="dot dot-rose"></i>Loss</span>
+                <span><i class="dot dot-indigo"></i>Equity</span>
+              </div>
+            </div>
+            <div id="ac-equity-chart-wrap" class="bt-equity-chart-wrap">
+              <svg id="ac-equity-svg" class="bt-equity-svg" viewBox="0 0 820 280" preserveAspectRatio="none"></svg>
+              <div id="ac-chart-tooltip" class="bt-chart-tooltip hidden"></div>
+            </div>
+          </div>
+
+          <!-- Trade History + Live Decision & Alert Log -->
+          <div class="rm-ladder-grid">
+            <div>
+              <div class="section-head compact-head">
+                <div><h4 class="section-title">Reconciled Live Trade History</h4><p class="section-sub">Idempotent closed MT5 deals</p></div>
+              </div>
+              <div class="table-wrap bt-trades-scroll">
+                <table class="noc-table">
+                  <thead>
+                    <tr>
+                      <th>Deal #</th>
+                      <th>Closed (BDT)</th>
+                      <th>Side</th>
+                      <th>Lot</th>
+                      <th>Entry / Exit</th>
+                      <th>Stage</th>
+                      <th>PnL</th>
+                      <th>Bal After</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ac-trades-tbody">
+                    <tr><td colspan="8" class="empty-cell">No closed trades yet</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-head compact-head">
+                <div><h4 class="section-title">Live Decision &amp; Alert Log</h4><p class="section-sub">Latest real-time engine events</p></div>
+              </div>
+              <div id="ac-events-list" class="bt-blocked-list" style="max-height:360px;"></div>
             </div>
           </div>
         </div>
@@ -1025,7 +1364,34 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=18"></script>
-  <script src="assets/backtest.js?v=18"></script>
+  <!-- EDIT ALGO CLIENT CONFIG MODAL -->
+  <div id="modal-edit-algo" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <h3>Edit Per-Client Configuration</h3>
+        <button class="btn-icon" data-close-modal="modal-edit-algo">✕</button>
+      </div>
+      <form id="form-edit-algo" class="form-stack" novalidate>
+        <div class="rm-core-grid-2">
+          <label class="field"><span>Allocated Capital ($)</span><input type="number" step="any" id="edit-ac-capital" /></label>
+          <label class="field"><span>Profit Target ($)</span><input type="number" step="any" id="edit-ac-target" /></label>
+          <label class="field"><span>Terminal Floor ($)</span><input type="number" step="any" id="edit-ac-floor" /></label>
+          <label class="field"><span>Max Open Trades</span><input type="number" step="1" id="edit-ac-max-open" /></label>
+          <label class="field"><span>Sizer Tolerance ($)</span><input type="number" step="any" id="edit-ac-tol" /></label>
+          <label class="field"><span>Strategy R:R (1:X)</span><input type="number" step="any" id="edit-ac-rr" /></label>
+          <label class="field"><span>Max Trades Daily</span><input type="number" step="1" id="edit-ac-max-trades" /></label>
+          <label class="field"><span>Max Daily Losses</span><input type="number" step="1" id="edit-ac-max-losses" /></label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal="modal-edit-algo">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Client Config</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/app.js?v=19"></script>
+  <script src="assets/backtest.js?v=19"></script>
+  <script src="assets/algo_clients.js?v=19"></script>
 </body>
 </html>
