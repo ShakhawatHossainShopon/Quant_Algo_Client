@@ -150,6 +150,9 @@ try {
             $vpsCtrl->commandResult($body, get_header_ci('X-VPS-Key'));
         case 'GET /vps/status':
             $vpsCtrl->status();
+        case 'GET /vps/logs':
+            require_admin($db, $body);
+            $vpsCtrl->logs();
         case 'POST /vps/mode':
             require_admin($db, $body);
             $vpsCtrl->setMode($body);

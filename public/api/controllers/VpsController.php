@@ -220,6 +220,19 @@ class VpsController
         if (isset($body['algo_clients_live']) && is_array($body['algo_clients_live'])) {
             $this->db->syncAlgoClientsTelemetry($body['algo_clients_live']);
         }
+        if (isset($body['backend_logs']) && is_array($body['backend_logs'])) {
+            $bl = $body['backend_logs'];
+            $entries = isset($bl['entries']) && is_array($bl['entries']) ? array_slice($bl['entries'], -120) : [];
+            $compactLogs = [
+                'entries' => $entries,
+                'error_count_15m' => (int)($bl['error_count_15m'] ?? 0),
+                'error_count_total' => (int)($bl['error_count_total'] ?? 0),
+                'warning_count_total' => (int)($bl['warning_count_total'] ?? 0),
+                'last_error' => isset($bl['last_error']) && is_array($bl['last_error']) ? $bl['last_error'] : null,
+                'updated_at' => (string)($bl['updated_at'] ?? gmdate('c', $now)),
+            ];
+            $this->db->setSetting('backend_logs_json', json_encode($compactLogs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
 
         $pendingBacktestJobs = $this->db->claimPendingBacktestJobs(3);
         $pendingAlgoCommands = $this->db->getPendingAlgoCommands(10);
@@ -441,6 +454,15 @@ class VpsController
 
         $schedulePayload = $this->computeSchedule($mode, $now);
 
+        $rawLogsJson = $this->db->getSetting('backend_logs_json', '');
+        $decodedLogs = $rawLogsJson ? json_decode($rawLogsJson, true) : null;
+        $consoleSummary = [
+            'error_count_15m' => is_array($decodedLogs) ? (int)($decodedLogs['error_count_15m'] ?? 0) : 0,
+            'error_count_total' => is_array($decodedLogs) ? (int)($decodedLogs['error_count_total'] ?? 0) : 0,
+            'warning_count_total' => is_array($decodedLogs) ? (int)($decodedLogs['warning_count_total'] ?? 0) : 0,
+            'updated_at' => is_array($decodedLogs) ? ($decodedLogs['updated_at'] ?? null) : null,
+        ];
+
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
             'php_version' => PHP_VERSION,
@@ -496,7 +518,25 @@ class VpsController
             'monthly_archives' => $archives,
             'mt5_connection' => $mt5Connection,
             'mt5_error' => $snap['mt5_error'] ?? null,
+            'console_summary' => $consoleSummary,
         ], 'VPS NOC status retrieved');
+    }
+
+    public function logs(): void
+    {
+        $raw = $this->db->getSetting('backend_logs_json', '');
+        $decoded = $raw ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            $decoded = [
+                'entries' => [],
+                'error_count_15m' => 0,
+                'error_count_total' => 0,
+                'warning_count_total' => 0,
+                'last_error' => null,
+                'updated_at' => null,
+            ];
+        }
+        json_response(true, $decoded, 'Backend console logs retrieved');
     }
 
     public function setMode(array $body): void

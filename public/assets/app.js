@@ -213,6 +213,14 @@
 
     renderLiveHeaderClock();
 
+    // Update Console navbar error badge pill (red pill whenever error_count_15m > 0)
+    const err15 = Number((s.console_summary && s.console_summary.error_count_15m) || 0);
+    const navBadge = document.getElementById('nav-console-err-badge');
+    if (navBadge) {
+      navBadge.textContent = String(err15);
+      navBadge.classList.toggle('hidden', err15 <= 0);
+    }
+
     // 1. Mode buttons
     const isScheduled = s.vps_mode === 'SCHEDULED_12_21' || s.vps_mode === 'SCHEDULED_12_20' || s.vps_mode === 'SCHEDULED_11_20';
     document.getElementById('btn-mode-day').classList.toggle('active-day', isScheduled);
@@ -941,8 +949,10 @@
     document.getElementById('tab-strategies').classList.toggle('hidden', tabName !== 'strategies');
     document.getElementById('tab-risk-models').classList.toggle('hidden', tabName !== 'risk-models');
     document.getElementById('tab-daily-drawdown').classList.toggle('hidden', tabName !== 'daily-drawdown');
+    document.getElementById('tab-console').classList.toggle('hidden', tabName !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', tabName !== 'admins');
     if (tabName !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
+    if (tabName !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
   }
 
   // ---------- Event Wiring ----------
@@ -958,6 +968,7 @@
         loadPositionSizers();
       }
       if (tab === 'daily-drawdown') loadDailyDrawdown();
+      if (tab === 'console' && window.ConsoleUI) window.ConsoleUI.onOpen();
       if (tab === 'admins') loadAdmins();
     });
   });

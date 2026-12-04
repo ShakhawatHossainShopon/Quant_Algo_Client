@@ -1534,3 +1534,157 @@ body.is-loading .real-content { display: none !important; }
   gap: 4px;
   margin-top: 4px;
 }
+
+/* ---------- Step 15: Pure Light-Mode Live Backend Console ---------- */
+.nav-err-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: #E11D48;
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.con-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+}
+.con-chip-group {
+  display: inline-flex;
+  gap: 4px;
+  background: #FFFFFF;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.con-chip {
+  border: 0;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.con-chip:hover {
+  background: #F1F5F9;
+  color: var(--text-main);
+}
+.con-chip.active {
+  background: var(--indigo);
+  color: #FFFFFF;
+}
+.con-source-sel {
+  width: auto;
+  min-width: 140px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+.con-search-input {
+  flex: 1;
+  min-width: 210px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: var(--text-main);
+  font-size: 0.82rem;
+}
+.con-search-input:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+.con-viewport {
+  max-height: 520px;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.con-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-family: inherit;
+}
+.con-line {
+  border-bottom: 1px solid #F1F5F9;
+  padding: 7px 12px;
+  background: #FFFFFF;
+}
+.con-line:nth-child(even) {
+  background: #F8FAFC;
+}
+.con-line-warn {
+  background: #FFFBEB !important;
+  border-left: 3px solid #D97706;
+}
+.con-line-err {
+  background: #FFF1F2 !important;
+  border-left: 3px solid #E11D48;
+}
+.con-line-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.con-seq {
+  color: #94A3B8;
+  font-weight: 700;
+  min-width: 38px;
+}
+.con-time {
+  color: #475569;
+  white-space: nowrap;
+}
+.con-pill {
+  font-size: 0.67rem !important;
+  padding: 1px 7px !important;
+}
+.con-loc {
+  color: #4F46E5;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.con-msg {
+  color: #0F172A;
+  flex: 1;
+  min-width: 220px;
+  word-break: break-word;
+}
+.con-tb-btn {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 0.7rem !important;
+  padding: 2px 8px !important;
+}
+.con-tb-pre {
+  margin: 8px 0 2px 0;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  border: 1px solid #FECDD3;
+  border-radius: 8px;
+  color: #9F1239;
+  font-size: 0.73rem;
+  line-height: 1.4;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
