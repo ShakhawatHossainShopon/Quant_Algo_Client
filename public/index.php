@@ -22,13 +22,13 @@ declare(strict_types=1);
       },
     };
   </script>
-  <link rel="stylesheet" href="assets/style.css?v=25" />
+  <link rel="stylesheet" href="assets/style.css?v=26" />
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
-  <!-- Desktop Fixed Institutional Sidebar -->
-  <aside class="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 lg:flex-col bg-white border-r border-slate-200/90 z-30">
+  <!-- Desktop Fixed Institutional Sidebar (always visible on >= 1024px) -->
+  <aside class="desktop-sidebar fixed inset-y-0 left-0 w-64 flex-col bg-white border-r border-slate-200/90 z-30 shadow-[1px_0_0_rgba(15,23,42,0.03)]">
     <!-- Brand -->
-    <div class="px-5 py-5 border-b border-slate-100">
+    <div class="px-5 py-4 border-b border-slate-200/80">
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -36,8 +36,8 @@ declare(strict_types=1);
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="text-sm font-bold tracking-tight text-slate-900 truncate">Quant Algo VPS</div>
-          <div class="text-[11px] font-medium text-slate-500 truncate">Lenovo E40-70 · NOC</div>
+          <div class="text-[14px] font-extrabold tracking-tight text-slate-900 truncate">QUANT ALGO</div>
+          <div class="text-[11px] font-mono font-medium text-slate-500 truncate">VPS NOC · E40-70</div>
         </div>
       </div>
     </div>
@@ -47,7 +47,7 @@ declare(strict_types=1);
       <div>
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Infrastructure</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item active w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="noc">
+          <button type="button" class="tw-nav-item active w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="noc">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" /></svg>
             <span>VPS Overview</span>
           </button>
@@ -57,11 +57,11 @@ declare(strict_types=1);
       <div>
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Trading Engine</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             <span>Algo Clients</span>
           </button>
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="backtest">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="backtest">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
             <span>Backtest</span>
           </button>
@@ -71,15 +71,15 @@ declare(strict_types=1);
       <div>
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Quant Blueprints</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="strategies">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="strategies">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" /></svg>
             <span>Strategies</span>
           </button>
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="risk-models">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="risk-models">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
             <span>Risk Models</span>
           </button>
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="daily-drawdown">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="daily-drawdown">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             <span>Daily Drawdown</span>
           </button>
@@ -89,12 +89,12 @@ declare(strict_types=1);
       <div>
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">System</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="console">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="console">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
             <span>Console</span>
             <span id="nav-console-err-badge" class="nav-err-badge hidden ml-auto">0</span>
           </button>
-          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent text-left" data-tab="admins">
+          <button type="button" class="tw-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="admins">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
             <span>Admins</span>
           </button>
@@ -105,8 +105,8 @@ declare(strict_types=1);
     <!-- Sidebar Footer -->
     <div class="p-3 border-t border-slate-100 space-y-2">
       <div class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/70">
-        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Host</div>
-        <div class="text-xs font-mono font-medium text-slate-700 truncate">trade.ponnostack.shop</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Production Node</div>
+        <div class="text-[11px] font-mono font-semibold text-slate-700 truncate">trade.ponnostack.shop</div>
       </div>
       <button id="btn-logout" type="button" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
@@ -115,8 +115,8 @@ declare(strict_types=1);
     </div>
   </aside>
 
-  <!-- Mobile Sticky Topbar + 1-Tap Horizontal Quick Tabs -->
-  <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+  <!-- Mobile Sticky Topbar + 1-Tap Horizontal Quick Tabs (< 1024px) -->
+  <header class="mobile-header sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
     <div class="flex items-center justify-between px-4 py-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
@@ -125,8 +125,8 @@ declare(strict_types=1);
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="text-sm font-bold text-slate-900 leading-tight truncate">Quant Algo VPS</div>
-          <div class="text-[10px] font-medium text-slate-500 truncate">Lenovo E40-70 · trade.ponnostack.shop</div>
+          <div class="text-sm font-extrabold text-slate-900 leading-tight truncate">QUANT ALGO</div>
+          <div class="text-[10px] font-mono text-slate-500 truncate">VPS NOC · trade.ponnostack.shop</div>
         </div>
       </div>
       <button id="btn-mobile-logout" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
@@ -146,7 +146,22 @@ declare(strict_types=1);
   </header>
 
   <!-- Main Workspace Container -->
-  <div class="lg:pl-64 min-h-screen">
+  <div class="workspace-shell min-h-screen">
+    <!-- Institutional Desktop Workspace Header Bar -->
+    <div class="desktop-sidebar sticky top-0 z-20 h-14 px-8 bg-white/90 backdrop-blur border-b border-slate-200/80 items-center justify-between">
+      <div class="flex items-center gap-2 text-xs">
+        <span class="font-semibold text-slate-400">Quant Terminal</span>
+        <span class="text-slate-300">/</span>
+        <span id="workspace-page-title" class="font-bold text-slate-900">VPS Overview</span>
+      </div>
+      <div class="flex items-center gap-2.5 text-[11px] font-mono text-slate-500">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-700 font-semibold">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Exness MT5 Node
+        </span>
+        <span class="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80">UTC+6 BDT</span>
+      </div>
+    </div>
+
     <main class="max-w-[1340px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
       <div id="toast" class="toast hidden"></div>
 
@@ -1775,6 +1790,24 @@ declare(strict_types=1);
       var mobOut = document.getElementById('btn-mobile-logout');
       var deskOut = document.getElementById('btn-logout');
       if (mobOut && deskOut) mobOut.addEventListener('click', function () { deskOut.click(); });
+      var titleMap = {
+        'noc': 'VPS Overview',
+        'algo-clients': 'Algo Clients',
+        'backtest': 'Backtest Engine',
+        'strategies': 'Strategies (Blueprints)',
+        'risk-models': 'Risk Models (Blueprints)',
+        'daily-drawdown': 'Daily Drawdown (Blueprints)',
+        'console': 'Live Backend Console',
+        'admins': 'Admin Access Control'
+      };
+      var pageTitleEl = document.getElementById('workspace-page-title');
+      document.querySelectorAll('[data-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (pageTitleEl && titleMap[btn.dataset.tab]) {
+            pageTitleEl.textContent = titleMap[btn.dataset.tab];
+          }
+        });
+      });
     })();
   </script>
 </body>

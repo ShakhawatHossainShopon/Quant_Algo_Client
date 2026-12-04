@@ -42,15 +42,39 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Responsive Institutional Shell (immune to .hidden !important used by JS tabs/modals) */
+.desktop-sidebar {
+  display: none;
+}
+.mobile-header {
+  display: block;
+}
+.workspace-shell {
+  padding-left: 0;
+}
+@media (min-width: 1024px) {
+  .desktop-sidebar {
+    display: flex;
+  }
+  .mobile-header {
+    display: none;
+  }
+  .workspace-shell {
+    padding-left: 16rem;
+  }
+}
+
 /* Tailwind App Shell Nav Active & Segmented Mode States (preserves app.js class toggles) */
 .tw-nav-item {
+  position: relative;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .tw-nav-item.active {
-  background-color: #EEF2FF !important;
-  color: #3730A3 !important;
-  border-color: #C7D2FE !important;
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+  border-color: #E2E8F0 !important;
   font-weight: 600 !important;
+  box-shadow: inset 3px 0 0 #4F46E5;
 }
 .tw-nav-item.active svg {
   color: #4F46E5 !important;
@@ -62,17 +86,17 @@ body {
   font-weight: 600 !important;
 }
 .tw-seg.active-day {
-  background-color: #FFFBEB !important;
+  background-color: #FFFFFF !important;
   color: #B45309 !important;
   border-color: #FCD34D !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   font-weight: 600 !important;
 }
 .tw-seg.active-247 {
-  background-color: #EEF2FF !important;
-  color: #3730A3 !important;
-  border-color: #C7D2FE !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  background-color: #0F172A !important;
+  color: #FFFFFF !important;
+  border-color: #0F172A !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
   font-weight: 600 !important;
 }
 #energy-card.is-collapsed #energy-collapsible-body {
