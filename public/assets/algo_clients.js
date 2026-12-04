@@ -10,6 +10,8 @@
     clients: [],
     activeSymbols: [],
     totalAllocated: 0,
+    totalAllocatedValuation: 0,
+    totalStartingAllocated: 0,
     liveBalanceUsd: null,
     unallocatedUsd: null,
     accountMode: 'UNKNOWN',
@@ -186,12 +188,15 @@
     modePill.className = `pill ${mm.cls}`;
 
     const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
-    const alloc = Number(ac.totalAllocated || 0);
-    const rem = bal !== null ? Math.max(0, bal - alloc) : null;
-    const pct = bal && bal > 0 ? Math.min(100, (alloc / bal) * 100) : 0;
+    const val = Number(ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
+    const start = Number(ac.totalStartingAllocated ?? val);
+    const rem = ac.unallocatedUsd !== null && ac.unallocatedUsd !== undefined
+      ? Number(ac.unallocatedUsd)
+      : (bal !== null ? Math.round(Math.max(0, bal - val) * 100) / 100 : null);
+    const pct = bal && bal > 0 ? Math.min(100, (val / bal) * 100) : 0;
 
     document.getElementById('ac-alloc-summary').textContent =
-      `Total Allocated: ${fmtMoney(alloc)} / Live MT5 Balance: ${bal !== null ? fmtMoney(bal) : '—'} (${pct.toFixed(1)}%)`;
+      `Active Algo Equity: ${fmtMoney(val)} (Start ${fmtMoney(start)}) / Live MT5 Balance: ${bal !== null ? fmtMoney(bal) : '—'} (${pct.toFixed(1)}%)`;
     document.getElementById('ac-unalloc-summary').textContent =
       `Remaining Unallocated: ${rem !== null ? fmtMoney(rem) : '—'}`;
     const bar = document.getElementById('ac-alloc-meter');
@@ -203,7 +208,10 @@
     const fmtMoney = shared().fmtMoney;
     const cap = parseFloat(document.getElementById('ac-rm-capital').value) || 0;
     const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
-    const availBefore = bal !== null ? Math.max(0, bal - Number(ac.totalAllocated || 0)) : null;
+    const val = Number(ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
+    const availBefore = ac.unallocatedUsd !== null && ac.unallocatedUsd !== undefined
+      ? Number(ac.unallocatedUsd)
+      : (bal !== null ? Math.round(Math.max(0, bal - val) * 100) / 100 : null);
     const badge = document.getElementById('ac-alloc-pct-badge');
     if (bal && bal > 0 && availBefore !== null) {
       const pct = ((cap / bal) * 100).toFixed(1);
@@ -423,11 +431,15 @@
       return { step: 2, focusId: 'ac-rm-capital', msg: 'Allocated Capital must be > 0.' };
     }
     const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
-    if (bal !== null && ac.totalAllocated + rc.allocated_capital > bal + 0.01) {
+    const usedVal = Number(ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
+    const remAvail = ac.unallocatedUsd !== null && ac.unallocatedUsd !== undefined
+      ? Number(ac.unallocatedUsd)
+      : (bal !== null ? Math.round(Math.max(0, bal - usedVal) * 100) / 100 : null);
+    if (remAvail !== null && rc.allocated_capital > remAvail + 0.01) {
       return {
         step: 2,
         focusId: 'ac-rm-capital',
-        msg: `Exceeds Live MT5 Balance (${shared().fmtMoney(bal)}). Remaining unallocated: ${shared().fmtMoney(Math.max(0, bal - ac.totalAllocated))}.`,
+        msg: `Exceeds Remaining Unallocated (${shared().fmtMoney(remAvail)}). Active Algo Equity: ${shared().fmtMoney(usedVal)} / Live MT5 Balance: ${shared().fmtMoney(bal)}.`,
       };
     }
     if (!Number.isFinite(rc.profit_target) || rc.profit_target <= rc.allocated_capital) {
@@ -1222,9 +1234,11 @@
       if (res.success && res.data) {
         ac.clients = res.data.clients || [];
         ac.activeSymbols = res.data.active_symbols || [];
-        ac.totalAllocated = Number(res.data.total_allocated || 0);
+        ac.totalAllocatedValuation = Number(res.data.total_allocated_valuation ?? res.data.total_allocated ?? 0);
+        ac.totalStartingAllocated = Number(res.data.total_starting_allocated ?? ac.totalAllocatedValuation);
+        ac.totalAllocated = ac.totalAllocatedValuation;
         ac.liveBalanceUsd = res.data.live_balance_usd;
-        ac.unallocatedUsd = res.data.unallocated_balance_usd;
+        ac.unallocatedUsd = res.data.remaining_unallocated ?? res.data.unallocated_balance_usd ?? null;
         ac.accountMode = res.data.mt5_account_mode || 'UNKNOWN';
         updateHeaderAllocationBar();
         renderClientsList();
@@ -1247,6 +1261,16 @@
         const res = await shared().api(`/algo-clients/${clientId}`);
         if (res.success && res.data && res.data.client) {
           ac.liveBalanceUsd = res.data.live_balance_usd;
+          if (res.data.total_allocated_valuation !== undefined) {
+            ac.totalAllocatedValuation = Number(res.data.total_allocated_valuation);
+            ac.totalAllocated = ac.totalAllocatedValuation;
+          }
+          if (res.data.total_starting_allocated !== undefined) {
+            ac.totalStartingAllocated = Number(res.data.total_starting_allocated);
+          }
+          if (res.data.remaining_unallocated !== undefined) {
+            ac.unallocatedUsd = res.data.remaining_unallocated;
+          }
           ac.accountMode = res.data.mt5_account_mode || ac.accountMode;
           updateHeaderAllocationBar();
           renderSupervision(res.data.client);

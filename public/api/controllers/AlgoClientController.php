@@ -24,28 +24,70 @@ class AlgoClientController
         return null;
     }
 
+    /**
+     * Step 15.1 Conservation-of-Money Valuation:
+     * Extract active client's live realized balance (`allocated_capital + realized_pnl`,
+     * published by laptop engine as `cycle_balance` = `risk_model.current_balance`),
+     * falling back to static `allocated_capital` only before first telemetry sync.
+     */
+    private function getClientCurrentValuation(array $client): float
+    {
+        $tel = is_array($client['telemetry'] ?? null) ? $client['telemetry'] : [];
+        if (isset($tel['cycle_balance']) && is_numeric($tel['cycle_balance'])) {
+            return round(max(0.0, (float)$tel['cycle_balance']), 2);
+        }
+        $ro = is_array($tel['risk_overview'] ?? null) ? $tel['risk_overview'] : [];
+        if (isset($ro['cycle_balance']) && is_numeric($ro['cycle_balance'])) {
+            return round(max(0.0, (float)$ro['cycle_balance']), 2);
+        }
+        if (isset($tel['current_balance']) && is_numeric($tel['current_balance'])) {
+            return round(max(0.0, (float)$tel['current_balance']), 2);
+        }
+        return round(max(0.0, (float)($client['allocated_capital'] ?? 0.0)), 2);
+    }
+
+    private function computeActiveCapitalTotals(?array $clients = null, ?int $excludeClientId = null): array
+    {
+        $list = $clients ?? $this->db->listAlgoClients();
+        $activeSymbols = [];
+        $totalValuation = 0.0;
+        $totalStarting = 0.0;
+        foreach ($list as $c) {
+            if ($excludeClientId !== null && (int)$c['id'] === $excludeClientId) {
+                continue;
+            }
+            if (strtoupper((string)$c['status']) !== 'STOPPED') {
+                $activeSymbols[] = $c['symbol'];
+                $totalValuation += $this->getClientCurrentValuation($c);
+                $totalStarting += (float)$c['allocated_capital'];
+            }
+        }
+        return [
+            'active_symbols' => array_values(array_unique($activeSymbols)),
+            'total_allocated_valuation' => round($totalValuation, 2),
+            'total_starting_allocated' => round($totalStarting, 2),
+        ];
+    }
+
     public function listAll(): void
     {
         $clients = $this->db->listAlgoClients();
-        $activeSymbols = [];
-        $totalAllocated = 0.0;
-        foreach ($clients as $c) {
-            if (strtoupper($c['status']) !== 'STOPPED') {
-                $activeSymbols[] = $c['symbol'];
-                $totalAllocated += (float)$c['allocated_capital'];
-            }
-        }
-        $totalAllocated = round($totalAllocated, 2);
+        $totals = $this->computeActiveCapitalTotals($clients);
+        $totalValuation = $totals['total_allocated_valuation'];
+        $totalStarting = $totals['total_starting_allocated'];
         $liveBal = $this->getLiveBalanceUsd();
-        $unallocated = ($liveBal !== null) ? round(max(0.0, $liveBal - $totalAllocated), 2) : null;
+        $remainingUnallocated = ($liveBal !== null) ? round(max(0.0, $liveBal - $totalValuation), 2) : null;
         $mode = $this->db->getSetting('mt5_account_mode', 'UNKNOWN');
 
         json_response(true, [
             'clients' => $clients,
-            'active_symbols' => array_values(array_unique($activeSymbols)),
-            'total_allocated' => $totalAllocated,
+            'active_symbols' => $totals['active_symbols'],
+            'total_allocated_valuation' => $totalValuation,
+            'total_starting_allocated' => $totalStarting,
+            'total_allocated' => $totalValuation,
             'live_balance_usd' => $liveBal,
-            'unallocated_balance_usd' => $unallocated,
+            'remaining_unallocated' => $remainingUnallocated,
+            'unallocated_balance_usd' => $remainingUnallocated,
             'mt5_account_mode' => $mode,
         ], 'Algo clients retrieved');
     }
@@ -59,9 +101,17 @@ class AlgoClientController
         if (!$client) {
             json_response(false, null, "Algo Client #{$id} not found", 404);
         }
+        $totals = $this->computeActiveCapitalTotals();
+        $liveBal = $this->getLiveBalanceUsd();
+        $remUnalloc = ($liveBal !== null) ? round(max(0.0, $liveBal - $totals['total_allocated_valuation']), 2) : null;
         json_response(true, [
             'client' => $client,
-            'live_balance_usd' => $this->getLiveBalanceUsd(),
+            'total_allocated_valuation' => $totals['total_allocated_valuation'],
+            'total_starting_allocated' => $totals['total_starting_allocated'],
+            'total_allocated' => $totals['total_allocated_valuation'],
+            'remaining_unallocated' => $remUnalloc,
+            'unallocated_balance_usd' => $remUnalloc,
+            'live_balance_usd' => $liveBal,
             'mt5_account_mode' => $this->db->getSetting('mt5_account_mode', 'UNKNOWN'),
         ], 'Algo client retrieved');
     }
@@ -111,17 +161,24 @@ class AlgoClientController
             json_response(false, null, 'Invalid Risk Model bounds: require 0 <= floor < allocated_capital < profit_target', 400);
         }
 
-        // HARD GUARD 2: Total Capital Allocation Guard <= Live MT5 Balance
+        // HARD GUARD 2 (Step 15.1): new_allocated_capital <= remaining_unallocated (live_balance - sum(active current_valuation))
         $liveBal = $this->getLiveBalanceUsd();
-        $existingAlloc = $this->db->getTotalActiveAllocatedCapital();
-        if ($liveBal !== null && ($existingAlloc + $allocated) > ($liveBal + 0.01)) {
-            $rem = round(max(0.0, $liveBal - $existingAlloc), 2);
-            json_response(
-                false,
-                ['live_balance_usd' => $liveBal, 'existing_allocated' => $existingAlloc, 'remaining_usd' => $rem],
-                "Total allocation ($" . number_format($existingAlloc + $allocated, 2) . ") exceeds Live MT5 Balance ($" . number_format($liveBal, 2) . "). Remaining unallocated: $" . number_format($rem, 2),
-                400
-            );
+        $totals = $this->computeActiveCapitalTotals();
+        $existingValuation = $totals['total_allocated_valuation'];
+        if ($liveBal !== null) {
+            $rem = round(max(0.0, $liveBal - $existingValuation), 2);
+            if ($allocated > ($rem + 0.01)) {
+                json_response(
+                    false,
+                    [
+                        'live_balance_usd' => $liveBal,
+                        'total_allocated_valuation' => $existingValuation,
+                        'remaining_unallocated' => $rem,
+                    ],
+                    "New allocation ($" . number_format($allocated, 2) . ") exceeds Remaining Unallocated ($" . number_format($rem, 2) . "). Active Algo Equity: $" . number_format($existingValuation, 2) . " / Live MT5 Balance: $" . number_format($liveBal, 2),
+                    400
+                );
+            }
         }
 
         $fullConfig = [
@@ -172,9 +229,10 @@ class AlgoClientController
                 json_response(false, null, "Cannot resume: {$client['symbol']} is currently active on Algo #{$conflict['id']}", 409);
             }
             $liveBal = $this->getLiveBalanceUsd();
-            $otherAlloc = $this->db->getTotalActiveAllocatedCapital($id);
-            if ($liveBal !== null && ($otherAlloc + $client['allocated_capital']) > ($liveBal + 0.01)) {
-                json_response(false, null, 'Cannot resume: total active allocation would exceed Live MT5 Balance', 400);
+            $otherTotals = $this->computeActiveCapitalTotals(null, $id);
+            $thisVal = $this->getClientCurrentValuation($client);
+            if ($liveBal !== null && ($otherTotals['total_allocated_valuation'] + $thisVal) > ($liveBal + 0.01)) {
+                json_response(false, null, 'Cannot resume: total active equity would exceed Live MT5 Balance', 400);
             }
         }
 
@@ -219,9 +277,19 @@ class AlgoClientController
 
         if (strtoupper($client['status']) !== 'STOPPED') {
             $liveBal = $this->getLiveBalanceUsd();
-            $otherAlloc = $this->db->getTotalActiveAllocatedCapital($id);
-            if ($liveBal !== null && ($otherAlloc + $allocated) > ($liveBal + 0.01)) {
-                json_response(false, null, 'Updated allocation would exceed Live MT5 Balance', 400);
+            $allTotals = $this->computeActiveCapitalTotals();
+            $thisVal = $this->getClientCurrentValuation($client);
+            if ($liveBal !== null) {
+                $remUnalloc = round(max(0.0, $liveBal - $allTotals['total_allocated_valuation']), 2);
+                $maxAllowed = round($remUnalloc + $thisVal, 2);
+                if ($allocated > ($maxAllowed + 0.01)) {
+                    json_response(
+                        false,
+                        null,
+                        "Updated allocation ($" . number_format($allocated, 2) . ") exceeds available reserve + this client's valuation ($" . number_format($maxAllowed, 2) . ")",
+                        400
+                    );
+                }
             }
         }
 

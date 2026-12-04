@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=23" />
+  <link rel="stylesheet" href="assets/style.css?v=24" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -1577,9 +1577,9 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=23"></script>
-  <script src="assets/backtest.js?v=23"></script>
-  <script src="assets/algo_clients.js?v=23"></script>
-  <script src="assets/console.js?v=23"></script>
+  <script src="assets/app.js?v=24"></script>
+  <script src="assets/backtest.js?v=24"></script>
+  <script src="assets/algo_clients.js?v=24"></script>
+  <script src="assets/console.js?v=24"></script>
 </body>
 </html>
