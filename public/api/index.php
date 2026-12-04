@@ -17,6 +17,7 @@ require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/Mt5Controller.php';
 require_once __DIR__ . '/controllers/VpsController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
+require_once __DIR__ . '/controllers/RiskModelController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -92,6 +93,7 @@ try {
     $mt5Ctrl = new Mt5Controller($db);
     $vpsCtrl = new VpsController($db);
     $adminCtrl = new AdminController($db);
+    $riskCtrl = new RiskModelController($db);
 
     switch ("$method $path") {
         // Auth routes
@@ -135,6 +137,14 @@ try {
         case 'POST /mt5/position/close':
             require_admin($db, $body);
             $mt5Ctrl->closePosition($body);
+
+        // Risk Model routes
+        case 'GET /risk-models':
+            require_admin($db, $body);
+            $riskCtrl->listAll();
+        case 'POST /risk-models/save':
+            require_admin($db, $body);
+            $riskCtrl->save($body);
 
         // Admin CRUD routes
         case 'GET /admin/list':

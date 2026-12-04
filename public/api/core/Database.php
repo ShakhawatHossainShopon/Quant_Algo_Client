@@ -200,6 +200,16 @@ class Database
                 expires_at INTEGER NOT NULL,
                 created_at INTEGER NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS risk_models (
+                model_id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                default_config_json TEXT NOT NULL,
+                saved_config_json TEXT,
+                schema_json TEXT,
+                updated_at TEXT NOT NULL
+            );
         ");
 
         // Safe idempotent column migration for existing vps.sqlite files
@@ -298,6 +308,7 @@ class Database
                     'created_at' => gmdate('c'),
                 ]],
                 'sessions' => [],
+                'risk_models' => [],
                 'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1],
             ];
             $this->saveJson($data);
@@ -1161,5 +1172,155 @@ class Database
         $data = $this->loadJson();
         unset($data['sessions'][$hash]);
         $this->saveJson($data);
+    }
+
+    // ---------- Risk Models Registry (Synced from Laptop VPS, Preserving Custom Configs) ----------
+    private function formatRiskModelRow(array $row): array
+    {
+        $defaultCfg = !empty($row['default_config_json']) ? json_decode((string)$row['default_config_json'], true) : [];
+        $savedCfg = !empty($row['saved_config_json']) ? json_decode((string)$row['saved_config_json'], true) : null;
+        $schema = !empty($row['schema_json']) ? json_decode((string)$row['schema_json'], true) : null;
+        if (!is_array($defaultCfg)) {
+            $defaultCfg = [];
+        }
+        if (!is_array($savedCfg)) {
+            $savedCfg = null;
+        }
+        return [
+            'model_id' => (string)$row['model_id'],
+            'display_name' => (string)$row['display_name'],
+            'description' => (string)($row['description'] ?? ''),
+            'default_config' => $defaultCfg,
+            'saved_config' => $savedCfg ?? $defaultCfg,
+            'has_custom_config' => $savedCfg !== null,
+            'config_schema' => is_array($schema) ? $schema : null,
+            'updated_at' => (string)($row['updated_at'] ?? ''),
+        ];
+    }
+
+    public function upsertRiskModels(array $models): void
+    {
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO risk_models (
+                    model_id, display_name, description, default_config_json, saved_config_json, schema_json, updated_at
+                ) VALUES (:id, :name, :desc, :def, NULL, :schema, :up)
+                ON CONFLICT(model_id) DO UPDATE SET
+                    display_name = excluded.display_name,
+                    description = excluded.description,
+                    default_config_json = excluded.default_config_json,
+                    schema_json = excluded.schema_json,
+                    updated_at = excluded.updated_at
+            ");
+            foreach ($models as $m) {
+                if (!is_array($m)) {
+                    continue;
+                }
+                $modelId = trim((string)($m['model_id'] ?? ''));
+                if ($modelId === '') {
+                    continue;
+                }
+                $displayName = trim((string)($m['display_name'] ?? $modelId));
+                $description = (string)($m['description'] ?? '');
+                $defJson = json_encode($m['default_config'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $schemaJson = array_key_exists('config_schema', $m) && $m['config_schema'] !== null
+                    ? json_encode($m['config_schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : null;
+                $stmt->execute([
+                    ':id' => $modelId,
+                    ':name' => $displayName,
+                    ':desc' => $description,
+                    ':def' => $defJson,
+                    ':schema' => $schemaJson,
+                    ':up' => $nowIso,
+                ]);
+            }
+            return;
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data['risk_models']) || !is_array($data['risk_models'])) {
+            $data['risk_models'] = [];
+        }
+        foreach ($models as $m) {
+            if (!is_array($m)) {
+                continue;
+            }
+            $modelId = trim((string)($m['model_id'] ?? ''));
+            if ($modelId === '') {
+                continue;
+            }
+            $existingSaved = $data['risk_models'][$modelId]['saved_config_json'] ?? null;
+            $data['risk_models'][$modelId] = [
+                'model_id' => $modelId,
+                'display_name' => trim((string)($m['display_name'] ?? $modelId)),
+                'description' => (string)($m['description'] ?? ''),
+                'default_config_json' => json_encode($m['default_config'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'saved_config_json' => $existingSaved,
+                'schema_json' => array_key_exists('config_schema', $m) && $m['config_schema'] !== null
+                    ? json_encode($m['config_schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : null,
+                'updated_at' => $nowIso,
+            ];
+        }
+        $this->saveJson($data);
+    }
+
+    public function listRiskModels(): array
+    {
+        if ($this->isSqlite()) {
+            $rows = $this->pdo->query("SELECT * FROM risk_models ORDER BY display_name ASC, model_id ASC")->fetchAll();
+            return array_map(fn($r) => $this->formatRiskModelRow($r), $rows);
+        }
+        $data = $this->loadJson();
+        $rows = array_values($data['risk_models'] ?? []);
+        usort($rows, fn($a, $b) => strcmp((string)($a['display_name'] ?? ''), (string)($b['display_name'] ?? '')));
+        return array_map(fn($r) => $this->formatRiskModelRow($r), $rows);
+    }
+
+    public function getRiskModelById(string $modelId): ?array
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM risk_models WHERE model_id = :id LIMIT 1");
+            $stmt->execute([':id' => $modelId]);
+            $row = $stmt->fetch();
+            return $row ? $this->formatRiskModelRow($row) : null;
+        }
+        $data = $this->loadJson();
+        $row = $data['risk_models'][$modelId] ?? null;
+        return is_array($row) ? $this->formatRiskModelRow($row) : null;
+    }
+
+    public function saveRiskModelConfig(string $modelId, ?array $config, bool $reset = false): ?array
+    {
+        $nowIso = gmdate('c');
+        $savedJson = $reset ? null : json_encode($config ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE risk_models
+                SET saved_config_json = :cfg, updated_at = :up
+                WHERE model_id = :id
+            ");
+            $stmt->execute([
+                ':cfg' => $savedJson,
+                ':up' => $nowIso,
+                ':id' => $modelId,
+            ]);
+            if ($stmt->rowCount() === 0 && $this->getRiskModelById($modelId) === null) {
+                return null;
+            }
+            return $this->getRiskModelById($modelId);
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data['risk_models'][$modelId])) {
+            return null;
+        }
+        $data['risk_models'][$modelId]['saved_config_json'] = $savedJson;
+        $data['risk_models'][$modelId]['updated_at'] = $nowIso;
+        $this->saveJson($data);
+        return $this->formatRiskModelRow($data['risk_models'][$modelId]);
     }
 }

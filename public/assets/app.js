@@ -11,6 +11,8 @@
     loaded: false,
     activeTab: 'noc',
     vps: null,
+    riskModels: [],
+    riskModelsLoaded: false,
     serverOffsetSec: 0,
     pollTimer: null,
     tickTimer: null,
@@ -496,6 +498,302 @@
     }
   }
 
+  // ---------- Risk Models Pillar ----------
+  function fmtMoney(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return '$0.00';
+    return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function fmtIsoToBdt(iso) {
+    if (!iso) return '—';
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return iso;
+    return `${fmtBdtTime(Math.floor(ms / 1000))} BDT`;
+  }
+
+  function updateFourStepPreviews(formEl) {
+    const capital = parseFloat(formEl.querySelector('[name="allocated_capital"]')?.value) || 0;
+    const target = parseFloat(formEl.querySelector('[name="profit_target"]')?.value) || 0;
+    const floor = parseFloat(formEl.querySelector('[name="terminal_floor"]')?.value) || 0;
+    const rr = parseFloat(formEl.querySelector('[name="rr_ratio"]')?.value) || 0;
+    const maxOpen = parseInt(formEl.querySelector('[name="max_open_trades"]')?.value, 10) || 1;
+
+    const profitBuf = formEl.querySelector('[data-rm-summary="profit-buffer"]');
+    const ddBuf = formEl.querySelector('[data-rm-summary="dd-buffer"]');
+    const rrSum = formEl.querySelector('[data-rm-summary="rr-ratio"]');
+    const maxOpenSum = formEl.querySelector('[data-rm-summary="max-open"]');
+    if (profitBuf) profitBuf.textContent = `+${fmtMoney(Math.max(0, target - capital))}`;
+    if (ddBuf) ddBuf.textContent = `-${fmtMoney(Math.max(0, capital - floor))}`;
+    if (rrSum) rrSum.textContent = `1 : ${rr.toFixed(2).replace(/\.00$/, '')}`;
+    if (maxOpenSum) maxOpenSum.textContent = `${maxOpen} trade${maxOpen === 1 ? '' : 's'}`;
+
+    formEl.querySelectorAll('tr[data-tier-row]').forEach((tr) => {
+      const riskInput = tr.querySelector('[data-tier-field="risk"]');
+      const rewardCell = tr.querySelector('[data-tier-reward]');
+      if (!riskInput || !rewardCell) return;
+      const riskVal = parseFloat(riskInput.value) || 0;
+      rewardCell.textContent = fmtMoney(riskVal * rr);
+    });
+  }
+
+  function buildFourStepCardHtml(m) {
+    const cfg = m.saved_config || m.default_config || {};
+    const rr = Number(cfg.rr_ratio ?? 1.5);
+    const capital = Number(cfg.allocated_capital ?? 2000);
+    const target = Number(cfg.profit_target ?? 2200);
+    const floor = Number(cfg.terminal_floor ?? 1800);
+    const maxOpen = parseInt(cfg.max_open_trades ?? 1, 10);
+    const profitTiers = Array.isArray(cfg.profit_tiers) ? cfg.profit_tiers : [];
+    const ddTiers = Array.isArray(cfg.dd_tiers) ? cfg.dd_tiers : [];
+
+    const profitRows = profitTiers
+      .map((t, idx) => {
+        const step = Number(t.step ?? idx + 1);
+        const risk = Number(t.risk ?? 0);
+        return `
+          <tr data-tier-row="profit" data-tier-idx="${idx}" data-tier-step="${step}">
+            <td><span class="rm-step-badge">${esc(step)}</span></td>
+            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="min" value="${esc(t.min)}" required /></td>
+            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="max" value="${esc(t.max)}" required /></td>
+            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="cushion" value="${esc(t.cushion)}" required /></td>
+            <td><input type="number" step="0.01" min="0.01" class="rm-table-input" data-tier-field="risk" value="${esc(risk)}" required /></td>
+            <td class="rm-reward-cell" data-tier-reward>${esc(fmtMoney(risk * rr))}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const ddRows = ddTiers
+      .map((t, idx) => {
+        const step = Number(t.step ?? idx + 1);
+        const risk = Number(t.risk ?? 0);
+        return `
+          <tr data-tier-row="dd" data-tier-idx="${idx}" data-tier-step="${step}">
+            <td><span class="rm-step-badge">${esc(step)}</span></td>
+            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="max" value="${esc(t.max)}" required /></td>
+            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="min" value="${esc(t.min)}" required /></td>
+            <td><input type="number" step="0.01" class="rm-table-input" data-tier-field="cushion" value="${esc(t.cushion)}" required /></td>
+            <td><input type="number" step="0.01" min="0.01" class="rm-table-input" data-tier-field="risk" value="${esc(risk)}" required /></td>
+            <td class="rm-reward-cell" data-tier-reward>${esc(fmtMoney(risk * rr))}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const statusBadge = m.has_custom_config
+      ? '<span class="pill pill-indigo">Custom Saved</span>'
+      : '<span class="pill pill-emerald">Default Spec</span>';
+
+    return `
+      <section class="card" data-rm-card="${esc(m.model_id)}">
+        <div class="rm-card-header">
+          <div>
+            <div class="rm-title-row">
+              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+              <span class="rm-code-tag">${esc(m.model_id)}</span>
+              ${statusBadge}
+            </div>
+            <p class="rm-model-desc">${esc(m.description || '')}</p>
+          </div>
+          <span class="pill pill-neutral">Auto-Synced</span>
+        </div>
+
+        <form class="rm-form" data-rm-form="${esc(m.model_id)}">
+          <div class="rm-summary-strip">
+            <div class="rm-summary-chip"><span>Profit Target Buffer</span><strong data-rm-summary="profit-buffer">+${esc(fmtMoney(Math.max(0, target - capital)))}</strong></div>
+            <div class="rm-summary-chip"><span>Terminal DD Buffer</span><strong data-rm-summary="dd-buffer">-${esc(fmtMoney(Math.max(0, capital - floor)))}</strong></div>
+            <div class="rm-summary-chip"><span>Active R:R</span><strong data-rm-summary="rr-ratio">1 : ${esc(rr)}</strong></div>
+            <div class="rm-summary-chip"><span>Max Open Trades</span><strong data-rm-summary="max-open">${esc(maxOpen)} trade${maxOpen === 1 ? '' : 's'}</strong></div>
+          </div>
+
+          <div class="rm-core-grid">
+            <div class="rm-field">
+              <label>Allocated Capital ($)</label>
+              <input type="number" name="allocated_capital" step="10" min="1" value="${esc(capital)}" required />
+              <small>Isolated base balance</small>
+            </div>
+            <div class="rm-field">
+              <label>Profit Target ($)</label>
+              <input type="number" name="profit_target" step="10" min="1" value="${esc(target)}" required />
+              <small>Cycle halt &amp; rollover target</small>
+            </div>
+            <div class="rm-field">
+              <label>Terminal Floor ($)</label>
+              <input type="number" name="terminal_floor" step="10" min="0" value="${esc(floor)}" required />
+              <small>Hard protection floor</small>
+            </div>
+            <div class="rm-field">
+              <label>Risk-to-Reward (1:X)</label>
+              <input type="number" name="rr_ratio" step="0.1" min="0.1" value="${esc(rr)}" required />
+              <small>Reward multiplier per 1R</small>
+            </div>
+            <div class="rm-field">
+              <label>Max Open Trades</label>
+              <input type="number" name="max_open_trades" step="1" min="1" value="${esc(maxOpen)}" required />
+              <small>Simultaneous limit</small>
+            </div>
+          </div>
+
+          <div class="rm-ladder-grid">
+            <div class="rm-ladder-box">
+              <div class="rm-ladder-head">
+                <div class="rm-ladder-title"><span class="dot dot-emerald"></span>4-Step Profit Scaling Ladder</div>
+                <span class="pill pill-emerald">min &le; bal &lt; max</span>
+              </div>
+              <div class="table-wrap">
+                <table class="rm-ladder-table">
+                  <thead>
+                    <tr>
+                      <th>Step</th>
+                      <th>Min ($)</th>
+                      <th>Max ($)</th>
+                      <th>Cushion ($)</th>
+                      <th>Risk ($)</th>
+                      <th>Target Reward</th>
+                    </tr>
+                  </thead>
+                  <tbody>${profitRows}</tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="rm-ladder-box">
+              <div class="rm-ladder-head">
+                <div class="rm-ladder-title"><span class="dot dot-amber"></span>4-Step Drawdown Defense Ladder</div>
+                <span class="pill pill-amber">min &lt; bal &le; max</span>
+              </div>
+              <div class="table-wrap">
+                <table class="rm-ladder-table">
+                  <thead>
+                    <tr>
+                      <th>Step</th>
+                      <th>Max ($)</th>
+                      <th>Min ($)</th>
+                      <th>Cushion ($)</th>
+                      <th>Risk ($)</th>
+                      <th>Target Reward</th>
+                    </tr>
+                  </thead>
+                  <tbody>${ddRows}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="rm-actions-bar">
+            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+            <div class="rm-actions-btns">
+              <button type="button" class="btn btn-outline" data-rm-reset="${esc(m.model_id)}">Reset to Defaults</button>
+              <button type="submit" class="btn btn-primary" data-rm-save="${esc(m.model_id)}">Save Settings</button>
+            </div>
+          </div>
+        </form>
+      </section>`;
+  }
+
+  function buildGenericModelCardHtml(m) {
+    const cfg = m.saved_config || m.default_config || {};
+    const statusBadge = m.has_custom_config
+      ? '<span class="pill pill-indigo">Custom Saved</span>'
+      : '<span class="pill pill-emerald">Default Spec</span>';
+    return `
+      <section class="card" data-rm-card="${esc(m.model_id)}">
+        <div class="rm-card-header">
+          <div>
+            <div class="rm-title-row">
+              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+              <span class="rm-code-tag">${esc(m.model_id)}</span>
+              ${statusBadge}
+            </div>
+            <p class="rm-model-desc">${esc(m.description || '')}</p>
+          </div>
+          <span class="pill pill-neutral">Auto-Synced</span>
+        </div>
+        <form class="rm-form" data-rm-generic-form="${esc(m.model_id)}">
+          <label class="field" style="margin-bottom:14px;">
+            <span>Model Configuration (JSON)</span>
+            <textarea name="config_json" rows="8" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
+          </label>
+          <div class="rm-actions-bar">
+            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+            <div class="rm-actions-btns">
+              <button type="button" class="btn btn-outline" data-rm-reset="${esc(m.model_id)}">Reset to Defaults</button>
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+            </div>
+          </div>
+        </form>
+      </section>`;
+  }
+
+  function renderRiskModels() {
+    const listEl = document.getElementById('risk-models-list');
+    const countPill = document.getElementById('rm-count-pill');
+    const models = state.riskModels || [];
+
+    countPill.textContent = `${models.length} Model${models.length === 1 ? '' : 's'} Synced`;
+    countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
+
+    if (models.length === 0) {
+      listEl.innerHTML = `
+        <section class="card">
+          <div class="empty-banner">
+            No risk models synced yet. Waiting for Laptop VPS heartbeat from <code>quant/risk_management_model/</code>.
+          </div>
+        </section>`;
+      return;
+    }
+
+    listEl.innerHTML = models
+      .map((m) => (m.model_id === 'four_step_dynamic_risk_model' ? buildFourStepCardHtml(m) : buildGenericModelCardHtml(m)))
+      .join('');
+
+    listEl.querySelectorAll('form[data-rm-form="four_step_dynamic_risk_model"]').forEach((formEl) => {
+      updateFourStepPreviews(formEl);
+      formEl.addEventListener('input', () => updateFourStepPreviews(formEl));
+    });
+  }
+
+  function collectFourStepConfig(formEl) {
+    const readTierRows = (type) =>
+      Array.from(formEl.querySelectorAll(`tr[data-tier-row="${type}"]`)).map((tr) => ({
+        step: parseInt(tr.dataset.tierStep, 10),
+        min: parseFloat(tr.querySelector('[data-tier-field="min"]').value),
+        max: parseFloat(tr.querySelector('[data-tier-field="max"]').value),
+        cushion: parseFloat(tr.querySelector('[data-tier-field="cushion"]').value),
+        risk: parseFloat(tr.querySelector('[data-tier-field="risk"]').value),
+      }));
+
+    return {
+      allocated_capital: parseFloat(formEl.querySelector('[name="allocated_capital"]').value),
+      profit_target: parseFloat(formEl.querySelector('[name="profit_target"]').value),
+      terminal_floor: parseFloat(formEl.querySelector('[name="terminal_floor"]').value),
+      rr_ratio: parseFloat(formEl.querySelector('[name="rr_ratio"]').value),
+      max_open_trades: parseInt(formEl.querySelector('[name="max_open_trades"]').value, 10),
+      profit_tiers: readTierRows('profit'),
+      dd_tiers: readTierRows('dd'),
+    };
+  }
+
+  async function loadRiskModels() {
+    const loader = document.getElementById('risk-models-loading');
+    const listEl = document.getElementById('risk-models-list');
+    loader.classList.remove('hidden');
+    if (!state.riskModelsLoaded) {
+      listEl.classList.add('hidden');
+    }
+    try {
+      const res = await api('/risk-models');
+      state.riskModels = Array.isArray(res.data) ? res.data : [];
+      state.riskModelsLoaded = true;
+      renderRiskModels();
+    } catch (err) {
+      showToast(err.message || 'Failed to load risk models', true);
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">${esc(err.message)}</div></section>`;
+    } finally {
+      loader.classList.add('hidden');
+      listEl.classList.remove('hidden');
+    }
+  }
+
   // ---------- Admins Tab ----------
   async function loadAdmins() {
     const tbody = document.getElementById('admins-tbody');
@@ -526,9 +824,72 @@
       state.activeTab = btn.dataset.tab;
       document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
       document.getElementById('tab-noc').classList.toggle('hidden', state.activeTab !== 'noc');
+      document.getElementById('tab-risk-models').classList.toggle('hidden', state.activeTab !== 'risk-models');
       document.getElementById('tab-admins').classList.toggle('hidden', state.activeTab !== 'admins');
+      if (state.activeTab === 'risk-models') loadRiskModels();
       if (state.activeTab === 'admins') loadAdmins();
     });
+  });
+
+  document.getElementById('btn-refresh-risk-models').addEventListener('click', () => loadRiskModels());
+
+  document.getElementById('risk-models-list').addEventListener('submit', async (e) => {
+    const form = e.target.closest('form.rm-form');
+    if (!form) return;
+    e.preventDefault();
+    const modelId = form.dataset.rmForm || form.dataset.rmGenericForm;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let config;
+    try {
+      if (modelId === 'four_step_dynamic_risk_model') {
+        config = collectFourStepConfig(form);
+      } else {
+        config = JSON.parse(form.querySelector('[name="config_json"]').value);
+      }
+    } catch (parseErr) {
+      showToast(`Invalid configuration: ${parseErr.message}`, true);
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await api('/risk-models/save', {
+        method: 'POST',
+        body: { model_id: modelId, config },
+      });
+      if (res.data) {
+        state.riskModels = state.riskModels.map((item) => (item.model_id === modelId ? res.data : item));
+        renderRiskModels();
+      }
+      showToast(res.message || 'Risk model settings saved');
+    } catch (err) {
+      showToast(err.message || 'Failed to save risk model settings', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('risk-models-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-rm-reset]');
+    if (!btn) return;
+    const modelId = btn.dataset.rmReset;
+    if (!confirm('Reset this risk model back to its default production settings?')) return;
+    btn.disabled = true;
+    try {
+      const res = await api('/risk-models/save', {
+        method: 'POST',
+        body: { model_id: modelId, reset: true },
+      });
+      if (res.data) {
+        state.riskModels = state.riskModels.map((item) => (item.model_id === modelId ? res.data : item));
+        renderRiskModels();
+      }
+      showToast(res.message || 'Risk model reset to defaults');
+    } catch (err) {
+      showToast(err.message || 'Failed to reset risk model', true);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById('btn-logout').addEventListener('click', async () => {

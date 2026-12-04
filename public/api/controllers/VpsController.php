@@ -199,6 +199,10 @@ class VpsController
             }
         }
 
+        if (!empty($body['risk_models']) && is_array($body['risk_models'])) {
+            $this->db->upsertRiskModels($body['risk_models']);
+        }
+
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
             'php_version' => PHP_VERSION,
