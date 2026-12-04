@@ -1462,3 +1462,75 @@ body.is-loading .real-content { display: none !important; }
 @media (max-width: 600px) {
   .ac-gates-grid, .ac-strat-checks-strip { grid-template-columns: 1fr; }
 }
+
+/* ---------- Step 15: VPS Offline Handler & Missed Trades Audit (Pure Light Mode) ---------- */
+.ac-offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid #F59E0B;
+  background: #FFFBEB;
+  color: #92400E;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.ac-offline-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #D97706;
+  flex-shrink: 0;
+}
+.ac-offline-body {
+  flex: 1;
+  min-width: 0;
+}
+.ac-offline-body strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #78350F;
+}
+.ac-offline-body div {
+  font-size: 0.78rem;
+  color: #92400E;
+  margin-top: 2px;
+}
+.pill-offline-paused {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+  font-weight: 700;
+}
+.ac-missed-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.ac-missed-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ac-missed-badges:empty {
+  display: none;
+}
+.ac-missed-mini {
+  font-size: 0.73rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  font-weight: 600;
+}
+.ac-missed-mini strong {
+  color: var(--text-main);
+}
+.ac-missed-kpi-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}

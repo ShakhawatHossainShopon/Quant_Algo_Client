@@ -21,18 +21,97 @@
     activeClientId: null,
     activeClientData: null,
     nextCandleCloseUnix: 0,
+    vpsHealth: { loaded: false, online: true, state: 'CHECKING', offlineSeconds: 0 },
+    lastOfflineRendered: null,
     pollTimer: null,
     candleTimer: null,
   };
 
-  function statusMeta(st) {
-    switch ((st || '').toUpperCase()) {
+  function getVpsHealth() {
+    if (shared() && typeof shared().getVpsHealth === 'function') {
+      const h = shared().getVpsHealth();
+      if (h && h.loaded) {
+        ac.vpsHealth = h;
+        return h;
+      }
+    }
+    return ac.vpsHealth;
+  }
+
+  function isVpsOffline() {
+    const h = getVpsHealth();
+    return Boolean(h.loaded && !h.online);
+  }
+
+  function refreshVpsOfflineBanner() {
+    const banner = document.getElementById('ac-vps-offline-banner');
+    if (!banner) return;
+    const h = getVpsHealth();
+    const offline = Boolean(h.loaded && !h.online);
+    banner.classList.toggle('hidden', !offline);
+    if (offline) {
+      const stateTxt = h.state || 'OFFLINE';
+      document.getElementById('ac-vps-offline-title').textContent =
+        `VPS Offline / Sleeping (${stateTxt}) — Live Algo Execution Suspended (Broker SL/TP remains active on any open MT5 trades)`;
+      document.getElementById('ac-vps-offline-sub').textContent =
+        h.offlineSeconds > 0
+          ? `Last VPS heartbeat ${shared().fmtLiveTimer(h.offlineSeconds)} ago · Live timers frozen · Queued commands will execute immediately when VPS reconnects.`
+          : 'Live timers frozen · Queued commands will execute immediately when VPS reconnects.';
+      document.getElementById('ac-vps-offline-pill').textContent = stateTxt;
+    }
+  }
+
+  async function ensureVpsHealthLoaded() {
+    const h = getVpsHealth();
+    if (h.loaded) return h;
+    try {
+      const res = await shared().api('/vps/status');
+      if (res && res.success && res.data) {
+        const s = res.data;
+        const computed = String(s.computed_state || '').toUpperCase();
+        const raw = String(s.raw_vps_status || '').toUpperCase();
+        const offSec = Number(s.offline_seconds || 0);
+        const sleepStates = ['OFFLINE', 'NIGHT_SLEEP', 'POWER_CUT_SLEEP', 'LOW_BATTERY_SHUTDOWN'];
+        const online = computed === 'ONLINE' && offSec <= 25 && !sleepStates.includes(raw);
+        ac.vpsHealth = {
+          loaded: true,
+          online,
+          state: online ? 'ONLINE' : (sleepStates.includes(raw) ? raw : (computed || 'OFFLINE')),
+          offlineSeconds: offSec,
+          raw: s,
+        };
+      }
+    } catch (_) {}
+    return ac.vpsHealth;
+  }
+
+  function statusMeta(st, vpsOff = false) {
+    const up = (st || '').toUpperCase();
+    if (vpsOff && up === 'RUNNING') {
+      return { text: 'VPS OFFLINE (Paused)', cls: 'pill-offline-paused' };
+    }
+    switch (up) {
       case 'RUNNING': return { text: 'Running Live', cls: 'pill-emerald' };
       case 'PAUSED': return { text: 'Paused (Option A)', cls: 'pill-amber' };
       case 'DAILY_PAUSED': return { text: 'Daily Safeguard Paused', cls: 'pill-amber' };
       case 'TARGET_HALTED': return { text: 'Profit Target Halted', cls: 'pill-indigo' };
       case 'FLOOR_HALTED': return { text: 'Terminal Floor Halted', cls: 'pill-rose' };
       default: return { text: 'Stopped', cls: 'pill-neutral' };
+    }
+  }
+
+  function missedCauseMeta(code) {
+    const c = String(code || '').toUpperCase();
+    switch (c) {
+      case 'VPS_OFFLINE_OR_SLEEP': return { label: 'VPS Offline / Sleep', short: 'VPS Offline', cls: 'pill-amber' };
+      case 'RISK_RANGE_NOT_MATCHED': return { label: 'Risk Band Not Matched', short: 'Risk Band', cls: 'pill-rose' };
+      case 'DAILY_SAFEGUARD_PAUSED': return { label: 'Daily Safeguard Paused', short: 'Safeguard', cls: 'pill-amber' };
+      case 'SPREAD_TOO_HIGH': return { label: 'Spread Too High', short: 'Spread', cls: 'pill-indigo' };
+      case 'MAX_OPEN_TRADES_REACHED': return { label: 'Max Open Trades', short: 'Open Cap', cls: 'pill-neutral' };
+      case 'RISK_HALTED': return { label: 'Risk Model Halted', short: 'Risk Halted', cls: 'pill-rose' };
+      case 'MT5_DISCONNECTED': return { label: 'MT5 Disconnected', short: 'MT5 Off', cls: 'pill-rose' };
+      case 'CLIENT_PAUSED': return { label: 'Client Paused', short: 'Paused', cls: 'pill-neutral' };
+      default: return { label: c || 'Skipped', short: c || 'Other', cls: 'pill-neutral' };
     }
   }
 
@@ -57,6 +136,10 @@
   function updateNextCandleCountdown() {
     const pill = document.getElementById('ac-next-candle-pill');
     if (!pill) return;
+    if (isVpsOffline()) {
+      pill.textContent = 'Next Close: Frozen (VPS Offline)';
+      return;
+    }
     if (!ac.nextCandleCloseUnix) {
       pill.textContent = 'Next Candle: —';
       return;
@@ -396,11 +479,12 @@
             ${ac.clients
               .map((c) => {
                 const t = c.telemetry || {};
-                const sm = statusMeta(t.status || c.status);
+                const vpsOff = isVpsOffline();
+                const sm = statusMeta(t.status || c.status, vpsOff);
                 const eq = Number(t.valuation_equity ?? c.allocated_capital);
                 const net = Number(t.net_pnl ?? 0);
                 const openN = Number(t.open_trades_count ?? 0);
-                const dur = shared().fmtLiveTimer(t.active_seconds || 0);
+                const dur = shared().fmtLiveTimer(t.active_seconds || 0) + (vpsOff && String(t.status || c.status).toUpperCase() === 'RUNNING' ? ' (Frozen)' : '');
                 const canDel = String(t.status || c.status).toUpperCase() === 'STOPPED' && openN === 0;
                 return `
                   <tr>
@@ -822,14 +906,81 @@
       .join('');
   }
 
+  // ---------- Step 15: Missed Trades & Causes Audit Renderer ----------
+  function renderMissedTradesAudit(tel) {
+    const esc = shared().esc;
+    const summary = tel.missed_trades_summary || { total: 0, by_cause: {} };
+    const total = Number(summary.total || 0);
+    const byCause = summary.by_cause || {};
+    const rows = Array.isArray(tel.missed_trades) ? tel.missed_trades : [];
+
+    const countPill = document.getElementById('ac-missed-count-pill');
+    if (countPill) {
+      countPill.textContent = `${total} Missed`;
+      countPill.className = `pill ${total > 0 ? 'pill-amber' : 'pill-neutral'}`;
+    }
+
+    const bdEl = document.getElementById('ac-missed-breakdown');
+    if (bdEl) {
+      const order = [
+        'VPS_OFFLINE_OR_SLEEP',
+        'RISK_RANGE_NOT_MATCHED',
+        'DAILY_SAFEGUARD_PAUSED',
+        'SPREAD_TOO_HIGH',
+        'MAX_OPEN_TRADES_REACHED',
+        'RISK_HALTED',
+        'MT5_DISCONNECTED',
+        'CLIENT_PAUSED',
+      ];
+      const extras = Object.keys(byCause).filter((k) => !order.includes(k));
+      const keys = [...order.filter((k) => Number(byCause[k] || 0) > 0), ...extras.filter((k) => Number(byCause[k] || 0) > 0)];
+      if (!keys.length) {
+        bdEl.innerHTML = '';
+      } else {
+        bdEl.innerHTML = keys
+          .map((k) => {
+            const meta = missedCauseMeta(k);
+            return `<span class="ac-missed-mini">${esc(meta.short)}: <strong>${esc(byCause[k])}</strong></span>`;
+          })
+          .join('');
+      }
+    }
+
+    const tbody = document.getElementById('ac-missed-tbody');
+    if (!tbody) return;
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No missed trades recorded — all valid signals processed cleanly</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows
+      .map((m) => {
+        const cm = missedCauseMeta(m.cause_code);
+        const sideCls = m.direction === 'BUY' ? 'pill-emerald' : 'pill-rose';
+        const pxStr = m.signal_price != null ? String(m.signal_price) : '—';
+        const slStr = m.sl_price != null ? String(m.sl_price) : '—';
+        const tpStr = m.tp_price != null ? String(m.tp_price) : '—';
+        return `
+          <tr>
+            <td>${esc(shared().fmtIsoToBdt(m.candle_time))}</td>
+            <td><span class="pill ${sideCls}">${esc(m.direction)}</span></td>
+            <td><strong>${esc(pxStr)}</strong><div style="font-size:0.72rem;color:var(--text-muted);">SL ${esc(slStr)} · TP ${esc(tpStr)}</div></td>
+            <td><span class="pill ${cm.cls}" title="${esc(m.cause_code)}">${esc(cm.label)}</span></td>
+            <td style="max-width:340px;white-space:normal;">${esc(m.reason_detail || m.cause_code)}</td>
+          </tr>`;
+      })
+      .join('');
+  }
+
   // ---------- Render Live Supervision Dashboard ----------
   function renderSupervision(client) {
     ac.activeClientData = client;
+    refreshVpsOfflineBanner();
     const esc = shared().esc;
     const fmtMoney = shared().fmtMoney;
     const t = client.telemetry || {};
     const status = String(t.status || client.status || 'RUNNING').toUpperCase();
-    const sm = statusMeta(status);
+    const vpsOff = isVpsOffline();
+    const sm = statusMeta(status, vpsOff);
     const mm = modeBadgeHtml(ac.accountMode);
 
     document.getElementById('ac-sup-title').textContent = `#${client.id} · ${client.name}`;
@@ -840,8 +991,9 @@
     mp.textContent = mm.text;
     mp.className = `pill ${mm.cls}`;
     document.getElementById('ac-sup-magic-pill').textContent = `Magic #${client.magic_number}`;
+    const runSuffix = vpsOff ? ' (Frozen — VPS Offline)' : '';
     document.getElementById('ac-sup-meta').textContent =
-      `${client.symbol} (${client.timeframe}) · Running: ${shared().fmtLiveTimer(t.active_seconds || 0)} · Last Sync: ${shared().fmtIsoToBdt(t.updated_at || client.updated_at)}`;
+      `${client.symbol} (${client.timeframe}) · Running: ${shared().fmtLiveTimer(t.active_seconds || 0)}${runSuffix} · Last Sync: ${shared().fmtIsoToBdt(t.updated_at || client.updated_at)}`;
 
     const openN = Number(t.open_trades_count || 0);
     const isHalted = status === 'TARGET_HALTED' || status === 'FLOOR_HALTED' || Boolean(t.risk_halted);
@@ -911,7 +1063,31 @@
         <div class="bt-kpi-val">${esc(stats.win_rate_pct)}% WR</div>
         <div class="kpi-sub">${esc(stats.total_trades)} Closed (${esc(stats.wins)}W / ${esc(stats.losses)}L) · Open Risk: ${esc(fmtMoney(t.open_risk_amount || 0))}</div>
       </div>
+      ${(() => {
+        const ms = t.missed_trades_summary || { total: 0, by_cause: {} };
+        const bc = ms.by_cause || {};
+        const mtot = Number(ms.total || 0);
+        const parts = [
+          `VPS Offline: ${Number(bc.VPS_OFFLINE_OR_SLEEP || 0)}`,
+          `Risk Band: ${Number(bc.RISK_RANGE_NOT_MATCHED || 0)}`,
+          `Safeguard: ${Number(bc.DAILY_SAFEGUARD_PAUSED || 0)}`,
+          `Spread: ${Number(bc.SPREAD_TOO_HIGH || 0)}`,
+        ];
+        if (Number(bc.MAX_OPEN_TRADES_REACHED || 0) > 0) parts.push(`Open Cap: ${bc.MAX_OPEN_TRADES_REACHED}`);
+        if (Number(bc.CLIENT_PAUSED || 0) > 0) parts.push(`Paused: ${bc.CLIENT_PAUSED}`);
+        if (Number(bc.MT5_DISCONNECTED || 0) > 0) parts.push(`MT5 Off: ${bc.MT5_DISCONNECTED}`);
+        if (Number(bc.RISK_HALTED || 0) > 0) parts.push(`Halted: ${bc.RISK_HALTED}`);
+        return `
+          <div class="bt-kpi-tile">
+            <div class="kpi-label">Missed Trades (Audit)</div>
+            <div class="bt-kpi-val ${mtot > 0 ? 'bt-neg' : ''}">${esc(mtot)} Missed</div>
+            <div class="kpi-sub">${esc(parts.join(' · '))}</div>
+          </div>`;
+      })()}
     `;
+
+    // Step 15: Missed Trades & Causes Scrollable Audit Table
+    renderMissedTradesAudit(t);
 
     // Live Open Positions Table
     const openPos = Array.isArray(t.open_positions) ? t.open_positions : [];
@@ -1012,8 +1188,19 @@
     const trades = (t.trades || []).map((tr) => [
       Number(tr.deal_ticket), shared().fmtIsoToBdt(tr.closed_at), tr.direction, Number(tr.lot), Number(tr.entry_price), Number(tr.exit_price), tr.risk_tier || '', Number(tr.pnl), Number(tr.balance_after),
     ]);
+    const missed = (t.missed_trades || []).map((m) => [
+      shared().fmtIsoToBdt(m.candle_time),
+      m.direction || '',
+      m.signal_price != null ? Number(m.signal_price) : '',
+      m.sl_price != null ? Number(m.sl_price) : '',
+      m.tp_price != null ? Number(m.tp_price) : '',
+      m.cause_code || '',
+      m.reason_detail || '',
+      shared().fmtIsoToBdt(m.created_at),
+    ]);
     const events = (t.events || []).map((ev) => [shared().fmtIsoToBdt(ev.created_at), ev.event_type, ev.severity, ev.message]);
-    const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>${sheet('Summary', ['Metric', 'Value'], [['Client', `#${client.id} ${client.name}`], ['Symbol / TF', `${client.symbol} ${client.timeframe}`], ['Magic Number', client.magic_number], ['Status', t.status || client.status], ['Allocated Capital', Number(client.allocated_capital)], ['Valuation Equity', Number(t.valuation_equity ?? client.allocated_capital)], ['Net PnL', Number(t.net_pnl ?? 0)], ['Current Risk Stage', t.current_tier || '']])}${sheet('Live Trades', ['Deal #', 'Closed (BDT)', 'Direction', 'Lot', 'Entry', 'Exit', 'Stage', 'PnL ($)', 'Balance After ($)'], trades)}${sheet('Events', ['Time (BDT)', 'Type', 'Severity', 'Message'], events)}</Workbook>`;
+    const missedTotal = Number((t.missed_trades_summary && t.missed_trades_summary.total) || missed.length || 0);
+    const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>${sheet('Summary', ['Metric', 'Value'], [['Client', `#${client.id} ${client.name}`], ['Symbol / TF', `${client.symbol} ${client.timeframe}`], ['Magic Number', client.magic_number], ['Status', t.status || client.status], ['Allocated Capital', Number(client.allocated_capital)], ['Valuation Equity', Number(t.valuation_equity ?? client.allocated_capital)], ['Net PnL', Number(t.net_pnl ?? 0)], ['Current Risk Stage', t.current_tier || ''], ['Total Missed Trades', missedTotal]])}${sheet('Live Trades', ['Deal #', 'Closed (BDT)', 'Direction', 'Lot', 'Entry', 'Exit', 'Stage', 'PnL ($)', 'Balance After ($)'], trades)}${sheet('Missed Trades', ['Candle Time (BDT)', 'Direction', 'Signal Price', 'SL Price', 'TP Price', 'Cause Code', 'Reason Detail', 'Logged At (BDT)'], missed)}${sheet('Events', ['Time (BDT)', 'Type', 'Severity', 'Message'], events)}</Workbook>`;
     const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1029,6 +1216,8 @@
   // ---------- API Loaders ----------
   async function loadClients() {
     try {
+      await ensureVpsHealthLoaded();
+      refreshVpsOfflineBanner();
       const res = await shared().api('/algo-clients');
       if (res.success && res.data) {
         ac.clients = res.data.clients || [];
@@ -1049,9 +1238,12 @@
     ac.activeClientId = clientId;
     setView('detail');
     stopPolling();
+    await ensureVpsHealthLoaded();
+    refreshVpsOfflineBanner();
 
     const fetchOne = async () => {
       try {
+        refreshVpsOfflineBanner();
         const res = await shared().api(`/algo-clients/${clientId}`);
         if (res.success && res.data && res.data.client) {
           ac.liveBalanceUsd = res.data.live_balance_usd;
@@ -1076,7 +1268,11 @@
         method: 'POST',
         body: { action: actionName, ...extra },
       });
-      shared().showToast(res.message || `Action ${actionName} queued`);
+      if (isVpsOffline()) {
+        shared().showToast('Command queued — will execute immediately when VPS reconnects.');
+      } else {
+        shared().showToast(res.message || `Action ${actionName} queued`);
+      }
       if (ac.view === 'detail' && ac.activeClientId === clientId) {
         setTimeout(() => openSupervision(clientId), 1200);
       }
@@ -1303,6 +1499,16 @@
     },
     onLeave() {
       stopPolling();
+    },
+    onVpsStatusUpdate() {
+      const off = isVpsOffline();
+      refreshVpsOfflineBanner();
+      updateNextCandleCountdown();
+      if (ac.lastOfflineRendered !== off) {
+        ac.lastOfflineRendered = off;
+        if (ac.view === 'list' && ac.clients.length) renderClientsList();
+        if (ac.view === 'detail' && ac.activeClientData) renderSupervision(ac.activeClientData);
+      }
     },
     async startWizardWithBlueprint(kind, modelId) {
       if (!ac.initialized) {

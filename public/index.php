@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=21" />
+  <link rel="stylesheet" href="assets/style.css?v=22" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -402,6 +402,16 @@ declare(strict_types=1);
 
     <!-- ALGO CLIENTS TAB (LIVE EXECUTION + REMOTE SUPERVISION) -->
     <div id="tab-algo-clients" class="stack-lg hidden">
+      <!-- Step 15: VPS Offline / Sleeping Safety Warning Banner (List + Supervision Views) -->
+      <div id="ac-vps-offline-banner" class="ac-offline-banner hidden" role="alert">
+        <span class="ac-offline-icon">&#9888;</span>
+        <div class="ac-offline-body">
+          <strong id="ac-vps-offline-title">VPS Offline / Sleeping — Live Algo Execution Suspended</strong>
+          <div id="ac-vps-offline-sub">Broker SL/TP remains active on any open MT5 trades. Queued commands will execute automatically once VPS reconnects.</div>
+        </div>
+        <span id="ac-vps-offline-pill" class="pill pill-amber">VPS OFFLINE</span>
+      </div>
+
       <section class="card">
         <div class="section-head compact-head">
           <div>
@@ -800,6 +810,34 @@ declare(strict_types=1);
             <div id="ac-equity-chart-wrap" class="bt-equity-chart-wrap">
               <svg id="ac-equity-svg" class="bt-equity-svg" viewBox="0 0 820 280" preserveAspectRatio="none"></svg>
               <div id="ac-chart-tooltip" class="bt-chart-tooltip hidden"></div>
+            </div>
+          </div>
+
+          <!-- Step 15: Missed Trades & Causes Scrollable Audit Table -->
+          <div id="ac-missed-trades-card" class="ac-sup-panel">
+            <div class="section-head compact-head">
+              <div>
+                <h4 class="section-title">Missed Trades &amp; Causes Audit</h4>
+                <p id="ac-missed-sub" class="section-sub">Read-only audit of BUY/SELL setups skipped due to VPS offline/sleep, risk band, safeguard, spread, or open cap</p>
+              </div>
+              <span id="ac-missed-count-pill" class="pill pill-neutral">0 Missed</span>
+            </div>
+            <div id="ac-missed-breakdown" class="ac-missed-badges"></div>
+            <div class="table-wrap ac-missed-scroll">
+              <table class="noc-table">
+                <thead>
+                  <tr>
+                    <th>Candle Time (BDT)</th>
+                    <th>Direction</th>
+                    <th>Signal / SL / TP</th>
+                    <th>Cause</th>
+                    <th>Reason Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="ac-missed-tbody">
+                  <tr><td colspan="5" class="empty-cell">No missed trades recorded</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -1493,8 +1531,8 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=21"></script>
-  <script src="assets/backtest.js?v=21"></script>
-  <script src="assets/algo_clients.js?v=21"></script>
+  <script src="assets/app.js?v=22"></script>
+  <script src="assets/backtest.js?v=22"></script>
+  <script src="assets/algo_clients.js?v=22"></script>
 </body>
 </html>

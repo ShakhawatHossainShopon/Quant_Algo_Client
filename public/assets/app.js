@@ -195,6 +195,10 @@
     } else {
       cdCard.classList.add('hidden');
     }
+
+    if (window.AlgoClientsUI && typeof window.AlgoClientsUI.onVpsStatusUpdate === 'function') {
+      window.AlgoClientsUI.onVpsStatusUpdate();
+    }
   }
 
   // ---------- Full NOC Renderer ----------
@@ -989,6 +993,27 @@
       if (!mc) return null;
       const val = Number(mc.balance_usd ?? mc.balance);
       return Number.isFinite(val) && val > 0 ? val : null;
+    },
+    getVpsHealth: () => {
+      const s = state.vps;
+      if (!s) return { loaded: false, online: true, state: 'CHECKING', offlineSeconds: 0 };
+      const lastHb = Number(s.last_heartbeat_unix || 0);
+      const serverNow = Math.floor(Date.now() / 1000) + state.serverOffsetSec;
+      const elapsed = lastHb > 0 ? Math.max(0, serverNow - lastHb) : Number(s.offline_seconds || 0);
+      const offSec = Math.max(Number(s.offline_seconds || 0), elapsed);
+      const computed = String(s.computed_state || '').toUpperCase();
+      const raw = String(s.raw_vps_status || '').toUpperCase();
+      const sc = String(s.state_code || '').toUpperCase();
+      const sleepStates = ['OFFLINE', 'NIGHT_SLEEP', 'POWER_CUT_SLEEP', 'LOW_BATTERY_SHUTDOWN'];
+      const isOnline = computed === 'ONLINE' && offSec <= 25 && !sleepStates.includes(raw);
+      let label = computed || raw || 'OFFLINE';
+      if (!isOnline) {
+        if (raw === 'LOW_BATTERY_SHUTDOWN') label = 'LOW_BATTERY_SHUTDOWN';
+        else if (raw === 'NIGHT_SLEEP' || sc === 'NIGHT_SLEEP') label = 'NIGHT_SLEEP';
+        else if (raw === 'POWER_CUT_SLEEP' || sc === 'POWER_CUT_SLEEP') label = 'POWER_CUT_SLEEP';
+        else if (offSec > 25) label = 'OFFLINE';
+      }
+      return { loaded: true, online: isOnline, state: label, offlineSeconds: offSec, raw: s };
     },
   };
 
