@@ -6,6 +6,7 @@
   const bt = {
     initialized: false,
     view: 'history', // 'history' | 'wizard' | 'detail'
+    resTab: 'overview', // 'overview' | 'performance' | 'daily' | 'analytics' | 'trades' | 'alerts' | 'config'
     step: 1,
     symbols: [],
     riskModels: [],
@@ -35,6 +36,28 @@
     if (viewName !== 'detail') {
       stopPollingJob();
     }
+  }
+
+  function setResTab(tabName) {
+    const allowed = new Set(['overview', 'performance', 'daily', 'analytics', 'trades', 'alerts', 'config']);
+    const next = allowed.has(tabName) ? tabName : 'overview';
+    bt.resTab = next;
+    document.querySelectorAll('[data-bt-res-tab]').forEach((btn) => {
+      const isAct = btn.dataset.btResTab === next;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+    document.querySelectorAll('[data-bt-res-pane]').forEach((pane) => {
+      pane.classList.toggle('hidden', pane.dataset.btResPane !== next);
+    });
+  }
+
+  function updateResTabBadge(id, count) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = Number(count || 0);
+    el.textContent = String(n);
+    el.classList.toggle('hidden', n <= 0);
   }
 
   function setQuickDates(days) {
@@ -711,61 +734,97 @@
 
     if (!bt.jobs.length) {
       container.innerHTML = `
-        <div class="empty-banner">
-          No saved backtests yet. Click <strong>+ New Backtest</strong> above to configure your 4-step run on real MT5 historical data.
+        <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+          No saved backtests yet. Click <strong class="text-slate-800">+ New Backtest</strong> above to configure your 4-step run on real MT5 historical data.
         </div>`;
       return;
     }
 
     container.innerHTML = `
-      <div class="table-wrap">
-        <table class="noc-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Run Name</th>
-              <th>Asset / TF</th>
-              <th>Date Range</th>
-              <th>Status</th>
-              <th>Trades / WR</th>
-              <th>Net PnL</th>
-              <th>Ending Stage</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${bt.jobs
-              .map((j) => {
-                const sm = statusPillMeta(j.status);
-                const s = j.summary || null;
-                const pnlHtml = s
-                  ? `<strong class="${Number(s.net_pnl) >= 0 ? 'bt-pos' : 'bt-neg'}">${Number(s.net_pnl) >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(Number(s.net_pnl))))} (${Number(s.return_pct) >= 0 ? '+' : ''}${esc(s.return_pct)}%)</strong>`
-                  : '—';
-                const trWr = s ? `${esc(s.total_trades)}T · ${esc(s.win_rate_pct)}%` : '—';
-                const stage = s ? esc(s.current_tier) : '—';
-                const canExcel = j.status === 'COMPLETED';
-                return `
-                  <tr>
-                    <td><strong>#${esc(j.id)}</strong></td>
-                    <td><strong>${esc(j.run_name)}</strong></td>
-                    <td><span class="pill pill-neutral">${esc(j.symbol)} · ${esc(j.timeframe)}</span></td>
-                    <td>${esc(j.date_from)} &rarr; ${esc(j.date_to)}</td>
-                    <td><span class="pill ${sm.cls}">${esc(sm.text)}</span></td>
-                    <td>${trWr}</td>
-                    <td>${pnlHtml}</td>
-                    <td>${stage}</td>
-                    <td>
-                      <div class="bt-row-actions">
-                        <button type="button" class="btn btn-primary btn-xs" data-open-job="${j.id}">View Details</button>
-                        ${canExcel ? `<button type="button" class="btn btn-outline btn-xs" data-excel-job="${j.id}">Excel</button>` : ''}
-                        <button type="button" class="btn btn-danger-soft" data-delete-job="${j.id}">Delete</button>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        ${bt.jobs
+          .map((j) => {
+            const sm = statusPillMeta(j.status);
+            const s = j.summary || null;
+            const netNum = s ? Number(s.net_pnl || 0) : 0;
+            const retNum = s ? Number(s.return_pct || 0) : 0;
+            const netSign = netNum >= 0 ? '+' : '-';
+            const retSign = retNum >= 0 ? '+' : '';
+            const pnlCls = !s ? 'text-slate-400' : netNum > 0 ? 'text-emerald-600' : netNum < 0 ? 'text-rose-600' : 'text-slate-700';
+            const retBg = !s
+              ? 'bg-slate-100 border-slate-200/80 text-slate-500'
+              : netNum > 0
+              ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
+              : netNum < 0
+              ? 'bg-rose-50 border-rose-200/80 text-rose-700'
+              : 'bg-slate-100 border-slate-200/80 text-slate-600';
+            const canExcel = j.status === 'COMPLETED';
+
+            return `
+              <article class="bg-white rounded-xl border border-slate-200/90 hover:border-indigo-300 shadow-sm hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-3">
+                <!-- Card Top Header -->
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-mono font-bold shrink-0">#${esc(j.id)}</span>
+                      <h4 class="text-[13px] font-extrabold text-slate-900 truncate" title="${esc(j.run_name)}">${esc(j.run_name)}</h4>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 mt-1.5">
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-bold text-indigo-700">${esc(j.symbol)} · ${esc(j.timeframe)}</span>
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-[10px] font-mono font-medium text-slate-600">${esc(j.date_from)} &rarr; ${esc(j.date_to)}</span>
+                    </div>
+                  </div>
+                  <span class="pill ${sm.cls} shrink-0 text-[10px]">${esc(sm.text)}</span>
+                </div>
+
+                <!-- Compact Key Metrics -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Net PnL</div>
+                    <div class="text-sm font-extrabold font-mono mt-0.5 tabular-nums ${pnlCls}">
+                      ${s ? `${netSign}${esc(fmtMoney(Math.abs(netNum)))}` : '—'}
+                    </div>
+                    <div class="mt-1">
+                      <span class="inline-flex items-center px-1.5 py-0.2 rounded border text-[10px] font-mono font-bold ${retBg}">
+                        ${s ? `${retSign}${esc(retNum)}%` : esc(sm.text)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Win Rate</div>
+                    <div class="text-sm font-extrabold font-mono text-slate-900 mt-0.5 tabular-nums">
+                      ${s ? `${esc(s.win_rate_pct)}%` : '—'}
+                    </div>
+                    <div class="text-[10px] font-mono text-slate-500 mt-1">
+                      ${s ? `${esc(s.total_trades)} Trades` : 'Pending'}
+                    </div>
+                  </div>
+
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 px-2.5 py-2 col-span-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Ending Stage</div>
+                        <div class="text-[11px] font-extrabold text-slate-900 truncate">${s ? esc(s.current_tier) : '—'}</div>
                       </div>
-                    </td>
-                  </tr>`;
-              })
-              .join('')}
-          </tbody>
-        </table>
+                      ${s && s.profit_factor !== undefined ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono font-semibold text-slate-700 shrink-0">PF ${esc(s.profit_factor)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Compact Card Footer -->
+                <div class="flex items-center justify-between gap-1.5 pt-2.5 border-t border-slate-100">
+                  <button type="button" class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition-colors" data-delete-job="${j.id}">Delete</button>
+                  <div class="flex items-center gap-1.5">
+                    ${canExcel ? `<button type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors" data-excel-job="${j.id}">Excel</button>` : ''}
+                    <button type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-[11px] font-semibold text-white shadow-sm transition-colors" data-open-job="${j.id}">
+                      Details &rarr;
+                    </button>
+                  </div>
+                </div>
+              </article>`;
+          })
+          .join('')}
       </div>`;
   }
 
@@ -872,44 +931,56 @@
         : 'Isolated Capital';
 
     document.getElementById('bt-res-kpis').innerHTML = `
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Final Equity &amp; Net PnL</div>
-        <div class="bt-kpi-val ${netCls}">${esc(fmtMoney(s.final_equity))}</div>
-        <div class="kpi-sub">${netSign}${esc(fmtMoney(Math.abs(netNum)))} (${netSign}${esc(Math.abs(Number(s.return_pct || 0)))}%) · ${esc(s.bars_scanned)} bars</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Final Equity &amp; Net PnL</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono mt-1.5 tabular-nums ${netNum >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${esc(fmtMoney(s.final_equity))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5"><strong class="${netNum >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${netSign}${esc(fmtMoney(Math.abs(netNum)))} (${netSign}${esc(Math.abs(Number(s.return_pct || 0)))}%)</strong> · ${esc(s.bars_scanned)} bars</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Ending Risk Stage &amp; Next Risk</div>
-        <div class="bt-kpi-val">${esc(s.current_tier)}</div>
-        <div class="kpi-sub">Next Risk: <strong>${esc(fmtMoney(s.next_trade_risk))}</strong>${s.halt_reason ? ` · ${esc(s.halt_reason)}` : ''}${s.cycles_completed ? ` · Cycles: ${esc(s.cycles_completed)}` : ''}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ending Risk Stage &amp; Next Risk</div>
+        <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1.5 leading-tight">${esc(s.current_tier)}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">Next Risk: <strong class="text-slate-800">${esc(fmtMoney(s.next_trade_risk))}</strong>${s.halt_reason ? ` · ${esc(s.halt_reason)}` : ''}${s.cycles_completed ? ` · Cycles: ${esc(s.cycles_completed)}` : ''}</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Allocated % of Main Balance</div>
-        <div class="bt-kpi-val">${esc(fmtMoney(s.allocated_capital))}</div>
-        <div class="kpi-sub">${esc(allocPctStr)}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allocated % of Main Balance</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc(fmtMoney(s.allocated_capital))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">${esc(allocPctStr)}</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Win Rate &amp; Profit Factor</div>
-        <div class="bt-kpi-val">${esc(s.win_rate_pct)}% · PF ${esc(s.profit_factor)}</div>
-        <div class="kpi-sub">${esc(s.total_trades)} Trades (${esc(s.wins)}W / ${esc(s.losses)}L)</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Win Rate &amp; Profit Factor</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc(s.win_rate_pct)}% · PF ${esc(s.profit_factor)}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">${esc(s.total_trades)} Trades (${esc(s.wins)}W / ${esc(s.losses)}L)</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Max Drawdown &amp; Spread Paid</div>
-        <div class="bt-kpi-val bt-neg">-${esc(fmtMoney(s.max_drawdown_usd))}</div>
-        <div class="kpi-sub">Real MT5 Spread Paid: <strong>${esc(fmtMoney(s.total_spread_paid_usd))}</strong></div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Max Drawdown &amp; Spread Paid</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-rose-600 mt-1.5 tabular-nums">-${esc(fmtMoney(s.max_drawdown_usd))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">Real MT5 Spread Paid: <strong class="text-slate-800">${esc(fmtMoney(s.total_spread_paid_usd))}</strong></div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Blocked Entries</div>
-        <div class="bt-kpi-val">${esc((s.blocked_daily_safeguard || 0) + (s.blocked_position_sizer || 0) + (s.blocked_spread_guard || 0))}</div>
-        <div class="kpi-sub">Safeguard: ${esc(s.blocked_daily_safeguard || 0)} · Sizer: ${esc(s.blocked_position_sizer || 0)} · Spread: ${esc(s.blocked_spread_guard || 0)}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Blocked Entries</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc((s.blocked_daily_safeguard || 0) + (s.blocked_position_sizer || 0) + (s.blocked_spread_guard || 0))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">Safeguard: ${esc(s.blocked_daily_safeguard || 0)} · Sizer: ${esc(s.blocked_position_sizer || 0)} · Spread: ${esc(s.blocked_spread_guard || 0)}</div>
       </div>
     `;
 
     // Deep Analytics Strip
     document.getElementById('bt-deep-analytics').innerHTML = `
-      <div class="bt-deep-tile"><span>Expectancy / Trade</span><strong class="${deep.expectancy >= 0 ? 'bt-pos' : 'bt-neg'}">${deep.expectancy >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(deep.expectancy)))}</strong></div>
-      <div class="bt-deep-tile"><span>Avg Win / Avg Loss (Realized R:R)</span><strong>+${esc(fmtMoney(deep.avgWin))} / -${esc(fmtMoney(deep.avgLoss))} (1:${esc(deep.realizedRR)})</strong></div>
-      <div class="bt-deep-tile"><span>Best / Worst Trade</span><strong><span class="bt-pos">+${esc(fmtMoney(deep.bestTrade))}</span> / <span class="bt-neg">-${esc(fmtMoney(Math.abs(deep.worstTrade)))}</span></strong></div>
-      <div class="bt-deep-tile"><span>Longest Win / Loss Streak</span><strong>${esc(deep.maxWinStreak)} Wins / ${esc(deep.maxLossStreak)} Losses</strong></div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Expectancy / Trade</div>
+        <div class="text-base sm:text-lg font-extrabold font-mono mt-1 tabular-nums ${deep.expectancy >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${deep.expectancy >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(deep.expectancy)))}</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Win / Loss (Realized R:R)</div>
+        <div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1 tabular-nums">+${esc(fmtMoney(deep.avgWin))} / -${esc(fmtMoney(deep.avgLoss))} <span class="text-indigo-600">(1:${esc(deep.realizedRR)})</span></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Best / Worst Trade</div>
+        <div class="text-sm sm:text-base font-extrabold font-mono mt-1 tabular-nums"><span class="text-emerald-600">+${esc(fmtMoney(deep.bestTrade))}</span> / <span class="text-rose-600">-${esc(fmtMoney(Math.abs(deep.worstTrade)))}</span></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Longest Win / Loss Streak</div>
+        <div class="text-sm sm:text-base font-extrabold font-mono text-slate-900 mt-1 tabular-nums">${esc(deep.maxWinStreak)} Wins / ${esc(deep.maxLossStreak)} Losses</div>
+      </div>
     `;
 
     renderEquityChart(job.result.equity_curve || [], s.allocated_capital);
@@ -1031,21 +1102,29 @@
     const blocked = job.result.blocked_events || [];
     const blEl = document.getElementById('bt-blocked-list');
     if (!blocked.length) {
-      blEl.innerHTML = '<div class="empty-banner">Zero blocked alerts during this backtest run.</div>';
+      blEl.innerHTML = '<div class="rounded-xl bg-slate-50 border border-slate-200/80 p-6 text-center text-xs text-slate-500">Zero blocked alerts during this backtest run.</div>';
     } else {
       blEl.innerHTML = blocked
         .slice()
         .reverse()
         .map(
           (b) => `
-          <div class="bt-blocked-row">
-            <span class="pill pill-amber">${esc(b.code)}</span>
-            <span style="color:var(--text-muted);">${esc(shared().fmtIsoToBdt(b.time))}</span>
-            <span>${esc(b.message)}</span>
+          <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="pill pill-amber">${esc(b.code)}</span>
+              <span class="font-mono text-[11px] text-slate-500">${esc(shared().fmtIsoToBdt(b.time))}</span>
+            </div>
+            <span class="text-slate-800 leading-relaxed">${esc(b.message)}</span>
           </div>`
         )
         .join('');
     }
+
+    // Sync Live Sub-Tab Count Badges
+    const allTradesCount = Array.isArray(job.result.trades) ? job.result.trades.length : 0;
+    updateResTabBadge('bt-tab-badge-daily', deep.dailyRows.length);
+    updateResTabBadge('bt-tab-badge-trades', allTradesCount);
+    updateResTabBadge('bt-tab-badge-alerts', blocked.length);
   }
 
   function stopPollingJob() {
@@ -1056,8 +1135,10 @@
   }
 
   async function openJob(jobId) {
+    const isSwitchingJob = bt.activeJobId !== jobId || bt.view !== 'detail';
     bt.activeJobId = jobId;
     bt.pollStartedAt = Date.now();
+    if (isSwitchingJob) setResTab('overview');
     setView('detail');
     stopPollingJob();
     try {
@@ -1333,6 +1414,10 @@
     });
     document.getElementById('btn-bt-delete-active').addEventListener('click', () => {
       if (bt.activeJobId) deleteJobById(bt.activeJobId);
+    });
+
+    document.querySelectorAll('[data-bt-res-tab]').forEach((b) => {
+      b.addEventListener('click', () => setResTab(b.dataset.btResTab));
     });
 
     document.getElementById('bt-trade-filters').addEventListener('click', (e) => {

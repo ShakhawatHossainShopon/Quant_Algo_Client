@@ -496,7 +496,7 @@
     }
 
     container.innerHTML = `
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
         ${ac.clients
           .map((c) => {
             const t = c.telemetry || {};
@@ -517,62 +517,62 @@
             const borderAccent = rawStatus === 'RUNNING' && !vpsOff ? 'hover:border-indigo-300' : 'hover:border-slate-300';
 
             return `
-              <article class="bg-white rounded-2xl border border-slate-200/90 ${borderAccent} shadow-sm hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between gap-4">
+              <article class="bg-white rounded-xl border border-slate-200/90 ${borderAccent} shadow-sm hover:shadow-md transition-all p-3.5 flex flex-col justify-between gap-3">
                 <!-- Card Top Header -->
-                <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-mono font-bold">#${esc(c.id)}</span>
-                      <h4 class="text-sm sm:text-[15px] font-extrabold text-slate-900 truncate">${esc(c.name)}</h4>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-mono font-bold shrink-0">#${esc(c.id)}</span>
+                      <h4 class="text-[13px] font-extrabold text-slate-900 truncate">${esc(c.name)}</h4>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 text-[11px] font-mono font-bold text-indigo-700">${esc(c.symbol)} · ${esc(c.timeframe)}</span>
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-mono font-medium text-slate-600">Magic #${esc(c.magic_number)}</span>
-                      ${missedTot > 0 ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-[11px] font-mono font-semibold text-amber-700">${esc(missedTot)} Missed</span>` : ''}
+                    <div class="flex flex-wrap items-center gap-1 mt-1.5">
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-bold text-indigo-700">${esc(c.symbol)} · ${esc(c.timeframe)}</span>
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-[10px] font-mono font-medium text-slate-600">M#${esc(c.magic_number)}</span>
+                      ${missedTot > 0 ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/80 text-[10px] font-mono font-semibold text-amber-700">${esc(missedTot)} Missed</span>` : ''}
                     </div>
                   </div>
-                  <span class="pill ${sm.cls} shrink-0">${esc(sm.text)}</span>
+                  <span class="pill ${sm.cls} shrink-0 text-[10px]">${esc(sm.text)}</span>
                 </div>
 
-                <!-- Card 2x2 Key Metrics Grid -->
-                <div class="grid grid-cols-2 gap-2.5">
-                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Valuation Equity</div>
-                    <div class="text-base sm:text-lg font-extrabold font-mono text-slate-900 mt-0.5 tabular-nums">${esc(fmtMoney(eq))}</div>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                      <span class="inline-flex items-center px-1.5 py-0.5 rounded-md border text-[11px] font-mono font-bold ${netBg}">${netSign}${esc(fmtMoney(Math.abs(net)))}</span>
-                      <span class="text-[11px] font-mono text-slate-400">Base ${esc(fmtMoney(startCap))}</span>
+                <!-- Compact 2x2 Key Metrics Grid -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Valuation Equity</div>
+                    <div class="text-sm font-extrabold font-mono text-slate-900 mt-0.5 tabular-nums">${esc(fmtMoney(eq))}</div>
+                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                      <span class="inline-flex items-center px-1.5 py-0.2 rounded border text-[10px] font-mono font-bold ${netBg}">${netSign}${esc(fmtMoney(Math.abs(net)))}</span>
+                      <span class="text-[10px] font-mono text-slate-400">/${esc(fmtMoney(startCap))}</span>
                     </div>
                   </div>
 
-                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">4-Step Risk Stage</div>
-                    <div class="text-xs sm:text-[13px] font-extrabold text-slate-900 mt-1 leading-snug">${esc(t.current_tier || 'Initializing')}</div>
-                    <div class="text-[11px] font-mono text-slate-500 mt-1">Next Risk: <strong class="text-slate-800">${esc(fmtMoney(t.next_trade_risk || 0))}</strong></div>
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Risk Stage</div>
+                    <div class="text-[11px] font-extrabold text-slate-900 mt-0.5 leading-snug truncate" title="${esc(t.current_tier || 'Initializing')}">${esc(t.current_tier || 'Initializing')}</div>
+                    <div class="text-[10px] font-mono text-slate-500 mt-1">Next: <strong class="text-slate-800">${esc(fmtMoney(t.next_trade_risk || 0))}</strong></div>
                   </div>
 
-                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Running Time</div>
-                    <div class="text-xs sm:text-sm font-bold font-mono text-slate-800 mt-1 tabular-nums">${esc(dur)}</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">${esc(stats.total_trades || 0)} Closed (${esc(stats.wins || 0)}W / ${esc(stats.losses || 0)}L)</div>
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Running</div>
+                    <div class="text-xs font-bold font-mono text-slate-800 mt-0.5 tabular-nums truncate">${esc(dur)}</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">${esc(stats.total_trades || 0)}T (${esc(stats.wins || 0)}W/${esc(stats.losses || 0)}L)</div>
                   </div>
 
-                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Open Positions</div>
-                    <div class="flex items-baseline gap-1.5 mt-1">
-                      <span class="text-base font-extrabold font-mono ${openN > 0 ? 'text-indigo-600' : 'text-slate-800'} tabular-nums">${esc(openN)}</span>
-                      <span class="text-[11px] text-slate-500">${openN === 1 ? 'active trade' : 'active trades'}</span>
+                  <div class="rounded-lg bg-slate-50/90 border border-slate-200/70 p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Open Trades</div>
+                    <div class="flex items-baseline gap-1 mt-0.5">
+                      <span class="text-sm font-extrabold font-mono ${openN > 0 ? 'text-indigo-600' : 'text-slate-800'} tabular-nums">${esc(openN)}</span>
+                      <span class="text-[10px] text-slate-500">open</span>
                     </div>
-                    <div class="text-[11px] font-mono ${netCls} mt-0.5">WR ${esc(stats.win_rate_pct ?? 0)}%</div>
+                    <div class="text-[10px] font-mono ${netCls} mt-0.5">WR ${esc(stats.win_rate_pct ?? 0)}%</div>
                   </div>
                 </div>
 
-                <!-- Card Footer Actions -->
-                <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
-                  <span class="text-[11px] font-mono text-slate-400">Open Risk: <strong class="text-slate-700">${esc(fmtMoney(t.open_risk_amount || 0))}</strong></span>
-                  <div class="flex items-center gap-2">
-                    ${canDel ? `<button type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors" data-ac-del="${c.id}">Delete</button>` : ''}
-                    <button type="button" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition-colors" data-ac-open="${c.id}">
+                <!-- Compact Card Footer -->
+                <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+                  <span class="text-[10px] font-mono text-slate-400">Open Risk: <strong class="text-slate-700">${esc(fmtMoney(t.open_risk_amount || 0))}</strong></span>
+                  <div class="flex items-center gap-1.5">
+                    ${canDel ? `<button type="button" class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition-colors" data-ac-del="${c.id}">Delete</button>` : ''}
+                    <button type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-[11px] font-semibold text-white shadow-sm transition-colors" data-ac-open="${c.id}">
                       Supervise &rarr;
                     </button>
                   </div>
