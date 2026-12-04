@@ -210,6 +210,36 @@ class Database
                 schema_json TEXT,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS strategies (
+                model_id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                default_config_json TEXT NOT NULL,
+                saved_config_json TEXT,
+                schema_json TEXT,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS daily_drawdown_models (
+                model_id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                default_config_json TEXT NOT NULL,
+                saved_config_json TEXT,
+                schema_json TEXT,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS position_sizers (
+                model_id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                default_config_json TEXT NOT NULL,
+                saved_config_json TEXT,
+                schema_json TEXT,
+                updated_at TEXT NOT NULL
+            );
         ");
 
         // Safe idempotent column migration for existing vps.sqlite files
@@ -309,6 +339,9 @@ class Database
                 ]],
                 'sessions' => [],
                 'risk_models' => [],
+                'strategies' => [],
+                'daily_drawdown_models' => [],
+                'position_sizers' => [],
                 'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1],
             ];
             $this->saveJson($data);
@@ -1322,5 +1355,145 @@ class Database
         $data['risk_models'][$modelId]['updated_at'] = $nowIso;
         $this->saveJson($data);
         return $this->formatRiskModelRow($data['risk_models'][$modelId]);
+    }
+
+    // ---------- Generic Quant Module Registry Helpers (Strategies, Daily Drawdown, Position Sizers) ----------
+    private function assertAllowedRegistryTable(string $table): string
+    {
+        $allowed = ['risk_models', 'strategies', 'daily_drawdown_models', 'position_sizers'];
+        if (!in_array($table, $allowed, true)) {
+            throw new InvalidArgumentException("Invalid registry table: {$table}");
+        }
+        return $table;
+    }
+
+    public function upsertRegistryModels(string $table, array $models): void
+    {
+        $tbl = $this->assertAllowedRegistryTable($table);
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO {$tbl} (
+                    model_id, display_name, description, default_config_json, saved_config_json, schema_json, updated_at
+                ) VALUES (:id, :name, :desc, :def, NULL, :schema, :up)
+                ON CONFLICT(model_id) DO UPDATE SET
+                    display_name = excluded.display_name,
+                    description = excluded.description,
+                    default_config_json = excluded.default_config_json,
+                    schema_json = excluded.schema_json,
+                    updated_at = excluded.updated_at
+            ");
+            foreach ($models as $m) {
+                if (!is_array($m)) {
+                    continue;
+                }
+                $modelId = trim((string)($m['model_id'] ?? ''));
+                if ($modelId === '') {
+                    continue;
+                }
+                $displayName = trim((string)($m['display_name'] ?? $modelId));
+                $description = (string)($m['description'] ?? '');
+                $defJson = json_encode($m['default_config'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $schemaJson = array_key_exists('config_schema', $m) && $m['config_schema'] !== null
+                    ? json_encode($m['config_schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : null;
+                $stmt->execute([
+                    ':id' => $modelId,
+                    ':name' => $displayName,
+                    ':desc' => $description,
+                    ':def' => $defJson,
+                    ':schema' => $schemaJson,
+                    ':up' => $nowIso,
+                ]);
+            }
+            return;
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data[$tbl]) || !is_array($data[$tbl])) {
+            $data[$tbl] = [];
+        }
+        foreach ($models as $m) {
+            if (!is_array($m)) {
+                continue;
+            }
+            $modelId = trim((string)($m['model_id'] ?? ''));
+            if ($modelId === '') {
+                continue;
+            }
+            $existingSaved = $data[$tbl][$modelId]['saved_config_json'] ?? null;
+            $data[$tbl][$modelId] = [
+                'model_id' => $modelId,
+                'display_name' => trim((string)($m['display_name'] ?? $modelId)),
+                'description' => (string)($m['description'] ?? ''),
+                'default_config_json' => json_encode($m['default_config'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'saved_config_json' => $existingSaved,
+                'schema_json' => array_key_exists('config_schema', $m) && $m['config_schema'] !== null
+                    ? json_encode($m['config_schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : null,
+                'updated_at' => $nowIso,
+            ];
+        }
+        $this->saveJson($data);
+    }
+
+    public function listRegistryModels(string $table): array
+    {
+        $tbl = $this->assertAllowedRegistryTable($table);
+        if ($this->isSqlite()) {
+            $rows = $this->pdo->query("SELECT * FROM {$tbl} ORDER BY display_name ASC, model_id ASC")->fetchAll();
+            return array_map(fn($r) => $this->formatRiskModelRow($r), $rows);
+        }
+        $data = $this->loadJson();
+        $rows = array_values($data[$tbl] ?? []);
+        usort($rows, fn($a, $b) => strcmp((string)($a['display_name'] ?? ''), (string)($b['display_name'] ?? '')));
+        return array_map(fn($r) => $this->formatRiskModelRow($r), $rows);
+    }
+
+    public function getRegistryModelById(string $table, string $modelId): ?array
+    {
+        $tbl = $this->assertAllowedRegistryTable($table);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM {$tbl} WHERE model_id = :id LIMIT 1");
+            $stmt->execute([':id' => $modelId]);
+            $row = $stmt->fetch();
+            return $row ? $this->formatRiskModelRow($row) : null;
+        }
+        $data = $this->loadJson();
+        $row = $data[$tbl][$modelId] ?? null;
+        return is_array($row) ? $this->formatRiskModelRow($row) : null;
+    }
+
+    public function saveRegistryModelConfig(string $table, string $modelId, ?array $config, bool $reset = false): ?array
+    {
+        $tbl = $this->assertAllowedRegistryTable($table);
+        $nowIso = gmdate('c');
+        $savedJson = $reset ? null : json_encode($config ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE {$tbl}
+                SET saved_config_json = :cfg, updated_at = :up
+                WHERE model_id = :id
+            ");
+            $stmt->execute([
+                ':cfg' => $savedJson,
+                ':up' => $nowIso,
+                ':id' => $modelId,
+            ]);
+            if ($stmt->rowCount() === 0 && $this->getRegistryModelById($tbl, $modelId) === null) {
+                return null;
+            }
+            return $this->getRegistryModelById($tbl, $modelId);
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data[$tbl][$modelId])) {
+            return null;
+        }
+        $data[$tbl][$modelId]['saved_config_json'] = $savedJson;
+        $data[$tbl][$modelId]['updated_at'] = $nowIso;
+        $this->saveJson($data);
+        return $this->formatRiskModelRow($data[$tbl][$modelId]);
     }
 }

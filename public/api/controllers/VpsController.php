@@ -202,6 +202,15 @@ class VpsController
         if (!empty($body['risk_models']) && is_array($body['risk_models'])) {
             $this->db->upsertRiskModels($body['risk_models']);
         }
+        if (!empty($body['strategies']) && is_array($body['strategies'])) {
+            $this->db->upsertRegistryModels('strategies', $body['strategies']);
+        }
+        if (!empty($body['daily_drawdown_models']) && is_array($body['daily_drawdown_models'])) {
+            $this->db->upsertRegistryModels('daily_drawdown_models', $body['daily_drawdown_models']);
+        }
+        if (!empty($body['position_sizers']) && is_array($body['position_sizers'])) {
+            $this->db->upsertRegistryModels('position_sizers', $body['position_sizers']);
+        }
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),

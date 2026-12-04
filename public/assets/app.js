@@ -13,6 +13,12 @@
     vps: null,
     riskModels: [],
     riskModelsLoaded: false,
+    positionSizers: [],
+    positionSizersLoaded: false,
+    strategies: [],
+    strategiesLoaded: false,
+    dailyDrawdown: [],
+    dailyDrawdownLoaded: false,
     serverOffsetSec: 0,
     pollTimer: null,
     tickTimer: null,
@@ -794,6 +800,457 @@
     }
   }
 
+  // ---------- Position Sizers, Strategies & Daily Drawdown Pillars ----------
+  function fmtBdtHour(hourVal) {
+    const h = ((parseInt(hourVal, 10) || 0) % 24 + 24) % 24;
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${String(h12).padStart(2, '0')}:00 ${ampm} BDT`;
+  }
+
+  function updatePositionSizerPreview(formEl) {
+    const tol = Math.max(0, parseFloat(formEl.querySelector('[name="risk_tolerance"]')?.value) || 0);
+    const bandEl = formEl.querySelector('[data-ps-summary="band"]');
+    const ex15El = formEl.querySelector('[data-ps-summary="ex15"]');
+    const ex100El = formEl.querySelector('[data-ps-summary="ex100"]');
+    if (bandEl) bandEl.textContent = `[Target - ${fmtMoney(tol)}, Target]`;
+    if (ex15El) ex15El.textContent = `${fmtMoney(Math.max(0, 15 - tol))} – $15.00`;
+    if (ex100El) ex100El.textContent = `${fmtMoney(Math.max(0, 100 - tol))} – $100.00`;
+  }
+
+  function buildPositionSizerCardHtml(m) {
+    const cfg = m.saved_config || m.default_config || {};
+    const statusBadge = m.has_custom_config
+      ? '<span class="pill pill-indigo">Custom Saved</span>'
+      : '<span class="pill pill-emerald">Default Spec</span>';
+
+    if (m.model_id !== 'universal_position_sizer') {
+      return `
+        <section class="card" data-ps-card="${esc(m.model_id)}">
+          <div class="rm-card-header">
+            <div>
+              <div class="rm-title-row">
+                <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+                <span class="rm-code-tag">${esc(m.model_id)}</span>
+                ${statusBadge}
+              </div>
+              <p class="rm-model-desc">${esc(m.description || '')}</p>
+            </div>
+            <span class="pill pill-neutral">Auto-Synced</span>
+          </div>
+          <form class="ps-form" data-ps-generic-form="${esc(m.model_id)}">
+            <label class="field" style="margin-bottom:14px;">
+              <span>Configuration (JSON)</span>
+              <textarea name="config_json" rows="6" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
+            </label>
+            <div class="rm-actions-bar">
+              <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+              <div class="rm-actions-btns">
+                <button type="button" class="btn btn-outline" data-ps-reset="${esc(m.model_id)}">Reset to Defaults</button>
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+              </div>
+            </div>
+          </form>
+        </section>`;
+    }
+
+    const tol = Number(cfg.risk_tolerance ?? 2.0);
+    return `
+      <section class="card" data-ps-card="${esc(m.model_id)}">
+        <div class="rm-card-header">
+          <div>
+            <div class="rm-title-row">
+              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+              <span class="rm-code-tag">${esc(m.model_id)}</span>
+              ${statusBadge}
+            </div>
+            <p class="rm-model-desc">${esc(m.description || '')}</p>
+          </div>
+          <span class="pill pill-emerald">Highest Lot &le; Target</span>
+        </div>
+        <form class="ps-form" data-ps-form="${esc(m.model_id)}">
+          <div class="rm-summary-strip">
+            <div class="rm-summary-chip"><span>Allowed Band</span><strong data-ps-summary="band">[Target - ${esc(fmtMoney(tol))}, Target]</strong></div>
+            <div class="rm-summary-chip"><span>$15 Target Example</span><strong data-ps-summary="ex15">${esc(fmtMoney(Math.max(0, 15 - tol)))} – $15.00</strong></div>
+            <div class="rm-summary-chip"><span>$100 Target Example</span><strong data-ps-summary="ex100">${esc(fmtMoney(Math.max(0, 100 - tol)))} – $100.00</strong></div>
+            <div class="rm-summary-chip"><span>Unmatched Alert</span><strong>RISK_RANGE_NOT_MATCHED</strong></div>
+          </div>
+          <div class="rm-core-grid-2">
+            <div class="rm-field">
+              <label>Risk Tolerance ($)</label>
+              <input type="number" name="risk_tolerance" step="0.5" min="0" value="${esc(tol)}" required />
+              <small>Enforces [max(0, target_risk - tolerance), target_risk] and always picks highest valid MT5 lot &le; target</small>
+            </div>
+          </div>
+          <div class="rm-actions-bar">
+            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+            <div class="rm-actions-btns">
+              <button type="button" class="btn btn-outline" data-ps-reset="${esc(m.model_id)}">Reset to Defaults</button>
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+            </div>
+          </div>
+        </form>
+      </section>`;
+  }
+
+  function renderPositionSizers() {
+    const listEl = document.getElementById('position-sizers-list');
+    const countPill = document.getElementById('ps-count-pill');
+    const models = state.positionSizers || [];
+    countPill.textContent = `${models.length} Sizer${models.length === 1 ? '' : 's'} Synced`;
+    countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
+
+    if (models.length === 0) {
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No position sizers synced yet from <code>quant/position_sizing/</code>.</div></section>`;
+      return;
+    }
+    listEl.innerHTML = models.map((m) => buildPositionSizerCardHtml(m)).join('');
+    listEl.querySelectorAll('form[data-ps-form="universal_position_sizer"]').forEach((formEl) => {
+      updatePositionSizerPreview(formEl);
+      formEl.addEventListener('input', () => updatePositionSizerPreview(formEl));
+    });
+  }
+
+  async function loadPositionSizers() {
+    const loader = document.getElementById('position-sizers-loading');
+    const listEl = document.getElementById('position-sizers-list');
+    loader.classList.remove('hidden');
+    if (!state.positionSizersLoaded) listEl.classList.add('hidden');
+    try {
+      const res = await api('/position-sizers');
+      state.positionSizers = Array.isArray(res.data) ? res.data : [];
+      state.positionSizersLoaded = true;
+      renderPositionSizers();
+    } catch (err) {
+      showToast(err.message || 'Failed to load position sizers', true);
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">${esc(err.message)}</div></section>`;
+    } finally {
+      loader.classList.add('hidden');
+      listEl.classList.remove('hidden');
+    }
+  }
+
+  function updateStrategyPreview(formEl) {
+    const fast = parseInt(formEl.querySelector('[name="fast_ema"]')?.value, 10) || 20;
+    const slow = parseInt(formEl.querySelector('[name="slow_ema"]')?.value, 10) || 50;
+    const atrP = parseInt(formEl.querySelector('[name="atr_period"]')?.value, 10) || 14;
+    const atrM = parseFloat(formEl.querySelector('[name="atr_sl_multiplier"]')?.value) || 1.5;
+    const rr = parseFloat(formEl.querySelector('[name="rr_ratio"]')?.value) || 1.5;
+    const spread = parseFloat(formEl.querySelector('[name="max_spread_to_sl_pct"]')?.value) || 0.15;
+
+    const emaEl = formEl.querySelector('[data-strat-summary="ema"]');
+    const atrEl = formEl.querySelector('[data-strat-summary="atr"]');
+    const rrEl = formEl.querySelector('[data-strat-summary="rr"]');
+    const spEl = formEl.querySelector('[data-strat-summary="spread"]');
+    if (emaEl) emaEl.textContent = `EMA ${fast} / ${slow}`;
+    if (atrEl) atrEl.textContent = `${atrM.toFixed(2).replace(/\.00$/, '')}x ATR(${atrP})`;
+    if (rrEl) rrEl.textContent = `1 : ${rr.toFixed(2).replace(/\.00$/, '')}`;
+    if (spEl) spEl.textContent = `${(spread * 100).toFixed(1)}% of SL`;
+  }
+
+  function buildStrategyCardHtml(m) {
+    const cfg = m.saved_config || m.default_config || {};
+    const statusBadge = m.has_custom_config
+      ? '<span class="pill pill-indigo">Custom Saved</span>'
+      : '<span class="pill pill-emerald">Default Spec</span>';
+
+    if (m.model_id !== 'ema_trend_pullback_atr') {
+      return `
+        <section class="card" data-strat-card="${esc(m.model_id)}">
+          <div class="rm-card-header">
+            <div>
+              <div class="rm-title-row">
+                <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+                <span class="rm-code-tag">${esc(m.model_id)}</span>
+                ${statusBadge}
+              </div>
+              <p class="rm-model-desc">${esc(m.description || '')}</p>
+            </div>
+            <span class="pill pill-neutral">Auto-Synced</span>
+          </div>
+          <form class="strat-form" data-strat-generic-form="${esc(m.model_id)}">
+            <label class="field" style="margin-bottom:14px;">
+              <span>Strategy Configuration (JSON)</span>
+              <textarea name="config_json" rows="7" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
+            </label>
+            <div class="rm-actions-bar">
+              <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+              <div class="rm-actions-btns">
+                <button type="button" class="btn btn-outline" data-strat-reset="${esc(m.model_id)}">Reset to Defaults</button>
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+              </div>
+            </div>
+          </form>
+        </section>`;
+    }
+
+    const fast = parseInt(cfg.fast_ema ?? 20, 10);
+    const slow = parseInt(cfg.slow_ema ?? 50, 10);
+    const atrP = parseInt(cfg.atr_period ?? 14, 10);
+    const atrM = Number(cfg.atr_sl_multiplier ?? 1.5);
+    const rr = Number(cfg.rr_ratio ?? 1.5);
+    const spread = Number(cfg.max_spread_to_sl_pct ?? 0.15);
+
+    return `
+      <section class="card" data-strat-card="${esc(m.model_id)}">
+        <div class="rm-card-header">
+          <div>
+            <div class="rm-title-row">
+              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+              <span class="rm-code-tag">${esc(m.model_id)}</span>
+              ${statusBadge}
+            </div>
+            <p class="rm-model-desc">${esc(m.description || '')}</p>
+          </div>
+          <span class="pill pill-emerald">Closed Candle · Zero Repaint</span>
+        </div>
+
+        <form class="strat-form" data-strat-form="${esc(m.model_id)}">
+          <div class="rm-summary-strip">
+            <div class="rm-summary-chip"><span>Trend Filter</span><strong data-strat-summary="ema">EMA ${esc(fast)} / ${esc(slow)}</strong></div>
+            <div class="rm-summary-chip"><span>Stop-Loss</span><strong data-strat-summary="atr">${esc(atrM)}x ATR(${esc(atrP)})</strong></div>
+            <div class="rm-summary-chip"><span>Risk-to-Reward</span><strong data-strat-summary="rr">1 : ${esc(rr)}</strong></div>
+            <div class="rm-summary-chip"><span>Spread Guard</span><strong data-strat-summary="spread">${esc((spread * 100).toFixed(1))}% of SL</strong></div>
+          </div>
+
+          <div class="rm-core-grid-3">
+            <div class="rm-field">
+              <label>Fast EMA Period</label>
+              <input type="number" name="fast_ema" step="1" min="2" value="${esc(fast)}" required />
+              <small>Pullback &amp; fast trend EMA</small>
+            </div>
+            <div class="rm-field">
+              <label>Slow EMA Period</label>
+              <input type="number" name="slow_ema" step="1" min="5" value="${esc(slow)}" required />
+              <small>Primary trend direction EMA</small>
+            </div>
+            <div class="rm-field">
+              <label>ATR Period</label>
+              <input type="number" name="atr_period" step="1" min="2" value="${esc(atrP)}" required />
+              <small>Wilder ATR volatility window</small>
+            </div>
+            <div class="rm-field">
+              <label>ATR SL Multiplier</label>
+              <input type="number" name="atr_sl_multiplier" step="0.1" min="0.1" value="${esc(atrM)}" required />
+              <small>SL distance = multiplier &times; ATR</small>
+            </div>
+            <div class="rm-field">
+              <label>Risk-to-Reward (1:X)</label>
+              <input type="number" name="rr_ratio" step="0.1" min="0.1" value="${esc(rr)}" required />
+              <small>Take-Profit multiplier per 1R</small>
+            </div>
+            <div class="rm-field">
+              <label>Max Spread / SL Ratio</label>
+              <input type="number" name="max_spread_to_sl_pct" step="0.01" min="0.01" max="1" value="${esc(spread)}" required />
+              <small>Skip entry if spread/SL exceeds limit (0.15 = 15%)</small>
+            </div>
+          </div>
+
+          <div class="rm-actions-bar">
+            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+            <div class="rm-actions-btns">
+              <button type="button" class="btn btn-outline" data-strat-reset="${esc(m.model_id)}">Reset to Defaults</button>
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+            </div>
+          </div>
+        </form>
+      </section>`;
+  }
+
+  function renderStrategies() {
+    const listEl = document.getElementById('strategies-list');
+    const countPill = document.getElementById('strat-count-pill');
+    const models = state.strategies || [];
+    countPill.textContent = `${models.length} Strateg${models.length === 1 ? 'y' : 'ies'} Synced`;
+    countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
+
+    if (models.length === 0) {
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No strategies synced yet. Waiting for Laptop VPS heartbeat from <code>quant/strategies/</code>.</div></section>`;
+      return;
+    }
+    listEl.innerHTML = models.map((m) => buildStrategyCardHtml(m)).join('');
+    listEl.querySelectorAll('form[data-strat-form="ema_trend_pullback_atr"]').forEach((formEl) => {
+      updateStrategyPreview(formEl);
+      formEl.addEventListener('input', () => updateStrategyPreview(formEl));
+    });
+  }
+
+  async function loadStrategies() {
+    const loader = document.getElementById('strategies-loading');
+    const listEl = document.getElementById('strategies-list');
+    loader.classList.remove('hidden');
+    if (!state.strategiesLoaded) listEl.classList.add('hidden');
+    try {
+      const res = await api('/strategies');
+      state.strategies = Array.isArray(res.data) ? res.data : [];
+      state.strategiesLoaded = true;
+      renderStrategies();
+    } catch (err) {
+      showToast(err.message || 'Failed to load strategies', true);
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">${esc(err.message)}</div></section>`;
+    } finally {
+      loader.classList.add('hidden');
+      listEl.classList.remove('hidden');
+    }
+  }
+
+  function updateDailyDrawdownPreview(formEl) {
+    const hr = parseInt(formEl.querySelector('[name="reset_hour_bdt"]')?.value, 10) || 0;
+    const maxT = parseInt(formEl.querySelector('[name="max_trades_daily"]')?.value, 10) || 6;
+    const maxL = parseInt(formEl.querySelector('[name="max_daily_losses"]')?.value, 10) || 4;
+    const minT = parseInt(formEl.querySelector('[name="min_trades_for_win_rate"]')?.value, 10) || 5;
+    const minWr = parseFloat(formEl.querySelector('[name="min_win_rate_pct"]')?.value) || 40;
+
+    const resetEl = formEl.querySelector('[data-dd-summary="reset"]');
+    const tradesEl = formEl.querySelector('[data-dd-summary="trades"]');
+    const lossesEl = formEl.querySelector('[data-dd-summary="losses"]');
+    const wrEl = formEl.querySelector('[data-dd-summary="wr"]');
+    if (resetEl) resetEl.textContent = fmtBdtHour(hr);
+    if (tradesEl) tradesEl.textContent = `${maxT} trades / day`;
+    if (lossesEl) lossesEl.textContent = `${maxL} losses -> Pause`;
+    if (wrEl) wrEl.textContent = `< ${minWr.toFixed(1).replace(/\.0$/, '')}% after ${minT} trades`;
+  }
+
+  function buildDailyDrawdownCardHtml(m) {
+    const cfg = m.saved_config || m.default_config || {};
+    const statusBadge = m.has_custom_config
+      ? '<span class="pill pill-indigo">Custom Saved</span>'
+      : '<span class="pill pill-emerald">Default Spec</span>';
+
+    if (m.model_id !== 'daily_trade_safeguard') {
+      return `
+        <section class="card" data-dd-card="${esc(m.model_id)}">
+          <div class="rm-card-header">
+            <div>
+              <div class="rm-title-row">
+                <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+                <span class="rm-code-tag">${esc(m.model_id)}</span>
+                ${statusBadge}
+              </div>
+              <p class="rm-model-desc">${esc(m.description || '')}</p>
+            </div>
+            <span class="pill pill-neutral">Auto-Synced</span>
+          </div>
+          <form class="dd-form" data-dd-generic-form="${esc(m.model_id)}">
+            <label class="field" style="margin-bottom:14px;">
+              <span>Guard Configuration (JSON)</span>
+              <textarea name="config_json" rows="7" style="font-family:monospace;padding:10px;border-radius:8px;border:1px solid var(--border-strong);">${esc(JSON.stringify(cfg, null, 2))}</textarea>
+            </label>
+            <div class="rm-actions-bar">
+              <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+              <div class="rm-actions-btns">
+                <button type="button" class="btn btn-outline" data-dd-reset="${esc(m.model_id)}">Reset to Defaults</button>
+                <button type="submit" class="btn btn-primary">Save Settings</button>
+              </div>
+            </div>
+          </form>
+        </section>`;
+    }
+
+    const hr = parseInt(cfg.reset_hour_bdt ?? 3, 10);
+    const maxT = parseInt(cfg.max_trades_daily ?? 6, 10);
+    const maxL = parseInt(cfg.max_daily_losses ?? 4, 10);
+    const minT = parseInt(cfg.min_trades_for_win_rate ?? 5, 10);
+    const minWr = Number(cfg.min_win_rate_pct ?? 40.0);
+
+    return `
+      <section class="card" data-dd-card="${esc(m.model_id)}">
+        <div class="rm-card-header">
+          <div>
+            <div class="rm-title-row">
+              <h3 class="rm-model-title">${esc(m.display_name)}</h3>
+              <span class="rm-code-tag">${esc(m.model_id)}</span>
+              ${statusBadge}
+            </div>
+            <p class="rm-model-desc">${esc(m.description || '')}</p>
+          </div>
+          <span class="pill pill-amber">Daily Circuit Breaker</span>
+        </div>
+
+        <form class="dd-form" data-dd-form="${esc(m.model_id)}">
+          <div class="rm-summary-strip">
+            <div class="rm-summary-chip"><span>Auto Daily Reset</span><strong data-dd-summary="reset">${esc(fmtBdtHour(hr))}</strong></div>
+            <div class="rm-summary-chip"><span>Daily Trade Cap</span><strong data-dd-summary="trades">${esc(maxT)} trades / day</strong></div>
+            <div class="rm-summary-chip"><span>Loss Lockout</span><strong data-dd-summary="losses">${esc(maxL)} losses &rarr; Pause</strong></div>
+            <div class="rm-summary-chip"><span>Win-Rate Guard</span><strong data-dd-summary="wr">&lt; ${esc(minWr)}% after ${esc(minT)} trades</strong></div>
+          </div>
+
+          <div class="rm-core-grid">
+            <div class="rm-field">
+              <label>Reset Hour (BDT 0-23)</label>
+              <input type="number" name="reset_hour_bdt" step="1" min="0" max="23" value="${esc(hr)}" required />
+              <small>Default 3 = 03:00 AM BDT</small>
+            </div>
+            <div class="rm-field">
+              <label>Max Trades Daily</label>
+              <input type="number" name="max_trades_daily" step="1" min="1" value="${esc(maxT)}" required />
+              <small>Daily trade limit per asset</small>
+            </div>
+            <div class="rm-field">
+              <label>Max Daily Losses</label>
+              <input type="number" name="max_daily_losses" step="1" min="1" value="${esc(maxL)}" required />
+              <small>Pause for day at N losses</small>
+            </div>
+            <div class="rm-field">
+              <label>Min Trades for WR</label>
+              <input type="number" name="min_trades_for_win_rate" step="1" min="1" value="${esc(minT)}" required />
+              <small>Check WR once N trades close</small>
+            </div>
+            <div class="rm-field">
+              <label>Min Win Rate (%)</label>
+              <input type="number" name="min_win_rate_pct" step="1" min="0" max="100" value="${esc(minWr)}" required />
+              <small>Pause if WR drops below %</small>
+            </div>
+          </div>
+
+          <div class="rm-actions-bar">
+            <span class="rm-updated-note">Last updated: ${esc(fmtIsoToBdt(m.updated_at))}</span>
+            <div class="rm-actions-btns">
+              <button type="button" class="btn btn-outline" data-dd-reset="${esc(m.model_id)}">Reset to Defaults</button>
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+            </div>
+          </div>
+        </form>
+      </section>`;
+  }
+
+  function renderDailyDrawdown() {
+    const listEl = document.getElementById('daily-drawdown-list');
+    const countPill = document.getElementById('dd-count-pill');
+    const models = state.dailyDrawdown || [];
+    countPill.textContent = `${models.length} Guard${models.length === 1 ? '' : 's'} Synced`;
+    countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
+
+    if (models.length === 0) {
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No daily drawdown guards synced yet. Waiting for Laptop VPS heartbeat from <code>quant/daily_drawdown/</code>.</div></section>`;
+      return;
+    }
+    listEl.innerHTML = models.map((m) => buildDailyDrawdownCardHtml(m)).join('');
+    listEl.querySelectorAll('form[data-dd-form="daily_trade_safeguard"]').forEach((formEl) => {
+      updateDailyDrawdownPreview(formEl);
+      formEl.addEventListener('input', () => updateDailyDrawdownPreview(formEl));
+    });
+  }
+
+  async function loadDailyDrawdown() {
+    const loader = document.getElementById('daily-drawdown-loading');
+    const listEl = document.getElementById('daily-drawdown-list');
+    loader.classList.remove('hidden');
+    if (!state.dailyDrawdownLoaded) listEl.classList.add('hidden');
+    try {
+      const res = await api('/daily-drawdown-models');
+      state.dailyDrawdown = Array.isArray(res.data) ? res.data : [];
+      state.dailyDrawdownLoaded = true;
+      renderDailyDrawdown();
+    } catch (err) {
+      showToast(err.message || 'Failed to load daily drawdown guards', true);
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">${esc(err.message)}</div></section>`;
+    } finally {
+      loader.classList.add('hidden');
+      listEl.classList.remove('hidden');
+    }
+  }
+
   // ---------- Admins Tab ----------
   async function loadAdmins() {
     const tbody = document.getElementById('admins-tbody');
@@ -824,14 +1281,196 @@
       state.activeTab = btn.dataset.tab;
       document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
       document.getElementById('tab-noc').classList.toggle('hidden', state.activeTab !== 'noc');
+      document.getElementById('tab-strategies').classList.toggle('hidden', state.activeTab !== 'strategies');
       document.getElementById('tab-risk-models').classList.toggle('hidden', state.activeTab !== 'risk-models');
+      document.getElementById('tab-daily-drawdown').classList.toggle('hidden', state.activeTab !== 'daily-drawdown');
       document.getElementById('tab-admins').classList.toggle('hidden', state.activeTab !== 'admins');
-      if (state.activeTab === 'risk-models') loadRiskModels();
+      if (state.activeTab === 'strategies') loadStrategies();
+      if (state.activeTab === 'risk-models') {
+        loadRiskModels();
+        loadPositionSizers();
+      }
+      if (state.activeTab === 'daily-drawdown') loadDailyDrawdown();
       if (state.activeTab === 'admins') loadAdmins();
     });
   });
 
   document.getElementById('btn-refresh-risk-models').addEventListener('click', () => loadRiskModels());
+  document.getElementById('btn-refresh-position-sizers').addEventListener('click', () => loadPositionSizers());
+  document.getElementById('btn-refresh-strategies').addEventListener('click', () => loadStrategies());
+  document.getElementById('btn-refresh-daily-drawdown').addEventListener('click', () => loadDailyDrawdown());
+
+  // Position Sizers Save & Reset
+  document.getElementById('position-sizers-list').addEventListener('submit', async (e) => {
+    const form = e.target.closest('form.ps-form');
+    if (!form) return;
+    e.preventDefault();
+    const modelId = form.dataset.psForm || form.dataset.psGenericForm;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let config;
+    try {
+      if (modelId === 'universal_position_sizer') {
+        config = { risk_tolerance: parseFloat(form.querySelector('[name="risk_tolerance"]').value) };
+      } else {
+        config = JSON.parse(form.querySelector('[name="config_json"]').value);
+      }
+    } catch (parseErr) {
+      showToast(`Invalid configuration: ${parseErr.message}`, true);
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await api('/position-sizers/save', { method: 'POST', body: { model_id: modelId, config } });
+      if (res.data) {
+        state.positionSizers = state.positionSizers.map((item) => (item.model_id === modelId ? res.data : item));
+        renderPositionSizers();
+      }
+      showToast(res.message || 'Position sizer settings saved');
+    } catch (err) {
+      showToast(err.message || 'Failed to save position sizer settings', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('position-sizers-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-ps-reset]');
+    if (!btn) return;
+    const modelId = btn.dataset.psReset;
+    if (!confirm('Reset this position sizer back to its default production settings?')) return;
+    btn.disabled = true;
+    try {
+      const res = await api('/position-sizers/save', { method: 'POST', body: { model_id: modelId, reset: true } });
+      if (res.data) {
+        state.positionSizers = state.positionSizers.map((item) => (item.model_id === modelId ? res.data : item));
+        renderPositionSizers();
+      }
+      showToast(res.message || 'Position sizer reset to defaults');
+    } catch (err) {
+      showToast(err.message || 'Failed to reset position sizer', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Strategies Save & Reset
+  document.getElementById('strategies-list').addEventListener('submit', async (e) => {
+    const form = e.target.closest('form.strat-form');
+    if (!form) return;
+    e.preventDefault();
+    const modelId = form.dataset.stratForm || form.dataset.stratGenericForm;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let config;
+    try {
+      if (modelId === 'ema_trend_pullback_atr') {
+        config = {
+          fast_ema: parseInt(form.querySelector('[name="fast_ema"]').value, 10),
+          slow_ema: parseInt(form.querySelector('[name="slow_ema"]').value, 10),
+          atr_period: parseInt(form.querySelector('[name="atr_period"]').value, 10),
+          atr_sl_multiplier: parseFloat(form.querySelector('[name="atr_sl_multiplier"]').value),
+          rr_ratio: parseFloat(form.querySelector('[name="rr_ratio"]').value),
+          max_spread_to_sl_pct: parseFloat(form.querySelector('[name="max_spread_to_sl_pct"]').value),
+        };
+      } else {
+        config = JSON.parse(form.querySelector('[name="config_json"]').value);
+      }
+    } catch (parseErr) {
+      showToast(`Invalid configuration: ${parseErr.message}`, true);
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await api('/strategies/save', { method: 'POST', body: { model_id: modelId, config } });
+      if (res.data) {
+        state.strategies = state.strategies.map((item) => (item.model_id === modelId ? res.data : item));
+        renderStrategies();
+      }
+      showToast(res.message || 'Strategy settings saved');
+    } catch (err) {
+      showToast(err.message || 'Failed to save strategy settings', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('strategies-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-strat-reset]');
+    if (!btn) return;
+    const modelId = btn.dataset.stratReset;
+    if (!confirm('Reset this strategy back to its default production settings?')) return;
+    btn.disabled = true;
+    try {
+      const res = await api('/strategies/save', { method: 'POST', body: { model_id: modelId, reset: true } });
+      if (res.data) {
+        state.strategies = state.strategies.map((item) => (item.model_id === modelId ? res.data : item));
+        renderStrategies();
+      }
+      showToast(res.message || 'Strategy reset to defaults');
+    } catch (err) {
+      showToast(err.message || 'Failed to reset strategy', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Daily Drawdown Save & Reset
+  document.getElementById('daily-drawdown-list').addEventListener('submit', async (e) => {
+    const form = e.target.closest('form.dd-form');
+    if (!form) return;
+    e.preventDefault();
+    const modelId = form.dataset.ddForm || form.dataset.ddGenericForm;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    let config;
+    try {
+      if (modelId === 'daily_trade_safeguard') {
+        config = {
+          reset_hour_bdt: parseInt(form.querySelector('[name="reset_hour_bdt"]').value, 10),
+          max_trades_daily: parseInt(form.querySelector('[name="max_trades_daily"]').value, 10),
+          max_daily_losses: parseInt(form.querySelector('[name="max_daily_losses"]').value, 10),
+          min_trades_for_win_rate: parseInt(form.querySelector('[name="min_trades_for_win_rate"]').value, 10),
+          min_win_rate_pct: parseFloat(form.querySelector('[name="min_win_rate_pct"]').value),
+        };
+      } else {
+        config = JSON.parse(form.querySelector('[name="config_json"]').value);
+      }
+    } catch (parseErr) {
+      showToast(`Invalid configuration: ${parseErr.message}`, true);
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await api('/daily-drawdown-models/save', { method: 'POST', body: { model_id: modelId, config } });
+      if (res.data) {
+        state.dailyDrawdown = state.dailyDrawdown.map((item) => (item.model_id === modelId ? res.data : item));
+        renderDailyDrawdown();
+      }
+      showToast(res.message || 'Daily drawdown guard settings saved');
+    } catch (err) {
+      showToast(err.message || 'Failed to save daily drawdown guard settings', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('daily-drawdown-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-dd-reset]');
+    if (!btn) return;
+    const modelId = btn.dataset.ddReset;
+    if (!confirm('Reset this daily drawdown guard back to its default production settings?')) return;
+    btn.disabled = true;
+    try {
+      const res = await api('/daily-drawdown-models/save', { method: 'POST', body: { model_id: modelId, reset: true } });
+      if (res.data) {
+        state.dailyDrawdown = state.dailyDrawdown.map((item) => (item.model_id === modelId ? res.data : item));
+        renderDailyDrawdown();
+      }
+      showToast(res.message || 'Daily drawdown guard reset to defaults');
+    } catch (err) {
+      showToast(err.message || 'Failed to reset daily drawdown guard', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   document.getElementById('risk-models-list').addEventListener('submit', async (e) => {
     const form = e.target.closest('form.rm-form');

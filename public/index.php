@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=14" />
+  <link rel="stylesheet" href="assets/style.css?v=15" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -22,7 +22,9 @@ declare(strict_types=1);
 
       <nav class="topbar-nav">
         <button class="btn btn-nav active" data-tab="noc">VPS Overview</button>
+        <button class="btn btn-nav" data-tab="strategies">Strategies</button>
         <button class="btn btn-nav" data-tab="risk-models">Risk Models</button>
+        <button class="btn btn-nav" data-tab="daily-drawdown">Daily Drawdown</button>
         <button class="btn btn-nav" data-tab="admins">Admins</button>
         <button id="btn-logout" class="btn btn-outline">Sign Out</button>
       </nav>
@@ -429,6 +431,89 @@ declare(strict_types=1);
 
       <!-- Discovered Risk Model Cards -->
       <div id="risk-models-list" class="stack-lg"></div>
+
+      <!-- Standalone Universal Position Sizer Section -->
+      <section class="card">
+        <div class="section-head compact-head">
+          <div>
+            <h2 class="section-title">Universal Position Sizer</h2>
+            <p class="section-sub">Standalone MT5 lot-sizing engine synced from <code>quant/position_sizing/</code> (applies across all Risk Models &amp; MT5 assets)</p>
+          </div>
+          <div class="rm-head-actions">
+            <span id="ps-count-pill" class="pill pill-indigo">Syncing...</span>
+            <button type="button" id="btn-refresh-position-sizers" class="btn btn-outline btn-xs">Refresh</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="position-sizers-loading" class="card rm-skeleton-card hidden">
+        <div class="skeleton skel-headline"></div>
+        <div class="skeleton skel-sub" style="margin-bottom:14px;"></div>
+        <div class="skeleton skel-row"></div>
+      </section>
+
+      <div id="position-sizers-list" class="stack-lg"></div>
+    </div>
+
+    <!-- STRATEGIES TAB -->
+    <div id="tab-strategies" class="stack-lg hidden">
+      <section class="card">
+        <div class="section-head compact-head">
+          <div>
+            <h2 class="section-title">Quant Strategies</h2>
+            <p class="section-sub">Production strategies synced automatically from Laptop VPS (<code>quant/strategies/</code>)</p>
+          </div>
+          <div class="rm-head-actions">
+            <span id="strat-count-pill" class="pill pill-indigo">Syncing...</span>
+            <button type="button" id="btn-refresh-strategies" class="btn btn-outline btn-xs">Refresh</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="strategies-loading" class="card rm-skeleton-card hidden">
+        <div class="skeleton skel-headline"></div>
+        <div class="skeleton skel-sub" style="margin-bottom:18px;"></div>
+        <div class="rm-core-grid-3" style="margin-bottom:18px;">
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+        </div>
+      </section>
+
+      <div id="strategies-list" class="stack-lg"></div>
+    </div>
+
+    <!-- DAILY DRAWDOWN TAB -->
+    <div id="tab-daily-drawdown" class="stack-lg hidden">
+      <section class="card">
+        <div class="section-head compact-head">
+          <div>
+            <h2 class="section-title">Daily Drawdown Guards</h2>
+            <p class="section-sub">Production daily circuit breakers synced automatically from Laptop VPS (<code>quant/daily_drawdown/</code>)</p>
+          </div>
+          <div class="rm-head-actions">
+            <span id="dd-count-pill" class="pill pill-indigo">Syncing...</span>
+            <button type="button" id="btn-refresh-daily-drawdown" class="btn btn-outline btn-xs">Refresh</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="daily-drawdown-loading" class="card rm-skeleton-card hidden">
+        <div class="skeleton skel-headline"></div>
+        <div class="skeleton skel-sub" style="margin-bottom:18px;"></div>
+        <div class="rm-core-grid" style="margin-bottom:18px;">
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+          <div class="skeleton skel-input"></div>
+        </div>
+      </section>
+
+      <div id="daily-drawdown-list" class="stack-lg"></div>
     </div>
 
     <!-- ADMINS TAB -->
@@ -498,6 +583,6 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=14"></script>
+  <script src="assets/app.js?v=15"></script>
 </body>
 </html>

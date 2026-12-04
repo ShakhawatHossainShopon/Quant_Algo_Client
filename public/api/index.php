@@ -18,6 +18,9 @@ require_once __DIR__ . '/controllers/Mt5Controller.php';
 require_once __DIR__ . '/controllers/VpsController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
 require_once __DIR__ . '/controllers/RiskModelController.php';
+require_once __DIR__ . '/controllers/StrategyController.php';
+require_once __DIR__ . '/controllers/DailyDrawdownController.php';
+require_once __DIR__ . '/controllers/PositionSizerController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -94,6 +97,9 @@ try {
     $vpsCtrl = new VpsController($db);
     $adminCtrl = new AdminController($db);
     $riskCtrl = new RiskModelController($db);
+    $stratCtrl = new StrategyController($db);
+    $ddCtrl = new DailyDrawdownController($db);
+    $sizerCtrl = new PositionSizerController($db);
 
     switch ("$method $path") {
         // Auth routes
@@ -145,6 +151,30 @@ try {
         case 'POST /risk-models/save':
             require_admin($db, $body);
             $riskCtrl->save($body);
+
+        // Strategy routes
+        case 'GET /strategies':
+            require_admin($db, $body);
+            $stratCtrl->listAll();
+        case 'POST /strategies/save':
+            require_admin($db, $body);
+            $stratCtrl->save($body);
+
+        // Daily Drawdown routes
+        case 'GET /daily-drawdown-models':
+            require_admin($db, $body);
+            $ddCtrl->listAll();
+        case 'POST /daily-drawdown-models/save':
+            require_admin($db, $body);
+            $ddCtrl->save($body);
+
+        // Position Sizer routes
+        case 'GET /position-sizers':
+            require_admin($db, $body);
+            $sizerCtrl->listAll();
+        case 'POST /position-sizers/save':
+            require_admin($db, $body);
+            $sizerCtrl->save($body);
 
         // Admin CRUD routes
         case 'GET /admin/list':
