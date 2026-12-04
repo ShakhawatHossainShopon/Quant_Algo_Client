@@ -133,23 +133,25 @@
 
   function normalizeFourStepCfg(rawCfg) {
     const c = rawCfg || {};
-    if (Number(c.allocated_capital) === 2000 && Number(c.profit_target) === 2200 && Number(c.terminal_floor) === 1800) {
+    const isOld2000 = Number(c.allocated_capital) === 2000 && Number(c.profit_target) === 2200 && Number(c.terminal_floor) === 1800;
+    const isOld200 = Number(c.allocated_capital) === 200 && Number(c.profit_target) === 400 && Number(c.terminal_floor) === 0;
+    if (isOld2000 || isOld200) {
       return {
         ...c,
-        allocated_capital: 200,
-        profit_target: 400,
+        allocated_capital: 600,
+        profit_target: 1200,
         terminal_floor: 0,
         profit_tiers: [
-          { step: 1, min: 200, max: 280, cushion: 80, risk: 20 },
-          { step: 2, min: 280, max: 340, cushion: 60, risk: 15 },
-          { step: 3, min: 340, max: 380, cushion: 40, risk: 10 },
-          { step: 4, min: 380, max: 400, cushion: 20, risk: 5 },
+          { step: 1, min: 600, max: 840, cushion: 240, risk: 60 },
+          { step: 2, min: 840, max: 1020, cushion: 180, risk: 45 },
+          { step: 3, min: 1020, max: 1140, cushion: 120, risk: 30 },
+          { step: 4, min: 1140, max: 1200, cushion: 60, risk: 15 },
         ],
         dd_tiers: [
-          { step: 1, max: 200, min: 120, cushion: -80, risk: 20 },
-          { step: 2, max: 120, min: 60, cushion: -60, risk: 15 },
-          { step: 3, max: 60, min: 20, cushion: -40, risk: 10 },
-          { step: 4, max: 20, min: 0, cushion: -20, risk: 5 },
+          { step: 1, max: 600, min: 360, cushion: -240, risk: 60 },
+          { step: 2, max: 360, min: 180, cushion: -180, risk: 45 },
+          { step: 3, max: 180, min: 60, cushion: -120, risk: 30 },
+          { step: 4, max: 60, min: 0, cushion: -60, risk: 15 },
         ],
       };
     }
@@ -159,22 +161,22 @@
   function autoScaleRiskToCapital() {
     const cap = parseFloat(document.getElementById('bt-rm-capital').value);
     if (!Number.isFinite(cap) || cap <= 0) return;
-    const scale = cap / 200.0;
+    const scale = cap / 600.0;
     const r2 = (v) => Math.round(v * 100) / 100;
 
-    document.getElementById('bt-rm-target').value = r2(400 * scale);
+    document.getElementById('bt-rm-target').value = r2(1200 * scale);
     document.getElementById('bt-rm-floor').value = 0;
     renderTierRows('bt-profit-tiers-tbody', [
-      { step: 1, min: r2(200 * scale), max: r2(280 * scale), cushion: r2(80 * scale), risk: r2(20 * scale) },
-      { step: 2, min: r2(280 * scale), max: r2(340 * scale), cushion: r2(60 * scale), risk: r2(15 * scale) },
-      { step: 3, min: r2(340 * scale), max: r2(380 * scale), cushion: r2(40 * scale), risk: r2(10 * scale) },
-      { step: 4, min: r2(380 * scale), max: r2(400 * scale), cushion: r2(20 * scale), risk: r2(5 * scale) },
+      { step: 1, min: r2(600 * scale), max: r2(840 * scale), cushion: r2(240 * scale), risk: r2(60 * scale) },
+      { step: 2, min: r2(840 * scale), max: r2(1020 * scale), cushion: r2(180 * scale), risk: r2(45 * scale) },
+      { step: 3, min: r2(1020 * scale), max: r2(1140 * scale), cushion: r2(120 * scale), risk: r2(30 * scale) },
+      { step: 4, min: r2(1140 * scale), max: r2(1200 * scale), cushion: r2(60 * scale), risk: r2(15 * scale) },
     ], 'profit');
     renderTierRows('bt-dd-tiers-tbody', [
-      { step: 1, max: r2(200 * scale), min: r2(120 * scale), cushion: r2(-80 * scale), risk: r2(20 * scale) },
-      { step: 2, max: r2(120 * scale), min: r2(60 * scale), cushion: r2(-60 * scale), risk: r2(15 * scale) },
-      { step: 3, max: r2(60 * scale), min: r2(20 * scale), cushion: r2(-40 * scale), risk: r2(10 * scale) },
-      { step: 4, max: r2(20 * scale), min: 0, cushion: r2(-20 * scale), risk: r2(5 * scale) },
+      { step: 1, max: r2(600 * scale), min: r2(360 * scale), cushion: r2(-240 * scale), risk: r2(60 * scale) },
+      { step: 2, max: r2(360 * scale), min: r2(180 * scale), cushion: r2(-180 * scale), risk: r2(45 * scale) },
+      { step: 3, max: r2(180 * scale), min: r2(60 * scale), cushion: r2(-120 * scale), risk: r2(30 * scale) },
+      { step: 4, max: r2(60 * scale), min: 0, cushion: r2(-60 * scale), risk: r2(15 * scale) },
     ], 'dd');
     updateAllocatedPctBadge();
     shared().showToast(`Scaled Risk Ladder proportionally to ${shared().fmtMoney(cap)}`);
@@ -185,8 +187,8 @@
     if (!m) return;
     const rawC = m.default_config || m.saved_config || {};
     const c = m.model_id === 'four_step_dynamic_risk_model' ? normalizeFourStepCfg(rawC) : rawC;
-    document.getElementById('bt-rm-capital').value = c.allocated_capital ?? 200;
-    document.getElementById('bt-rm-target').value = c.profit_target ?? 400;
+    document.getElementById('bt-rm-capital').value = c.allocated_capital ?? 600;
+    document.getElementById('bt-rm-target').value = c.profit_target ?? 1200;
     document.getElementById('bt-rm-floor').value = c.terminal_floor ?? 0;
     document.getElementById('bt-rm-max-open').value = c.max_open_trades ?? 1;
     renderTierRows('bt-profit-tiers-tbody', c.profit_tiers || [], 'profit');
@@ -533,7 +535,7 @@
       ['Risk-to-Reward (1:X)', Number(stCfg.rr_ratio ?? 1.5)],
       ['Max Spread / SL Ratio', Number(stCfg.max_spread_to_sl_pct ?? 0.15)],
       ['--- RISK & SIZER CONFIG ---', cfg.risk_model_id || 'four_step_dynamic_risk_model'],
-      ['Profit Target / Terminal Floor ($)', `${rmCfg.profit_target ?? 400} / ${rmCfg.terminal_floor ?? 0}`],
+      ['Profit Target / Terminal Floor ($)', `${rmCfg.profit_target ?? 1200} / ${rmCfg.terminal_floor ?? 0}`],
       ['Max Open Trades', Number(rmCfg.max_open_trades ?? 1)],
       ['Position Sizer Tolerance ($)', Number(psCfg.risk_tolerance ?? 2.0)],
       ['--- DAILY DRAWDOWN CONFIG ---', cfg.daily_drawdown_id || 'daily_trade_safeguard'],
@@ -1099,8 +1101,8 @@
       </div>
       <div class="bt-config-box">
         <h5>Risk Model (${esc(cfg.risk_model_id || 'four_step')})</h5>
-        <div class="bt-config-kv"><span>Allocated Capital</span><strong>${esc(fmtMoney(rmCfg.allocated_capital ?? 200))}</strong></div>
-        <div class="bt-config-kv"><span>Target / Floor</span><strong>${esc(fmtMoney(rmCfg.profit_target ?? 400))} / ${esc(fmtMoney(rmCfg.terminal_floor ?? 0))}</strong></div>
+        <div class="bt-config-kv"><span>Allocated Capital</span><strong>${esc(fmtMoney(rmCfg.allocated_capital ?? 600))}</strong></div>
+        <div class="bt-config-kv"><span>Target / Floor</span><strong>${esc(fmtMoney(rmCfg.profit_target ?? 1200))} / ${esc(fmtMoney(rmCfg.terminal_floor ?? 0))}</strong></div>
         <div class="bt-config-kv"><span>Max Open / Rollover</span><strong>${esc(rmCfg.max_open_trades ?? 1)} / ${cfg.auto_rollover ? 'Auto' : 'Halt'}</strong></div>
       </div>
       <div class="bt-config-box">
