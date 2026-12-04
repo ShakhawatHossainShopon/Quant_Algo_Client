@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=17" />
+  <link rel="stylesheet" href="assets/style.css?v=18" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -446,7 +446,7 @@ declare(strict_types=1);
           <button type="button" class="bt-step-pill" data-bt-step="4"><span>4</span> Strategy &amp; Run</button>
         </div>
 
-        <form id="bt-wizard-form">
+        <form id="bt-wizard-form" novalidate>
           <!-- STEP 1: Basic & Date Range -->
           <div class="bt-step-pane" data-bt-pane="1">
             <div class="rm-core-grid-2">
@@ -515,15 +515,15 @@ declare(strict_types=1);
             <div class="rm-core-grid">
               <div class="rm-field">
                 <label>Allocated Capital ($)</label>
-                <input type="number" id="bt-rm-capital" step="10" min="1" value="2000" required />
+                <input type="number" id="bt-rm-capital" step="any" min="1" value="2000" required />
               </div>
               <div class="rm-field">
                 <label>Profit Target ($)</label>
-                <input type="number" id="bt-rm-target" step="10" min="1" value="2200" required />
+                <input type="number" id="bt-rm-target" step="any" min="1" value="2200" required />
               </div>
               <div class="rm-field">
                 <label>Terminal Floor ($)</label>
-                <input type="number" id="bt-rm-floor" step="10" min="0" value="1800" required />
+                <input type="number" id="bt-rm-floor" step="any" min="0" value="1800" required />
               </div>
               <div class="rm-field">
                 <label>Max Open Trades</label>
@@ -531,7 +531,7 @@ declare(strict_types=1);
               </div>
               <div class="rm-field">
                 <label>Sizer Tolerance ($)</label>
-                <input type="number" id="bt-ps-tolerance" step="0.5" min="0" value="2" required />
+                <input type="number" id="bt-ps-tolerance" step="any" min="0" value="2" required />
                 <small>Band: [Target - tol, Target]</small>
               </div>
             </div>
@@ -591,7 +591,7 @@ declare(strict_types=1);
               </div>
               <div class="rm-field">
                 <label>Min Win Rate (%)</label>
-                <input type="number" id="bt-dd-min-wr" step="1" min="0" max="100" value="40" required />
+                <input type="number" id="bt-dd-min-wr" step="any" min="0" max="100" value="40" required />
               </div>
             </div>
           </div>
@@ -621,19 +621,24 @@ declare(strict_types=1);
               </div>
               <div class="rm-field">
                 <label>ATR SL Multiplier</label>
-                <input type="number" id="bt-st-atr-mult" step="0.1" min="0.1" value="1.5" required />
+                <input type="number" id="bt-st-atr-mult" step="any" min="0.1" value="1.5" required />
               </div>
               <div class="rm-field">
                 <label>Risk-to-Reward (1:X)</label>
-                <input type="number" id="bt-st-rr" step="0.1" min="0.1" value="1.5" required />
+                <input type="number" id="bt-st-rr" step="any" min="0.1" value="1.5" required />
               </div>
               <div class="rm-field">
                 <label>Max Spread / SL Ratio</label>
-                <input type="number" id="bt-st-spread" step="0.01" min="0.01" max="1" value="0.15" required />
+                <input type="number" id="bt-st-spread" step="any" min="0.01" max="1" value="0.15" required />
               </div>
             </div>
 
             <div id="bt-review-strip" class="rm-summary-strip"></div>
+          </div>
+
+          <div id="bt-submit-loader" class="bt-running-banner hidden" style="margin-bottom:12px;">
+            <span class="bt-spinner"></span>
+            <span id="bt-submit-loader-text">Submitting backtest to Laptop VPS MetaTrader 5...</span>
           </div>
 
           <div class="rm-actions-bar">
@@ -1020,7 +1025,7 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=17"></script>
-  <script src="assets/backtest.js?v=17"></script>
+  <script src="assets/app.js?v=18"></script>
+  <script src="assets/backtest.js?v=18"></script>
 </body>
 </html>

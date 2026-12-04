@@ -17,6 +17,7 @@
     activeJobData: null,
     tradeFilter: 'ALL',
     pollTimer: null,
+    pollStartedAt: 0,
   };
 
   function isoDateOffset(daysAgo) {
@@ -89,19 +90,19 @@
           return `
             <tr data-bt-tier="profit" data-step="${step}">
               <td><span class="rm-step-badge">${esc(step)}</span></td>
-              <td><input type="number" step="0.01" class="rm-table-input" data-f="min" value="${esc(t.min)}" required /></td>
-              <td><input type="number" step="0.01" class="rm-table-input" data-f="max" value="${esc(t.max)}" required /></td>
-              <td><input type="number" step="0.01" class="rm-table-input" data-f="cushion" value="${esc(t.cushion)}" required /></td>
-              <td><input type="number" step="0.01" min="0.01" class="rm-table-input" data-f="risk" value="${esc(t.risk)}" required /></td>
+              <td><input type="number" step="any" class="rm-table-input" data-f="min" value="${esc(t.min)}" /></td>
+              <td><input type="number" step="any" class="rm-table-input" data-f="max" value="${esc(t.max)}" /></td>
+              <td><input type="number" step="any" class="rm-table-input" data-f="cushion" value="${esc(t.cushion)}" /></td>
+              <td><input type="number" step="any" min="0.01" class="rm-table-input" data-f="risk" value="${esc(t.risk)}" /></td>
             </tr>`;
         }
         return `
           <tr data-bt-tier="dd" data-step="${step}">
             <td><span class="rm-step-badge">${esc(step)}</span></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-f="max" value="${esc(t.max)}" required /></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-f="min" value="${esc(t.min)}" required /></td>
-            <td><input type="number" step="0.01" class="rm-table-input" data-f="cushion" value="${esc(t.cushion)}" required /></td>
-            <td><input type="number" step="0.01" min="0.01" class="rm-table-input" data-f="risk" value="${esc(t.risk)}" required /></td>
+            <td><input type="number" step="any" class="rm-table-input" data-f="max" value="${esc(t.max)}" /></td>
+            <td><input type="number" step="any" class="rm-table-input" data-f="min" value="${esc(t.min)}" /></td>
+            <td><input type="number" step="any" class="rm-table-input" data-f="cushion" value="${esc(t.cushion)}" /></td>
+            <td><input type="number" step="any" min="0.01" class="rm-table-input" data-f="risk" value="${esc(t.risk)}" /></td>
           </tr>`;
       })
       .join('');
@@ -834,10 +835,11 @@
     const isPending = job.status === 'QUEUED' || job.status === 'RUNNING';
     document.getElementById('bt-running-banner').classList.toggle('hidden', !isPending);
     if (isPending) {
+      const sec = bt.pollStartedAt ? Math.max(0, Math.floor((Date.now() - bt.pollStartedAt) / 1000)) : 0;
       document.getElementById('bt-running-text').textContent =
         job.status === 'RUNNING'
-          ? 'Executing on Laptop VPS MetaTrader 5 historical candles...'
-          : 'Queued — waiting for next 3s Laptop VPS sync heartbeat...';
+          ? `Backtest Running on Laptop VPS MetaTrader 5 historical candles... (${sec}s elapsed)`
+          : `Backtest Queued — waiting for Laptop VPS sync pickup... (${sec}s elapsed)`;
     }
 
     const errBanner = document.getElementById('bt-error-banner');
@@ -1055,6 +1057,7 @@
 
   async function openJob(jobId) {
     bt.activeJobId = jobId;
+    bt.pollStartedAt = Date.now();
     setView('detail');
     stopPollingJob();
     try {
@@ -1075,7 +1078,7 @@
             } catch (_) {
               stopPollingJob();
             }
-          }, 2000);
+          }, 1500);
         }
       }
     } catch (err) {
@@ -1214,22 +1217,96 @@
       else loadJobs();
     });
 
+    function validateWizardPayload(p) {
+      if (!p.symbol) return { step: 1, focusId: 'bt-symbol-search', msg: 'Please select an MT5 Asset symbol.' };
+      if (!p.date_from || !p.date_to) return { step: 1, focusId: 'bt-date-from', msg: 'Please select Date From and Date To.' };
+      if (p.date_to < p.date_from) return { step: 1, focusId: 'bt-date-to', msg: 'End Date must be on or after Start Date.' };
+
+      const rc = p.risk_config;
+      if (!Number.isFinite(rc.allocated_capital) || rc.allocated_capital <= 0) {
+        return { step: 2, focusId: 'bt-rm-capital', msg: 'Allocated Capital must be greater than 0.' };
+      }
+      if (!Number.isFinite(rc.profit_target) || rc.profit_target <= rc.allocated_capital) {
+        return { step: 2, focusId: 'bt-rm-target', msg: 'Profit Target must be greater than Allocated Capital.' };
+      }
+      if (!Number.isFinite(rc.terminal_floor) || rc.terminal_floor < 0 || rc.terminal_floor >= rc.allocated_capital) {
+        return { step: 2, focusId: 'bt-rm-floor', msg: 'Terminal Floor must be >= 0 and less than Allocated Capital.' };
+      }
+      if (!Number.isFinite(rc.max_open_trades) || rc.max_open_trades < 1) {
+        return { step: 2, focusId: 'bt-rm-max-open', msg: 'Max Open Trades must be at least 1.' };
+      }
+      if (!Number.isFinite(p.position_sizer_config.risk_tolerance) || p.position_sizer_config.risk_tolerance < 0) {
+        return { step: 2, focusId: 'bt-ps-tolerance', msg: 'Position Sizer Tolerance must be >= 0.' };
+      }
+      for (const t of [...(rc.profit_tiers || []), ...(rc.dd_tiers || [])]) {
+        if (!Number.isFinite(t.min) || !Number.isFinite(t.max) || !Number.isFinite(t.risk) || t.risk <= 0 || t.max <= t.min) {
+          return { step: 2, focusId: 'bt-rm-capital', msg: `Invalid Risk Tier Step ${t.step}: check Min < Max and Risk > 0 (or click Auto-Scale to Capital).` };
+        }
+      }
+
+      const dd = p.daily_drawdown_config;
+      if (!Number.isFinite(dd.reset_hour_bdt) || dd.reset_hour_bdt < 0 || dd.reset_hour_bdt > 23) {
+        return { step: 3, focusId: 'bt-dd-reset-hour', msg: 'Reset Hour (BDT) must be between 0 and 23.' };
+      }
+      if (!Number.isFinite(dd.max_trades_daily) || dd.max_trades_daily < 1) {
+        return { step: 3, focusId: 'bt-dd-max-trades', msg: 'Max Trades Daily must be at least 1.' };
+      }
+      if (!Number.isFinite(dd.max_daily_losses) || dd.max_daily_losses < 1) {
+        return { step: 3, focusId: 'bt-dd-max-losses', msg: 'Max Daily Losses must be at least 1.' };
+      }
+
+      const sc = p.strategy_config;
+      if (!Number.isFinite(sc.fast_ema) || sc.fast_ema < 2) {
+        return { step: 4, focusId: 'bt-st-fast-ema', msg: 'Fast EMA must be at least 2.' };
+      }
+      if (!Number.isFinite(sc.slow_ema) || sc.slow_ema <= sc.fast_ema) {
+        return { step: 4, focusId: 'bt-st-slow-ema', msg: 'Slow EMA must be greater than Fast EMA.' };
+      }
+      if (!Number.isFinite(sc.atr_period) || sc.atr_period < 2) {
+        return { step: 4, focusId: 'bt-st-atr-period', msg: 'ATR Period must be at least 2.' };
+      }
+      if (!Number.isFinite(sc.atr_sl_multiplier) || sc.atr_sl_multiplier <= 0) {
+        return { step: 4, focusId: 'bt-st-atr-mult', msg: 'ATR SL Multiplier must be > 0.' };
+      }
+      if (!Number.isFinite(sc.rr_ratio) || sc.rr_ratio <= 0) {
+        return { step: 4, focusId: 'bt-st-rr', msg: 'Risk-to-Reward must be > 0.' };
+      }
+      if (!Number.isFinite(sc.max_spread_to_sl_pct) || sc.max_spread_to_sl_pct <= 0 || sc.max_spread_to_sl_pct > 1) {
+        return { step: 4, focusId: 'bt-st-spread', msg: 'Max Spread / SL Ratio must be between 0.01 and 1.0.' };
+      }
+      return null;
+    }
+
     document.getElementById('bt-wizard-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const payload = collectWizardPayload();
+      const err = validateWizardPayload(payload);
+      if (err) {
+        setStep(err.step);
+        shared().showToast(err.msg, true);
+        const focusEl = document.getElementById(err.focusId);
+        if (focusEl) setTimeout(() => focusEl.focus(), 60);
+        return;
+      }
+
       const submitBtn = document.getElementById('btn-bt-submit');
+      const loader = document.getElementById('bt-submit-loader');
       submitBtn.disabled = true;
+      submitBtn.textContent = 'Running Backtest...';
+      loader.classList.remove('hidden');
       try {
-        const payload = collectWizardPayload();
         const res = await shared().api('/backtest/jobs', { method: 'POST', body: payload });
-        shared().showToast(res.message || 'Backtest queued');
+        shared().showToast(res.message || 'Backtest queued — running on Laptop MT5');
         await loadJobs();
         if (res.data && res.data.id) {
           openJob(res.data.id);
         }
-      } catch (err) {
-        shared().showToast(err.message || 'Failed to queue backtest', true);
+      } catch (errResp) {
+        shared().showToast(errResp.message || 'Failed to queue backtest', true);
       } finally {
         submitBtn.disabled = false;
+        submitBtn.textContent = 'Run Backtest';
+        loader.classList.add('hidden');
       }
     });
 
