@@ -282,24 +282,49 @@
       .join('');
   }
 
+  function normalizeFourStepCfg(rawCfg) {
+    const c = rawCfg || {};
+    if (Number(c.allocated_capital) === 2000 && Number(c.profit_target) === 2200 && Number(c.terminal_floor) === 1800) {
+      return {
+        ...c,
+        allocated_capital: 200,
+        profit_target: 400,
+        terminal_floor: 0,
+        profit_tiers: [
+          { step: 1, min: 200, max: 280, cushion: 80, risk: 20 },
+          { step: 2, min: 280, max: 340, cushion: 60, risk: 15 },
+          { step: 3, min: 340, max: 380, cushion: 40, risk: 10 },
+          { step: 4, min: 380, max: 400, cushion: 20, risk: 5 },
+        ],
+        dd_tiers: [
+          { step: 1, max: 200, min: 120, cushion: -80, risk: 20 },
+          { step: 2, max: 120, min: 60, cushion: -60, risk: 15 },
+          { step: 3, max: 60, min: 20, cushion: -40, risk: 10 },
+          { step: 4, max: 20, min: 0, cushion: -20, risk: 5 },
+        ],
+      };
+    }
+    return c;
+  }
+
   function autoScaleToCapital(silent = false) {
     const cap = parseFloat(document.getElementById('ac-rm-capital').value);
     if (!Number.isFinite(cap) || cap <= 0) return;
-    const scale = cap / 2000.0;
+    const scale = cap / 200.0;
     const r2 = (v) => Math.round(v * 100) / 100;
-    document.getElementById('ac-rm-target').value = r2(2200 * scale);
-    document.getElementById('ac-rm-floor').value = r2(1800 * scale);
+    document.getElementById('ac-rm-target').value = r2(400 * scale);
+    document.getElementById('ac-rm-floor').value = 0;
     renderTierRows('ac-profit-tiers-tbody', [
-      { step: 1, min: r2(2000 * scale), max: r2(2080 * scale), cushion: r2(80 * scale), risk: r2(20 * scale) },
-      { step: 2, min: r2(2080 * scale), max: r2(2140 * scale), cushion: r2(60 * scale), risk: r2(15 * scale) },
-      { step: 3, min: r2(2140 * scale), max: r2(2180 * scale), cushion: r2(40 * scale), risk: r2(10 * scale) },
-      { step: 4, min: r2(2180 * scale), max: r2(2200 * scale), cushion: r2(20 * scale), risk: r2(5 * scale) },
+      { step: 1, min: r2(200 * scale), max: r2(280 * scale), cushion: r2(80 * scale), risk: r2(20 * scale) },
+      { step: 2, min: r2(280 * scale), max: r2(340 * scale), cushion: r2(60 * scale), risk: r2(15 * scale) },
+      { step: 3, min: r2(340 * scale), max: r2(380 * scale), cushion: r2(40 * scale), risk: r2(10 * scale) },
+      { step: 4, min: r2(380 * scale), max: r2(400 * scale), cushion: r2(20 * scale), risk: r2(5 * scale) },
     ], 'profit');
     renderTierRows('ac-dd-tiers-tbody', [
-      { step: 1, max: r2(2000 * scale), min: r2(1920 * scale), cushion: r2(-80 * scale), risk: r2(20 * scale) },
-      { step: 2, max: r2(1920 * scale), min: r2(1860 * scale), cushion: r2(-60 * scale), risk: r2(15 * scale) },
-      { step: 3, max: r2(1860 * scale), min: r2(1820 * scale), cushion: r2(-40 * scale), risk: r2(10 * scale) },
-      { step: 4, max: r2(1820 * scale), min: r2(1800 * scale), cushion: r2(-20 * scale), risk: r2(5 * scale) },
+      { step: 1, max: r2(200 * scale), min: r2(120 * scale), cushion: r2(-80 * scale), risk: r2(20 * scale) },
+      { step: 2, max: r2(120 * scale), min: r2(60 * scale), cushion: r2(-60 * scale), risk: r2(15 * scale) },
+      { step: 3, max: r2(60 * scale), min: r2(20 * scale), cushion: r2(-40 * scale), risk: r2(10 * scale) },
+      { step: 4, max: r2(20 * scale), min: 0, cushion: r2(-20 * scale), risk: r2(5 * scale) },
     ], 'dd');
     updateAllocBadge();
     if (!silent) shared().showToast(`Scaled Risk Ladder proportionally to ${shared().fmtMoney(cap)}`);
@@ -308,18 +333,18 @@
   function applyRiskBp(id) {
     const m = ac.riskModels.find((x) => x.model_id === id) || ac.riskModels[0];
     if (!m) return;
-    const c = m.default_config || {};
+    const c = m.model_id === 'four_step_dynamic_risk_model' ? normalizeFourStepCfg(m.default_config) : (m.default_config || {});
     const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
     const rem = bal !== null ? Math.max(0, bal - Number(ac.totalAllocated || 0)) : null;
-    const defCap = Number(c.allocated_capital ?? 2000);
+    const defCap = Number(c.allocated_capital ?? 200);
     const chosenCap = rem !== null && rem > 0 && defCap > rem ? Math.floor(rem) : defCap;
     document.getElementById('ac-rm-capital').value = chosenCap;
     document.getElementById('ac-rm-max-open').value = c.max_open_trades ?? 1;
     if (chosenCap !== defCap) {
       autoScaleToCapital(true);
     } else {
-      document.getElementById('ac-rm-target').value = c.profit_target ?? 2200;
-      document.getElementById('ac-rm-floor').value = c.terminal_floor ?? 1800;
+      document.getElementById('ac-rm-target').value = c.profit_target ?? 400;
+      document.getElementById('ac-rm-floor').value = c.terminal_floor ?? 0;
       renderTierRows('ac-profit-tiers-tbody', c.profit_tiers || [], 'profit');
       renderTierRows('ac-dd-tiers-tbody', c.dd_tiers || [], 'dd');
     }
@@ -1560,8 +1585,8 @@
       const st = cfg.strategy_config || {};
       const ps = cfg.position_sizer_config || {};
       document.getElementById('edit-ac-capital').value = rc.allocated_capital ?? c.allocated_capital;
-      document.getElementById('edit-ac-target').value = rc.profit_target ?? 2200;
-      document.getElementById('edit-ac-floor').value = rc.terminal_floor ?? 1800;
+      document.getElementById('edit-ac-target').value = rc.profit_target ?? 400;
+      document.getElementById('edit-ac-floor').value = rc.terminal_floor ?? 0;
       document.getElementById('edit-ac-max-open').value = rc.max_open_trades ?? 1;
       document.getElementById('edit-ac-tol').value = ps.risk_tolerance ?? 2.0;
       document.getElementById('edit-ac-rr').value = st.rr_ratio ?? 1.5;

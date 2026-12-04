@@ -574,11 +574,32 @@
   }
 
   function buildFourStepBlueprintHtml(m) {
-    const cfg = m.default_config || {};
+    const rawCfg = m.default_config || {};
+    const cfg =
+      Number(rawCfg.allocated_capital) === 2000 && Number(rawCfg.profit_target) === 2200 && Number(rawCfg.terminal_floor) === 1800
+        ? {
+            ...rawCfg,
+            allocated_capital: 200,
+            profit_target: 400,
+            terminal_floor: 0,
+            profit_tiers: [
+              { step: 1, min: 200, max: 280, cushion: 80, risk: 20 },
+              { step: 2, min: 280, max: 340, cushion: 60, risk: 15 },
+              { step: 3, min: 340, max: 380, cushion: 40, risk: 10 },
+              { step: 4, min: 380, max: 400, cushion: 20, risk: 5 },
+            ],
+            dd_tiers: [
+              { step: 1, max: 200, min: 120, cushion: -80, risk: 20 },
+              { step: 2, max: 120, min: 60, cushion: -60, risk: 15 },
+              { step: 3, max: 60, min: 20, cushion: -40, risk: 10 },
+              { step: 4, max: 20, min: 0, cushion: -20, risk: 5 },
+            ],
+          }
+        : rawCfg;
     const rr = Number(cfg.rr_ratio ?? 1.5);
-    const capital = Number(cfg.allocated_capital ?? 2000);
-    const target = Number(cfg.profit_target ?? 2200);
-    const floor = Number(cfg.terminal_floor ?? 1800);
+    const capital = Number(cfg.allocated_capital ?? 200);
+    const target = Number(cfg.profit_target ?? 400);
+    const floor = Number(cfg.terminal_floor ?? 0);
     const maxOpen = parseInt(cfg.max_open_trades ?? 1, 10);
     const profitTiers = Array.isArray(cfg.profit_tiers) ? cfg.profit_tiers : [];
     const ddTiers = Array.isArray(cfg.dd_tiers) ? cfg.dd_tiers : [];
