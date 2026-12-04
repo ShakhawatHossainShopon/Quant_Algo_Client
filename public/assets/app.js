@@ -3,7 +3,7 @@
 
   const token = localStorage.getItem('quant_token');
   if (!token) {
-    window.location.replace('login.php');
+    window.location.replace('/login.php');
     return;
   }
 
@@ -40,7 +40,7 @@
     if (res.status === 401) {
       localStorage.removeItem('quant_token');
       localStorage.removeItem('quant_admin');
-      window.location.replace('login.php');
+      window.location.replace('/login.php');
       throw new Error('Session expired');
     }
     if (!res.ok || !data) {
@@ -940,36 +940,97 @@
     }
   }
 
-  function switchToTab(tabName) {
-    state.activeTab = tabName;
-    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-    document.getElementById('tab-noc').classList.toggle('hidden', tabName !== 'noc');
-    document.getElementById('tab-algo-clients').classList.toggle('hidden', tabName !== 'algo-clients');
-    document.getElementById('tab-backtest').classList.toggle('hidden', tabName !== 'backtest');
-    document.getElementById('tab-strategies').classList.toggle('hidden', tabName !== 'strategies');
-    document.getElementById('tab-risk-models').classList.toggle('hidden', tabName !== 'risk-models');
-    document.getElementById('tab-daily-drawdown').classList.toggle('hidden', tabName !== 'daily-drawdown');
-    document.getElementById('tab-console').classList.toggle('hidden', tabName !== 'console');
-    document.getElementById('tab-admins').classList.toggle('hidden', tabName !== 'admins');
-    if (tabName !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
-    if (tabName !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
+  const TAB_URL_MAP = {
+    'noc': '/',
+    'algo-clients': '/algo-clients',
+    'backtest': '/backtest',
+    'strategies': '/strategies',
+    'risk-models': '/risk-models',
+    'daily-drawdown': '/daily-drawdown',
+    'console': '/console',
+    'admins': '/admins',
+  };
+  const TAB_TITLE_MAP = {
+    'noc': 'VPS Overview',
+    'algo-clients': 'Algo Clients',
+    'backtest': 'Backtest Engine',
+    'strategies': 'Strategies (Blueprints)',
+    'risk-models': 'Risk Models (Blueprints)',
+    'daily-drawdown': 'Daily Drawdown (Blueprints)',
+    'console': 'Live Backend Console',
+    'admins': 'Admin Access Control',
+  };
+  const MORE_SHEET_TABS = new Set(['strategies', 'risk-models', 'daily-drawdown', 'admins']);
+
+  function loadTabData(tab) {
+    if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
+    if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
+    if (tab === 'strategies') loadStrategies();
+    if (tab === 'risk-models') {
+      loadRiskModels();
+      loadPositionSizers();
+    }
+    if (tab === 'daily-drawdown') loadDailyDrawdown();
+    if (tab === 'console' && window.ConsoleUI) window.ConsoleUI.onOpen();
+    if (tab === 'admins') loadAdmins();
   }
+
+  function switchToTab(tabName, opts = {}) {
+    const validTab = TAB_URL_MAP[tabName] ? tabName : 'noc';
+    state.activeTab = validTab;
+    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === validTab));
+    const moreBtn = document.getElementById('btn-mobile-more');
+    if (moreBtn) moreBtn.classList.toggle('active', MORE_SHEET_TABS.has(validTab));
+
+    const title = TAB_TITLE_MAP[validTab] || 'VPS Overview';
+    const pageTitleEl = document.getElementById('workspace-page-title');
+    if (pageTitleEl) pageTitleEl.textContent = title;
+    const mobSubEl = document.getElementById('mobile-page-subtitle');
+    if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
+    document.title = `${title} — Quant Algo VPS`;
+
+    document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
+    document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
+    document.getElementById('tab-backtest').classList.toggle('hidden', validTab !== 'backtest');
+    document.getElementById('tab-strategies').classList.toggle('hidden', validTab !== 'strategies');
+    document.getElementById('tab-risk-models').classList.toggle('hidden', validTab !== 'risk-models');
+    document.getElementById('tab-daily-drawdown').classList.toggle('hidden', validTab !== 'daily-drawdown');
+    document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
+    document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
+    if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
+    if (validTab !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
+
+    if (opts.pushUrl !== false && window.history && window.history.pushState) {
+      const targetUrl = TAB_URL_MAP[validTab];
+      if (window.location.pathname !== targetUrl) {
+        window.history.pushState({ tab: validTab }, '', targetUrl);
+      }
+    }
+  }
+
+  function resolveTabFromUrl() {
+    const cleanPath = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (cleanPath && cleanPath !== 'index.php' && cleanPath !== 'vps-overview' && TAB_URL_MAP[cleanPath]) {
+      return cleanPath;
+    }
+    const qsPage = (new URLSearchParams(window.location.search).get('page') || '').toLowerCase();
+    if (qsPage && TAB_URL_MAP[qsPage]) return qsPage;
+    const bodyInit = (document.body.dataset.initialTab || '').toLowerCase();
+    return TAB_URL_MAP[bodyInit] ? bodyInit : 'noc';
+  }
+
+  window.addEventListener('popstate', () => {
+    const tab = resolveTabFromUrl();
+    switchToTab(tab, { pushUrl: false });
+    loadTabData(tab);
+  });
 
   // ---------- Event Wiring ----------
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
       switchToTab(tab);
-      if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
-      if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
-      if (tab === 'strategies') loadStrategies();
-      if (tab === 'risk-models') {
-        loadRiskModels();
-        loadPositionSizers();
-      }
-      if (tab === 'daily-drawdown') loadDailyDrawdown();
-      if (tab === 'console' && window.ConsoleUI) window.ConsoleUI.onOpen();
-      if (tab === 'admins') loadAdmins();
+      loadTabData(tab);
     });
   });
 
@@ -1037,7 +1098,7 @@
     try { await api('/auth/logout', { method: 'POST', body: {} }); } catch (_) {}
     localStorage.removeItem('quant_token');
     localStorage.removeItem('quant_admin');
-    window.location.replace('login.php');
+    window.location.replace('/login.php');
   });
 
   document.querySelectorAll('.btn-seg').forEach((btn) => {
@@ -1141,7 +1202,12 @@
     } catch (_) {
       return;
     }
+    const initialTab = resolveTabFromUrl();
+    switchToTab(initialTab, { pushUrl: false });
     await pollStatus();
+    if (initialTab !== 'noc') {
+      loadTabData(initialTab);
+    }
     state.pollTimer = setInterval(pollStatus, 3000);
     state.tickTimer = setInterval(renderLiveHeaderClock, 1000);
   })();
