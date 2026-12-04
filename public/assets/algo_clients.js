@@ -6,6 +6,7 @@
   const ac = {
     initialized: false,
     view: 'list', // 'list' | 'wizard' | 'detail'
+    supTab: 'overview', // 'overview' | 'chart' | 'strategy' | 'positions' | 'risk' | 'performance' | 'history' | 'alerts' | 'missed'
     step: 1,
     clients: [],
     activeSymbols: [],
@@ -160,6 +161,28 @@
     document.getElementById('btn-ac-back-list').classList.toggle('hidden', v === 'list');
     document.getElementById('btn-ac-new-wizard').classList.toggle('hidden', v === 'wizard');
     if (v !== 'detail') stopPolling();
+  }
+
+  function setSupTab(tabName) {
+    const allowed = new Set(['overview', 'chart', 'strategy', 'positions', 'risk', 'performance', 'history', 'alerts', 'missed']);
+    const next = allowed.has(tabName) ? tabName : 'overview';
+    ac.supTab = next;
+    document.querySelectorAll('[data-ac-sup-tab]').forEach((btn) => {
+      const isAct = btn.dataset.acSupTab === next;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+    document.querySelectorAll('[data-ac-sup-pane]').forEach((pane) => {
+      pane.classList.toggle('hidden', pane.dataset.acSupPane !== next);
+    });
+  }
+
+  function updateSupTabBadge(id, count) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const n = Number(count || 0);
+    el.textContent = String(n);
+    el.classList.toggle('hidden', n <= 0);
   }
 
   function setStep(n) {
@@ -460,7 +483,7 @@
     return null;
   }
 
-  // ---------- Render Clients List ----------
+  // ---------- Render Clients List (Card-Based Grid — Desktop & Mobile) ----------
   function renderClientsList() {
     const esc = shared().esc;
     const fmtMoney = shared().fmtMoney;
@@ -468,56 +491,95 @@
     document.getElementById('ac-count-pill').textContent = `${ac.clients.length} Client${ac.clients.length === 1 ? '' : 's'}`;
 
     if (!ac.clients.length) {
-      container.innerHTML = `<div class="empty-banner">No Live Algo Clients running yet. Click <strong>+ Create Algo Client</strong> to deploy an isolated 4-pillar trading client on MT5.</div>`;
+      container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No Live Algo Clients running yet. Click <strong class="text-slate-800">+ Create Algo Client</strong> to deploy an isolated 4-pillar trading client on MT5.</div>`;
       return;
     }
 
     container.innerHTML = `
-      <div class="table-wrap">
-        <table class="noc-table">
-          <thead>
-            <tr>
-              <th>Client</th>
-              <th>Asset / TF</th>
-              <th>Status</th>
-              <th>Running</th>
-              <th>Risk Stage / Next Risk</th>
-              <th>Valuation Equity / PnL</th>
-              <th>Open</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${ac.clients
-              .map((c) => {
-                const t = c.telemetry || {};
-                const vpsOff = isVpsOffline();
-                const sm = statusMeta(t.status || c.status, vpsOff);
-                const eq = Number(t.valuation_equity ?? c.allocated_capital);
-                const net = Number(t.net_pnl ?? 0);
-                const openN = Number(t.open_trades_count ?? 0);
-                const dur = shared().fmtLiveTimer(t.active_seconds || 0) + (vpsOff && String(t.status || c.status).toUpperCase() === 'RUNNING' ? ' (Frozen)' : '');
-                const canDel = String(t.status || c.status).toUpperCase() === 'STOPPED' && openN === 0;
-                return `
-                  <tr>
-                    <td><strong>#${esc(c.id)} ${esc(c.name)}</strong><div style="font-size:0.72rem;color:var(--text-muted);">Magic ${esc(c.magic_number)}</div></td>
-                    <td><span class="pill pill-neutral">${esc(c.symbol)} · ${esc(c.timeframe)}</span></td>
-                    <td><span class="pill ${sm.cls}">${esc(sm.text)}</span></td>
-                    <td>${esc(dur)}</td>
-                    <td><strong>${esc(t.current_tier || 'Initializing')}</strong><div style="font-size:0.74rem;color:var(--text-muted);">Next: ${esc(fmtMoney(t.next_trade_risk || 0))}</div></td>
-                    <td><strong>${esc(fmtMoney(eq))}</strong><div class="${net >= 0 ? 'bt-pos' : 'bt-neg'}" style="font-size:0.75rem;font-weight:700;">${net >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(net)))}</div></td>
-                    <td><strong>${esc(openN)}</strong></td>
-                    <td>
-                      <div class="bt-row-actions">
-                        <button type="button" class="btn btn-primary btn-xs" data-ac-open="${c.id}">Supervise</button>
-                        ${canDel ? `<button type="button" class="btn btn-danger-soft" data-ac-del="${c.id}">Delete</button>` : ''}
-                      </div>
-                    </td>
-                  </tr>`;
-              })
-              .join('')}
-          </tbody>
-        </table>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${ac.clients
+          .map((c) => {
+            const t = c.telemetry || {};
+            const vpsOff = isVpsOffline();
+            const rawStatus = String(t.status || c.status || 'RUNNING').toUpperCase();
+            const sm = statusMeta(rawStatus, vpsOff);
+            const eq = Number(t.valuation_equity ?? c.allocated_capital);
+            const startCap = Number(t.allocated_capital ?? c.allocated_capital ?? 0);
+            const net = Number(t.net_pnl ?? 0);
+            const openN = Number(t.open_trades_count ?? 0);
+            const stats = t.stats || { total_trades: 0, wins: 0, losses: 0, win_rate_pct: 0 };
+            const missedTot = Number((t.missed_trades_summary && t.missed_trades_summary.total) || 0);
+            const dur = shared().fmtLiveTimer(t.active_seconds || 0) + (vpsOff && rawStatus === 'RUNNING' ? ' (Frozen)' : '');
+            const canDel = rawStatus === 'STOPPED' && openN === 0;
+            const netSign = net >= 0 ? '+' : '-';
+            const netCls = net > 0 ? 'text-emerald-600' : net < 0 ? 'text-rose-600' : 'text-slate-600';
+            const netBg = net > 0 ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700' : net < 0 ? 'bg-rose-50 border-rose-200/80 text-rose-700' : 'bg-slate-100 border-slate-200/80 text-slate-600';
+            const borderAccent = rawStatus === 'RUNNING' && !vpsOff ? 'hover:border-indigo-300' : 'hover:border-slate-300';
+
+            return `
+              <article class="bg-white rounded-2xl border border-slate-200/90 ${borderAccent} shadow-sm hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between gap-4">
+                <!-- Card Top Header -->
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-mono font-bold">#${esc(c.id)}</span>
+                      <h4 class="text-sm sm:text-[15px] font-extrabold text-slate-900 truncate">${esc(c.name)}</h4>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 text-[11px] font-mono font-bold text-indigo-700">${esc(c.symbol)} · ${esc(c.timeframe)}</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[11px] font-mono font-medium text-slate-600">Magic #${esc(c.magic_number)}</span>
+                      ${missedTot > 0 ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-[11px] font-mono font-semibold text-amber-700">${esc(missedTot)} Missed</span>` : ''}
+                    </div>
+                  </div>
+                  <span class="pill ${sm.cls} shrink-0">${esc(sm.text)}</span>
+                </div>
+
+                <!-- Card 2x2 Key Metrics Grid -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Valuation Equity</div>
+                    <div class="text-base sm:text-lg font-extrabold font-mono text-slate-900 mt-0.5 tabular-nums">${esc(fmtMoney(eq))}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-1.5 py-0.5 rounded-md border text-[11px] font-mono font-bold ${netBg}">${netSign}${esc(fmtMoney(Math.abs(net)))}</span>
+                      <span class="text-[11px] font-mono text-slate-400">Base ${esc(fmtMoney(startCap))}</span>
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">4-Step Risk Stage</div>
+                    <div class="text-xs sm:text-[13px] font-extrabold text-slate-900 mt-1 leading-snug">${esc(t.current_tier || 'Initializing')}</div>
+                    <div class="text-[11px] font-mono text-slate-500 mt-1">Next Risk: <strong class="text-slate-800">${esc(fmtMoney(t.next_trade_risk || 0))}</strong></div>
+                  </div>
+
+                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Running Time</div>
+                    <div class="text-xs sm:text-sm font-bold font-mono text-slate-800 mt-1 tabular-nums">${esc(dur)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${esc(stats.total_trades || 0)} Closed (${esc(stats.wins || 0)}W / ${esc(stats.losses || 0)}L)</div>
+                  </div>
+
+                  <div class="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Open Positions</div>
+                    <div class="flex items-baseline gap-1.5 mt-1">
+                      <span class="text-base font-extrabold font-mono ${openN > 0 ? 'text-indigo-600' : 'text-slate-800'} tabular-nums">${esc(openN)}</span>
+                      <span class="text-[11px] text-slate-500">${openN === 1 ? 'active trade' : 'active trades'}</span>
+                    </div>
+                    <div class="text-[11px] font-mono ${netCls} mt-0.5">WR ${esc(stats.win_rate_pct ?? 0)}%</div>
+                  </div>
+                </div>
+
+                <!-- Card Footer Actions -->
+                <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                  <span class="text-[11px] font-mono text-slate-400">Open Risk: <strong class="text-slate-700">${esc(fmtMoney(t.open_risk_amount || 0))}</strong></span>
+                  <div class="flex items-center gap-2">
+                    ${canDel ? `<button type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors" data-ac-del="${c.id}">Delete</button>` : ''}
+                    <button type="button" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition-colors" data-ac-open="${c.id}">
+                      Supervise &rarr;
+                    </button>
+                  </div>
+                </div>
+              </article>`;
+          })
+          .join('')}
       </div>`;
   }
 
@@ -846,20 +908,20 @@
     document.getElementById('ac-risk-cycle-pill').textContent = `Cycle #${ro.cycle_number} · Locked ${fmtMoney(ro.locked_profit_total)}`;
 
     document.getElementById('ac-risk-metrics-grid').innerHTML = `
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Valuation Balance</div>
-        <div class="bt-kpi-val">${esc(fmtMoney(ro.current_balance))}</div>
-        <div class="kpi-sub">Cycle Bal: ${esc(fmtMoney(ro.cycle_balance))} · Float: ${ro.floating_pnl >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(ro.floating_pnl)))}</div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Valuation Balance</div>
+        <div class="text-lg sm:text-xl font-extrabold font-mono text-slate-900 mt-1 tabular-nums">${esc(fmtMoney(ro.current_balance))}</div>
+        <div class="text-[11px] font-mono text-slate-500 mt-1">Cycle Bal: ${esc(fmtMoney(ro.cycle_balance))} · Float: ${ro.floating_pnl >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(ro.floating_pnl)))}</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Effective Balance (After Open Risk)</div>
-        <div class="bt-kpi-val">${esc(fmtMoney(ro.effective_balance))}</div>
-        <div class="kpi-sub">Committed Open Risk: <strong>${esc(fmtMoney(ro.open_risk_amount))}</strong></div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Effective Balance (After Open Risk)</div>
+        <div class="text-lg sm:text-xl font-extrabold font-mono text-slate-900 mt-1 tabular-nums">${esc(fmtMoney(ro.effective_balance))}</div>
+        <div class="text-[11px] font-mono text-slate-500 mt-1">Committed Open Risk: <strong class="text-slate-800">${esc(fmtMoney(ro.open_risk_amount))}</strong></div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Next Risk &amp; Target Reward</div>
-        <div class="bt-kpi-val">${esc(fmtMoney(ro.next_trade_risk))} &rarr; <span class="bt-pos">+${esc(fmtMoney(ro.next_target_reward))}</span></div>
-        <div class="kpi-sub">R:R 1:${esc(ro.rr_ratio)} · Open ${esc(ro.open_trades_count)}/${esc(ro.max_open_trades)}</div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Next Risk &amp; Target Reward</div>
+        <div class="text-lg sm:text-xl font-extrabold font-mono text-slate-900 mt-1 tabular-nums">${esc(fmtMoney(ro.next_trade_risk))} &rarr; <span class="text-emerald-600">+${esc(fmtMoney(ro.next_target_reward))}</span></div>
+        <div class="text-[11px] font-mono text-slate-500 mt-1">R:R 1:${esc(ro.rr_ratio)} · Open ${esc(ro.open_trades_count)}/${esc(ro.max_open_trades)}</div>
       </div>
     `;
 
@@ -1044,58 +1106,61 @@
     const dd = t.daily_safeguard || {};
     const stats = t.stats || { total_trades: 0, wins: 0, losses: 0, win_rate_pct: 0 };
 
+    // Overview KPI Cards (Tab 1: Overview)
+    const msSummary = t.missed_trades_summary || { total: 0, by_cause: {} };
+    const missedTotal = Number(msSummary.total || 0);
+    const bc = msSummary.by_cause || {};
+    const missedParts = [
+      `VPS Offline: ${Number(bc.VPS_OFFLINE_OR_SLEEP || 0)}`,
+      `Risk Band: ${Number(bc.RISK_RANGE_NOT_MATCHED || 0)}`,
+      `Safeguard: ${Number(bc.DAILY_SAFEGUARD_PAUSED || 0)}`,
+      `Spread: ${Number(bc.SPREAD_TOO_HIGH || 0)}`,
+    ];
+    if (Number(bc.MAX_OPEN_TRADES_REACHED || 0) > 0) missedParts.push(`Open Cap: ${bc.MAX_OPEN_TRADES_REACHED}`);
+    if (Number(bc.CLIENT_PAUSED || 0) > 0) missedParts.push(`Paused: ${bc.CLIENT_PAUSED}`);
+    if (Number(bc.MT5_DISCONNECTED || 0) > 0) missedParts.push(`MT5 Off: ${bc.MT5_DISCONNECTED}`);
+    if (Number(bc.RISK_HALTED || 0) > 0) missedParts.push(`Halted: ${bc.RISK_HALTED}`);
+
     document.getElementById('ac-sup-kpis').innerHTML = `
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Valuation Balance &amp; Net PnL</div>
-        <div class="bt-kpi-val ${net >= 0 ? 'bt-pos' : 'bt-neg'}">${esc(fmtMoney(eq))}</div>
-        <div class="kpi-sub">Net ${net >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(net)))} (Real: ${real >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(real)))} · Float: ${flt >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(flt)))})</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Valuation Balance &amp; Net PnL</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono mt-1.5 tabular-nums ${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${esc(fmtMoney(eq))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5 leading-relaxed">Net <strong class="${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${net >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(net)))}</strong> · Real: ${real >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(real)))} · Float: ${flt >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(flt)))}</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Current 4-Step Risk Stage</div>
-        <div class="bt-kpi-val">${esc(t.current_tier || 'Initializing')}</div>
-        <div class="kpi-sub">Cycle #${esc(t.cycle_number || 1)} · Locked: ${esc(fmtMoney(t.locked_profit_total || 0))}${t.halt_reason ? ` · ${esc(t.halt_reason)}` : ''}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current 4-Step Risk Stage</div>
+        <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1.5 leading-tight">${esc(t.current_tier || 'Initializing')}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">Cycle #${esc(t.cycle_number || 1)} · Locked: <strong class="text-slate-800">${esc(fmtMoney(t.locked_profit_total || 0))}</strong>${t.halt_reason ? ` · ${esc(t.halt_reason)}` : ''}</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Next Trade Risk &amp; Sizer Band</div>
-        <div class="bt-kpi-val">${esc(fmtMoney(t.next_trade_risk || 0))}</div>
-        <div class="kpi-sub">Allowed Band: ${esc(fmtMoney(band[0]))} – ${esc(fmtMoney(band[1]))} (&plusmn;${esc(fmtMoney(t.risk_tolerance ?? 2))})</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Next Trade Risk &amp; Sizer Band</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc(fmtMoney(t.next_trade_risk || 0))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">Band: <strong class="text-slate-800">${esc(fmtMoney(band[0]))} – ${esc(fmtMoney(band[1]))}</strong> (&plusmn;${esc(fmtMoney(t.risk_tolerance ?? 2))})</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Allocated % of Main Balance</div>
-        <div class="bt-kpi-val">${esc(fmtMoney(t.allocated_capital ?? client.allocated_capital))}</div>
-        <div class="kpi-sub">${t.allocated_pct_of_main ? `${esc(t.allocated_pct_of_main)}% of Live MT5 (${esc(fmtMoney(t.live_balance_usd))})` : 'Isolated Capital'}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allocated % of Main Balance</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc(fmtMoney(t.allocated_capital ?? client.allocated_capital))}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">${t.allocated_pct_of_main ? `${esc(t.allocated_pct_of_main)}% of Live MT5 (${esc(fmtMoney(t.live_balance_usd))})` : 'Isolated Capital'}</div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Daily Safeguard Live</div>
-        <div class="bt-kpi-val">${esc(dd.trades_today ?? 0)}/${esc(dd.max_trades_daily ?? 6)}T · ${esc(dd.losses_today ?? 0)}/${esc(dd.max_daily_losses ?? 4)}L</div>
-        <div class="kpi-sub">WR ${esc(dd.win_rate_pct ?? 0)}% · Reset ${esc(shared().fmtBdtHour(dd.reset_hour_bdt ?? 3))} · ${esc(dd.reason || 'SAFE')}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Daily Safeguard Live</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc(dd.trades_today ?? 0)}/${esc(dd.max_trades_daily ?? 6)}T · ${esc(dd.losses_today ?? 0)}/${esc(dd.max_daily_losses ?? 4)}L</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">WR ${esc(dd.win_rate_pct ?? 0)}% · Reset ${esc(shared().fmtBdtHour(dd.reset_hour_bdt ?? 3))} · <strong class="text-slate-700">${esc(dd.reason || 'SAFE')}</strong></div>
       </div>
-      <div class="bt-kpi-tile">
-        <div class="kpi-label">Closed Performance</div>
-        <div class="bt-kpi-val">${esc(stats.win_rate_pct)}% WR</div>
-        <div class="kpi-sub">${esc(stats.total_trades)} Closed (${esc(stats.wins)}W / ${esc(stats.losses)}L) · Open Risk: ${esc(fmtMoney(t.open_risk_amount || 0))}</div>
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Closed Performance</div>
+        <div class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1.5 tabular-nums">${esc(stats.win_rate_pct)}% WR</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">${esc(stats.total_trades)} Closed (${esc(stats.wins)}W / ${esc(stats.losses)}L) · Open Risk: <strong class="text-slate-800">${esc(fmtMoney(t.open_risk_amount || 0))}</strong></div>
       </div>
-      ${(() => {
-        const ms = t.missed_trades_summary || { total: 0, by_cause: {} };
-        const bc = ms.by_cause || {};
-        const mtot = Number(ms.total || 0);
-        const parts = [
-          `VPS Offline: ${Number(bc.VPS_OFFLINE_OR_SLEEP || 0)}`,
-          `Risk Band: ${Number(bc.RISK_RANGE_NOT_MATCHED || 0)}`,
-          `Safeguard: ${Number(bc.DAILY_SAFEGUARD_PAUSED || 0)}`,
-          `Spread: ${Number(bc.SPREAD_TOO_HIGH || 0)}`,
-        ];
-        if (Number(bc.MAX_OPEN_TRADES_REACHED || 0) > 0) parts.push(`Open Cap: ${bc.MAX_OPEN_TRADES_REACHED}`);
-        if (Number(bc.CLIENT_PAUSED || 0) > 0) parts.push(`Paused: ${bc.CLIENT_PAUSED}`);
-        if (Number(bc.MT5_DISCONNECTED || 0) > 0) parts.push(`MT5 Off: ${bc.MT5_DISCONNECTED}`);
-        if (Number(bc.RISK_HALTED || 0) > 0) parts.push(`Halted: ${bc.RISK_HALTED}`);
-        return `
-          <div class="bt-kpi-tile">
-            <div class="kpi-label">Missed Trades (Audit)</div>
-            <div class="bt-kpi-val ${mtot > 0 ? 'bt-neg' : ''}">${esc(mtot)} Missed</div>
-            <div class="kpi-sub">${esc(parts.join(' · '))}</div>
-          </div>`;
-      })()}
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:col-span-2 xl:col-span-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Missed Trades (Audit Summary)</div>
+            <div class="text-lg sm:text-xl font-extrabold font-mono mt-1 tabular-nums ${missedTotal > 0 ? 'text-amber-600' : 'text-slate-900'}">${esc(missedTotal)} Missed</div>
+          </div>
+          <div class="text-xs font-mono text-slate-500">${esc(missedParts.join(' · '))}</div>
+        </div>
+      </div>
     `;
 
     // Step 15: Missed Trades & Causes Scrollable Audit Table
@@ -1135,10 +1200,22 @@
     trendPill.textContent = mk.trend ? `Trend: ${mk.trend}` : 'Waiting for bar...';
     trendPill.className = `pill ${mk.trend === 'BULLISH' ? 'pill-emerald' : mk.trend === 'BEARISH' ? 'pill-rose' : 'pill-neutral'}`;
     document.getElementById('ac-brain-grid').innerHTML = `
-      <div class="bt-deep-tile"><span>Last Closed Candle</span><strong>${esc(mk.candle_time ? shared().fmtIsoToBdt(mk.candle_time) : '—')}</strong></div>
-      <div class="bt-deep-tile"><span>EMA Fast / Slow &amp; ATR</span><strong>${esc(mk.ema_fast ?? '—')} / ${esc(mk.ema_slow ?? '—')} · ATR ${esc(mk.atr ?? '—')}</strong></div>
-      <div class="bt-deep-tile"><span>Live Bid / Ask &amp; Spread</span><strong>${esc(mk.bid ?? '—')} / ${esc(mk.ask ?? '—')} (${esc(mk.spread ?? '—')} · ${esc(mk.spread_pct_of_sl ?? 0)}% SL)</strong></div>
-      <div class="bt-deep-tile"><span>Last Engine Decision</span><strong>${esc(dec.action || 'WAITING')} · ${esc(dec.reason || '—')}</strong></div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Last Closed Candle</div>
+        <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 mt-1">${esc(mk.candle_time ? shared().fmtIsoToBdt(mk.candle_time) : '—')}</div>
+      </div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">EMA Fast / Slow &amp; ATR</div>
+        <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 mt-1">${esc(mk.ema_fast ?? '—')} / ${esc(mk.ema_slow ?? '—')} · ATR ${esc(mk.atr ?? '—')}</div>
+      </div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Bid / Ask &amp; Spread</div>
+        <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 mt-1">${esc(mk.bid ?? '—')} / ${esc(mk.ask ?? '—')} (${esc(mk.spread ?? '—')} · ${esc(mk.spread_pct_of_sl ?? 0)}% SL)</div>
+      </div>
+      <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Last Engine Decision</div>
+        <div class="text-xs sm:text-[13px] font-bold font-mono text-slate-900 mt-1">${esc(dec.action || 'WAITING')} · ${esc(dec.reason || '—')}</div>
+      </div>
     `;
 
     // Equity Curve
@@ -1172,20 +1249,28 @@
     const events = Array.isArray(t.events) ? t.events : [];
     const evEl = document.getElementById('ac-events-list');
     if (!events.length) {
-      evEl.innerHTML = '<div class="empty-banner">No engine events logged yet.</div>';
+      evEl.innerHTML = '<div class="rounded-xl bg-slate-50 border border-slate-200/80 p-6 text-center text-xs text-slate-500">No engine events or alerts logged yet.</div>';
     } else {
       evEl.innerHTML = events
         .map((ev) => {
           const cls = ev.severity === 'error' ? 'pill-rose' : ev.severity === 'warn' ? 'pill-amber' : ev.severity === 'success' ? 'pill-emerald' : 'pill-neutral';
           return `
-            <div class="bt-blocked-row">
-              <span class="pill ${cls}">${esc(ev.event_type)}</span>
-              <span style="color:var(--text-muted);">${esc(shared().fmtIsoToBdt(ev.created_at))}</span>
-              <span>${esc(ev.message)}</span>
+            <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="pill ${cls}">${esc(ev.event_type)}</span>
+                <span class="font-mono text-[11px] text-slate-500">${esc(shared().fmtIsoToBdt(ev.created_at))}</span>
+              </div>
+              <span class="text-slate-800 leading-relaxed">${esc(ev.message)}</span>
             </div>`;
         })
         .join('');
     }
+
+    // Sync Live Sub-Tab Count Badges
+    updateSupTabBadge('ac-tab-badge-positions', openPos.length);
+    updateSupTabBadge('ac-tab-badge-history', trades.length);
+    updateSupTabBadge('ac-tab-badge-alerts', events.length);
+    updateSupTabBadge('ac-tab-badge-missed', missedTotal);
   }
 
   // ---------- Excel Export for Live Algo Client ----------
@@ -1249,7 +1334,9 @@
   }
 
   async function openSupervision(clientId) {
+    const isSwitchingClient = ac.activeClientId !== clientId || ac.view !== 'detail';
     ac.activeClientId = clientId;
+    if (isSwitchingClient) setSupTab('overview');
     setView('detail');
     stopPolling();
     await ensureVpsHealthLoaded();
@@ -1358,6 +1445,9 @@
   }
 
   function wireEvents() {
+    document.querySelectorAll('[data-ac-sup-tab]').forEach((b) => {
+      b.addEventListener('click', () => setSupTab(b.dataset.acSupTab));
+    });
     document.querySelectorAll('[data-ac-step]').forEach((b) => b.addEventListener('click', () => setStep(Number(b.dataset.acStep))));
     document.getElementById('btn-ac-prev').addEventListener('click', () => setStep(ac.step - 1));
     document.getElementById('btn-ac-next').addEventListener('click', () => setStep(ac.step + 1));
