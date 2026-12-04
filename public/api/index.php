@@ -4,7 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-VPS-Key');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     http_response_code(204);
@@ -21,6 +21,7 @@ require_once __DIR__ . '/controllers/RiskModelController.php';
 require_once __DIR__ . '/controllers/StrategyController.php';
 require_once __DIR__ . '/controllers/DailyDrawdownController.php';
 require_once __DIR__ . '/controllers/PositionSizerController.php';
+require_once __DIR__ . '/controllers/BacktestController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -100,6 +101,18 @@ try {
     $stratCtrl = new StrategyController($db);
     $ddCtrl = new DailyDrawdownController($db);
     $sizerCtrl = new PositionSizerController($db);
+    $btCtrl = new BacktestController($db);
+
+    if (preg_match('#^/backtest/jobs/(\d+)$#', $path, $m)) {
+        $jobId = (int)$m[1];
+        if ($method === 'GET') {
+            require_admin($db, $body);
+            $btCtrl->getJob($jobId);
+        } elseif ($method === 'DELETE') {
+            require_admin($db, $body);
+            $btCtrl->deleteJob($jobId);
+        }
+    }
 
     switch ("$method $path") {
         // Auth routes
@@ -175,6 +188,16 @@ try {
         case 'POST /position-sizers/save':
             require_admin($db, $body);
             $sizerCtrl->save($body);
+
+        // Backtest routes
+        case 'GET /backtest/jobs':
+            require_admin($db, $body);
+            $btCtrl->listJobs();
+        case 'POST /backtest/jobs':
+            require_admin($db, $body);
+            $btCtrl->createJob($body);
+        case 'POST /backtest/report':
+            $btCtrl->report($body, get_header_ci('X-VPS-Key'));
 
         // Admin CRUD routes
         case 'GET /admin/list':

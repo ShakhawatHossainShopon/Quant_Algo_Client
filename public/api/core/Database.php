@@ -240,6 +240,30 @@ class Database
                 schema_json TEXT,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS mt5_symbols (
+                name TEXT PRIMARY KEY,
+                description TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT '',
+                path TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS backtest_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_name TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                timeframe TEXT NOT NULL,
+                date_from TEXT NOT NULL,
+                date_to TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'QUEUED',
+                config_json TEXT NOT NULL,
+                result_json TEXT,
+                error_message TEXT,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_backtest_jobs_status ON backtest_jobs(status, id);
         ");
 
         // Safe idempotent column migration for existing vps.sqlite files
@@ -342,7 +366,9 @@ class Database
                 'strategies' => [],
                 'daily_drawdown_models' => [],
                 'position_sizers' => [],
-                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1],
+                'mt5_symbols' => [],
+                'backtest_jobs' => [],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0],
             ];
             $this->saveJson($data);
         }
@@ -1495,5 +1521,331 @@ class Database
         $data[$tbl][$modelId]['updated_at'] = $nowIso;
         $this->saveJson($data);
         return $this->formatRiskModelRow($data[$tbl][$modelId]);
+    }
+
+    // ---------- MT5 Symbols Catalog (Synced every 5 min from Laptop VPS) ----------
+    public function upsertMt5Symbols(array $symbols): void
+    {
+        if (empty($symbols)) {
+            return;
+        }
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO mt5_symbols (name, description, category, path, updated_at)
+                VALUES (:n, :d, :c, :p, :u)
+                ON CONFLICT(name) DO UPDATE SET
+                    description = excluded.description,
+                    category = excluded.category,
+                    path = excluded.path,
+                    updated_at = excluded.updated_at
+            ");
+            foreach ($symbols as $s) {
+                if (!is_array($s)) {
+                    continue;
+                }
+                $name = trim((string)($s['name'] ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+                $stmt->execute([
+                    ':n' => $name,
+                    ':d' => (string)($s['description'] ?? ''),
+                    ':c' => (string)($s['category'] ?? ''),
+                    ':p' => (string)($s['path'] ?? ''),
+                    ':u' => $nowIso,
+                ]);
+            }
+            return;
+        }
+        $data = $this->loadJson();
+        $map = [];
+        foreach ($symbols as $s) {
+            if (!is_array($s) || empty($s['name'])) {
+                continue;
+            }
+            $name = trim((string)$s['name']);
+            $map[$name] = [
+                'name' => $name,
+                'description' => (string)($s['description'] ?? ''),
+                'category' => (string)($s['category'] ?? ''),
+                'path' => (string)($s['path'] ?? ''),
+                'updated_at' => $nowIso,
+            ];
+        }
+        $data['mt5_symbols'] = array_values($map);
+        $this->saveJson($data);
+    }
+
+    public function searchMt5Symbols(string $q = '', int $limit = 150): array
+    {
+        $limit = min(max(1, $limit), 200);
+        $qTrim = trim($q);
+        if ($this->isSqlite()) {
+            if ($qTrim !== '') {
+                $like = '%' . $qTrim . '%';
+                $stmt = $this->pdo->prepare("
+                    SELECT name, description, category, path, updated_at
+                    FROM mt5_symbols
+                    WHERE name LIKE :q1 OR description LIKE :q2 OR category LIKE :q3
+                    ORDER BY
+                        CASE WHEN UPPER(name) LIKE UPPER(:prefix) THEN 0 ELSE 1 END,
+                        name ASC
+                    LIMIT :lim
+                ");
+                $stmt->bindValue(':q1', $like, PDO::PARAM_STR);
+                $stmt->bindValue(':q2', $like, PDO::PARAM_STR);
+                $stmt->bindValue(':q3', $like, PDO::PARAM_STR);
+                $stmt->bindValue(':prefix', $qTrim . '%', PDO::PARAM_STR);
+                $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+                $stmt->execute();
+                return $stmt->fetchAll();
+            }
+            $stmt = $this->pdo->prepare("
+                SELECT name, description, category, path, updated_at
+                FROM mt5_symbols
+                ORDER BY
+                    CASE
+                        WHEN UPPER(name) LIKE 'BTCUSD%' THEN 0
+                        WHEN UPPER(name) LIKE 'ETHUSD%' THEN 1
+                        WHEN UPPER(name) LIKE 'EURUSD%' THEN 2
+                        WHEN UPPER(name) LIKE 'GBPUSD%' THEN 3
+                        WHEN UPPER(name) LIKE 'USDJPY%' THEN 4
+                        WHEN category = 'Crypto' THEN 10
+                        WHEN category = 'Forex' THEN 20
+                        WHEN category = 'Indices' THEN 30
+                        WHEN category = 'Metals' THEN 40
+                        ELSE 50
+                    END,
+                    name ASC
+                LIMIT :lim
+            ");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            return $stmt->fetchAll();
+        }
+        $data = $this->loadJson();
+        $rows = $data['mt5_symbols'] ?? [];
+        if ($qTrim !== '') {
+            $ql = strtolower($qTrim);
+            $rows = array_values(array_filter($rows, fn($r) =>
+                str_contains(strtolower((string)($r['name'] ?? '')), $ql)
+                || str_contains(strtolower((string)($r['description'] ?? '')), $ql)
+                || str_contains(strtolower((string)($r['category'] ?? '')), $ql)
+            ));
+        }
+        return array_slice($rows, 0, $limit);
+    }
+
+    // ---------- Backtest Jobs Queue & History (Auto-pruned to latest 30 runs) ----------
+    private function formatBacktestJobRow(array $row, bool $includeFullResult = false): array
+    {
+        $config = !empty($row['config_json']) ? json_decode((string)$row['config_json'], true) : [];
+        $result = !empty($row['result_json']) ? json_decode((string)$row['result_json'], true) : null;
+        $out = [
+            'id' => (int)$row['id'],
+            'run_name' => (string)$row['run_name'],
+            'symbol' => (string)$row['symbol'],
+            'timeframe' => (string)$row['timeframe'],
+            'date_from' => (string)$row['date_from'],
+            'date_to' => (string)$row['date_to'],
+            'status' => (string)$row['status'],
+            'error_message' => $row['error_message'] ?? null,
+            'created_at' => (string)$row['created_at'],
+            'completed_at' => $row['completed_at'] ?? null,
+            'summary' => (is_array($result) && isset($result['summary'])) ? $result['summary'] : null,
+        ];
+        if ($includeFullResult) {
+            $out['config'] = is_array($config) ? $config : [];
+            $out['result'] = is_array($result) ? $result : null;
+        }
+        return $out;
+    }
+
+    private function pruneBacktestJobs(): void
+    {
+        if (!$this->isSqlite()) {
+            return;
+        }
+        $this->pdo->exec("
+            DELETE FROM backtest_jobs
+            WHERE id NOT IN (SELECT id FROM backtest_jobs ORDER BY id DESC LIMIT 30)
+        ");
+    }
+
+    public function createBacktestJob(
+        string $runName,
+        string $symbol,
+        string $timeframe,
+        string $dateFrom,
+        string $dateTo,
+        array $config
+    ): array {
+        $nowIso = gmdate('c');
+        $cfgJson = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO backtest_jobs (
+                    run_name, symbol, timeframe, date_from, date_to, status, config_json, created_at
+                ) VALUES (:rn, :sy, :tf, :df, :dt, 'QUEUED', :cfg, :ca)
+            ");
+            $stmt->execute([
+                ':rn' => $runName,
+                ':sy' => $symbol,
+                ':tf' => $timeframe,
+                ':df' => $dateFrom,
+                ':dt' => $dateTo,
+                ':cfg' => $cfgJson,
+                ':ca' => $nowIso,
+            ]);
+            $id = (int)$this->pdo->lastInsertId();
+            $this->pruneBacktestJobs();
+            return $this->getBacktestJob($id);
+        }
+
+        $data = $this->loadJson();
+        $data['seq']['backtest_jobs'] = ($data['seq']['backtest_jobs'] ?? 0) + 1;
+        $row = [
+            'id' => $data['seq']['backtest_jobs'],
+            'run_name' => $runName,
+            'symbol' => $symbol,
+            'timeframe' => $timeframe,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'status' => 'QUEUED',
+            'config_json' => $cfgJson,
+            'result_json' => null,
+            'error_message' => null,
+            'created_at' => $nowIso,
+            'completed_at' => null,
+        ];
+        $data['backtest_jobs'][] = $row;
+        $data['backtest_jobs'] = array_slice($data['backtest_jobs'], -30);
+        $this->saveJson($data);
+        return $this->formatBacktestJobRow($row, true);
+    }
+
+    public function claimPendingBacktestJobs(int $limit = 3): array
+    {
+        $limit = min(max(1, $limit), 5);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                SELECT * FROM backtest_jobs
+                WHERE status = 'QUEUED'
+                ORDER BY id ASC
+                LIMIT :lim
+            ");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+            if (empty($rows)) {
+                return [];
+            }
+            $upd = $this->pdo->prepare("UPDATE backtest_jobs SET status = 'RUNNING' WHERE id = :id");
+            $claimed = [];
+            foreach ($rows as $r) {
+                $upd->execute([':id' => (int)$r['id']]);
+                $r['status'] = 'RUNNING';
+                $claimed[] = $this->formatBacktestJobRow($r, true);
+            }
+            return $claimed;
+        }
+        $data = $this->loadJson();
+        $claimed = [];
+        foreach ($data['backtest_jobs'] as &$r) {
+            if (($r['status'] ?? '') === 'QUEUED' && count($claimed) < $limit) {
+                $r['status'] = 'RUNNING';
+                $claimed[] = $this->formatBacktestJobRow($r, true);
+            }
+        }
+        if (!empty($claimed)) {
+            $this->saveJson($data);
+        }
+        return $claimed;
+    }
+
+    public function listBacktestJobs(int $limit = 30): array
+    {
+        $limit = min(max(1, $limit), 30);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM backtest_jobs ORDER BY id DESC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            return array_map(fn($r) => $this->formatBacktestJobRow($r, false), $stmt->fetchAll());
+        }
+        $data = $this->loadJson();
+        $rows = array_slice(array_reverse($data['backtest_jobs'] ?? []), 0, $limit);
+        return array_map(fn($r) => $this->formatBacktestJobRow($r, false), $rows);
+    }
+
+    public function getBacktestJob(int $id): ?array
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM backtest_jobs WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            return $row ? $this->formatBacktestJobRow($row, true) : null;
+        }
+        $data = $this->loadJson();
+        foreach ($data['backtest_jobs'] ?? [] as $r) {
+            if ((int)$r['id'] === $id) {
+                return $this->formatBacktestJobRow($r, true);
+            }
+        }
+        return null;
+    }
+
+    public function completeBacktestJob(int $id, string $status, $result, ?string $errorMessage): bool
+    {
+        $nowIso = gmdate('c');
+        $cleanStatus = in_array(strtoupper($status), ['COMPLETED', 'FAILED'], true) ? strtoupper($status) : 'FAILED';
+        $resJson = ($result !== null) ? json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE backtest_jobs
+                SET status = :st, result_json = :res, error_message = :err, completed_at = :comp
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                ':st' => $cleanStatus,
+                ':res' => $resJson,
+                ':err' => $errorMessage,
+                ':comp' => $nowIso,
+                ':id' => $id,
+            ]);
+            $this->pruneBacktestJobs();
+            return $stmt->rowCount() > 0;
+        }
+
+        $data = $this->loadJson();
+        $found = false;
+        foreach ($data['backtest_jobs'] as &$r) {
+            if ((int)$r['id'] === $id) {
+                $r['status'] = $cleanStatus;
+                $r['result_json'] = $resJson;
+                $r['error_message'] = $errorMessage;
+                $r['completed_at'] = $nowIso;
+                $found = true;
+                break;
+            }
+        }
+        $this->saveJson($data);
+        return $found;
+    }
+
+    public function deleteBacktestJob(int $id): bool
+    {
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("DELETE FROM backtest_jobs WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+        $data = $this->loadJson();
+        $before = count($data['backtest_jobs'] ?? []);
+        $data['backtest_jobs'] = array_values(array_filter($data['backtest_jobs'] ?? [], fn($r) => (int)$r['id'] !== $id));
+        $this->saveJson($data);
+        return count($data['backtest_jobs']) < $before;
     }
 }

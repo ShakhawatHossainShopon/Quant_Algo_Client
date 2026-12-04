@@ -29,9 +29,25 @@ class Mt5Controller
 
     public function symbols(): void
     {
+        $q = trim((string)($_GET['q'] ?? ''));
+        $catalog = $this->db->searchMt5Symbols($q, 150);
+        if (!empty($catalog)) {
+            json_response(true, $catalog, 'MT5 symbols retrieved');
+        }
+        // Fallback to live_snapshot symbols_json before first catalog sync
         $snap = $this->db->getSnapshot();
         $symbols = !empty($snap['symbols_json']) ? json_decode($snap['symbols_json'], true) : [];
-        json_response(true, is_array($symbols) ? $symbols : [], 'Symbols retrieved');
+        if (!is_array($symbols)) {
+            $symbols = [];
+        }
+        if ($q !== '') {
+            $ql = strtolower($q);
+            $symbols = array_values(array_filter($symbols, fn($s) =>
+                str_contains(strtolower((string)($s['name'] ?? '')), $ql)
+                || str_contains(strtolower((string)($s['description'] ?? '')), $ql)
+            ));
+        }
+        json_response(true, $symbols, 'Symbols retrieved');
     }
 
     public function createPosition(array $body): void

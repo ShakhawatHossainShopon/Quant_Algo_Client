@@ -211,6 +211,11 @@ class VpsController
         if (!empty($body['position_sizers']) && is_array($body['position_sizers'])) {
             $this->db->upsertRegistryModels('position_sizers', $body['position_sizers']);
         }
+        if (!empty($body['mt5_symbols']) && is_array($body['mt5_symbols'])) {
+            $this->db->upsertMt5Symbols($body['mt5_symbols']);
+        }
+
+        $pendingBacktestJobs = $this->db->claimPendingBacktestJobs(3);
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
@@ -218,6 +223,7 @@ class VpsController
             'server_time_unix' => $now,
             'vps_mode' => $effectiveMode,
             'pending_commands' => $pending,
+            'pending_backtest_jobs' => $pendingBacktestJobs,
         ], 'Snapshot synced');
     }
 

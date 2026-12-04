@@ -1281,10 +1281,12 @@
       state.activeTab = btn.dataset.tab;
       document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
       document.getElementById('tab-noc').classList.toggle('hidden', state.activeTab !== 'noc');
+      document.getElementById('tab-backtest').classList.toggle('hidden', state.activeTab !== 'backtest');
       document.getElementById('tab-strategies').classList.toggle('hidden', state.activeTab !== 'strategies');
       document.getElementById('tab-risk-models').classList.toggle('hidden', state.activeTab !== 'risk-models');
       document.getElementById('tab-daily-drawdown').classList.toggle('hidden', state.activeTab !== 'daily-drawdown');
       document.getElementById('tab-admins').classList.toggle('hidden', state.activeTab !== 'admins');
+      if (state.activeTab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
       if (state.activeTab === 'strategies') loadStrategies();
       if (state.activeTab === 'risk-models') {
         loadRiskModels();
@@ -1294,6 +1296,23 @@
       if (state.activeTab === 'admins') loadAdmins();
     });
   });
+
+  // Expose minimal shared helpers for modular Backtest UI
+  window.QuantShared = {
+    api,
+    esc,
+    showToast,
+    fmtMoney,
+    fmtBdtTime,
+    fmtIsoToBdt,
+    fmtBdtHour,
+    getLiveBalanceUsd: () => {
+      const mc = state.vps && state.vps.mt5_connection;
+      if (!mc) return null;
+      const val = Number(mc.balance_usd ?? mc.balance);
+      return Number.isFinite(val) && val > 0 ? val : null;
+    },
+  };
 
   document.getElementById('btn-refresh-risk-models').addEventListener('click', () => loadRiskModels());
   document.getElementById('btn-refresh-position-sizers').addEventListener('click', () => loadPositionSizers());
