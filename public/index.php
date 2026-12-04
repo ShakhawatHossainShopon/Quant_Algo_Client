@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VPS NOC Dashboard — trade.ponnostack.shop</title>
-  <link rel="stylesheet" href="assets/style.css?v=19" />
+  <link rel="stylesheet" href="assets/style.css?v=21" />
 </head>
 <body class="is-loading">
   <!-- Clean Sticky Light Topbar -->
@@ -634,6 +634,109 @@ declare(strict_types=1);
           <div id="ac-sizer-alert-banner" class="critical-banner hidden">
             <div class="critical-title">⚠️ Universal Position Sizer Alert — RISK_RANGE_NOT_MATCHED</div>
             <div id="ac-sizer-alert-detail" class="critical-detail">—</div>
+          </div>
+
+          <!-- SECTION 1: LIVE STRATEGY STATUS & REAL-TIME GATE CHECKLIST -->
+          <div id="ac-live-strategy-card" class="ac-sup-panel">
+            <div class="ac-strat-banner">
+              <div>
+                <div class="eyebrow">LIVE STRATEGY STATUS &amp; REAL-TIME GATE CHECKLIST</div>
+                <div id="ac-strat-headline" class="ac-strat-headline">Connecting to live strategy telemetry...</div>
+                <div id="ac-strat-waiting" class="ac-strat-waiting">Waiting for next 3s sync heartbeat</div>
+              </div>
+              <div class="ac-strat-right">
+                <span id="ac-can-trade-pill" class="pill pill-neutral">Can Trade: —</span>
+                <span id="ac-next-candle-pill" class="pill pill-indigo">Next Candle: —</span>
+              </div>
+            </div>
+
+            <div id="ac-sizing-band-bar" class="ac-sizing-band-bar">
+              <span id="ac-sizing-band-pill" class="pill pill-neutral">Lot Sizing in Band: —</span>
+              <span id="ac-sizing-band-detail" class="ac-sizing-band-detail">Evaluating live ATR stop-loss against Universal Position Sizer...</span>
+            </div>
+
+            <div class="ac-gates-grid" id="ac-gates-grid"></div>
+            <div class="ac-strat-checks-strip" id="ac-strat-checks-strip"></div>
+          </div>
+
+          <!-- SECTION 2: CUSTOM PURE LIGHT-MODE SVG LIVE MT5 PRICE & INDICATOR CHART -->
+          <div id="ac-price-chart-card" class="bt-chart-box">
+            <div class="section-head compact-head">
+              <div>
+                <h4 class="section-title">Live MT5 Price &amp; Strategy Indicators</h4>
+                <p id="ac-price-chart-sub" class="section-sub">Real MetaTrader 5 closed bars + live tick + strategy overlays (hover for crosshair)</p>
+              </div>
+              <div class="ac-price-head-right">
+                <span id="ac-live-price-pill" class="pill pill-indigo">Bid — / Ask —</span>
+                <div id="ac-price-legend" class="bt-chart-legend"></div>
+              </div>
+            </div>
+            <div id="ac-price-chart-wrap" class="ac-price-chart-wrap">
+              <svg id="ac-price-svg" class="ac-price-svg" viewBox="0 0 860 300" preserveAspectRatio="none"></svg>
+              <div id="ac-price-tooltip" class="bt-chart-tooltip hidden"></div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: BROAD LIVE RISK MANAGEMENT 4-STEP PANEL -->
+          <div id="ac-risk-panel-card" class="ac-sup-panel">
+            <div class="section-head compact-head">
+              <div>
+                <h4 class="section-title">Live Risk Management — 4-Step Dynamic Overview</h4>
+                <p class="section-sub">Real-time balance isolation, effective risk after open trades, Floor-to-Target progress &amp; active ladder step</p>
+              </div>
+              <div class="rm-head-actions">
+                <span id="ac-risk-active-badge" class="pill pill-indigo">Stage: —</span>
+                <span id="ac-risk-cycle-pill" class="pill pill-neutral">Cycle #1</span>
+              </div>
+            </div>
+
+            <div class="bt-kpi-grid" id="ac-risk-metrics-grid"></div>
+
+            <!-- Visual Floor-to-Target Progress Bar -->
+            <div class="ac-ft-wrap">
+              <div class="ac-ft-labels">
+                <span id="ac-ft-floor-lbl">Floor: —</span>
+                <span id="ac-ft-base-lbl">Base: —</span>
+                <span id="ac-ft-target-lbl">Target: —</span>
+              </div>
+              <div class="ac-ft-track">
+                <div class="ac-ft-mid-mark"></div>
+                <div id="ac-ft-fill" class="ac-ft-fill" style="left:50%;width:0%;"></div>
+                <div id="ac-ft-dot" class="ac-ft-dot" style="left:50%;"></div>
+              </div>
+              <div class="ac-ft-sub">
+                <span id="ac-ft-cushion-floor">Above Floor: —</span>
+                <span id="ac-ft-rem-target">To Target: —</span>
+              </div>
+            </div>
+
+            <!-- Side-by-Side 4-Step Profit Scaling & Drawdown Defense Ladders (Active Row Highlighted) -->
+            <div class="rm-ladder-grid" style="margin-top:14px;margin-bottom:0;">
+              <div class="rm-ladder-box">
+                <div class="rm-ladder-head">
+                  <div class="rm-ladder-title"><span class="dot dot-emerald"></span>Profit Scaling Ladder (Steps 1–4)</div>
+                  <span class="pill pill-emerald">min &le; bal &lt; max</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="noc-table">
+                    <thead><tr><th>Step</th><th>Balance Range</th><th>Cushion</th><th>Risk</th><th>Reward</th><th>Status</th></tr></thead>
+                    <tbody id="ac-live-profit-ladder"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="rm-ladder-box">
+                <div class="rm-ladder-head">
+                  <div class="rm-ladder-title"><span class="dot dot-amber"></span>Drawdown Defense Ladder (Steps 1–4)</div>
+                  <span class="pill pill-amber">min &lt; bal &le; max</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="noc-table">
+                    <thead><tr><th>Step</th><th>Balance Range</th><th>Cushion</th><th>Risk</th><th>Reward</th><th>Status</th></tr></thead>
+                    <tbody id="ac-live-dd-ladder"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 6 Live Supervision KPIs -->
@@ -1390,8 +1493,8 @@ declare(strict_types=1);
     </div>
   </div>
 
-  <script src="assets/app.js?v=19"></script>
-  <script src="assets/backtest.js?v=19"></script>
-  <script src="assets/algo_clients.js?v=20"></script>
+  <script src="assets/app.js?v=21"></script>
+  <script src="assets/backtest.js?v=21"></script>
+  <script src="assets/algo_clients.js?v=21"></script>
 </body>
 </html>

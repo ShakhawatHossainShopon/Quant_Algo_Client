@@ -1254,3 +1254,211 @@ body.is-loading .real-content { display: none !important; }
   font-size: 0.78rem;
   color: var(--text-secondary);
 }
+
+/* ---------- Step 14.1 Live Supervision Panels (Pure Light Mode) ---------- */
+.ac-sup-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.ac-strat-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ac-strat-headline {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.ac-strat-waiting {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+.ac-strat-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ac-sizing-band-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.ac-sizing-band-bar.is-ok {
+  background: var(--emerald-bg);
+  border-color: var(--emerald-border);
+}
+.ac-sizing-band-bar.is-bad {
+  background: var(--rose-bg);
+  border-color: var(--rose-border);
+}
+.ac-sizing-band-detail {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.ac-gates-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ac-gate-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 11px;
+}
+.ac-gate-card.gate-yes {
+  border-color: var(--emerald-border);
+  background: #F7FEF9;
+}
+.ac-gate-card.gate-no {
+  border-color: var(--rose-border);
+  background: #FFF7F8;
+}
+.ac-gate-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.ac-gate-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.ac-gate-detail {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.ac-strat-checks-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ac-scheck-chip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.76rem;
+}
+.ac-scheck-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  font-weight: 700;
+  color: var(--text);
+}
+.ac-price-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ac-price-chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  background: #FFFFFF;
+}
+.ac-price-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Broad Risk Management Floor-to-Target Bar & Active Ladder Row */
+.ac-ft-wrap {
+  margin-top: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.ac-ft-labels, .ac-ft-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ac-ft-sub { margin-top: 6px; font-size: 0.75rem; color: var(--text-muted); }
+.ac-ft-track {
+  position: relative;
+  height: 12px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FECDD3 0%, #E2E8F0 50%, #A7F3D0 100%);
+  border: 1px solid var(--border);
+}
+.ac-ft-mid-mark {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #64748B;
+}
+.ac-ft-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.35);
+}
+.ac-ft-dot {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--indigo);
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+  transform: translate(-50%, -50%);
+  transition: left 0.3s ease;
+}
+.ac-tier-active-profit td {
+  background: var(--emerald-bg) !important;
+  font-weight: 700;
+}
+.ac-tier-active-profit td:first-child {
+  box-shadow: inset 3px 0 0 var(--emerald);
+}
+.ac-tier-active-dd td {
+  background: var(--amber-bg) !important;
+  font-weight: 700;
+}
+.ac-tier-active-dd td:first-child {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+@media (max-width: 1080px) {
+  .ac-gates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-strat-checks-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .ac-gates-grid, .ac-strat-checks-strip { grid-template-columns: 1fr; }
+}

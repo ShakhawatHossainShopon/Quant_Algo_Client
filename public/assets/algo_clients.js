@@ -20,7 +20,9 @@
     positionSizers: [],
     activeClientId: null,
     activeClientData: null,
+    nextCandleCloseUnix: 0,
     pollTimer: null,
+    candleTimer: null,
   };
 
   function statusMeta(st) {
@@ -46,6 +48,23 @@
       clearInterval(ac.pollTimer);
       ac.pollTimer = null;
     }
+    if (ac.candleTimer) {
+      clearInterval(ac.candleTimer);
+      ac.candleTimer = null;
+    }
+  }
+
+  function updateNextCandleCountdown() {
+    const pill = document.getElementById('ac-next-candle-pill');
+    if (!pill) return;
+    if (!ac.nextCandleCloseUnix) {
+      pill.textContent = 'Next Candle: —';
+      return;
+    }
+    const rem = Math.max(0, ac.nextCandleCloseUnix - Math.floor(Date.now() / 1000));
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    pill.textContent = `Next Close: ${mm}:${ss}`;
   }
 
   function setView(v) {
@@ -471,6 +490,338 @@
     });
   }
 
+  // ---------- Step 14.1 Renderers: Strategy Gates + Live MT5 Price SVG Chart + Broad Risk Panel ----------
+  function renderStrategyGates(tel) {
+    const esc = shared().esc;
+    const sup = tel.strategy_supervision || null;
+    const rg = tel.readiness_gates || null;
+
+    document.getElementById('ac-strat-headline').textContent =
+      (sup && sup.headline) || 'Waiting for strategy supervision telemetry...';
+    document.getElementById('ac-strat-waiting').textContent =
+      (sup && sup.waiting_for) || (rg && rg.master_reason) || 'Syncing live MT5 closed bars...';
+
+    ac.nextCandleCloseUnix = sup && sup.next_candle_close_unix ? Number(sup.next_candle_close_unix) : 0;
+    updateNextCandleCountdown();
+
+    const canPill = document.getElementById('ac-can-trade-pill');
+    if (rg) {
+      canPill.textContent = `Can Trade: ${rg.label}`;
+      canPill.className = `pill ${rg.can_trade_now ? 'pill-emerald' : 'pill-rose'}`;
+    } else {
+      canPill.textContent = 'Can Trade: —';
+      canPill.className = 'pill pill-neutral';
+    }
+
+    // Prominent Position Sizing Band Bar
+    const bandBar = document.getElementById('ac-sizing-band-bar');
+    const bandPill = document.getElementById('ac-sizing-band-pill');
+    const bandDetail = document.getElementById('ac-sizing-band-detail');
+    const pb = rg && rg.position_sizing_band;
+    if (pb) {
+      bandBar.className = `ac-sizing-band-bar ${pb.in_band ? 'is-ok' : 'is-bad'}`;
+      bandPill.className = `pill ${pb.in_band ? 'pill-emerald' : 'pill-rose'}`;
+      bandPill.textContent = pb.in_band
+        ? `Lot Sizing in Band: YES (${pb.lot_size} lot)`
+        : `Lot Sizing in Band: NO — ${pb.alert_code}`;
+      bandDetail.textContent = pb.message || '';
+    } else {
+      bandBar.className = 'ac-sizing-band-bar';
+      bandPill.className = 'pill pill-neutral';
+      bandPill.textContent = 'Lot Sizing in Band: —';
+      bandDetail.textContent = 'Waiting for live ATR stop-loss...';
+    }
+
+    // 5 Real-Time Execution Gates
+    const gatesEl = document.getElementById('ac-gates-grid');
+    const gates = (rg && Array.isArray(rg.gates)) ? rg.gates : [];
+    gatesEl.innerHTML = gates
+      .map(
+        (g) => `
+        <div class="ac-gate-card ${g.passed ? 'gate-yes' : 'gate-no'}">
+          <div class="ac-gate-top">
+            <span class="ac-gate-name">${esc(g.name)}</span>
+            <span class="pill ${g.passed ? 'pill-emerald' : 'pill-rose'}">${esc(g.label)}</span>
+          </div>
+          <div class="ac-gate-detail">${esc(g.detail || '')}</div>
+        </div>`
+      )
+      .join('');
+
+    // Strategy Setup Conditions
+    const scEl = document.getElementById('ac-strat-checks-strip');
+    const schecks = (sup && Array.isArray(sup.strategy_checks)) ? sup.strategy_checks : [];
+    scEl.innerHTML = schecks
+      .map((c) => {
+        const cls = c.status === 'YES' ? 'pill-emerald' : c.status === 'NO' ? 'pill-rose' : 'pill-amber';
+        return `
+          <div class="ac-scheck-chip">
+            <div class="ac-scheck-top">
+              <span>${esc(c.label)}</span>
+              <span class="pill ${cls}">${esc(c.status)}</span>
+            </div>
+            <div class="ac-gate-detail">${esc(c.detail || '')}</div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function renderLivePriceChartSvg(pc, symbol, tf) {
+    const svg = document.getElementById('ac-price-svg');
+    const tooltip = document.getElementById('ac-price-tooltip');
+    const pill = document.getElementById('ac-live-price-pill');
+    const legend = document.getElementById('ac-price-legend');
+    const esc = shared().esc;
+    tooltip.classList.add('hidden');
+
+    if (!pc || !Array.isArray(pc.times) || pc.times.length < 3 || !Array.isArray(pc.close)) {
+      pill.textContent = 'Bid — / Ask —';
+      legend.innerHTML = '';
+      svg.innerHTML = `<text x="430" y="150" text-anchor="middle" fill="#64748B" font-size="13">Waiting for real MT5 live bars (${esc(symbol)} ${esc(tf)})...</text>`;
+      return;
+    }
+
+    const digits = Number(pc.digits ?? 2);
+    const fmtPx = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    pill.textContent = `Bid ${fmtPx(pc.live_bid)} · Ask ${fmtPx(pc.live_ask)}`;
+
+    const overlays = Array.isArray(pc.overlays) ? pc.overlays : [];
+    const openLevels = Array.isArray(pc.open_levels) ? pc.open_levels : [];
+    const markers = Array.isArray(pc.trade_markers) ? pc.trade_markers : [];
+
+    legend.innerHTML =
+      `<span><i class="dot" style="background:#0F172A;"></i>Price</span>` +
+      overlays
+        .map((ov) => `<span><i class="dot" style="background:${esc(ov.color || '#2563EB')};"></i>${esc(ov.label)}</span>`)
+        .join('');
+
+    const W = 860, H = 300, padL = 78, padR = 24, padT = 18, padB = 30;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const n = pc.close.length;
+
+    const allVals = [...pc.close];
+    overlays.forEach((ov) => (ov.values || []).forEach((v) => allVals.push(Number(v))));
+    openLevels.forEach((lv) => {
+      if (lv.entry) allVals.push(Number(lv.entry));
+      if (lv.sl) allVals.push(Number(lv.sl));
+      if (lv.tp) allVals.push(Number(lv.tp));
+    });
+    let minY = Math.min(...allVals);
+    let maxY = Math.max(...allVals);
+    const span = Math.max(1e-5, maxY - minY);
+    minY -= span * 0.08;
+    maxY += span * 0.08;
+
+    const xOf = (i) => padL + (i / Math.max(1, n - 1)) * plotW;
+    const yOf = (v) => padT + (1 - (v - minY) / (maxY - minY)) * plotH;
+
+    let grid = '';
+    for (let g = 0; g <= 4; g++) {
+      const val = minY + ((maxY - minY) * g) / 4;
+      const y = yOf(val).toFixed(1);
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-width="1" />`;
+      grid += `<text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" fill="#64748B" font-size="11">${esc(fmtPx(val))}</text>`;
+    }
+
+    const buildPath = (arr) =>
+      arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(Number(v)).toFixed(1)}`).join(' ');
+
+    const pricePath = buildPath(pc.close);
+    const overlayPaths = overlays
+      .map((ov) => `<path d="${buildPath(ov.values || [])}" fill="none" stroke="${esc(ov.color || '#2563EB')}" stroke-width="1.8" stroke-linejoin="round" />`)
+      .join('');
+
+    // Open position horizontal Entry / SL / TP dashed lines
+    const levelLines = openLevels
+      .map((lv) => {
+        let out = '';
+        if (lv.entry) {
+          const y = yOf(Number(lv.entry)).toFixed(1);
+          out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#4F46E5" stroke-dasharray="4 3" stroke-width="1.3" />`;
+          out += `<text x="${W - padR - 4}" y="${Number(y) - 4}" text-anchor="end" fill="#4F46E5" font-size="10" font-weight="700">ENTRY ${esc(fmtPx(lv.entry))}</text>`;
+        }
+        if (lv.sl) {
+          const y = yOf(Number(lv.sl)).toFixed(1);
+          out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E11D48" stroke-dasharray="4 3" stroke-width="1.3" />`;
+          out += `<text x="${W - padR - 4}" y="${Number(y) - 4}" text-anchor="end" fill="#E11D48" font-size="10" font-weight="700">SL ${esc(fmtPx(lv.sl))}</text>`;
+        }
+        if (lv.tp) {
+          const y = yOf(Number(lv.tp)).toFixed(1);
+          out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#059669" stroke-dasharray="4 3" stroke-width="1.3" />`;
+          out += `<text x="${W - padR - 4}" y="${Number(y) - 4}" text-anchor="end" fill="#059669" font-size="10" font-weight="700">TP ${esc(fmtPx(lv.tp))}</text>`;
+        }
+        return out;
+      })
+      .join('');
+
+    // Executed BUY/SELL triangle markers
+    const t0 = Number(pc.times[0]);
+    const tLast = Number(pc.times[n - 1]);
+    const tSpan = Math.max(1, tLast - t0);
+    const markerSvg = markers
+      .map((m) => {
+        const frac = Math.min(1, Math.max(0, (Number(m.time_unix) - t0) / tSpan));
+        const mx = padL + frac * plotW;
+        const my = yOf(Number(m.price));
+        const isBuy = m.direction === 'BUY';
+        const col = isBuy ? '#059669' : '#E11D48';
+        const pts = isBuy
+          ? `${mx.toFixed(1)},${(my - 7).toFixed(1)} ${(mx - 6).toFixed(1)},${(my + 5).toFixed(1)} ${(mx + 6).toFixed(1)},${(my + 5).toFixed(1)}`
+          : `${mx.toFixed(1)},${(my + 7).toFixed(1)} ${(mx - 6).toFixed(1)},${(my - 5).toFixed(1)} ${(mx + 6).toFixed(1)},${(my - 5).toFixed(1)}`;
+        return `<polygon points="${pts}" fill="${col}" stroke="#FFFFFF" stroke-width="1.2" />`;
+      })
+      .join('');
+
+    // Time axis labels (start, mid, end BDT)
+    const midIdx = Math.floor((n - 1) / 2);
+    const timeLabels = `
+      <text x="${padL}" y="${H - 8}" fill="#64748B" font-size="10">${esc(shared().fmtBdtTime(pc.times[0]))}</text>
+      <text x="${xOf(midIdx).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748B" font-size="10">${esc(shared().fmtBdtTime(pc.times[midIdx]))}</text>
+      <text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#64748B" font-size="10">Live (${esc(shared().fmtBdtTime(pc.times[n - 1]))})</text>
+    `;
+
+    // Live bid marker dot on right edge
+    const lastX = xOf(n - 1).toFixed(1);
+    const lastY = yOf(Number(pc.close[n - 1])).toFixed(1);
+
+    svg.innerHTML = `
+      ${grid}
+      ${levelLines}
+      ${overlayPaths}
+      <path d="${pricePath}" fill="none" stroke="#0F172A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <circle cx="${lastX}" cy="${lastY}" r="4" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.5" />
+      ${markerSvg}
+      <line id="ac-price-xhair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#94A3B8" stroke-dasharray="3 3" stroke-width="1" visibility="hidden" />
+      <rect id="ac-price-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />
+      ${timeLabels}
+    `;
+
+    const wrap = document.getElementById('ac-price-chart-wrap');
+    const hit = document.getElementById('ac-price-hit');
+    const xhair = document.getElementById('ac-price-xhair');
+    hit.addEventListener('mousemove', (e) => {
+      const rect = wrap.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const svgX = (relX / rect.width) * W;
+      const idx = Math.max(0, Math.min(n - 1, Math.round(((svgX - padL) / plotW) * (n - 1))));
+      const cx = xOf(idx);
+      xhair.setAttribute('x1', cx.toFixed(1));
+      xhair.setAttribute('x2', cx.toFixed(1));
+      xhair.setAttribute('visibility', 'visible');
+
+      const ovLines = overlays
+        .map((ov) => {
+          const val = (ov.values || [])[idx];
+          return `<div><span style="color:${esc(ov.color)};font-weight:700;">${esc(ov.label)}:</span> ${esc(fmtPx(val))}</div>`;
+        })
+        .join('');
+      tooltip.innerHTML = `
+        <strong>${esc(shared().fmtBdtTime(pc.times[idx]))} BDT</strong>
+        <div>Price: <strong>${esc(fmtPx(pc.close[idx]))}</strong></div>
+        ${ovLines}
+      `;
+      tooltip.classList.remove('hidden');
+      const tipX = Math.min(Math.max(8, relX + 14), Math.max(8, rect.width - 195));
+      tooltip.style.left = `${tipX}px`;
+      tooltip.style.top = `12px`;
+    });
+    hit.addEventListener('mouseleave', () => {
+      xhair.setAttribute('visibility', 'hidden');
+      tooltip.classList.add('hidden');
+    });
+  }
+
+  function renderBroadRiskPanel(ro) {
+    const esc = shared().esc;
+    const fmtMoney = shared().fmtMoney;
+    if (!ro) return;
+
+    const activeBadge = document.getElementById('ac-risk-active-badge');
+    const modeCls =
+      ro.active_tier_type === 'profit' || ro.active_tier_type === 'target'
+        ? 'pill-emerald'
+        : ro.active_tier_type === 'dd'
+        ? 'pill-amber'
+        : ro.active_tier_type === 'floor'
+        ? 'pill-rose'
+        : 'pill-indigo';
+    activeBadge.className = `pill ${modeCls}`;
+    activeBadge.textContent = `${ro.active_step_name} · ${ro.active_mode}`;
+    document.getElementById('ac-risk-cycle-pill').textContent = `Cycle #${ro.cycle_number} · Locked ${fmtMoney(ro.locked_profit_total)}`;
+
+    document.getElementById('ac-risk-metrics-grid').innerHTML = `
+      <div class="bt-kpi-tile">
+        <div class="kpi-label">Valuation Balance</div>
+        <div class="bt-kpi-val">${esc(fmtMoney(ro.current_balance))}</div>
+        <div class="kpi-sub">Cycle Bal: ${esc(fmtMoney(ro.cycle_balance))} · Float: ${ro.floating_pnl >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(ro.floating_pnl)))}</div>
+      </div>
+      <div class="bt-kpi-tile">
+        <div class="kpi-label">Effective Balance (After Open Risk)</div>
+        <div class="bt-kpi-val">${esc(fmtMoney(ro.effective_balance))}</div>
+        <div class="kpi-sub">Committed Open Risk: <strong>${esc(fmtMoney(ro.open_risk_amount))}</strong></div>
+      </div>
+      <div class="bt-kpi-tile">
+        <div class="kpi-label">Next Risk &amp; Target Reward</div>
+        <div class="bt-kpi-val">${esc(fmtMoney(ro.next_trade_risk))} &rarr; <span class="bt-pos">+${esc(fmtMoney(ro.next_target_reward))}</span></div>
+        <div class="kpi-sub">R:R 1:${esc(ro.rr_ratio)} · Open ${esc(ro.open_trades_count)}/${esc(ro.max_open_trades)}</div>
+      </div>
+    `;
+
+    // Floor-to-Target Progress Bar
+    const floor = Number(ro.terminal_floor);
+    const target = Number(ro.profit_target);
+    const base = Number(ro.allocated_capital);
+    const cur = Number(ro.cycle_balance);
+    const pctPos = target > floor ? Math.min(100, Math.max(0, ((cur - floor) / (target - floor)) * 100)) : 50;
+
+    document.getElementById('ac-ft-floor-lbl').textContent = `Terminal Floor: ${fmtMoney(floor)}`;
+    document.getElementById('ac-ft-base-lbl').textContent = `Base Capital: ${fmtMoney(base)}${ro.pct_of_main_balance ? ` (${ro.pct_of_main_balance}% MT5)` : ''}`;
+    document.getElementById('ac-ft-target-lbl').textContent = `Profit Target: ${fmtMoney(target)}`;
+    document.getElementById('ac-ft-cushion-floor').textContent = `Cushion Above Floor: ${fmtMoney(ro.distance_to_floor)}`;
+    document.getElementById('ac-ft-rem-target').textContent = `Remaining to Target: ${fmtMoney(ro.distance_to_target)}`;
+
+    document.getElementById('ac-ft-dot').style.left = `${pctPos.toFixed(1)}%`;
+    const fill = document.getElementById('ac-ft-fill');
+    if (pctPos >= 50) {
+      fill.style.left = '50%';
+      fill.style.width = `${(pctPos - 50).toFixed(1)}%`;
+      fill.style.background = 'rgba(5, 150, 105, 0.35)';
+    } else {
+      fill.style.left = `${pctPos.toFixed(1)}%`;
+      fill.style.width = `${(50 - pctPos).toFixed(1)}%`;
+      fill.style.background = 'rgba(217, 119, 6, 0.35)';
+    }
+
+    // Profit Scaling & Drawdown Defense Ladders with ACTIVE Row Highlight
+    document.getElementById('ac-live-profit-ladder').innerHTML = (ro.profit_tiers || [])
+      .map(
+        (t) => `
+        <tr class="${t.is_active ? 'ac-tier-active-profit' : ''}">
+          <td><span class="rm-step-badge">${esc(t.step)}</span></td>
+          <td>${esc(fmtMoney(t.min))} – ${esc(fmtMoney(t.max))}</td>
+          <td>+${esc(fmtMoney(t.cushion))}</td>
+          <td><strong>${esc(fmtMoney(t.risk))}</strong></td>
+          <td class="rm-reward-cell">+${esc(fmtMoney(t.reward))}</td>
+          <td>${t.is_active ? '<span class="pill pill-emerald">ACTIVE</span>' : '<span style="color:var(--text-muted);font-size:0.75rem;">Standby</span>'}</td>
+        </tr>`
+      )
+      .join('');
+
+    document.getElementById('ac-live-dd-ladder').innerHTML = (ro.dd_tiers || [])
+      .map(
+        (t) => `
+        <tr class="${t.is_active ? 'ac-tier-active-dd' : ''}">
+          <td><span class="rm-step-badge">${esc(t.step)}</span></td>
+          <td>${esc(fmtMoney(t.min))} – ${esc(fmtMoney(t.max))}</td>
+          <td>${esc(fmtMoney(t.cushion))}</td>
+          <td><strong>${esc(fmtMoney(t.risk))}</strong></td>
+          <td class="rm-reward-cell">+${esc(fmtMoney(t.reward))}</td>
+          <td>${t.is_active ? '<span class="pill pill-amber">ACTIVE</span>' : '<span style="color:var(--text-muted);font-size:0.75rem;">Standby</span>'}</td>
+        </tr>`
+      )
+      .join('');
+  }
+
   // ---------- Render Live Supervision Dashboard ----------
   function renderSupervision(client) {
     ac.activeClientData = client;
@@ -503,13 +854,22 @@
 
     // Position Sizing Live Alert Banner
     const ls = t.last_sizing || null;
+    const pbLive = t.readiness_gates && t.readiness_gates.position_sizing_band;
     const alertBanner = document.getElementById('ac-sizer-alert-banner');
-    if (ls && ls.alert_code === 'RISK_RANGE_NOT_MATCHED') {
+    if (pbLive && pbLive.alert_code === 'RISK_RANGE_NOT_MATCHED') {
+      document.getElementById('ac-sizer-alert-detail').textContent = `${pbLive.message} (Live ATR SL check)`;
+      alertBanner.classList.remove('hidden');
+    } else if (ls && ls.alert_code === 'RISK_RANGE_NOT_MATCHED') {
       document.getElementById('ac-sizer-alert-detail').textContent = `${ls.message} (${shared().fmtIsoToBdt(ls.time)})`;
       alertBanner.classList.remove('hidden');
     } else {
       alertBanner.classList.add('hidden');
     }
+
+    // Step 14.1 Rich Panels: Live Strategy Gates + Live MT5 Price SVG Chart + Broad 4-Step Risk Panel
+    renderStrategyGates(t);
+    renderLivePriceChartSvg(t.price_chart || null, client.symbol, client.timeframe);
+    renderBroadRiskPanel(t.risk_overview || null);
 
     // 6 Live KPI Cards
     const eq = Number(t.valuation_equity ?? client.allocated_capital);
@@ -707,6 +1067,7 @@
 
     await fetchOne();
     ac.pollTimer = setInterval(fetchOne, 3000);
+    ac.candleTimer = setInterval(updateNextCandleCountdown, 1000);
   }
 
   async function sendAction(clientId, actionName, extra = {}) {
