@@ -58,7 +58,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       },
     };
   </script>
-  <link rel="stylesheet" href="/assets/style.css?v=34" />
+  <link rel="stylesheet" href="/assets/style.css?v=35" />
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900" data-initial-tab="<?= htmlspecialchars($activeTab, ENT_QUOTES, 'UTF-8') ?>">
   <!-- Desktop Fixed Institutional Sidebar (>= 1024px) -->
@@ -342,10 +342,10 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
     </div>
   </div>
 
-  <script src="/assets/app.js?v=34"></script>
-  <script src="/assets/backtest.js?v=34"></script>
-  <script src="/assets/algo_clients.js?v=34"></script>
-  <script src="/assets/console.js?v=34"></script>
+  <script src="/assets/app.js?v=35"></script>
+  <script src="/assets/backtest.js?v=35"></script>
+  <script src="/assets/algo_clients.js?v=35"></script>
+  <script src="/assets/console.js?v=35"></script>
   <script>
     (function () {
       var mobOut = document.getElementById('btn-mobile-logout');

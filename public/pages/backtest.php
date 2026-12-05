@@ -127,11 +127,11 @@
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div class="rm-field">
             <label>Allocated Capital ($)</label>
-            <input type="number" id="bt-rm-capital" step="any" min="1" value="600" required />
+            <input type="number" id="bt-rm-capital" step="any" min="1" value="200" required />
           </div>
           <div class="rm-field">
             <label>Profit Target ($)</label>
-            <input type="number" id="bt-rm-target" step="any" min="1" value="1200" required />
+            <input type="number" id="bt-rm-target" step="any" min="1" value="400" required />
           </div>
           <div class="rm-field">
             <label>Terminal Floor ($)</label>

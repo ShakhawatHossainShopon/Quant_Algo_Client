@@ -576,31 +576,31 @@
   function buildFourStepBlueprintHtml(m) {
     const rawCfg = m.default_config || {};
     const isOld2000 = Number(rawCfg.allocated_capital) === 2000 && Number(rawCfg.profit_target) === 2200 && Number(rawCfg.terminal_floor) === 1800;
-    const isOld200 = Number(rawCfg.allocated_capital) === 200 && Number(rawCfg.profit_target) === 400 && Number(rawCfg.terminal_floor) === 0;
+    const isOld600 = Number(rawCfg.allocated_capital) === 600 && Number(rawCfg.profit_target) === 1200 && Number(rawCfg.terminal_floor) === 0;
     const cfg =
-      isOld2000 || isOld200
+      isOld2000 || isOld600
         ? {
             ...rawCfg,
-            allocated_capital: 600,
-            profit_target: 1200,
+            allocated_capital: 200,
+            profit_target: 400,
             terminal_floor: 0,
             profit_tiers: [
-              { step: 1, min: 600, max: 840, cushion: 240, risk: 60 },
-              { step: 2, min: 840, max: 1020, cushion: 180, risk: 45 },
-              { step: 3, min: 1020, max: 1140, cushion: 120, risk: 30 },
-              { step: 4, min: 1140, max: 1200, cushion: 60, risk: 15 },
+              { step: 1, min: 200, max: 280, cushion: 80, risk: 20 },
+              { step: 2, min: 280, max: 340, cushion: 60, risk: 15 },
+              { step: 3, min: 340, max: 380, cushion: 40, risk: 10 },
+              { step: 4, min: 380, max: 400, cushion: 20, risk: 5 },
             ],
             dd_tiers: [
-              { step: 1, max: 600, min: 360, cushion: -240, risk: 60 },
-              { step: 2, max: 360, min: 180, cushion: -180, risk: 45 },
-              { step: 3, max: 180, min: 60, cushion: -120, risk: 30 },
-              { step: 4, max: 60, min: 0, cushion: -60, risk: 15 },
+              { step: 1, max: 200, min: 120, cushion: -80, risk: 20 },
+              { step: 2, max: 120, min: 60, cushion: -60, risk: 15 },
+              { step: 3, max: 60, min: 20, cushion: -40, risk: 10 },
+              { step: 4, max: 20, min: 0, cushion: -20, risk: 5 },
             ],
           }
         : rawCfg;
     const rr = Number(cfg.rr_ratio ?? 1.5);
-    const capital = Number(cfg.allocated_capital ?? 600);
-    const target = Number(cfg.profit_target ?? 1200);
+    const capital = Number(cfg.allocated_capital ?? 200);
+    const target = Number(cfg.profit_target ?? 400);
     const floor = Number(cfg.terminal_floor ?? 0);
     const maxOpen = parseInt(cfg.max_open_trades ?? 1, 10);
     const profitTiers = Array.isArray(cfg.profit_tiers) ? cfg.profit_tiers : [];
