@@ -837,6 +837,39 @@
       </section>`;
   }
 
+  let stratSearchQuery = '';
+  let stratFilterType = 'ALL';
+  let stratViewMode = 'grid';
+
+  function buildCompactStrategyCard(m) {
+    const cfg = m.default_config || {};
+    const fields = (m.config_schema && Array.isArray(m.config_schema.fields)) ? m.config_schema.fields : [];
+    const paramPills = fields.slice(0, 4).map((f) => {
+      const val = cfg[f.key] !== undefined ? cfg[f.key] : f.default;
+      return `<span class="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 text-[10px] font-mono text-slate-600"><span class="text-slate-400">${esc(f.key)}:</span> <strong class="text-slate-800">${esc(val)}</strong></span>`;
+    }).join('');
+
+    return `
+      <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:border-indigo-300 hover:shadow-md transition-all p-4 flex flex-col justify-between gap-3">
+        <div class="space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900 leading-snug">${esc(m.display_name || m.model_id)}</h3>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700 shrink-0">Active</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-600">${esc(m.model_id)}</span>
+            <span class="text-[10px] font-mono text-slate-400">${fields.length} params</span>
+          </div>
+          <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">${esc(m.description || 'Production quant strategy blueprint.')}</p>
+          ${paramPills ? `<div class="flex flex-wrap gap-1 pt-1">${paramPills}</div>` : ''}
+        </div>
+        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
+          <button type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors text-center" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Backtest &rarr;</button>
+          <button type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-[11px] font-semibold text-white shadow-sm transition-colors text-center" data-use-algo-blueprint="strategy" data-model-id="${esc(m.model_id)}">New Algo &rarr;</button>
+        </div>
+      </article>`;
+  }
+
   function renderStrategies() {
     const listEl = document.getElementById('strategies-list');
     const countPill = document.getElementById('strat-count-pill');
@@ -847,7 +880,64 @@
       listEl.innerHTML = `<section class="card"><div class="empty-banner">No strategy blueprints synced yet from <code>quant/strategies/</code>.</div></section>`;
       return;
     }
-    listEl.innerHTML = models.map((m) => buildStrategyBlueprintHtml(m)).join('');
+
+    const q = stratSearchQuery.trim().toLowerCase();
+    const filtered = models.filter((m) => {
+      const hay = `${m.display_name || ''} ${m.model_id || ''} ${m.description || ''}`.toLowerCase();
+      if (q && !hay.includes(q)) return false;
+      if (stratFilterType === 'trend' && !/(ema|trend|pullback|adx|donchian|turtle)/.test(hay)) return false;
+      if (stratFilterType === 'mean' && !/(rsi|mean|reversion|bollinger|zscore|z-score)/.test(hay)) return false;
+      if (stratFilterType === 'smc' && !/(smc|ict|fvg|order|liquidity|sweep|silver)/.test(hay)) return false;
+      if (stratFilterType === 'breakout' && !/(breakout|orb|vwap|range|session|london)/.test(hay)) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<section class="bg-white rounded-2xl border border-slate-200/90 p-8 text-center text-xs text-slate-400">No strategies match "${esc(stratSearchQuery)}" or the selected filter.</section>`;
+      return;
+    }
+
+    if (stratViewMode === 'table') {
+      listEl.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-3.5">Strategy</th>
+                  <th class="py-2.5 px-3.5">Model ID</th>
+                  <th class="py-2.5 px-3.5">Default Params</th>
+                  <th class="py-2.5 px-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filtered.map((m) => {
+                  const cfg = m.default_config || {};
+                  const fields = (m.config_schema && Array.isArray(m.config_schema.fields)) ? m.config_schema.fields : [];
+                  return `
+                    <tr class="hover:bg-slate-50/80">
+                      <td class="py-3 px-3.5 min-w-[200px]">
+                        <div class="font-extrabold text-slate-900">${esc(m.display_name || m.model_id)}</div>
+                        <div class="text-[11px] text-slate-500 line-clamp-1 mt-0.5">${esc(m.description || '')}</div>
+                      </td>
+                      <td class="py-3 px-3.5 font-mono text-[11px] text-slate-600 whitespace-nowrap">${esc(m.model_id)}</td>
+                      <td class="py-3 px-3.5">
+                        <div class="flex flex-wrap gap-1">${fields.slice(0, 4).map((f) => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-600">${esc(f.key)}: ${esc(cfg[f.key] ?? f.default)}</span>`).join('')}</div>
+                      </td>
+                      <td class="py-3 px-3.5 text-right whitespace-nowrap space-x-1.5">
+                        <button type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700" data-use-blueprint="strategy" data-model-id="${esc(m.model_id)}">Backtest &rarr;</button>
+                        <button type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-[11px] font-semibold text-white" data-use-algo-blueprint="strategy" data-model-id="${esc(m.model_id)}">New Algo &rarr;</button>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      return;
+    }
+
+    listEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">${filtered.map((m) => buildCompactStrategyCard(m)).join('')}</div>`;
   }
 
   async function loadStrategies() {
@@ -1117,6 +1207,35 @@
   document.getElementById('btn-refresh-risk-models').addEventListener('click', () => loadRiskModels());
   document.getElementById('btn-refresh-position-sizers').addEventListener('click', () => loadPositionSizers());
   document.getElementById('btn-refresh-strategies').addEventListener('click', () => loadStrategies());
+  const stratSearchEl = document.getElementById('strat-search');
+  if (stratSearchEl) {
+    stratSearchEl.addEventListener('input', (e) => {
+      stratSearchQuery = e.target.value || '';
+      renderStrategies();
+    });
+  }
+  const stratFilterEl = document.getElementById('strat-filter');
+  if (stratFilterEl) {
+    stratFilterEl.addEventListener('change', (e) => {
+      stratFilterType = e.target.value || 'ALL';
+      renderStrategies();
+    });
+  }
+  const stratViewToggleEl = document.getElementById('strat-view-toggle');
+  if (stratViewToggleEl) {
+    stratViewToggleEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-strat-view]');
+      if (!btn) return;
+      stratViewMode = btn.dataset.stratView;
+      stratViewToggleEl.querySelectorAll('[data-strat-view]').forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? 'px-2.5 py-1 rounded-lg bg-white shadow-xs text-[11px] font-bold text-slate-900'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800';
+      });
+      renderStrategies();
+    });
+  }
   document.getElementById('btn-refresh-daily-drawdown').addEventListener('click', () => loadDailyDrawdown());
 
   document.getElementById('btn-logout').addEventListener('click', async () => {
