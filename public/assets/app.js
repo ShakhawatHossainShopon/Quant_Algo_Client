@@ -837,8 +837,6 @@
       </section>`;
   }
 
-  let stratSearchQuery = '';
-  let stratFilterType = 'ALL';
   let stratViewMode = 'grid';
 
   function buildCompactStrategyCard(m) {
@@ -881,21 +879,7 @@
       return;
     }
 
-    const q = stratSearchQuery.trim().toLowerCase();
-    const filtered = models.filter((m) => {
-      const hay = `${m.display_name || ''} ${m.model_id || ''} ${m.description || ''}`.toLowerCase();
-      if (q && !hay.includes(q)) return false;
-      if (stratFilterType === 'trend' && !/(ema|trend|pullback|adx|donchian|turtle)/.test(hay)) return false;
-      if (stratFilterType === 'mean' && !/(rsi|mean|reversion|bollinger|zscore|z-score)/.test(hay)) return false;
-      if (stratFilterType === 'smc' && !/(smc|ict|fvg|order|liquidity|sweep|silver)/.test(hay)) return false;
-      if (stratFilterType === 'breakout' && !/(breakout|orb|vwap|range|session|london)/.test(hay)) return false;
-      return true;
-    });
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = `<section class="bg-white rounded-2xl border border-slate-200/90 p-8 text-center text-xs text-slate-400">No strategies match "${esc(stratSearchQuery)}" or the selected filter.</section>`;
-      return;
-    }
+    const filtered = models;
 
     if (stratViewMode === 'table') {
       listEl.innerHTML = `
@@ -1207,20 +1191,6 @@
   document.getElementById('btn-refresh-risk-models').addEventListener('click', () => loadRiskModels());
   document.getElementById('btn-refresh-position-sizers').addEventListener('click', () => loadPositionSizers());
   document.getElementById('btn-refresh-strategies').addEventListener('click', () => loadStrategies());
-  const stratSearchEl = document.getElementById('strat-search');
-  if (stratSearchEl) {
-    stratSearchEl.addEventListener('input', (e) => {
-      stratSearchQuery = e.target.value || '';
-      renderStrategies();
-    });
-  }
-  const stratFilterEl = document.getElementById('strat-filter');
-  if (stratFilterEl) {
-    stratFilterEl.addEventListener('change', (e) => {
-      stratFilterType = e.target.value || 'ALL';
-      renderStrategies();
-    });
-  }
   const stratViewToggleEl = document.getElementById('strat-view-toggle');
   if (stratViewToggleEl) {
     stratViewToggleEl.addEventListener('click', (e) => {
