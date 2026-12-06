@@ -209,15 +209,31 @@
   }
 
   function applyStrategyBlueprint(modelId) {
+    const esc = shared().esc;
     const m = bt.strategies.find((x) => x.model_id === modelId) || bt.strategies[0];
-    if (!m) return;
+    const container = document.getElementById('bt-strategy-fields');
+    if (!m || !container) return;
     const c = m.default_config || m.saved_config || {};
-    document.getElementById('bt-st-fast-ema').value = c.fast_ema ?? 20;
-    document.getElementById('bt-st-slow-ema').value = c.slow_ema ?? 50;
-    document.getElementById('bt-st-atr-period').value = c.atr_period ?? 14;
-    document.getElementById('bt-st-atr-mult').value = c.atr_sl_multiplier ?? 1.5;
-    document.getElementById('bt-st-rr').value = c.rr_ratio ?? 1.5;
-    document.getElementById('bt-st-spread').value = c.max_spread_to_sl_pct ?? 0.15;
+    let fields = (m.config_schema && Array.isArray(m.config_schema.fields)) ? m.config_schema.fields : [];
+    if (!fields.length) {
+      fields = Object.entries(c).map(([key, val]) => ({
+        key,
+        label: key.replace(/_/g, ' '),
+        type: typeof val === 'number' ? (Number.isInteger(val) ? 'integer' : 'number') : 'text',
+        default: val,
+      }));
+    }
+    container.innerHTML = fields.map((f) => {
+      const val = c[f.key] !== undefined ? c[f.key] : (f.default ?? '');
+      const fType = f.type === 'integer' || f.type === 'number' ? 'number' : 'text';
+      const stepAttr = f.step !== undefined ? `step="${esc(f.step)}"` : (f.type === 'integer' ? 'step="1"' : 'step="any"');
+      const minAttr = f.min !== undefined ? `min="${esc(f.min)}"` : '';
+      return `
+        <div class="rm-field" title="${esc(f.help || '')}">
+          <label>${esc(f.label || f.key)}</label>
+          <input type="${fType}" id="bt-st-field-${esc(f.key)}" data-bt-st-key="${esc(f.key)}" data-bt-st-type="${esc(f.type || 'number')}" ${fType === 'number' ? `${stepAttr} ${minAttr}` : ''} value="${esc(val)}" required />
+        </div>`;
+    }).join('');
   }
 
   function applySizerBlueprint() {
@@ -234,7 +250,8 @@
     const df = document.getElementById('bt-date-from').value;
     const dt = document.getElementById('bt-date-to').value;
     const cap = parseFloat(document.getElementById('bt-rm-capital').value) || 0;
-    const rr = parseFloat(document.getElementById('bt-st-rr').value) || 1.5;
+    const rrEl = document.querySelector('#bt-strategy-fields [data-bt-st-key="rr_ratio"]');
+    const rr = (rrEl ? parseFloat(rrEl.value) : 1.5) || 1.5;
     const tol = parseFloat(document.getElementById('bt-ps-tolerance').value) || 2.0;
     const roll = document.getElementById('bt-auto-rollover').checked ? 'Auto-Rollover' : 'Halt at Target';
     document.getElementById('bt-review-strip').innerHTML = `
@@ -243,6 +260,18 @@
       <div class="rm-summary-chip"><span>Capital</span><strong>${esc(shared().fmtMoney(cap))} · ${esc(roll)}</strong></div>
       <div class="rm-summary-chip"><span>R:R / Sizer Tol</span><strong>1:${esc(rr)} · &plusmn;${esc(shared().fmtMoney(tol))}</strong></div>
     `;
+  }
+
+  function collectStrategyConfig() {
+    const cfg = {};
+    document.querySelectorAll('#bt-strategy-fields [data-bt-st-key]').forEach((el) => {
+      const k = el.dataset.btStKey;
+      const t = el.dataset.btStType;
+      if (t === 'integer') cfg[k] = parseInt(el.value, 10);
+      else if (t === 'number') cfg[k] = parseFloat(el.value);
+      else cfg[k] = el.value;
+    });
+    return cfg;
   }
 
   function collectWizardPayload() {
@@ -255,7 +284,8 @@
         risk: parseFloat(tr.querySelector('[data-f="risk"]').value),
       }));
 
-    const rr = parseFloat(document.getElementById('bt-st-rr').value);
+    const strategyConfig = collectStrategyConfig();
+    const rr = Number(strategyConfig.rr_ratio || 1.5);
     return {
       run_name: document.getElementById('bt-run-name').value.trim(),
       symbol: document.getElementById('bt-symbol-search').value.trim(),
@@ -286,14 +316,7 @@
         min_win_rate_pct: parseFloat(document.getElementById('bt-dd-min-wr').value),
       },
       strategy_id: document.getElementById('bt-strategy-select').value || 'ema_trend_pullback_atr',
-      strategy_config: {
-        fast_ema: parseInt(document.getElementById('bt-st-fast-ema').value, 10),
-        slow_ema: parseInt(document.getElementById('bt-st-slow-ema').value, 10),
-        atr_period: parseInt(document.getElementById('bt-st-atr-period').value, 10),
-        atr_sl_multiplier: parseFloat(document.getElementById('bt-st-atr-mult').value),
-        rr_ratio: rr,
-        max_spread_to_sl_pct: parseFloat(document.getElementById('bt-st-spread').value),
-      },
+      strategy_config: strategyConfig,
     };
   }
 
@@ -1365,23 +1388,23 @@
       }
 
       const sc = p.strategy_config;
-      if (!Number.isFinite(sc.fast_ema) || sc.fast_ema < 2) {
-        return { step: 4, focusId: 'bt-st-fast-ema', msg: 'Fast EMA must be at least 2.' };
+      const stInputs = document.querySelectorAll('#bt-strategy-fields [data-bt-st-key]');
+      for (const el of stInputs) {
+        const key = el.dataset.btStKey;
+        const t = el.dataset.btStType;
+        if (t === 'integer' || t === 'number') {
+          const val = sc[key];
+          const minAttr = el.getAttribute('min');
+          if (!Number.isFinite(val)) {
+            return { step: 4, focusId: el.id, msg: `${key} must be a valid number.` };
+          }
+          if (minAttr !== null && val < Number(minAttr)) {
+            return { step: 4, focusId: el.id, msg: `${key} must be >= ${minAttr}.` };
+          }
+        }
       }
-      if (!Number.isFinite(sc.slow_ema) || sc.slow_ema <= sc.fast_ema) {
-        return { step: 4, focusId: 'bt-st-slow-ema', msg: 'Slow EMA must be greater than Fast EMA.' };
-      }
-      if (!Number.isFinite(sc.atr_period) || sc.atr_period < 2) {
-        return { step: 4, focusId: 'bt-st-atr-period', msg: 'ATR Period must be at least 2.' };
-      }
-      if (!Number.isFinite(sc.atr_sl_multiplier) || sc.atr_sl_multiplier <= 0) {
-        return { step: 4, focusId: 'bt-st-atr-mult', msg: 'ATR SL Multiplier must be > 0.' };
-      }
-      if (!Number.isFinite(sc.rr_ratio) || sc.rr_ratio <= 0) {
-        return { step: 4, focusId: 'bt-st-rr', msg: 'Risk-to-Reward must be > 0.' };
-      }
-      if (!Number.isFinite(sc.max_spread_to_sl_pct) || sc.max_spread_to_sl_pct <= 0 || sc.max_spread_to_sl_pct > 1) {
-        return { step: 4, focusId: 'bt-st-spread', msg: 'Max Spread / SL Ratio must be between 0.01 and 1.0.' };
+      if (sc.fast_ema !== undefined && sc.slow_ema !== undefined && sc.slow_ema <= sc.fast_ema) {
+        return { step: 4, focusId: 'bt-st-field-slow_ema', msg: 'Slow EMA must be greater than Fast EMA.' };
       }
       return null;
     }

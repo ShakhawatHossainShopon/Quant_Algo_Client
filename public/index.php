@@ -342,8 +342,8 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
     </div>
   </div>
 
-  <script src="/assets/app.js?v=37"></script>
-  <script src="/assets/backtest.js?v=35"></script>
+  <script src="/assets/app.js?v=38"></script>
+  <script src="/assets/backtest.js?v=38"></script>
   <script src="/assets/algo_clients.js?v=35"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>
