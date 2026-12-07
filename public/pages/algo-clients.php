@@ -379,9 +379,20 @@
         <!-- Visual-Tester Style Live Checks & Indicators HUD -->
         <div id="ac-lt-hud" class="flex flex-wrap items-center gap-1.5 text-[11px] bg-slate-50/90 border border-slate-200/80 rounded-xl px-2.5 py-2"></div>
 
-        <!-- Interactive Lightweight Charts Live Candlestick Canvas -->
-        <div class="relative w-full rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div id="ac-tracking-chart" class="w-full h-[460px]"></div>
+        <!-- Interactive Multi-Timeframe Lightweight Charts Live Tracking (Main TF + M1/H1/D1 Side Rail) -->
+        <div class="flex flex-col lg:flex-row gap-3 items-stretch">
+          <div class="relative flex-1 min-w-0 rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <div class="flex items-center justify-between px-3 py-1.5 bg-slate-50/90 border-b border-slate-100 text-[11px] font-mono">
+              <span id="ac-lt-main-tf-label" class="font-bold text-slate-700">PRIMARY CHART</span>
+              <span id="ac-lt-main-close-label" class="text-slate-500">—</span>
+            </div>
+            <div id="ac-tracking-chart" class="w-full h-[480px]"></div>
+          </div>
+          <div id="ac-tracking-mtf-rail" class="w-full lg:w-[340px] xl:w-[390px] shrink-0 flex flex-col gap-2.5">
+            <div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-[11px] text-slate-400">
+              Multi-Timeframe (M1 / H1 / D1) live panes load automatically with MTF telemetry...
+            </div>
+          </div>
         </div>
       </div>
     </div>

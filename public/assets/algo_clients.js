@@ -818,7 +818,7 @@
       const ok = !!c.ok;
       return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-100 border-slate-200 text-slate-600'}"><strong>${esc(c.lbl)}:</strong> ${esc(c.val)}</span>`;
     }).join('');
-    const indHtml = Object.entries(lt.ind || {}).slice(0, 7).map(([k, v]) =>
+    const indHtml = Object.entries(lt.ind || {}).slice(0, 14).map(([k, v]) =>
       `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-600"><span class="text-slate-400">${esc(k)}:</span><strong class="text-slate-800">${esc(v)}</strong></span>`
     ).join('');
     hudEl.innerHTML = `${checksHtml}${indHtml ? `<span class="text-slate-300 mx-1">|</span>${indHtml}` : ''}`;

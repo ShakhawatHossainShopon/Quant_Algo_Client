@@ -2,17 +2,11 @@
   'use strict';
 
   const ltState = {
-    chart: null,
-    candleSeries: null,
-    lineSeriesMap: {},
-    zonesPrim: null,
-    posPrim: null,
-    pdhLine: null,
-    pdlLine: null,
+    main: null,
+    mtf: {},
+    mtfOrderKey: '',
     lastSymbol: null,
     lastTf: null,
-    lastCount: 0,
-    ro: null,
   };
 
   class ZoneBoxesPrimitive {
@@ -348,25 +342,25 @@
     return ans;
   }
 
-  function ensureChart(container, digits) {
-    if (ltState.chart || !container || !window.LightweightCharts) return;
-    const minMove = Number((1 / Math.pow(10, Math.max(0, digits))).toFixed(digits));
+  function createChartHandle(container, height, barSpacing, withPositions) {
+    if (!container || !window.LightweightCharts) return null;
+    const w = Math.max(260, container.clientWidth || 340);
     const chart = window.LightweightCharts.createChart(container, {
-      width: Math.max(300, container.clientWidth || 700),
-      height: container.clientHeight || 460,
+      width: w,
+      height,
       layout: {
         background: { type: 'solid', color: '#ffffff' },
         textColor: '#334155',
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
-        fontSize: 11,
+        fontSize: barSpacing < 7 ? 10 : 11,
       },
       grid: {
         vertLines: { color: '#f1f5f9' },
         horzLines: { color: '#f1f5f9' },
       },
       crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: '#cbd5e1', scaleMargins: { top: 0.10, bottom: 0.10 } },
-      timeScale: { borderColor: '#cbd5e1', timeVisible: true, secondsVisible: false, rightOffset: 10, barSpacing: 9 },
+      rightPriceScale: { borderColor: '#cbd5e1', scaleMargins: { top: 0.12, bottom: 0.12 } },
+      timeScale: { borderColor: '#cbd5e1', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing },
     });
     const cs = chart.addCandlestickSeries({
       upColor: '#10b981',
@@ -374,87 +368,63 @@
       borderVisible: false,
       wickUpColor: '#10b981',
       wickDownColor: '#f43f5e',
-      priceFormat: { type: 'price', precision: digits, minMove },
     });
     const zonesPrim = new ZoneBoxesPrimitive();
-    const posPrim = new ForecastPositionsPrimitive();
     cs.attachPrimitive(zonesPrim);
-    cs.attachPrimitive(posPrim);
-
-    ltState.chart = chart;
-    ltState.candleSeries = cs;
-    ltState.zonesPrim = zonesPrim;
-    ltState.posPrim = posPrim;
-    ltState.lineSeriesMap = {};
-
-    if (typeof ResizeObserver !== 'undefined') {
-      ltState.ro = new ResizeObserver(() => {
-        if (!ltState.chart || !container) return;
-        const w = container.clientWidth;
-        if (w > 50) ltState.chart.applyOptions({ width: w, height: container.clientHeight || 460 });
-      });
-      ltState.ro.observe(container);
+    let posPrim = null;
+    if (withPositions) {
+      posPrim = new ForecastPositionsPrimitive();
+      cs.attachPrimitive(posPrim);
     }
+
+    const requestRepaint = () => {
+      zonesPrim.requestUpdate();
+      if (posPrim) posPrim.requestUpdate();
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(requestRepaint);
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        if (!container) return;
+        const cw = container.clientWidth;
+        if (cw > 50) {
+          chart.applyOptions({ width: cw, height: container.clientHeight || height });
+          requestAnimationFrame(requestRepaint);
+        }
+      });
+      ro.observe(container);
+    }
+
+    return {
+      container,
+      chart,
+      candleSeries: cs,
+      lineSeriesMap: {},
+      zonesPrim,
+      posPrim,
+      pdhLine: null,
+      pdlLine: null,
+      lastCount: 0,
+      defaultHeight: height,
+      ro,
+      requestRepaint,
+    };
   }
 
-  function renderLiveTrackingChart(lt, openPositions, closedTrades, filters) {
-    const container = document.getElementById('ac-tracking-chart');
-    if (!container) return;
-    if (!lt || !Array.isArray(lt.candles) || !lt.candles.length || !window.LightweightCharts) {
-      return;
-    }
+  function destroyChartHandle(h) {
+    if (!h) return;
+    if (h.ro) { try { h.ro.disconnect(); } catch (_) {} }
+    if (h.chart) { try { h.chart.remove(); } catch (_) {} }
+  }
 
-    const digits = Number(lt.digits ?? 2);
-    const tfSec = Number(lt.timeframe_seconds || 300);
-    const symbolChanged = ltState.lastSymbol !== lt.symbol || ltState.lastTf !== lt.timeframe;
-    ensureChart(container, digits);
-    if (!ltState.chart || !ltState.candleSeries) return;
-
-    const minMove = Number((1 / Math.pow(10, Math.max(0, digits))).toFixed(digits));
-    ltState.candleSeries.applyOptions({ priceFormat: { type: 'price', precision: digits, minMove } });
-    ltState.candleSeries.setData(lt.candles);
-
-    // Line overlays (EMA 20 / EMA 50)
-    const activeIds = new Set();
-    (lt.series || []).forEach((s) => {
-      activeIds.add(s.id);
-      if (!ltState.lineSeriesMap[s.id]) {
-        ltState.lineSeriesMap[s.id] = ltState.chart.addLineSeries({
-          color: s.color || '#2563EB',
-          lineWidth: s.lineWidth || 1,
-          lineStyle: s.lineStyle || 0,
-          priceLineVisible: false,
-          lastValueVisible: false,
-        });
-      }
-      ltState.lineSeriesMap[s.id].setData(s.data || []);
-    });
-    Object.keys(ltState.lineSeriesMap).forEach((k) => {
-      if (!activeIds.has(k)) ltState.lineSeriesMap[k].setData([]);
-    });
-
-    // Optional D1 PDH / PDL horizontal price lines
-    if (ltState.pdhLine) { ltState.candleSeries.removePriceLine(ltState.pdhLine); ltState.pdhLine = null; }
-    if (ltState.pdlLine) { ltState.candleSeries.removePriceLine(ltState.pdlLine); ltState.pdlLine = null; }
-    if (filters.showD1 && lt.d1_bias) {
-      if (lt.d1_bias.pdh) {
-        ltState.pdhLine = ltState.candleSeries.createPriceLine({
-          price: Number(lt.d1_bias.pdh), color: 'rgba(225, 29, 72, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'PDH',
-        });
-      }
-      if (lt.d1_bias.pdl) {
-        ltState.pdlLine = ltState.candleSeries.createPriceLine({
-          price: Number(lt.d1_bias.pdl), color: 'rgba(5, 150, 105, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'PDL',
-        });
-      }
-    }
-
-    // Build filtered primitives (Market Structure + Liquidity + Strategy)
-    const candles = lt.candles;
+  function buildZonesList(candles, tfSec, analysisPrims, strategyPrims, filters) {
+    if (!candles.length) return [];
     const lastIdx = candles.length - 1;
     const curTime = candles[lastIdx].time;
     const combinedRaw = [];
-    (lt.analysis_primitives || []).forEach((p) => {
+
+    (analysisPrims || []).forEach((p) => {
       const lbl = String(p.label || '');
       const isLq = lbl.includes('LQ');
       if (isLq && !filters.showLiq) return;
@@ -462,7 +432,7 @@
       combinedRaw.push(p);
     });
     if (filters.showStrat) {
-      (lt.strategy_primitives || []).forEach((p) => combinedRaw.push(p));
+      (strategyPrims || []).forEach((p) => combinedRaw.push(p));
     }
 
     const zones = [];
@@ -485,63 +455,228 @@
         label: p.label || '', is_temp: !!p.is_temp, mitigated: !isEvent && !isFvg && hasEnded,
       });
     });
-    ltState.zonesPrim.setZones(zones);
+    return zones;
+  }
 
-    // Build live open + recent closed trade RR boxes
+  function buildPositionsList(candles, tfSec, openPositions, closedTrades) {
+    if (!candles.length) return [];
+    const lastIdx = candles.length - 1;
+    const curTime = candles[lastIdx].time;
     const posList = [];
-    if (filters.showTrades) {
-      (openPositions || []).forEach((op) => {
-        if (!op.entry_price || !op.sl || !op.tp) return;
-        const tUnix = Number(op.open_time_unix || curTime);
-        posList.push({
-          idx1: Math.max(0, timeToLogicalIdx(candles, tUnix, tfSec)),
-          idx2: lastIdx + 4,
-          entry: Number(op.entry_price),
-          sl: Number(op.sl),
-          tp: Number(op.tp),
-          direction: op.direction,
-          pnl: Number(op.floating_pnl || 0),
-          isOpen: true,
-        });
+    (openPositions || []).forEach((op) => {
+      if (!op.entry_price || !op.sl || !op.tp) return;
+      const tUnix = Number(op.open_time_unix || curTime);
+      posList.push({
+        idx1: Math.max(0, timeToLogicalIdx(candles, tUnix, tfSec)),
+        idx2: lastIdx + 4,
+        entry: Number(op.entry_price),
+        sl: Number(op.sl),
+        tp: Number(op.tp),
+        direction: op.direction,
+        pnl: Number(op.floating_pnl || 0),
+        isOpen: true,
       });
-      const minT = candles[0].time;
-      (closedTrades || []).slice(0, 15).forEach((tr) => {
-        if (!tr.entry_price || !tr.sl_price || !tr.tp_price) return;
-        const tOpen = Math.floor(Date.parse(tr.opened_at || tr.closed_at) / 1000);
-        const tClose = Math.floor(Date.parse(tr.closed_at) / 1000);
-        if (!Number.isFinite(tOpen) || tClose < minT) return;
-        posList.push({
-          idx1: Math.max(0, timeToLogicalIdx(candles, tOpen, tfSec)),
-          idx2: Math.max(1, timeToLogicalIdx(candles, tClose, tfSec)),
-          entry: Number(tr.entry_price),
-          sl: Number(tr.sl_price),
-          tp: Number(tr.tp_price),
-          direction: tr.direction,
-          pnl: Number(tr.pnl || 0),
-          isOpen: false,
-        });
+    });
+    const minT = candles[0].time;
+    (closedTrades || []).slice(0, 15).forEach((tr) => {
+      if (!tr.entry_price || !tr.sl_price || !tr.tp_price) return;
+      const tOpen = Math.floor(Date.parse(tr.opened_at || tr.closed_at) / 1000);
+      const tClose = Math.floor(Date.parse(tr.closed_at) / 1000);
+      if (!Number.isFinite(tOpen) || tClose < minT) return;
+      posList.push({
+        idx1: Math.max(0, timeToLogicalIdx(candles, tOpen, tfSec)),
+        idx2: Math.max(1, timeToLogicalIdx(candles, tClose, tfSec)),
+        entry: Number(tr.entry_price),
+        sl: Number(tr.sl_price),
+        tp: Number(tr.tp_price),
+        direction: tr.direction,
+        pnl: Number(tr.pnl || 0),
+        isOpen: false,
       });
-    }
-    ltState.posPrim.setPositions(posList);
+    });
+    return posList;
+  }
 
-    if (symbolChanged || ltState.lastCount === 0) {
-      ltState.chart.timeScale().scrollToRealTime();
+  function updateChartPane(h, opts) {
+    if (!h || !h.chart || !h.candleSeries || !opts.candles.length) return;
+    const digits = opts.digits;
+    const minMove = Number((1 / Math.pow(10, Math.max(0, digits))).toFixed(digits));
+    h.candleSeries.applyOptions({ priceFormat: { type: 'price', precision: digits, minMove } });
+    h.candleSeries.setData(opts.candles);
+
+    const activeIds = new Set();
+    (opts.series || []).forEach((s) => {
+      activeIds.add(s.id);
+      if (!h.lineSeriesMap[s.id]) {
+        h.lineSeriesMap[s.id] = h.chart.addLineSeries({
+          color: s.color || '#2563EB',
+          lineWidth: s.lineWidth || 1,
+          lineStyle: s.lineStyle || 0,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+      }
+      h.lineSeriesMap[s.id].setData(s.data || []);
+    });
+    Object.keys(h.lineSeriesMap).forEach((k) => {
+      if (!activeIds.has(k)) h.lineSeriesMap[k].setData([]);
+    });
+
+    if (h.pdhLine) { h.candleSeries.removePriceLine(h.pdhLine); h.pdhLine = null; }
+    if (h.pdlLine) { h.candleSeries.removePriceLine(h.pdlLine); h.pdlLine = null; }
+    if (opts.showD1 && opts.d1Bias) {
+      if (opts.d1Bias.pdh) {
+        h.pdhLine = h.candleSeries.createPriceLine({
+          price: Number(opts.d1Bias.pdh), color: 'rgba(225, 29, 72, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'PDH',
+        });
+      }
+      if (opts.d1Bias.pdl) {
+        h.pdlLine = h.candleSeries.createPriceLine({
+          price: Number(opts.d1Bias.pdl), color: 'rgba(5, 150, 105, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'PDL',
+        });
+      }
     }
+
+    h.zonesPrim.setZones(opts.zones || []);
+    if (h.posPrim) h.posPrim.setPositions(opts.positions || []);
+
+    if (opts.symbolChanged || h.lastCount === 0) {
+      h.chart.timeScale().scrollToRealTime();
+    }
+    h.lastCount = opts.candles.length;
+    requestAnimationFrame(() => {
+      const cw = h.container.clientWidth;
+      if (cw > 50) h.chart.applyOptions({ width: cw, height: h.container.clientHeight || h.defaultHeight });
+      h.requestRepaint();
+    });
+  }
+
+  function renderMtfRail(lt, filters, symbolChanged) {
+    const rail = document.getElementById('ac-tracking-mtf-rail');
+    if (!rail) return;
+    const panes = Array.isArray(lt.mtf_panes) ? lt.mtf_panes : [];
+    const digits = Number(lt.digits ?? 2);
+
+    if (!panes.length) {
+      Object.keys(ltState.mtf).forEach((k) => destroyChartHandle(ltState.mtf[k]));
+      ltState.mtf = {};
+      ltState.mtfOrderKey = '';
+      rail.innerHTML = `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-[11px] text-slate-400">Multi-Timeframe (M1 / H1 / D1) live panes will appear as soon as MTF bars sync.</div>`;
+      return;
+    }
+
+    const orderKey = panes.map((p) => p.timeframe).join('|');
+    const missingDom = panes.some((p) => !document.getElementById(`ac-lt-mtf-chart-${p.timeframe}`));
+    if (ltState.mtfOrderKey !== orderKey || missingDom) {
+      Object.keys(ltState.mtf).forEach((k) => destroyChartHandle(ltState.mtf[k]));
+      ltState.mtf = {};
+      rail.innerHTML = panes
+        .map((p) => `
+          <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <div class="flex items-center justify-between px-2.5 py-1 bg-slate-50/90 border-b border-slate-100 text-[10px] font-mono">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">${p.timeframe}</span>
+                <span id="ac-lt-mtf-badge-${p.timeframe}" class="text-slate-500">LIVE MTF</span>
+              </div>
+              <span id="ac-lt-mtf-px-${p.timeframe}" class="font-bold text-slate-700">—</span>
+            </div>
+            <div id="ac-lt-mtf-chart-${p.timeframe}" class="w-full h-[142px]"></div>
+          </div>`)
+        .join('');
+      panes.forEach((p) => {
+        const el = document.getElementById(`ac-lt-mtf-chart-${p.timeframe}`);
+        if (el) ltState.mtf[p.timeframe] = createChartHandle(el, 142, 6, false);
+      });
+      ltState.mtfOrderKey = orderKey;
+    }
+
+    const fmtPx = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    panes.forEach((p) => {
+      const h = ltState.mtf[p.timeframe];
+      const cList = Array.isArray(p.candles) ? p.candles : [];
+      if (!h || !cList.length) return;
+      const lastBar = cList[cList.length - 1];
+      const pxEl = document.getElementById(`ac-lt-mtf-px-${p.timeframe}`);
+      if (pxEl) pxEl.textContent = fmtPx(lastBar.close);
+      const tfSec = Number(p.timeframe_seconds || 300);
+      const zones = buildZonesList(cList, tfSec, p.analysis_primitives, p.strategy_primitives, filters);
+      const badgeEl = document.getElementById(`ac-lt-mtf-badge-${p.timeframe}`);
+      if (badgeEl) badgeEl.textContent = `${zones.length} overlay${zones.length === 1 ? '' : 's'}`;
+      updateChartPane(h, {
+        candles: cList,
+        series: p.series || [],
+        zones,
+        positions: [],
+        d1Bias: lt.d1_bias,
+        showD1: filters.showD1 && (p.timeframe === 'D1' || p.timeframe === 'H1'),
+        digits,
+        symbolChanged,
+      });
+    });
+  }
+
+  function renderLiveTrackingChart(lt, openPositions, closedTrades, filters) {
+    const container = document.getElementById('ac-tracking-chart');
+    if (!container) return;
+    if (!lt || !Array.isArray(lt.candles) || !lt.candles.length || !window.LightweightCharts) {
+      return;
+    }
+
+    const digits = Number(lt.digits ?? 2);
+    const tfSec = Number(lt.timeframe_seconds || 300);
+    const symbolChanged = ltState.lastSymbol !== lt.symbol || ltState.lastTf !== lt.timeframe;
+
+    if (!ltState.main || ltState.main.container !== container) {
+      destroyChartHandle(ltState.main);
+      ltState.main = createChartHandle(container, 480, 9, true);
+    }
+    if (!ltState.main) return;
+
+    const mainTfEl = document.getElementById('ac-lt-main-tf-label');
+    const mainCloseEl = document.getElementById('ac-lt-main-close-label');
+    const lastBar = lt.candles[lt.candles.length - 1];
+    const fmtPx = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    if (mainTfEl) mainTfEl.textContent = `${lt.symbol || ''} · ${lt.timeframe || 'M5'} PRIMARY`;
+    if (mainCloseEl) mainCloseEl.textContent = `Last ${fmtPx(lastBar.close)} (${lt.candles.length} bars)`;
+
+    const zones = buildZonesList(lt.candles, tfSec, lt.analysis_primitives, lt.strategy_primitives, filters);
+    const positions = filters.showTrades ? buildPositionsList(lt.candles, tfSec, openPositions, closedTrades) : [];
+
+    updateChartPane(ltState.main, {
+      candles: lt.candles,
+      series: lt.series || [],
+      zones,
+      positions,
+      d1Bias: lt.d1_bias,
+      showD1: filters.showD1,
+      digits,
+      symbolChanged,
+    });
+
+    renderMtfRail(lt, filters, symbolChanged);
+
     ltState.lastSymbol = lt.symbol;
     ltState.lastTf = lt.timeframe;
-    ltState.lastCount = candles.length;
   }
 
   function resize() {
-    const container = document.getElementById('ac-tracking-chart');
-    if (ltState.chart && container && container.clientWidth > 50) {
-      ltState.chart.applyOptions({ width: container.clientWidth, height: container.clientHeight || 460 });
-    }
+    const allHandles = [ltState.main, ...Object.values(ltState.mtf)].filter(Boolean);
+    allHandles.forEach((h) => {
+      if (h.chart && h.container && h.container.clientWidth > 50) {
+        h.chart.applyOptions({ width: h.container.clientWidth, height: h.container.clientHeight || h.defaultHeight });
+        h.requestRepaint();
+      }
+    });
   }
 
   function resetView() {
     ltState.lastSymbol = null;
-    if (ltState.chart) ltState.chart.timeScale().scrollToRealTime();
+    [ltState.main, ...Object.values(ltState.mtf)].filter(Boolean).forEach((h) => {
+      if (h.chart) {
+        h.chart.timeScale().scrollToRealTime();
+        h.requestRepaint();
+      }
+    });
   }
 
   window.LiveTrackingChart = {
