@@ -7,8 +7,9 @@ $routeToTab = [
     'noc'            => 'noc',
     'algo-clients'   => 'algo-clients',
     'backtest'       => 'backtest',
-    'strategies'     => 'strategies',
-    'risk-models'    => 'risk-models',
+    'strategies'      => 'strategies',
+    'market-analysis' => 'market-analysis',
+    'risk-models'     => 'risk-models',
     'daily-drawdown' => 'daily-drawdown',
     'console'        => 'console',
     'admins'         => 'admins',
@@ -27,14 +28,15 @@ $tabTitles = [
     'noc'            => 'VPS Overview',
     'algo-clients'   => 'Algo Clients',
     'backtest'       => 'Backtest Engine',
-    'strategies'     => 'Strategies (Blueprints)',
-    'risk-models'    => 'Risk Models (Blueprints)',
+    'strategies'      => 'Strategies (Blueprints)',
+    'market-analysis' => 'Market Analysis (Indicators)',
+    'risk-models'     => 'Risk Models (Blueprints)',
     'daily-drawdown' => 'Daily Drawdown (Blueprints)',
     'console'        => 'Live Backend Console',
     'admins'         => 'Admin Access Control',
 ];
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
-$isMoreActive = in_array($activeTab, ['strategies', 'risk-models', 'daily-drawdown', 'admins'], true);
+$isMoreActive = in_array($activeTab, ['strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins'], true);
 $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : '';
 ?><!DOCTYPE html>
 <html lang="en">
@@ -110,6 +112,10 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
           <button type="button" class="tw-nav-item<?= $navCls('strategies') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="strategies">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" /></svg>
             <span>Strategies</span>
+          </button>
+          <button type="button" class="tw-nav-item<?= $navCls('market-analysis') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="market-analysis">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
+            <span>Market Analysis</span>
           </button>
           <button type="button" class="tw-nav-item<?= $navCls('risk-models') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="risk-models">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
@@ -225,6 +231,10 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3" /></svg>
           <span>Strategies</span>
         </button>
+        <button type="button" class="tw-sheet-item<?= $navCls('market-analysis') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="market-analysis">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
+          <span>Market Analysis</span>
+        </button>
         <button type="button" class="tw-sheet-item<?= $navCls('risk-models') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="risk-models">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
           <span>Risk Models</span>
@@ -275,6 +285,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       <?php require __DIR__ . '/pages/backtest.php'; ?>
       <?php require __DIR__ . '/pages/risk-models.php'; ?>
       <?php require __DIR__ . '/pages/strategies.php'; ?>
+      <?php require __DIR__ . '/pages/market-analysis.php'; ?>
       <?php require __DIR__ . '/pages/daily-drawdown.php'; ?>
       <?php require __DIR__ . '/pages/console.php'; ?>
       <?php require __DIR__ . '/pages/admins.php'; ?>
@@ -342,9 +353,11 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
     </div>
   </div>
 
-  <script src="/assets/app.js?v=38"></script>
-  <script src="/assets/backtest.js?v=38"></script>
-  <script src="/assets/algo_clients.js?v=35"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/assets/app.js?v=39"></script>
+  <script src="/assets/backtest.js?v=39"></script>
+  <script src="/assets/live_tracking_chart.js?v=1"></script>
+  <script src="/assets/algo_clients.js?v=39"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>
     (function () {

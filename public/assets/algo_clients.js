@@ -20,7 +20,9 @@
     riskModels: [],
     ddModels: [],
     strategies: [],
+    marketAnalysis: [],
     positionSizers: [],
+    ltFilters: { showMs: true, showLiq: true, showStrat: true, showTrades: true, showD1: true },
     activeClientId: null,
     activeClientData: null,
     nextCandleCloseUnix: 0,
@@ -164,7 +166,7 @@
   }
 
   function setSupTab(tabName) {
-    const allowed = new Set(['overview', 'chart', 'strategy', 'positions', 'risk', 'performance', 'history', 'alerts', 'missed']);
+    const allowed = new Set(['overview', 'chart', 'tracking', 'strategy', 'positions', 'risk', 'performance', 'history', 'alerts', 'missed']);
     const next = allowed.has(tabName) ? tabName : 'overview';
     ac.supTab = next;
     document.querySelectorAll('[data-ac-sup-tab]').forEach((btn) => {
@@ -175,6 +177,10 @@
     document.querySelectorAll('[data-ac-sup-pane]').forEach((pane) => {
       pane.classList.toggle('hidden', pane.dataset.acSupPane !== next);
     });
+    if (next === 'tracking') {
+      if (ac.activeClientData) renderLiveTrackingPanel(ac.activeClientData);
+      if (window.LiveTrackingChart) setTimeout(() => window.LiveTrackingChart.resize(), 30);
+    }
   }
 
   function updateSupTabBadge(id, count) {
@@ -366,15 +372,43 @@
   }
 
   function applyStratBp(id) {
+    const esc = shared().esc;
     const m = ac.strategies.find((x) => x.model_id === id) || ac.strategies[0];
-    if (!m) return;
-    const c = m.default_config || {};
-    document.getElementById('ac-st-fast-ema').value = c.fast_ema ?? 20;
-    document.getElementById('ac-st-slow-ema').value = c.slow_ema ?? 50;
-    document.getElementById('ac-st-atr-period').value = c.atr_period ?? 14;
-    document.getElementById('ac-st-atr-mult').value = c.atr_sl_multiplier ?? 1.5;
-    document.getElementById('ac-st-rr').value = c.rr_ratio ?? 1.5;
-    document.getElementById('ac-st-spread').value = c.max_spread_to_sl_pct ?? 0.15;
+    const container = document.getElementById('ac-strategy-fields');
+    if (!m || !container) return;
+    const c = m.default_config || m.saved_config || {};
+    let fields = (m.config_schema && Array.isArray(m.config_schema.fields)) ? m.config_schema.fields : [];
+    if (!fields.length) {
+      fields = Object.entries(c).map(([key, val]) => ({
+        key,
+        label: key.replace(/_/g, ' '),
+        type: typeof val === 'number' ? (Number.isInteger(val) ? 'integer' : 'number') : 'text',
+        default: val,
+      }));
+    }
+    container.innerHTML = fields.map((f) => {
+      const val = c[f.key] !== undefined ? c[f.key] : (f.default ?? '');
+      const fType = f.type === 'integer' || f.type === 'number' ? 'number' : 'text';
+      const stepAttr = f.step !== undefined ? `step="${esc(f.step)}"` : (f.type === 'integer' ? 'step="1"' : 'step="any"');
+      const minAttr = f.min !== undefined ? `min="${esc(f.min)}"` : '';
+      return `
+        <div class="rm-field" title="${esc(f.help || '')}">
+          <label>${esc(f.label || f.key)}</label>
+          <input type="${fType}" id="ac-st-field-${esc(f.key)}" data-ac-st-key="${esc(f.key)}" data-ac-st-type="${esc(f.type || 'number')}" ${fType === 'number' ? `${stepAttr} ${minAttr}` : ''} value="${esc(val)}" />
+        </div>`;
+    }).join('');
+  }
+
+  function collectAcStrategyConfig() {
+    const cfg = {};
+    document.querySelectorAll('#ac-strategy-fields [data-ac-st-key]').forEach((el) => {
+      const k = el.dataset.acStKey;
+      const t = el.dataset.acStType || 'number';
+      if (t === 'integer') cfg[k] = parseInt(el.value, 10);
+      else if (t === 'number') cfg[k] = parseFloat(el.value);
+      else cfg[k] = String(el.value || '').trim();
+    });
+    return cfg;
   }
 
   function updateReviewStrip() {
@@ -382,7 +416,8 @@
     const sym = document.getElementById('ac-symbol-search').value.trim() || '—';
     const tf = document.getElementById('ac-timeframe').value;
     const cap = parseFloat(document.getElementById('ac-rm-capital').value) || 0;
-    const rr = parseFloat(document.getElementById('ac-st-rr').value) || 1.5;
+    const sc = collectAcStrategyConfig();
+    const rr = Number(sc.rr_ratio || 2.0);
     const tol = parseFloat(document.getElementById('ac-ps-tolerance').value) || 2.0;
     document.getElementById('ac-review-strip').innerHTML = `
       <div class="rm-summary-chip"><span>Asset</span><strong>${esc(sym)} (${esc(tf)})</strong></div>
@@ -433,7 +468,9 @@
         cushion: parseFloat(tr.querySelector('[data-f="cushion"]').value),
         risk: parseFloat(tr.querySelector('[data-f="risk"]').value),
       }));
-    const rr = parseFloat(document.getElementById('ac-st-rr').value);
+    const stratCfg = collectAcStrategyConfig();
+    const rr = Number(stratCfg.rr_ratio || 2.0);
+    const biasMode = document.getElementById('ac-bias-mode')?.value || 'enforce';
     return {
       name: document.getElementById('ac-name').value.trim(),
       symbol: document.getElementById('ac-symbol-search').value.trim(),
@@ -458,15 +495,12 @@
         min_trades_for_win_rate: parseInt(document.getElementById('ac-dd-min-trades-wr').value, 10),
         min_win_rate_pct: parseFloat(document.getElementById('ac-dd-min-wr').value),
       },
-      strategy_id: document.getElementById('ac-strategy-select').value || 'ema_trend_pullback_atr',
-      strategy_config: {
-        fast_ema: parseInt(document.getElementById('ac-st-fast-ema').value, 10),
-        slow_ema: parseInt(document.getElementById('ac-st-slow-ema').value, 10),
-        atr_period: parseInt(document.getElementById('ac-st-atr-period').value, 10),
-        atr_sl_multiplier: parseFloat(document.getElementById('ac-st-atr-mult').value),
-        rr_ratio: rr,
-        max_spread_to_sl_pct: parseFloat(document.getElementById('ac-st-spread').value),
-      },
+      daily_bias_id: biasMode === 'none' ? 'none' : 'ict_d1_daily_bias',
+      daily_bias_config: { enforce_filter: biasMode === 'enforce' ? 1 : 0 },
+      market_analysis_id: document.getElementById('ac-market-analysis-select')?.value || 'market_structure_liquidity_marking',
+      market_analysis_config: {},
+      strategy_id: document.getElementById('ac-strategy-select').value || 'ema_pullback_ms_mss_less_dd',
+      strategy_config: stratCfg,
     };
   }
 
@@ -504,8 +538,8 @@
       }
     }
     const sc = p.strategy_config;
-    if (!Number.isFinite(sc.slow_ema) || sc.slow_ema <= sc.fast_ema) {
-      return { step: 4, focusId: 'ac-st-slow-ema', msg: 'Slow EMA must exceed Fast EMA.' };
+    if (sc.fast_ema !== undefined && sc.slow_ema !== undefined && (!Number.isFinite(sc.slow_ema) || sc.slow_ema <= sc.fast_ema)) {
+      return { step: 4, focusId: 'ac-st-field-slow_ema', msg: 'Slow EMA must exceed Fast EMA.' };
     }
     return null;
   }
@@ -749,6 +783,49 @@
           </div>`;
       })
       .join('');
+  }
+
+  function renderLiveTrackingPanel(client) {
+    const t = (client && client.telemetry) || {};
+    const lt = t.live_tracking || null;
+    const esc = shared().esc;
+    const biasPill = document.getElementById('ac-lt-bias-pill');
+    const pricePill = document.getElementById('ac-lt-price-pill');
+    const headEl = document.getElementById('ac-lt-headline');
+    const hudEl = document.getElementById('ac-lt-hud');
+    if (!biasPill || !pricePill || !headEl || !hudEl) return;
+
+    if (!lt) {
+      biasPill.textContent = 'D1 Bias: —';
+      biasPill.className = 'pill pill-neutral text-[10px]';
+      pricePill.textContent = 'Bid — / Ask —';
+      headEl.textContent = 'Waiting for live MTF market tracking telemetry (syncs every 3s)...';
+      hudEl.innerHTML = '<span class="text-slate-500">Telemetry will populate on the next sync heartbeat.</span>';
+      return;
+    }
+
+    const digits = Number(lt.digits ?? 2);
+    const fmtPx = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const d1 = lt.d1_bias || {};
+    const bStr = String(d1.bias || 'NEUTRAL').toUpperCase();
+    biasPill.textContent = `D1 Bias: ${bStr}`;
+    biasPill.className = `pill ${bStr === 'BULLISH' ? 'pill-emerald' : bStr === 'BEARISH' ? 'pill-rose' : 'pill-neutral'} text-[10px]`;
+    pricePill.textContent = `Bid ${fmtPx(lt.live_bid)} · Ask ${fmtPx(lt.live_ask)} · Sp ${fmtPx(lt.spread || 0)}`;
+    const sup = t.strategy_supervision || {};
+    headEl.textContent = sup.headline || `${client.symbol} (${client.timeframe}) · ${lt.status_text || 'LIVE'}`;
+
+    const checksHtml = (lt.checks || []).map((c) => {
+      const ok = !!c.ok;
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-100 border-slate-200 text-slate-600'}"><strong>${esc(c.lbl)}:</strong> ${esc(c.val)}</span>`;
+    }).join('');
+    const indHtml = Object.entries(lt.ind || {}).slice(0, 7).map(([k, v]) =>
+      `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-600"><span class="text-slate-400">${esc(k)}:</span><strong class="text-slate-800">${esc(v)}</strong></span>`
+    ).join('');
+    hudEl.innerHTML = `${checksHtml}${indHtml ? `<span class="text-slate-300 mx-1">|</span>${indHtml}` : ''}`;
+
+    if (ac.supTab === 'tracking' && window.LiveTrackingChart) {
+      window.LiveTrackingChart.render(lt, t.open_positions || [], t.trades || [], ac.ltFilters);
+    }
   }
 
   function renderLivePriceChartSvg(pc, symbol, tf) {
@@ -1119,9 +1196,10 @@
       alertBanner.classList.add('hidden');
     }
 
-    // Step 14.1 Rich Panels: Live Strategy Gates + Live MT5 Price SVG Chart + Broad 4-Step Risk Panel
+    // Step 14.1 Rich Panels: Live Strategy Gates + Live MT5 Price SVG Chart + Live Tracking Candlestick + Broad 4-Step Risk Panel
     renderStrategyGates(t);
     renderLivePriceChartSvg(t.price_chart || null, client.symbol, client.timeframe);
+    renderLiveTrackingPanel(client);
     renderBroadRiskPanel(t.risk_overview || null);
 
     // 6 Live KPI Cards
@@ -1437,25 +1515,33 @@
 
   async function loadBlueprintsAndSymbols() {
     const api = shared().api;
-    const [symRes, rmRes, ddRes, stRes, psRes] = await Promise.all([
+    const [symRes, rmRes, ddRes, stRes, maRes, psRes] = await Promise.all([
       api('/mt5/symbols').catch(() => ({ data: [] })),
       api('/risk-models').catch(() => ({ data: [] })),
       api('/daily-drawdown-models').catch(() => ({ data: [] })),
       api('/strategies').catch(() => ({ data: [] })),
+      api('/market-analysis').catch(() => ({ data: [] })),
       api('/position-sizers').catch(() => ({ data: [] })),
     ]);
     ac.symbols = symRes.data || [];
     ac.riskModels = rmRes.data || [];
     ac.ddModels = ddRes.data || [];
     ac.strategies = stRes.data || [];
+    ac.marketAnalysis = maRes.data || [];
     ac.positionSizers = psRes.data || [];
 
     const fillSel = (id, list) => {
-      document.getElementById(id).innerHTML = list.map((m) => `<option value="${shared().esc(m.model_id)}">${shared().esc(m.display_name)}</option>`).join('');
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = list.map((m) => `<option value="${shared().esc(m.model_id)}">${shared().esc(m.display_name)}</option>`).join('');
     };
     fillSel('ac-risk-model-select', ac.riskModels);
     fillSel('ac-dd-model-select', ac.ddModels);
     fillSel('ac-strategy-select', ac.strategies);
+    fillSel('ac-market-analysis-select', ac.marketAnalysis);
+    const maSel = document.getElementById('ac-market-analysis-select');
+    if (maSel && ac.marketAnalysis.some((m) => m.model_id === 'market_structure_liquidity_marking')) {
+      maSel.value = 'market_structure_liquidity_marking';
+    }
 
     applyRiskBp(document.getElementById('ac-risk-model-select').value);
     applyDdBp(document.getElementById('ac-dd-model-select').value);
@@ -1500,6 +1586,24 @@
     document.getElementById('ac-risk-model-select').addEventListener('change', (e) => applyRiskBp(e.target.value));
     document.getElementById('ac-dd-model-select').addEventListener('change', (e) => applyDdBp(e.target.value));
     document.getElementById('ac-strategy-select').addEventListener('change', (e) => applyStratBp(e.target.value));
+
+    const bindLtFilter = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', () => {
+        ac.ltFilters[key] = el.checked;
+        if (ac.activeClientData) renderLiveTrackingPanel(ac.activeClientData);
+      });
+    };
+    bindLtFilter('ac-lt-f-ms', 'showMs');
+    bindLtFilter('ac-lt-f-liq', 'showLiq');
+    bindLtFilter('ac-lt-f-strat', 'showStrat');
+    bindLtFilter('ac-lt-f-d1', 'showD1');
+    bindLtFilter('ac-lt-f-trades', 'showTrades');
+    const resetLtBtn = document.getElementById('btn-ac-lt-reset');
+    if (resetLtBtn) resetLtBtn.addEventListener('click', () => {
+      if (window.LiveTrackingChart) window.LiveTrackingChart.resetView();
+      if (ac.activeClientData) renderLiveTrackingPanel(ac.activeClientData);
+    });
 
     document.getElementById('btn-ac-new-wizard').addEventListener('click', async () => {
       await loadClients();

@@ -17,6 +17,8 @@
     positionSizersLoaded: false,
     strategies: [],
     strategiesLoaded: false,
+    marketAnalysis: [],
+    marketAnalysisLoaded: false,
     dailyDrawdown: [],
     dailyDrawdownLoaded: false,
     serverOffsetSec: 0,
@@ -943,6 +945,62 @@
     }
   }
 
+  function renderMarketAnalysis() {
+    const listEl = document.getElementById('market-analysis-list');
+    const countPill = document.getElementById('ma-count-pill');
+    if (!listEl || !countPill) return;
+    const models = state.marketAnalysis || [];
+    countPill.textContent = `${models.length} Template${models.length === 1 ? '' : 's'}`;
+    countPill.className = models.length > 0 ? 'pill pill-emerald' : 'pill pill-amber';
+    if (!models.length) {
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">No Market Analysis / Indicator templates synced yet from <code>quant/indicators/</code>.</div></section>`;
+      return;
+    }
+    listEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${models.map((m) => {
+      const cfg = m.default_config || {};
+      const fields = (m.config_schema && Array.isArray(m.config_schema.fields)) ? m.config_schema.fields : [];
+      const chips = fields.slice(0, 6).map((f) => `<span class="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-600">${esc(f.label || f.key)}: <strong>${esc(cfg[f.key] ?? f.default)}</strong></span>`).join('');
+      return `
+        <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">${esc(m.display_name || m.model_id)}</h3>
+                <div class="text-[11px] font-mono text-indigo-600 mt-0.5">${esc(m.model_id)}</div>
+              </div>
+              <span class="pill pill-indigo shrink-0">Analysis Overlay</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">${esc(m.description || '')}</p>
+            <div class="flex flex-wrap gap-1.5 mt-3">${chips}</div>
+          </div>
+          <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+            <span>Draws live inside Running Algo &rarr; <strong>Live Tracking</strong></span>
+            <button type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 font-semibold text-indigo-700" data-open-live-tracking-tab="1">View in Algo Clients &rarr;</button>
+          </div>
+        </article>`;
+    }).join('')}</div>`;
+  }
+
+  async function loadMarketAnalysis() {
+    const loader = document.getElementById('market-analysis-loading');
+    const listEl = document.getElementById('market-analysis-list');
+    if (!loader || !listEl) return;
+    loader.classList.remove('hidden');
+    if (!state.marketAnalysisLoaded) listEl.classList.add('hidden');
+    try {
+      const res = await api('/market-analysis');
+      state.marketAnalysis = Array.isArray(res.data) ? res.data : [];
+      state.marketAnalysisLoaded = true;
+      renderMarketAnalysis();
+    } catch (err) {
+      showToast(err.message || 'Failed to load Market Analysis templates', true);
+      listEl.innerHTML = `<section class="card"><div class="empty-banner">${esc(err.message)}</div></section>`;
+    } finally {
+      loader.classList.add('hidden');
+      listEl.classList.remove('hidden');
+    }
+  }
+
   function buildDailyDrawdownBlueprintHtml(m) {
     const cfg = m.default_config || {};
     if (m.model_id !== 'daily_trade_safeguard') {
@@ -1044,6 +1102,7 @@
     'algo-clients': '/algo-clients',
     'backtest': '/backtest',
     'strategies': '/strategies',
+    'market-analysis': '/market-analysis',
     'risk-models': '/risk-models',
     'daily-drawdown': '/daily-drawdown',
     'console': '/console',
@@ -1054,17 +1113,19 @@
     'algo-clients': 'Algo Clients',
     'backtest': 'Backtest Engine',
     'strategies': 'Strategies (Blueprints)',
+    'market-analysis': 'Market Analysis (Indicators)',
     'risk-models': 'Risk Models (Blueprints)',
     'daily-drawdown': 'Daily Drawdown (Blueprints)',
     'console': 'Live Backend Console',
     'admins': 'Admin Access Control',
   };
-  const MORE_SHEET_TABS = new Set(['strategies', 'risk-models', 'daily-drawdown', 'admins']);
+  const MORE_SHEET_TABS = new Set(['strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins']);
 
   function loadTabData(tab) {
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
     if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
     if (tab === 'strategies') loadStrategies();
+    if (tab === 'market-analysis') loadMarketAnalysis();
     if (tab === 'risk-models') {
       loadRiskModels();
       loadPositionSizers();
@@ -1092,6 +1153,8 @@
     document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
     document.getElementById('tab-backtest').classList.toggle('hidden', validTab !== 'backtest');
     document.getElementById('tab-strategies').classList.toggle('hidden', validTab !== 'strategies');
+    const maTabEl = document.getElementById('tab-market-analysis');
+    if (maTabEl) maTabEl.classList.toggle('hidden', validTab !== 'market-analysis');
     document.getElementById('tab-risk-models').classList.toggle('hidden', validTab !== 'risk-models');
     document.getElementById('tab-daily-drawdown').classList.toggle('hidden', validTab !== 'daily-drawdown');
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
@@ -1207,6 +1270,14 @@
     });
   }
   document.getElementById('btn-refresh-daily-drawdown').addEventListener('click', () => loadDailyDrawdown());
+  const btnRefreshMa = document.getElementById('btn-refresh-market-analysis');
+  if (btnRefreshMa) btnRefreshMa.addEventListener('click', () => loadMarketAnalysis());
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-live-tracking-tab]')) {
+      switchToTab('algo-clients');
+      loadTabData('algo-clients');
+    }
+  });
 
   document.getElementById('btn-logout').addEventListener('click', async () => {
     try { await api('/auth/logout', { method: 'POST', body: {} }); } catch (_) {}

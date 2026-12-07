@@ -191,7 +191,11 @@ class AlgoClientController
             'position_sizer_config' => $sizerCfg,
             'daily_drawdown_id' => trim((string)($body['daily_drawdown_id'] ?? 'daily_trade_safeguard')),
             'daily_drawdown_config' => $ddCfg,
-            'strategy_id' => trim((string)($body['strategy_id'] ?? 'ema_trend_pullback_atr')),
+            'daily_bias_id' => trim((string)($body['daily_bias_id'] ?? 'ict_d1_daily_bias')),
+            'daily_bias_config' => is_array($body['daily_bias_config'] ?? null) ? $body['daily_bias_config'] : ['enforce_filter' => 1],
+            'market_analysis_id' => trim((string)($body['market_analysis_id'] ?? 'market_structure_liquidity_marking')),
+            'market_analysis_config' => is_array($body['market_analysis_config'] ?? null) ? $body['market_analysis_config'] : [],
+            'strategy_id' => trim((string)($body['strategy_id'] ?? 'ema_pullback_ms_mss_less_dd')),
             'strategy_config' => $stratCfg,
         ];
 

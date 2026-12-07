@@ -19,6 +19,7 @@ require_once __DIR__ . '/controllers/VpsController.php';
 require_once __DIR__ . '/controllers/AdminController.php';
 require_once __DIR__ . '/controllers/RiskModelController.php';
 require_once __DIR__ . '/controllers/StrategyController.php';
+require_once __DIR__ . '/controllers/MarketAnalysisController.php';
 require_once __DIR__ . '/controllers/DailyDrawdownController.php';
 require_once __DIR__ . '/controllers/PositionSizerController.php';
 require_once __DIR__ . '/controllers/BacktestController.php';
@@ -100,6 +101,7 @@ try {
     $adminCtrl = new AdminController($db);
     $riskCtrl = new RiskModelController($db);
     $stratCtrl = new StrategyController($db);
+    $maCtrl = new MarketAnalysisController($db);
     $ddCtrl = new DailyDrawdownController($db);
     $sizerCtrl = new PositionSizerController($db);
     $btCtrl = new BacktestController($db);
@@ -195,6 +197,14 @@ try {
         case 'POST /strategies/save':
             require_admin($db, $body);
             $stratCtrl->save($body);
+
+        // Market Analysis (Indicators / Drawing Templates) routes
+        case 'GET /market-analysis':
+            require_admin($db, $body);
+            $maCtrl->listAll();
+        case 'POST /market-analysis/save':
+            require_admin($db, $body);
+            $maCtrl->save($body);
 
         // Daily Drawdown routes
         case 'GET /daily-drawdown-models':

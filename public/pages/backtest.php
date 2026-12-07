@@ -206,6 +206,18 @@
             <input type="number" id="bt-dd-min-wr" step="any" min="0" max="100" value="40" required />
           </div>
         </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div class="rm-field w-full sm:max-w-xs">
+            <label>Universal D1 Daily Bias (All Instruments)</label>
+            <select id="bt-bias-mode" class="bt-select">
+              <option value="enforce" selected>ICT D1 Daily Bias (Filter Counter-Bias)</option>
+              <option value="monitor">ICT D1 Daily Bias (Monitor Only)</option>
+              <option value="none">Off</option>
+            </select>
+          </div>
+          <span class="pill pill-indigo self-start sm:self-end">PDH/PDL · D1 BSL/SSL · Zero Lookahead</span>
+        </div>
       </div>
 
       <!-- STEP 4: Strategy Form & Run -->

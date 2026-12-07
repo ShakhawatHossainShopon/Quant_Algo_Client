@@ -56,14 +56,16 @@ class BacktestController
         }
         $runName = substr($runName, 0, 120);
 
-        $strategyId = trim((string)($body['strategy_id'] ?? 'ema_trend_pullback_atr'));
+        $strategyId = trim((string)($body['strategy_id'] ?? 'ema_pullback_ms_mss_less_dd'));
         $riskModelId = trim((string)($body['risk_model_id'] ?? 'four_step_dynamic_risk_model'));
         $ddModelId = trim((string)($body['daily_drawdown_id'] ?? 'daily_trade_safeguard'));
+        $biasModelId = trim((string)($body['daily_bias_id'] ?? 'ict_d1_daily_bias'));
         $sizerId = trim((string)($body['position_sizer_id'] ?? 'universal_position_sizer'));
 
         $strategyCfg = is_array($body['strategy_config'] ?? null) ? $body['strategy_config'] : [];
         $riskCfg = is_array($body['risk_config'] ?? null) ? $body['risk_config'] : [];
         $ddCfg = is_array($body['daily_drawdown_config'] ?? null) ? $body['daily_drawdown_config'] : [];
+        $biasCfg = is_array($body['daily_bias_config'] ?? null) ? $body['daily_bias_config'] : [];
         $sizerCfg = is_array($body['position_sizer_config'] ?? null) ? $body['position_sizer_config'] : [];
 
         // Validate key risk invariants for independent per-run config
@@ -89,6 +91,8 @@ class BacktestController
             'risk_config' => $riskCfg,
             'daily_drawdown_id' => $ddModelId,
             'daily_drawdown_config' => $ddCfg,
+            'daily_bias_id' => $biasModelId,
+            'daily_bias_config' => $biasCfg,
             'position_sizer_id' => $sizerId,
             'position_sizer_config' => $sizerCfg,
         ];

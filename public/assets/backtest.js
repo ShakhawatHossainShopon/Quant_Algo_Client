@@ -315,7 +315,11 @@
         min_trades_for_win_rate: parseInt(document.getElementById('bt-dd-min-trades-wr').value, 10),
         min_win_rate_pct: parseFloat(document.getElementById('bt-dd-min-wr').value),
       },
-      strategy_id: document.getElementById('bt-strategy-select').value || 'ema_trend_pullback_atr',
+      daily_bias_id: (document.getElementById('bt-bias-mode')?.value || 'enforce') === 'none' ? 'none' : 'ict_d1_daily_bias',
+      daily_bias_config: {
+        enforce_filter: (document.getElementById('bt-bias-mode')?.value || 'enforce') === 'enforce' ? 1 : 0,
+      },
+      strategy_id: document.getElementById('bt-strategy-select').value || 'ema_pullback_ms_mss_less_dd',
       strategy_config: strategyConfig,
     };
   }
@@ -934,7 +938,9 @@
     const esc = shared().esc;
     const fmtMoney = shared().fmtMoney;
 
-    document.getElementById('bt-res-title').textContent = `#${job.id} · ${job.run_name}`;
+    const cfgObj = job.config || {};
+    const titleName = job.run_name || cfgObj.strategy_id || 'Backtest Run';
+    document.getElementById('bt-res-title').textContent = `#${job.id} · ${titleName}`;
     const sm = statusPillMeta(job.status);
     const pill = document.getElementById('bt-res-status-pill');
     pill.textContent = sm.text;

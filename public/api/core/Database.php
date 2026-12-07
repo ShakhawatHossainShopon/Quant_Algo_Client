@@ -241,6 +241,16 @@ class Database
                 updated_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS market_analysis_models (
+                model_id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                default_config_json TEXT NOT NULL,
+                saved_config_json TEXT,
+                schema_json TEXT,
+                updated_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS mt5_symbols (
                 name TEXT PRIMARY KEY,
                 description TEXT NOT NULL DEFAULT '',
@@ -1417,11 +1427,38 @@ class Database
     // ---------- Generic Quant Module Registry Helpers (Strategies, Daily Drawdown, Position Sizers) ----------
     private function assertAllowedRegistryTable(string $table): string
     {
-        $allowed = ['risk_models', 'strategies', 'daily_drawdown_models', 'position_sizers'];
+        $allowed = ['risk_models', 'strategies', 'daily_drawdown_models', 'position_sizers', 'market_analysis_models'];
         if (!in_array($table, $allowed, true)) {
             throw new InvalidArgumentException("Invalid registry table: {$table}");
         }
         return $table;
+    }
+
+    public function pruneRegistryModels(string $table, array $activeModels): void
+    {
+        $tbl = $this->assertAllowedRegistryTable($table);
+        $ids = [];
+        foreach ($activeModels as $m) {
+            if (is_array($m) && !empty($m['model_id'])) {
+                $ids[] = trim((string)$m['model_id']);
+            }
+        }
+        if (empty($ids)) {
+            return;
+        }
+        if ($this->isSqlite()) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $this->pdo->prepare("DELETE FROM {$tbl} WHERE model_id NOT IN ({$placeholders})");
+            $stmt->execute($ids);
+            return;
+        }
+        $data = $this->loadJson();
+        if (!isset($data[$tbl]) || !is_array($data[$tbl])) {
+            return;
+        }
+        $keep = array_flip($ids);
+        $data[$tbl] = array_filter($data[$tbl], fn($k) => isset($keep[$k]), ARRAY_FILTER_USE_KEY);
+        $this->saveJson($data);
     }
 
     public function upsertRegistryModels(string $table, array $models): void

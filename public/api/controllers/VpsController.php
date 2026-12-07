@@ -204,6 +204,11 @@ class VpsController
         }
         if (!empty($body['strategies']) && is_array($body['strategies'])) {
             $this->db->upsertRegistryModels('strategies', $body['strategies']);
+            $this->db->pruneRegistryModels('strategies', $body['strategies']);
+        }
+        if (!empty($body['market_analysis_models']) && is_array($body['market_analysis_models'])) {
+            $this->db->upsertRegistryModels('market_analysis_models', $body['market_analysis_models']);
+            $this->db->pruneRegistryModels('market_analysis_models', $body['market_analysis_models']);
         }
         if (!empty($body['daily_drawdown_models']) && is_array($body['daily_drawdown_models'])) {
             $this->db->upsertRegistryModels('daily_drawdown_models', $body['daily_drawdown_models']);

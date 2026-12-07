@@ -190,25 +190,32 @@
           <div class="rm-field"><label>Min Trades for WR</label><input type="number" id="ac-dd-min-trades-wr" step="1" min="1" value="5" /></div>
           <div class="rm-field"><label>Min Win Rate (%)</label><input type="number" id="ac-dd-min-wr" step="any" min="0" max="100" value="40" /></div>
         </div>
+        <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div class="rm-field w-full sm:max-w-xs">
+            <label>Universal D1 Daily Bias (All Instruments)</label>
+            <select id="ac-bias-mode" class="bt-select">
+              <option value="enforce" selected>ICT D1 Daily Bias (Filter Counter-Bias)</option>
+              <option value="monitor">ICT D1 Daily Bias (Monitor Only)</option>
+              <option value="none">Off</option>
+            </select>
+          </div>
+          <span class="pill pill-indigo self-start sm:self-end">PDH/PDL · D1 BSL/SSL · Zero Lookahead</span>
+        </div>
       </div>
 
       <!-- STEP 4 -->
       <div class="ac-step-pane hidden space-y-4" data-ac-pane="4">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div class="rm-field w-full sm:max-w-xs">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-end">
+          <div class="rm-field">
             <label>Strategy Blueprint</label>
             <select id="ac-strategy-select" class="bt-select"></select>
           </div>
-          <span class="pill pill-emerald self-start sm:self-end">Closed Candle · Live Execution</span>
+          <div class="rm-field">
+            <label>Live Tracking Market Analysis Template</label>
+            <select id="ac-market-analysis-select" class="bt-select"></select>
+          </div>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <div class="rm-field"><label>Fast EMA Period</label><input type="number" id="ac-st-fast-ema" step="1" min="2" value="20" /></div>
-          <div class="rm-field"><label>Slow EMA Period</label><input type="number" id="ac-st-slow-ema" step="1" min="5" value="50" /></div>
-          <div class="rm-field"><label>ATR Period</label><input type="number" id="ac-st-atr-period" step="1" min="2" value="14" /></div>
-          <div class="rm-field"><label>ATR SL Multiplier</label><input type="number" id="ac-st-atr-mult" step="any" min="0.1" value="1.5" /></div>
-          <div class="rm-field"><label>Risk-to-Reward (1:X)</label><input type="number" id="ac-st-rr" step="any" min="0.1" value="1.5" /></div>
-          <div class="rm-field"><label>Max Spread / SL Ratio</label><input type="number" id="ac-st-spread" step="any" min="0.01" max="1" value="0.15" /></div>
-        </div>
+        <div id="ac-strategy-fields" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
         <div id="ac-review-strip" class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700 font-medium"></div>
       </div>
 
@@ -275,6 +282,9 @@
         <button type="button" class="ac-sup-tab" data-ac-sup-tab="chart" role="tab">
           <span>Live Chart</span>
         </button>
+        <button type="button" class="ac-sup-tab" data-ac-sup-tab="tracking" role="tab">
+          <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live Tracking</span>
+        </button>
         <button type="button" class="ac-sup-tab" data-ac-sup-tab="strategy" role="tab">
           <span>Strategy</span>
         </button>
@@ -324,6 +334,54 @@
         <div id="ac-price-chart-wrap" class="relative w-full rounded-xl bg-slate-50/70 border border-slate-200/80 p-2 sm:p-3 overflow-x-auto">
           <svg id="ac-price-svg" class="w-full min-w-[540px] h-[290px] sm:h-[360px] block" viewBox="0 0 860 300" preserveAspectRatio="none"></svg>
           <div id="ac-price-tooltip" class="bt-chart-tooltip hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2B: LIVE TRACKING (Visual-Tester Style Candlestick + Market Structure + Liquidity + Strategy Overlay) -->
+    <div data-ac-sup-pane="tracking" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 space-y-3">
+        <!-- Top Status + Pills -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pb-2.5 border-b border-slate-100">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-600">Live Market Structure &amp; Strategy Tracking</span>
+              <span id="ac-lt-bias-pill" class="pill pill-neutral text-[10px]">D1 Bias: —</span>
+              <span id="ac-lt-price-pill" class="pill pill-indigo font-mono text-[10px]">Bid — / Ask —</span>
+            </div>
+            <div id="ac-lt-headline" class="text-xs sm:text-sm font-bold text-slate-900 mt-1 truncate">Waiting for live MTF market tracking telemetry...</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] shrink-0">
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <input type="checkbox" id="ac-lt-f-ms" checked class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">BOS/CHoCH/HH/LL</span>
+            </label>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <input type="checkbox" id="ac-lt-f-liq" checked class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">M5/H1 LQ</span>
+            </label>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <input type="checkbox" id="ac-lt-f-strat" checked class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">MSS / OB</span>
+            </label>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <input type="checkbox" id="ac-lt-f-d1" checked class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">PDH/PDL</span>
+            </label>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <input type="checkbox" id="ac-lt-f-trades" checked class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">Trades</span>
+            </label>
+            <button type="button" id="btn-ac-lt-reset" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-600">Reset Zoom</button>
+          </div>
+        </div>
+
+        <!-- Visual-Tester Style Live Checks & Indicators HUD -->
+        <div id="ac-lt-hud" class="flex flex-wrap items-center gap-1.5 text-[11px] bg-slate-50/90 border border-slate-200/80 rounded-xl px-2.5 py-2"></div>
+
+        <!-- Interactive Lightweight Charts Live Candlestick Canvas -->
+        <div class="relative w-full rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div id="ac-tracking-chart" class="w-full h-[460px]"></div>
         </div>
       </div>
     </div>
