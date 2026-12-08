@@ -542,8 +542,15 @@
       }
       combinedRaw.push(p);
     });
-    if (filters.showInternalMs) {
-      (internalPrims || []).forEach((p) => combinedRaw.push({ ...p, is_internal: true }));
+    const showIntHhLl = filters.showInternalHhLl !== undefined ? Boolean(filters.showInternalHhLl) : Boolean(filters.showInternalMs);
+    if (filters.showInternalMs || showIntHhLl) {
+      (internalPrims || []).forEach((p) => {
+        const kind = p.kind || '';
+        const isIntHhLl = kind === 'struct_hh' || kind === 'struct_ll' || kind === 'swing_hi' || kind === 'swing_lo';
+        if (isIntHhLl && !showIntHhLl) return;
+        if (!isIntHhLl && !filters.showInternalMs) return;
+        combinedRaw.push({ ...p, is_internal: true });
+      });
     }
     if (filters.showStrat) {
       (strategyPrims || []).forEach((p) => combinedRaw.push(p));
