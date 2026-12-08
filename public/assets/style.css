@@ -1849,11 +1849,32 @@ body.is-loading .real-content { display: none !important; }
   color: #FFFFFF;
 }
 
-/* ---------- Manual Trade EA v4.10 Mobile-First & Fullscreen ---------- */
+/* ---------- Manual Trade EA v4.10 Tight Raw Terminal & Fullscreen ---------- */
 .mt-touch-btn {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+}
+
+.mt-raw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+@media (max-width: 1023px) {
+  .mt-raw-btn {
+    height: 33px;
+    padding: 0 8px;
+  }
 }
 
 .mt-fs-only {
@@ -1885,18 +1906,54 @@ body.is-loading .real-content { display: none !important; }
 }
 
 #mt-workspace-card.mt-is-fullscreen #mt-primary-chart {
-  height: calc(100dvh - 300px) !important;
-  min-height: 280px !important;
+  height: calc(100dvh - 245px) !important;
+  min-height: 290px !important;
 }
 
 @media (min-width: 1024px) {
   #mt-workspace-card.mt-is-fullscreen #mt-primary-chart {
-    height: calc(100dvh - 220px) !important;
-    min-height: 440px !important;
+    height: calc(100dvh - 185px) !important;
+    min-height: 460px !important;
   }
 }
 
 body.mt-fullscreen-open {
   overflow: hidden !important;
 }
+
+/* Tight raw terminal table */
+.mt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.mt-table th {
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+  background: #f8fafc;
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.mt-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.mt-table tr:last-child td {
+  border-bottom: 0;
+}
+.mt-table tr.mt-row-active {
+  background: #eef2ff;
+}
+.mt-table tr.mt-row-active td {
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
 

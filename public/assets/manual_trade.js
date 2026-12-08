@@ -224,14 +224,14 @@
     const accPill = document.getElementById('mt-account-mode-pill');
     if (accPill) {
       accPill.textContent = `MT5: ${accMode}`;
-      accPill.className = `pill text-[10px] ${accMode === 'REAL' ? 'pill-rose' : accMode === 'DEMO' ? 'pill-emerald' : 'pill-neutral'}`;
+      accPill.className = `px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold ${accMode === 'REAL' ? 'bg-rose-50 border-rose-200 text-rose-700' : accMode === 'DEMO' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-100 border-slate-200 text-slate-700'}`;
     }
 
     const vpsSt = String(d.vps_status || 'OFFLINE').toUpperCase();
     const vpsPill = document.getElementById('mt-vps-state-pill');
     if (vpsPill) {
       vpsPill.textContent = vpsSt === 'ONLINE' ? 'VPS Online' : `VPS ${vpsSt}`;
-      vpsPill.className = `pill text-[10px] ${vpsSt === 'ONLINE' ? 'pill-emerald' : 'pill-amber'}`;
+      vpsPill.className = `px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold ${vpsSt === 'ONLINE' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'}`;
     }
 
     const alloc = sum.allocated_capital ?? null;
@@ -240,10 +240,10 @@
 
     const elAlloc = document.getElementById('mt-kpi-alloc');
     const elNet = document.getElementById('mt-kpi-netpnl');
-    if (elAlloc) elAlloc.textContent = alloc !== null ? `${fmtUsd(alloc)} / ${fmtUsd(valEq)}` : 'Waiting for VPS…';
+    if (elAlloc) elAlloc.textContent = alloc !== null ? `${fmtUsd(alloc)} / ${fmtUsd(valEq)}` : 'Waiting…';
     if (elNet) {
-      elNet.textContent = alloc !== null ? `Net: ${fmtSignedUsd(netPnl)}` : 'No snapshot yet';
-      elNet.className = `text-[10px] font-mono mt-0.5 truncate ${netPnl > 0 ? 'text-emerald-600 font-bold' : netPnl < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
+      elNet.textContent = alloc !== null ? `Net ${fmtSignedUsd(netPnl)}` : 'No snapshot';
+      elNet.className = `text-[10px] font-mono truncate leading-tight ${netPnl > 0 ? 'text-emerald-600 font-bold' : netPnl < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
     }
 
     const elTier = document.getElementById('mt-kpi-tier');
@@ -255,16 +255,19 @@
     const elBand = document.getElementById('mt-kpi-band');
     const band = Array.isArray(sum.next_risk_band) ? sum.next_risk_band : null;
     if (elRisk) elRisk.textContent = sum.next_trade_risk !== undefined ? fmtUsd(sum.next_trade_risk) : '—';
-    if (elBand) elBand.textContent = band ? `Band: ${fmtUsd(band[0])}–${fmtUsd(band[1])}` : 'Band: —';
+    if (elBand) elBand.textContent = band ? `Band ${fmtUsd(band[0])}–${fmtUsd(band[1])}` : 'Band —';
 
     const elSg = document.getElementById('mt-kpi-safeguard');
     const elSgSub = document.getElementById('mt-kpi-safeguard-sub');
     if (elSg) {
       const okSg = sg.allowed !== false;
       elSg.textContent = sg.max_trades_daily ? `${sg.trades_today || 0}/${sg.max_trades_daily}T · ${sg.losses_today || 0}/${sg.max_daily_losses}L` : '—';
-      elSg.className = `text-xs sm:text-[13px] font-extrabold font-mono mt-0.5 truncate ${okSg ? 'text-emerald-700' : 'text-rose-700'}`;
+      elSg.className = `font-extrabold font-mono truncate leading-tight mt-0.5 ${okSg ? 'text-emerald-700' : 'text-rose-700'}`;
     }
-    if (elSgSub) elSgSub.textContent = sg.allowed === false ? `PAUSED: ${sg.reason || 'LIMIT'}` : `Allowed · WR ${sg.win_rate_pct ?? 0}%`;
+    if (elSgSub) {
+      const dpnl = sg.daily_pnl !== undefined ? ` · ${fmtSignedUsd(sg.daily_pnl)}` : '';
+      elSgSub.textContent = sg.allowed === false ? `PAUSED: ${sg.reason || 'LIMIT'}` : `WR ${sg.win_rate_pct ?? 0}%${dpnl}`;
+    }
 
     const elOpen = document.getElementById('mt-kpi-open');
     const elFloat = document.getElementById('mt-kpi-float');
@@ -273,8 +276,8 @@
     const flt = Number(sum.floating_pnl || 0);
     if (elOpen) elOpen.textContent = `${openCnt} / ${pendCnt}`;
     if (elFloat) {
-      elFloat.textContent = `Float: ${fmtSignedUsd(flt)}`;
-      elFloat.className = `text-[10px] font-mono mt-0.5 truncate ${flt > 0 ? 'text-emerald-600 font-bold' : flt < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
+      elFloat.textContent = `Float ${fmtSignedUsd(flt)}`;
+      elFloat.className = `text-[10px] font-mono truncate leading-tight ${flt > 0 ? 'text-emerald-600 font-bold' : flt < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
     }
 
     const liveBal = sum.live_balance_usd ?? d.live_balance_usd ?? null;
@@ -282,7 +285,7 @@
     const elPool = document.getElementById('mt-kpi-pool');
     const elPoolSub = document.getElementById('mt-kpi-pool-sub');
     if (elPool) elPool.textContent = freePool !== null ? fmtUsd(freePool) : '—';
-    if (elPoolSub) elPoolSub.textContent = liveBal !== null ? `Live MT5: ${fmtUsd(liveBal)}` : 'Live Bal: —';
+    if (elPoolSub) elPoolSub.textContent = liveBal !== null ? `Live ${fmtUsd(liveBal)}` : 'Live —';
   }
 
   function renderWatchlistAndMode() {
@@ -298,9 +301,9 @@
         .map((sym) => {
           const isAct = String(sym).toUpperCase() === String(activeSym).toUpperCase();
           return `
-            <div class="inline-flex items-center rounded-xl border ${isAct ? 'border-blue-600 bg-blue-600 text-white shadow-xs' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'} shrink-0 transition">
-              <button type="button" data-mt-select-sym="${esc(sym)}" class="mt-touch-btn min-h-[38px] px-3 py-1.5 text-xs font-mono font-bold">${esc(sym)}</button>
-              ${wl.length > 1 ? `<button type="button" data-mt-remove-sym="${esc(sym)}" title="Remove ${esc(sym)}" class="mt-touch-btn pr-2.5 pl-0.5 py-1.5 text-[11px] ${isAct ? 'text-blue-200 hover:text-white' : 'text-slate-400 hover:text-rose-600'}">✕</button>` : ''}
+            <div class="inline-flex items-center rounded border ${isAct ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'} shrink-0 transition">
+              <button type="button" data-mt-select-sym="${esc(sym)}" class="mt-touch-btn h-7 px-2 text-[11px] font-mono font-bold">${esc(sym)}</button>
+              ${wl.length > 1 ? `<button type="button" data-mt-remove-sym="${esc(sym)}" title="Remove ${esc(sym)}" class="mt-touch-btn pr-1.5 pl-0.5 h-7 text-[10px] ${isAct ? 'text-blue-200 hover:text-white' : 'text-slate-400 hover:text-rose-600'}">✕</button>` : ''}
             </div>`;
         })
         .join('');
@@ -310,17 +313,21 @@
       const m = btn.dataset.mtMode;
       const isAct = m === activeMode;
       btn.className = isAct
-        ? 'mt-mode-btn mt-touch-btn min-h-[38px] px-2.5 py-1.5 rounded-lg text-center bg-slate-900 text-white shadow-xs transition'
-        : 'mt-mode-btn mt-touch-btn min-h-[38px] px-2.5 py-1.5 rounded-lg text-center text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
+        ? 'mt-mode-btn mt-touch-btn px-2 py-1 rounded text-center bg-slate-900 text-white transition'
+        : 'mt-mode-btn mt-touch-btn px-2 py-1 rounded text-center text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
     });
 
     const bs = snap.bias_state || {};
     const bias = String(bs.bias || 'NEUTRAL').toUpperCase();
     const biasEl = document.getElementById('mt-bias-badge');
     if (biasEl) {
-      const cls = bias === 'BULLISH' ? 'pill-emerald' : bias === 'BEARISH' ? 'pill-rose' : 'pill-neutral';
-      biasEl.className = `pill ${cls}`;
-      biasEl.textContent = `${bs.bias_tf || 'D1'} Bias: ${bias}${bs.reason ? ' · ' + bs.reason : ''}`;
+      const cls = bias === 'BULLISH'
+        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+        : bias === 'BEARISH'
+          ? 'bg-rose-50 border-rose-200 text-rose-700'
+          : 'bg-slate-100 border-slate-200 text-slate-700';
+      biasEl.className = `px-1.5 py-0.5 rounded border font-bold ${cls}`;
+      biasEl.textContent = `${bs.bias_tf || 'D1'} ${bias}${bs.reason ? ' · ' + bs.reason : ''}`;
     }
 
     const digits = getDigits();
@@ -396,8 +403,8 @@
       btn.textContent = labels[r] || r.toUpperCase();
       btn.title = `${labels[r]} · ${pCount} overlays`;
       btn.className = isAct
-        ? 'mt-tf-tab mt-touch-btn min-h-[36px] px-2 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600 text-white shadow-xs transition text-center'
-        : 'mt-tf-tab mt-touch-btn min-h-[36px] px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition text-center';
+        ? 'mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-extrabold bg-blue-600 text-white transition text-center'
+        : 'mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-600 hover:bg-slate-100 transition text-center';
     });
   }
 
@@ -893,8 +900,8 @@
       const n = Number(btn.dataset.mtNcandle);
       const act = ui.activeNCandle === n;
       btn.className = act
-        ? 'mt-ncandle-btn mt-touch-btn min-h-[38px] lg:min-w-[44px] px-2 rounded-xl border-2 border-blue-600 bg-blue-600 font-mono text-xs font-extrabold text-white shadow-xs transition'
-        : 'mt-ncandle-btn mt-touch-btn min-h-[38px] lg:min-w-[44px] px-2 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 font-mono text-xs font-extrabold text-slate-800 transition';
+        ? 'mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-blue-600 bg-blue-600 font-mono text-white transition'
+        : 'mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800 transition';
     });
   }
 
@@ -1208,17 +1215,17 @@
     if (rewEl) rewEl.textContent = calc.estReward > 0 ? `+${fmtUsd(calc.estReward)}` : '—';
     if (msgEl) {
       msgEl.textContent = calc.msg || '';
-      msgEl.className = `text-[11px] leading-snug px-1 ${calc.ready ? 'text-emerald-700 font-semibold' : (calc.sl ? 'text-rose-600 font-medium' : 'text-slate-500')}`;
+      msgEl.className = `text-[10px] leading-tight px-0.5 ${calc.ready ? 'text-emerald-700 font-semibold' : (calc.sl ? 'text-rose-600 font-medium' : 'text-slate-500')}`;
     }
     if (gatePill) {
       if (calc.ready) {
-        gatePill.className = 'pill pill-emerald text-[10px]';
-        gatePill.textContent = 'GATES PASSED';
+        gatePill.className = 'px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[9px] font-extrabold text-emerald-700';
+        gatePill.textContent = 'READY';
       } else if (!calc.sl) {
-        gatePill.className = 'pill pill-neutral text-[10px]';
+        gatePill.className = 'px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9px] font-extrabold text-slate-600';
         gatePill.textContent = 'SET SL';
       } else {
-        gatePill.className = 'pill pill-rose text-[10px]';
+        gatePill.className = 'px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-[9px] font-extrabold text-rose-700';
         gatePill.textContent = 'BLOCKED';
       }
     }
@@ -1227,7 +1234,7 @@
       execBtn.textContent = ui.orderMode === 'instant' ? `OPEN TRADE (${oType})` : `PLACE ${oType}`;
       execBtn.disabled = !calc.ready;
       const isBuy = ui.side === 'BUY';
-      execBtn.className = `col-span-2 sm:col-span-2 lg:flex-1 lg:min-w-[180px] mt-touch-btn min-h-[42px] px-4 py-1.5 rounded-xl font-extrabold text-xs sm:text-[13px] text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed shadow-xs transition`;
+      execBtn.className = `col-span-2 sm:col-span-2 lg:flex-1 lg:min-w-[160px] mt-touch-btn mt-raw-btn text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed`;
     }
 
     updatePreviewPriceLines(calc);
@@ -1324,13 +1331,13 @@
     }
     if (slBtn) {
       slBtn.className = mode === 'sl'
-        ? 'mt-touch-btn min-h-[38px] px-3 rounded-xl border border-rose-600 bg-rose-600 text-[11px] font-extrabold text-white shrink-0 shadow-xs transition'
-        : 'mt-touch-btn min-h-[38px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-extrabold text-rose-700 shrink-0 transition';
+        ? 'mt-touch-btn mt-raw-btn border border-rose-600 bg-rose-600 text-white shrink-0'
+        : 'mt-touch-btn mt-raw-btn border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 shrink-0';
     }
     if (enBtn) {
       enBtn.className = mode === 'entry'
-        ? 'mt-touch-btn px-2.5 py-1 rounded-lg border border-indigo-600 bg-indigo-600 text-[10px] font-bold text-white'
-        : 'mt-touch-btn px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[10px] font-bold text-indigo-700';
+        ? 'mt-touch-btn px-2 py-0.5 rounded border border-indigo-600 bg-indigo-600 text-[10px] font-bold text-white'
+        : 'mt-touch-btn px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-[10px] font-bold text-indigo-700';
     }
   }
 
@@ -1340,8 +1347,8 @@
     if (btn) {
       btn.textContent = ui.linesVisible ? 'LINES ON' : 'LINES OFF';
       btn.className = ui.linesVisible
-        ? 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-800 text-[11px] font-extrabold tracking-tight transition'
-        : 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-[11px] font-extrabold tracking-tight transition';
+        ? 'mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800'
+        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-slate-100 text-slate-500';
     }
     if (!ui.linesVisible) {
       clearPreviewLines();
@@ -1384,81 +1391,543 @@
     });
   }
 
-  // ---------- Render: Open Positions, Pending Orders & Closed History ----------
+  // ---------- Helpers for BDT Timestamps ----------
+  function fmtBdtShort(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16);
+    const bdt = new Date(d.getTime() + 6 * 3600 * 1000);
+    const mm = String(bdt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(bdt.getUTCDate()).padStart(2, '0');
+    const hh = String(bdt.getUTCHours()).padStart(2, '0');
+    const mi = String(bdt.getUTCMinutes()).padStart(2, '0');
+    return `${mm}-${dd} ${hh}:${mi}`;
+  }
+
+  function getBdtTradingDay(iso, resetHour = 3) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const shifted = new Date(d.getTime() + (6 - Number(resetHour || 3)) * 3600 * 1000);
+    const y = shifted.getUTCFullYear();
+    const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(shifted.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  // ---------- Render: Equity Curve SVG + Performance Stats ----------
+  function renderEquityAndStats() {
+    const esc = S().esc || ((x) => String(x ?? ''));
+    const snap = ui.snapshot || {};
+    const sum = snap.desk_summary || {};
+    const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const chron = [...trades].sort((a, b) => Number(a.deal_ticket || 0) - Number(b.deal_ticket || 0));
+
+    const alloc = Number(sum.allocated_capital ?? 200);
+    const valEq = Number(sum.valuation_equity ?? alloc);
+    const realPnl = Number(sum.realized_pnl ?? 0);
+    const floatPnl = Number(sum.floating_pnl ?? 0);
+    const totalPnl = realPnl + floatPnl;
+    const retPct = alloc > 0 ? (totalPnl / alloc) * 100 : 0;
+
+    let wins = 0;
+    let losses = 0;
+    let grossWin = 0;
+    let grossLoss = 0;
+    let bestTr = null;
+    let worstTr = null;
+    let peak = alloc;
+    let maxDdUsd = 0;
+    let maxDdPct = 0;
+
+    const points = [{ idx: 0, equity: alloc, label: 'Start', pnl: 0, symbol: 'INIT', tier: 'Allocated', isLive: false }];
+    chron.forEach((t, i) => {
+      const p = Number(t.pnl || 0);
+      const balAfter = Number.isFinite(Number(t.balance_after)) ? Number(t.balance_after) : (points[points.length - 1].equity + p);
+      if (p > 0) { wins++; grossWin += p; }
+      else if (p < 0) { losses++; grossLoss += Math.abs(p); }
+      if (bestTr === null || p > bestTr) bestTr = p;
+      if (worstTr === null || p < worstTr) worstTr = p;
+      if (balAfter > peak) peak = balAfter;
+      const ddUsd = Math.max(0, peak - balAfter);
+      const ddPct = peak > 0 ? (ddUsd / peak) * 100 : 0;
+      if (ddUsd > maxDdUsd) maxDdUsd = ddUsd;
+      if (ddPct > maxDdPct) maxDdPct = ddPct;
+      points.push({
+        idx: i + 1,
+        equity: balAfter,
+        label: `#${t.deal_ticket}`,
+        pnl: p,
+        symbol: t.symbol || '',
+        side: t.direction || '',
+        tier: t.risk_tier || '',
+        time: fmtBdtShort(t.closed_at),
+        isLive: false,
+      });
+    });
+
+    if (Math.abs(floatPnl) > 0.001 || (sum.open_trades_count || 0) > 0) {
+      points.push({
+        idx: points.length,
+        equity: valEq,
+        label: 'LIVE',
+        pnl: floatPnl,
+        symbol: 'FLOAT',
+        tier: sum.current_tier || '',
+        time: 'Now',
+        isLive: true,
+      });
+    }
+
+    const totalTrades = chron.length;
+    const wr = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
+    const pf = grossLoss > 0 ? (grossWin / grossLoss) : (grossWin > 0 ? Infinity : 0);
+    const avgWin = wins > 0 ? grossWin / wins : 0;
+    const avgLoss = losses > 0 ? grossLoss / losses : 0;
+    const expectancy = totalTrades > 0 ? (grossWin - grossLoss) / totalTrades : 0;
+
+    const kpiEl = document.getElementById('mt-perf-kpis');
+    if (kpiEl) {
+      const card = (lbl, val, sub, valCls = 'text-slate-900') => `
+        <div class="rounded border border-slate-200 bg-slate-50/70 px-2 py-1.5 min-w-0">
+          <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">${lbl}</div>
+          <div class="text-xs font-extrabold font-mono ${valCls} truncate mt-0.5">${val}</div>
+          <div class="text-[9px] font-mono text-slate-500 truncate">${sub}</div>
+        </div>`;
+      kpiEl.innerHTML = [
+        card('Net Return', `${retPct >= 0 ? '+' : ''}${retPct.toFixed(2)}%`, fmtSignedUsd(totalPnl), totalPnl >= 0 ? 'text-emerald-700' : 'text-rose-700'),
+        card('Closed Trades', `${totalTrades}`, `${wins}W · ${losses}L`),
+        card('Win Rate', `${wr.toFixed(1)}%`, totalTrades ? `${wins}/${totalTrades} wins` : 'No closed deals', wr >= 50 ? 'text-emerald-700' : 'text-slate-900'),
+        card('Profit Factor', pf === Infinity ? '∞' : pf.toFixed(2), `Exp ${fmtSignedUsd(expectancy)}/T`, pf >= 1.2 ? 'text-emerald-700' : 'text-slate-900'),
+        card('Avg Win / Loss', `${fmtUsd(avgWin)}`, `Loss -${fmtUsd(avgLoss)}`),
+        card('Best / Worst', bestTr !== null ? fmtSignedUsd(bestTr) : '—', worstTr !== null ? `Min ${fmtSignedUsd(worstTr)}` : '—'),
+        card('Max Drawdown', `-${fmtUsd(maxDdUsd)}`, `${maxDdPct.toFixed(2)}% peak-DD`, maxDdUsd > 0 ? 'text-rose-700' : 'text-slate-700'),
+        card('Live Equity', fmtUsd(valEq), `Real ${fmtSignedUsd(realPnl)}`, valEq >= alloc ? 'text-emerald-700' : 'text-rose-700'),
+      ].join('');
+    }
+
+    const subEl = document.getElementById('mt-eq-curve-sub');
+    if (subEl) {
+      subEl.textContent = `${totalTrades} closed deal${totalTrades === 1 ? '' : 's'} · Start ${fmtUsd(alloc)} → Valuation ${fmtUsd(valEq)}`;
+    }
+
+    const svg = document.getElementById('mt-equity-svg');
+    const tip = document.getElementById('mt-equity-tooltip');
+    if (!svg) return;
+
+    const W = 820;
+    const H = 240;
+    const padL = 58;
+    const padR = 20;
+    const padT = 18;
+    const padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const target = Number(sum.profit_target ?? alloc * 2);
+    const floor = Number(sum.terminal_floor ?? 0);
+    const vals = points.map((p) => p.equity);
+    vals.push(alloc);
+    let minY = Math.min(...vals);
+    let maxY = Math.max(...vals);
+    if (maxY - minY < Math.max(20, alloc * 0.15)) {
+      const mid = (maxY + minY) / 2;
+      const span = Math.max(25, alloc * 0.12);
+      minY = Math.max(floor, mid - span);
+      maxY = mid + span;
+    } else {
+      const m = (maxY - minY) * 0.14;
+      minY = Math.max(floor, minY - m);
+      maxY = maxY + m;
+    }
+
+    const xOf = (i) => padL + (points.length <= 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+    const yOf = (v) => padT + ((maxY - v) / Math.max(1e-6, maxY - minY)) * plotH;
+
+    let gridSvg = '';
+    for (let g = 0; g <= 4; g++) {
+      const v = minY + ((maxY - minY) * g) / 4;
+      const yy = yOf(v);
+      gridSvg += `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
+      gridSvg += `<text x="${padL - 6}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" font-size="10" font-family="JetBrains Mono, monospace" fill="#64748b">$${v.toFixed(0)}</text>`;
+    }
+
+    // Starting capital baseline
+    const yBase = yOf(alloc);
+    gridSvg += `<line x1="${padL}" y1="${yBase.toFixed(1)}" x2="${W - padR}" y2="${yBase.toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4,3" stroke-width="1" />`;
+    if (target >= minY && target <= maxY) {
+      const yT = yOf(target);
+      gridSvg += `<line x1="${padL}" y1="${yT.toFixed(1)}" x2="${W - padR}" y2="${yT.toFixed(1)}" stroke="#10b981" stroke-dasharray="3,3" stroke-width="1" />`;
+    }
+
+    const pathPts = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.equity).toFixed(1)}`).join(' ');
+    const areaPts = `${xOf(0).toFixed(1)},${(H - padB).toFixed(1)} ${pathPts} ${xOf(points.length - 1).toFixed(1)},${(H - padB).toFixed(1)}`;
+    const lineCol = valEq >= alloc ? '#2563EB' : '#e11d48';
+    const fillCol = valEq >= alloc ? 'rgba(37, 99, 235, 0.09)' : 'rgba(225, 29, 72, 0.08)';
+
+    const dotsSvg = points.map((p, i) => {
+      const cx = xOf(i).toFixed(1);
+      const cy = yOf(p.equity).toFixed(1);
+      const col = p.isLive ? '#4f46e5' : (i === 0 ? '#64748b' : (p.pnl >= 0 ? '#10b981' : '#e11d48'));
+      const r = p.isLive ? 5 : 4;
+      const xLbl = (i === 0 || i === points.length - 1 || (points.length <= 10) || i % Math.ceil(points.length / 8) === 0)
+        ? `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="#64748b">${esc(p.label)}</text>`
+        : '';
+      return `${xLbl}<circle class="mt-eq-dot cursor-pointer" data-pt-idx="${i}" cx="${cx}" cy="${cy}" r="${r}" fill="${col}" stroke="#ffffff" stroke-width="1.5" />`;
+    }).join('');
+
+    svg.innerHTML = `
+      ${gridSvg}
+      <polygon points="${areaPts}" fill="${fillCol}" />
+      <polyline points="${pathPts}" fill="none" stroke="${lineCol}" stroke-width="2" stroke-linejoin="round" />
+      ${dotsSvg}`;
+
+    if (tip) {
+      svg.querySelectorAll('.mt-eq-dot').forEach((dot) => {
+        dot.addEventListener('mouseenter', (e) => {
+          const p = points[Number(dot.dataset.ptIdx)];
+          if (!p) return;
+          tip.innerHTML = `
+            <div class="font-bold text-slate-900">${esc(p.label)} ${esc(p.symbol)} ${esc(p.side || '')}</div>
+            <div class="font-mono text-[10px]">Eq: <strong>${fmtUsd(p.equity)}</strong> · PnL: <strong class="${p.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(p.pnl)}</strong></div>
+            ${p.tier ? `<div class="text-[9px] text-slate-500">${esc(p.tier)}${p.time ? ' · ' + esc(p.time) : ''}</div>` : ''}`;
+          tip.classList.remove('hidden');
+          const wrapRect = svg.parentElement.getBoundingClientRect();
+          const left = Math.min(wrapRect.width - 170, Math.max(8, e.clientX - wrapRect.left + 10));
+          const top = Math.max(6, e.clientY - wrapRect.top - 48);
+          tip.style.left = `${left}px`;
+          tip.style.top = `${top}px`;
+        });
+        dot.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+      });
+    }
+  }
+
+  // ---------- Render: Live 4-Step Risk Management Stage & Ladders ----------
+  function renderRiskStagePanel() {
+    const esc = S().esc || ((x) => String(x ?? ''));
+    const snap = ui.snapshot || {};
+    const sum = snap.desk_summary || {};
+    const cfg = (snap.config && snap.config.risk_config) || {};
+
+    const alloc = Number(sum.allocated_capital ?? cfg.allocated_capital ?? 200);
+    const target = Number(sum.profit_target ?? cfg.profit_target ?? 400);
+    const floor = Number(sum.terminal_floor ?? cfg.terminal_floor ?? 0);
+    const cycBal = Number(sum.cycle_balance ?? alloc);
+    const effBal = Number(sum.effective_balance ?? cycBal);
+    const openRisk = Number(sum.open_risk_amount || 0) + Number(sum.pending_risk_amount || 0);
+    const nextRisk = Number(sum.next_trade_risk || 0);
+    const band = Array.isArray(sum.next_risk_band) ? sum.next_risk_band : [0, nextRisk];
+    const rr = Number(sum.default_rr || cfg.rr_ratio || 2.0);
+    const tierName = String(sum.current_tier || '—');
+    const halted = Boolean(sum.risk_halted);
+
+    const stBadge = document.getElementById('mt-risk-stage-badge');
+    const cycBadge = document.getElementById('mt-risk-cycle-badge');
+    const haltBadge = document.getElementById('mt-risk-halt-badge');
+    if (stBadge) stBadge.textContent = `Stage: ${tierName}`;
+    if (cycBadge) cycBadge.textContent = `Cycle #${sum.cycle_number || 1} · 1:${rr}`;
+    if (haltBadge) {
+      haltBadge.textContent = halted ? `HALTED: ${sum.halt_reason || 'LIMIT'}` : 'ACTIVE · PROTECTED';
+      haltBadge.className = halted
+        ? 'px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-mono text-[10px] font-bold'
+        : 'px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-bold';
+    }
+
+    const gridEl = document.getElementById('mt-risk-metrics-grid');
+    if (gridEl) {
+      const box = (k, v, s, cls = 'text-slate-900') => `
+        <div class="rounded border border-slate-200 bg-slate-50/70 px-2 py-1.5 min-w-0">
+          <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">${k}</div>
+          <div class="text-xs font-extrabold font-mono ${cls} truncate mt-0.5">${v}</div>
+          <div class="text-[9px] font-mono text-slate-500 truncate">${s}</div>
+        </div>`;
+      gridEl.innerHTML = [
+        box('Allocated Base', fmtUsd(alloc), `Floor ${fmtUsd(floor)}`),
+        box('Cycle Balance', fmtUsd(cycBal), `Target ${fmtUsd(target)}`, cycBal >= alloc ? 'text-emerald-700' : 'text-rose-700'),
+        box('Open+Pend Risk', fmtUsd(openRisk), `Max ${sum.max_open_trades || 1} trade(s)`),
+        box('Effective Bal', fmtUsd(effBal), 'Used for tier step', effBal >= alloc ? 'text-emerald-700' : 'text-amber-700'),
+        box('Next Trade Risk', fmtUsd(nextRisk), `Band ${fmtUsd(band[0])}–${fmtUsd(band[1])}`, 'text-indigo-700'),
+        box('Locked Profit', fmtUsd(sum.locked_profit_total || 0), `Real ${fmtSignedUsd(sum.realized_pnl || 0)}`),
+      ].join('');
+    }
+
+    // Floor-to-Target progress bar
+    const fLbl = document.getElementById('mt-ft-floor-lbl');
+    const bLbl = document.getElementById('mt-ft-base-lbl');
+    const tLbl = document.getElementById('mt-ft-target-lbl');
+    const cFloor = document.getElementById('mt-ft-cushion-floor');
+    const eLbl = document.getElementById('mt-ft-eff-bal');
+    const rTgt = document.getElementById('mt-ft-rem-target');
+    const fill = document.getElementById('mt-ft-fill');
+    const dot = document.getElementById('mt-ft-dot');
+
+    if (fLbl) fLbl.textContent = `Floor: ${fmtUsd(floor)}`;
+    if (bLbl) bLbl.textContent = `Base: ${fmtUsd(alloc)}`;
+    if (tLbl) tLbl.textContent = `Target: ${fmtUsd(target)}`;
+    if (cFloor) cFloor.textContent = `Above Floor: ${fmtUsd(Math.max(0, effBal - floor))}`;
+    if (eLbl) eLbl.textContent = `Effective: ${fmtUsd(effBal)}`;
+    if (rTgt) rTgt.textContent = `To Target: ${fmtUsd(Math.max(0, target - effBal))}`;
+
+    const span = Math.max(1e-6, target - floor);
+    const pct = Math.max(0, Math.min(100, ((effBal - floor) / span) * 100));
+    const basePct = Math.max(0, Math.min(100, ((alloc - floor) / span) * 100));
+    if (dot) dot.style.left = `${pct.toFixed(1)}%`;
+    if (fill) {
+      const leftPct = Math.min(pct, basePct);
+      const wPct = Math.abs(pct - basePct);
+      fill.style.left = `${leftPct.toFixed(1)}%`;
+      fill.style.width = `${wPct.toFixed(1)}%`;
+      fill.style.background = effBal >= alloc ? '#10b981' : '#f59e0b';
+    }
+
+    // Profit Scaling & Drawdown Defense Ladders
+    const pTiers = Array.isArray(cfg.profit_tiers) ? cfg.profit_tiers : [];
+    const dTiers = Array.isArray(cfg.dd_tiers) ? cfg.dd_tiers : [];
+
+    const pBody = document.getElementById('mt-live-profit-ladder');
+    if (pBody) {
+      pBody.innerHTML = pTiers.length
+        ? pTiers.map((t) => {
+            const isAct = effBal >= Number(t.min) && effBal < Number(t.max);
+            const passed = effBal >= Number(t.max);
+            const rew = Number(t.risk) * rr;
+            const stHtml = isAct
+              ? `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-extrabold">ACTIVE</span>`
+              : (passed ? `<span class="text-emerald-600 text-[9px] font-bold">PASSED</span>` : `<span class="text-slate-400 text-[9px]">NEXT</span>`);
+            return `<tr class="${isAct ? 'mt-row-active' : ''}">
+              <td>Profit #${esc(t.step)}</td>
+              <td>${fmtUsd(t.min)} – ${fmtUsd(t.max)}</td>
+              <td>+${fmtUsd(t.cushion)}</td>
+              <td class="text-rose-600 font-bold">${fmtUsd(t.risk)}</td>
+              <td class="text-emerald-600 font-bold">${fmtUsd(rew)}</td>
+              <td>${stHtml}</td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="6" class="text-center text-slate-400 py-2">No profit tiers configured</td></tr>`;
+    }
+
+    const dBody = document.getElementById('mt-live-dd-ladder');
+    if (dBody) {
+      dBody.innerHTML = dTiers.length
+        ? dTiers.map((t) => {
+            const isAct = effBal < alloc && effBal > Number(t.min) && effBal <= Number(t.max);
+            const breached = effBal <= Number(t.min);
+            const rew = Number(t.risk) * rr;
+            const stHtml = isAct
+              ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold">ACTIVE</span>`
+              : (breached ? `<span class="text-rose-600 text-[9px] font-bold">BREACHED</span>` : `<span class="text-slate-400 text-[9px]">STANDBY</span>`);
+            return `<tr class="${isAct ? 'mt-row-active' : ''}">
+              <td>DD #${esc(t.step)}</td>
+              <td>${fmtUsd(t.min)} – ${fmtUsd(t.max)}</td>
+              <td>${fmtUsd(t.cushion)}</td>
+              <td class="text-rose-600 font-bold">${fmtUsd(t.risk)}</td>
+              <td class="text-emerald-600 font-bold">${fmtUsd(rew)}</td>
+              <td>${stHtml}</td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="6" class="text-center text-slate-400 py-2">No drawdown tiers configured</td></tr>`;
+    }
+  }
+
+  // ---------- Render: Overall Daily Drawdown Safeguard Dashboard ----------
+  function renderDailyDrawdownPanel() {
+    const esc = S().esc || ((x) => String(x ?? ''));
+    const snap = ui.snapshot || {};
+    const sum = snap.desk_summary || {};
+    const sg = sum.daily_safeguard || {};
+    const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+
+    const allowed = sg.allowed !== false;
+    const tToday = Number(sg.trades_today || 0);
+    const wToday = Number(sg.wins_today || 0);
+    const lToday = Number(sg.losses_today || 0);
+    const maxT = Number(sg.max_trades_daily || 6);
+    const maxL = Number(sg.max_daily_losses || 4);
+    const minWrT = Number(sg.min_trades_for_win_rate || 5);
+    const minWrPct = Number(sg.min_win_rate_pct || 40);
+    const wrPct = Number(sg.win_rate_pct || 0);
+    const dailyPnl = Number(sg.daily_pnl || 0);
+    const resetHr = Number(sg.reset_hour_bdt ?? 3);
+    const dayKey = String(sg.trading_day || '');
+
+    const banner = document.getElementById('mt-dd-banner');
+    const bTitle = document.getElementById('mt-dd-banner-title');
+    const bSub = document.getElementById('mt-dd-banner-sub');
+    const bPnl = document.getElementById('mt-dd-daily-pnl');
+    if (banner) {
+      banner.className = allowed
+        ? 'flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md border bg-emerald-50 border-emerald-200 text-emerald-900'
+        : 'flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md border bg-rose-50 border-rose-200 text-rose-900';
+    }
+    if (bTitle) {
+      bTitle.textContent = allowed
+        ? `Daily Trade Safeguard: SAFE TO TRADE (${sg.reason || 'ALLOWED'})`
+        : `Daily Trade Safeguard: PAUSED — ${sg.reason || 'DAILY LIMIT REACHED'}`;
+    }
+    if (bSub) {
+      const hrStr = String(resetHr).padStart(2, '0') + ':00 AM BDT';
+      bSub.textContent = `Trading Day: ${dayKey || 'Today'} · Auto Reset: ${hrStr} · W/L: ${wToday}W / ${lToday}L`;
+    }
+    if (bPnl) {
+      bPnl.textContent = `Today: ${fmtSignedUsd(dailyPnl)}`;
+      bPnl.className = `px-2 py-0.5 rounded bg-white border font-mono text-xs font-extrabold ${dailyPnl >= 0 ? 'border-emerald-200 text-emerald-700' : 'border-rose-200 text-rose-700'}`;
+    }
+
+    const gaugesEl = document.getElementById('mt-dd-gauges');
+    if (gaugesEl) {
+      const tradePct = Math.min(100, maxT > 0 ? (tToday / maxT) * 100 : 0);
+      const lossPct = Math.min(100, maxL > 0 ? (lToday / maxL) * 100 : 0);
+      const wrBarPct = Math.min(100, wrPct);
+      const remT = Math.max(0, maxT - tToday);
+      const remL = Math.max(0, maxL - lToday);
+
+      const tCol = tradePct >= 100 ? 'bg-rose-600' : tradePct >= 75 ? 'bg-amber-500' : 'bg-blue-600';
+      const lCol = lossPct >= 100 ? 'bg-rose-600' : lossPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500';
+      const wrActive = tToday >= minWrT;
+      const wrOk = !wrActive || wrPct >= minWrPct;
+      const wrCol = wrOk ? 'bg-emerald-500' : 'bg-rose-600';
+
+      gaugesEl.innerHTML = `
+        <div class="rounded-md border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-700">1. Daily Trades Cap</span>
+            <span class="font-mono font-extrabold text-slate-900">${tToday} / ${maxT}</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full ${tCol}" style="width:${tradePct.toFixed(0)}%"></div></div>
+          <div class="text-[10px] font-mono text-slate-500">${remT > 0 ? `${remT} trade${remT === 1 ? '' : 's'} remaining today` : 'Daily trade limit reached'}</div>
+        </div>
+        <div class="rounded-md border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-700">2. Daily Loss Lockout</span>
+            <span class="font-mono font-extrabold ${remL <= 1 ? 'text-rose-700' : 'text-slate-900'}">${lToday} / ${maxL}</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full ${lCol}" style="width:${lossPct.toFixed(0)}%"></div></div>
+          <div class="text-[10px] font-mono ${remL <= 1 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${remL > 0 ? `${remL} loss${remL === 1 ? '' : 'es'} before lockout` : 'Locked out until next reset'}</div>
+        </div>
+        <div class="rounded-md border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-700">3. Win Rate Gate (&ge;${minWrPct}%)</span>
+            <span class="font-mono font-extrabold ${wrOk ? 'text-emerald-700' : 'text-rose-700'}">${wrPct.toFixed(1)}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full ${wrCol}" style="width:${wrBarPct.toFixed(0)}%"></div></div>
+          <div class="text-[10px] font-mono text-slate-500">${wrActive ? (wrOk ? 'WR gate passing' : `Below ${minWrPct}% min — paused`) : `Activates at ${minWrT} trades (${tToday}/${minWrT})`}</div>
+        </div>`;
+    }
+
+    // Filter today's trades
+    const todayTrades = dayKey
+      ? trades.filter((t) => getBdtTradingDay(t.closed_at, resetHr) === dayKey)
+      : trades.slice(0, tToday);
+
+    const sumLbl = document.getElementById('mt-dd-today-summary');
+    if (sumLbl) sumLbl.textContent = `${todayTrades.length} closed today · ${wToday}W / ${lToday}L · ${fmtSignedUsd(dailyPnl)}`;
+
+    const ttEl = document.getElementById('mt-dd-today-trades');
+    if (ttEl) {
+      if (!todayTrades.length) {
+        ttEl.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-3">No closed trades recorded for trading day ${esc(dayKey || 'today')}.</div>`;
+      } else {
+        ttEl.innerHTML = `
+          <table class="mt-table font-mono">
+            <thead><tr><th>Deal</th><th>Closed (BDT)</th><th>Symbol</th><th>Side</th><th>Lot</th><th>Entry → Exit</th><th>Stage</th><th>PnL</th><th>Bal</th></tr></thead>
+            <tbody>${todayTrades.map((t) => {
+              const p = Number(t.pnl || 0);
+              return `<tr>
+                <td class="text-slate-500">#${esc(t.deal_ticket)}</td>
+                <td>${esc(fmtBdtShort(t.closed_at))}</td>
+                <td class="font-bold">${esc(t.symbol)}</td>
+                <td><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(t.direction)}</span></td>
+                <td>${esc(t.lot)}</td>
+                <td>${esc(t.entry_price)} → ${esc(t.exit_price)}</td>
+                <td class="text-slate-600">${esc(t.risk_tier || '—')}</td>
+                <td class="font-bold ${p >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(p)}</td>
+                <td>${fmtUsd(t.balance_after)}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>`;
+      }
+    }
+  }
+
+  // ---------- Render: Open Positions, Pending Orders, Closed History & Event Logs ----------
   function renderBlotter() {
     const esc = S().esc || ((x) => String(x ?? ''));
     const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
     const openPos = Array.isArray(sum.open_positions) ? sum.open_positions : [];
     const pendOrd = Array.isArray(sum.pending_orders) ? sum.pending_orders : [];
     const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const events = Array.isArray(sum.events) ? sum.events : [];
 
     const cOpen = document.getElementById('mt-cnt-open');
     const cPend = document.getElementById('mt-cnt-pending');
     const cHist = document.getElementById('mt-cnt-history');
+    const cLogs = document.getElementById('mt-cnt-logs');
     if (cOpen) cOpen.textContent = String(openPos.length);
     if (cPend) cPend.textContent = String(pendOrd.length);
     if (cHist) cHist.textContent = String(trades.length);
+    if (cLogs) cLogs.textContent = String(events.length);
 
-    const openEl = document.getElementById('mt-blotter-open');
+    const openEl = document.getElementById('mt-open-pos-list');
     if (openEl) {
       if (!openPos.length) {
-        openEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">No open Manual Trade Desk positions (Magic #820001).</div>`;
+        openEl.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-3">No open Manual Trade Desk positions (Magic #820001).</div>`;
       } else {
-        openEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${openPos.map((p) => {
+        openEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${openPos.map((p) => {
           const isBuy = String(p.direction).toUpperCase() === 'BUY';
           const pnl = Number(p.floating_pnl || 0);
           const canBe = (p.can_breakeven !== undefined ? Boolean(p.can_breakeven) : pnl > 0) && pnl > 0;
           const beTip = canBe ? 'Move SL to Breakeven' : (p.be_block_reason || 'Requires positive floating profit');
           return `
-            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3 space-y-2.5">
+            <div class="rounded-md border border-slate-200 bg-slate-50/60 p-2 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
                   <strong class="text-xs font-mono text-slate-900">${esc(p.symbol)}</strong>
-                  <span class="text-[11px] font-mono text-slate-500 truncate">${esc(p.lot)} lot · #${esc(p.ticket)}</span>
+                  <span class="text-[10px] font-mono text-slate-500 truncate">${esc(p.lot)} lot · #${esc(p.ticket)}</span>
                 </div>
                 <strong class="text-xs font-mono shrink-0 ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</strong>
               </div>
-              <div class="grid grid-cols-3 gap-2 text-[11px] font-mono bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
-                <div><span class="text-slate-400 block text-[9px]">ENTRY</span>${esc(p.entry_price)}</div>
-                <div><span class="text-rose-400 block text-[9px]">SL</span>${esc(p.sl || '—')}</div>
-                <div><span class="text-emerald-500 block text-[9px]">TP</span>${esc(p.tp || '—')}</div>
+              <div class="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-white rounded border border-slate-200 px-2 py-1">
+                <div><span class="text-slate-400 mr-1">EN</span>${esc(p.entry_price)}</div>
+                <div><span class="text-rose-500 mr-1">SL</span>${esc(p.sl || '—')}</div>
+                <div><span class="text-emerald-600 mr-1">TP</span>${esc(p.tp || '—')}</div>
               </div>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-[11px] font-bold text-indigo-700">BE</button>
-                <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">Edit SL/TP</button>
-                <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Close</button>
+              <div class="grid grid-cols-3 gap-1">
+                <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn mt-raw-btn border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-indigo-700">BE</button>
+                <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Edit SL/TP</button>
+                <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn mt-raw-btn border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700">Close</button>
               </div>
             </div>`;
         }).join('')}</div>`;
       }
     }
 
-    const pendEl = document.getElementById('mt-blotter-pending');
-    if (pendEl) {
-      if (!pendOrd.length) {
-        pendEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">No active pending orders (Magic #820001).</div>`;
-      } else {
-        pendEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${pendOrd.map((o) => {
+    const pendWrap = document.getElementById('mt-pend-ord-wrap');
+    const pendEl = document.getElementById('mt-pend-ord-list');
+    if (pendWrap && pendEl) {
+      pendWrap.classList.toggle('hidden', !pendOrd.length);
+      if (pendOrd.length) {
+        pendEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${pendOrd.map((o) => {
           const isBuy = String(o.direction).toUpperCase() === 'BUY';
           return `
-            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3 space-y-2.5">
+            <div class="rounded-md border border-slate-200 bg-slate-50/60 p-2 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(o.order_type)}</span>
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(o.order_type)}</span>
                   <strong class="text-xs font-mono text-slate-900">${esc(o.symbol)}</strong>
-                  <span class="text-[11px] font-mono text-slate-500 truncate">${esc(o.lot)} lot · #${esc(o.ticket)}</span>
+                  <span class="text-[10px] font-mono text-slate-500 truncate">${esc(o.lot)} lot · #${esc(o.ticket)}</span>
                 </div>
-                <span class="text-[11px] font-mono text-slate-500 shrink-0">Risk ${fmtUsd(o.estimated_risk_usd)}</span>
+                <span class="text-[10px] font-mono text-slate-500 shrink-0">Risk ${fmtUsd(o.estimated_risk_usd)}</span>
               </div>
-              <div class="grid grid-cols-3 gap-2 text-[11px] font-mono bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
-                <div><span class="text-indigo-400 block text-[9px]">ENTRY</span>${esc(o.entry_price)}</div>
-                <div><span class="text-rose-400 block text-[9px]">SL</span>${esc(o.sl || '—')}</div>
-                <div><span class="text-emerald-500 block text-[9px]">TP</span>${esc(o.tp || '—')}</div>
+              <div class="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-white rounded border border-slate-200 px-2 py-1">
+                <div><span class="text-indigo-500 mr-1">EN</span>${esc(o.entry_price)}</div>
+                <div><span class="text-rose-500 mr-1">SL</span>${esc(o.sl || '—')}</div>
+                <div><span class="text-emerald-600 mr-1">TP</span>${esc(o.tp || '—')}</div>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">Edit</button>
-                <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Cancel</button>
+              <div class="grid grid-cols-2 gap-1">
+                <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Edit</button>
+                <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn mt-raw-btn border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700">Cancel</button>
               </div>
             </div>`;
         }).join('')}</div>`;
@@ -1468,34 +1937,40 @@
     const histEl = document.getElementById('mt-blotter-history');
     if (histEl) {
       if (!trades.length) {
-        histEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">No closed Manual Desk trades recorded yet.</div>`;
+        histEl.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">No closed Manual Desk trades recorded yet.</div>`;
       } else {
         histEl.innerHTML = `
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs font-mono">
-              <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-200">
+          <div class="overflow-x-auto rounded border border-slate-200 max-h-[380px] overflow-y-auto">
+            <table class="mt-table font-mono">
+              <thead>
                 <tr>
-                  <th class="py-2 pr-3">Deal</th>
-                  <th class="py-2 pr-3">Symbol</th>
-                  <th class="py-2 pr-3">Side</th>
-                  <th class="py-2 pr-3">Lot</th>
-                  <th class="py-2 pr-3">Entry &rarr; Exit</th>
-                  <th class="py-2 pr-3">PnL</th>
-                  <th class="py-2">Bal After</th>
+                  <th>Deal</th>
+                  <th>Closed (BDT)</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Lot</th>
+                  <th>Entry &rarr; Exit</th>
+                  <th>Stage</th>
+                  <th>Risk</th>
+                  <th>PnL</th>
+                  <th>Bal After</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${trades.slice(0, 30).map((t) => {
+              <tbody>
+                ${trades.map((t) => {
                   const pnl = Number(t.pnl || 0);
                   return `
                     <tr>
-                      <td class="py-2 pr-3 text-slate-500">#${esc(t.deal_ticket)}</td>
-                      <td class="py-2 pr-3 font-bold text-slate-900">${esc(t.symbol)}</td>
-                      <td class="py-2 pr-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(t.direction)}</span></td>
-                      <td class="py-2 pr-3">${esc(t.lot)}</td>
-                      <td class="py-2 pr-3">${esc(t.entry_price)} &rarr; ${esc(t.exit_price)}</td>
-                      <td class="py-2 pr-3 font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</td>
-                      <td class="py-2">${fmtUsd(t.balance_after)}</td>
+                      <td class="text-slate-500">#${esc(t.deal_ticket)}</td>
+                      <td>${esc(fmtBdtShort(t.closed_at))}</td>
+                      <td class="font-bold text-slate-900">${esc(t.symbol)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(t.direction)}</span></td>
+                      <td>${esc(t.lot)}</td>
+                      <td>${esc(t.entry_price)} &rarr; ${esc(t.exit_price)}</td>
+                      <td class="text-slate-600">${esc(t.risk_tier || '—')}</td>
+                      <td class="text-slate-500">${t.risk_amount !== null && t.risk_amount !== undefined ? fmtUsd(t.risk_amount) : '—'}</td>
+                      <td class="font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</td>
+                      <td class="font-semibold">${fmtUsd(t.balance_after)}</td>
                     </tr>`;
                 }).join('')}
               </tbody>
@@ -1503,6 +1978,40 @@
           </div>`;
       }
     }
+
+    const logsEl = document.getElementById('mt-blotter-logs');
+    if (logsEl) {
+      if (!events.length) {
+        logsEl.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">No desk events recorded yet.</div>`;
+      } else {
+        logsEl.innerHTML = `
+          <div class="overflow-x-auto rounded border border-slate-200 max-h-[340px] overflow-y-auto">
+            <table class="mt-table font-mono">
+              <thead><tr><th>Time (BDT)</th><th>Level</th><th>Type</th><th>Message</th></tr></thead>
+              <tbody>${events.slice(0, 50).map((ev) => {
+                const sev = String(ev.severity || 'info').toLowerCase();
+                const badge = sev === 'error'
+                  ? 'bg-rose-100 text-rose-800'
+                  : sev === 'warn' || sev === 'warning'
+                    ? 'bg-amber-100 text-amber-800'
+                    : sev === 'success'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-slate-100 text-slate-700';
+                return `<tr>
+                  <td class="text-slate-500">${esc(fmtBdtShort(ev.created_at))}</td>
+                  <td><span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${badge}">${esc(sev)}</span></td>
+                  <td class="font-bold text-slate-700">${esc(ev.event_type)}</td>
+                  <td class="whitespace-normal text-slate-800">${esc(ev.message)}</td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table>
+          </div>`;
+      }
+    }
+
+    renderEquityAndStats();
+    renderRiskStagePanel();
+    renderDailyDrawdownPanel();
   }
 
   function renderAll() {
@@ -1663,7 +2172,7 @@
       if (drawer) drawer.classList.toggle('hidden', !ui.drawerOpen);
       if (btn) {
         btn.setAttribute('aria-expanded', String(ui.drawerOpen));
-        btn.textContent = ui.drawerOpen ? '⚙ Pending / RR / Risk Desk ▴' : '⚙ Pending / RR / Risk Desk ▾';
+        btn.textContent = ui.drawerOpen ? '⚙ Pending/RR ▴' : '⚙ Pending/RR ▾';
       }
     });
 
@@ -1792,21 +2301,20 @@
       ui.orderMode = m;
       const isPend = m === 'pending';
       document.getElementById('btn-mt-ordmode-instant').className = !isPend
-        ? 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-xs transition'
-        : 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 transition';
+        ? 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold bg-white text-slate-900 shadow-2xs transition'
+        : 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-500 hover:text-slate-800 transition';
       document.getElementById('btn-mt-ordmode-pending').className = isPend
-        ? 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-xs transition'
-        : 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 transition';
+        ? 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold bg-white text-slate-900 shadow-2xs transition'
+        : 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-500 hover:text-slate-800 transition';
       document.getElementById('mt-pending-type-wrap').classList.toggle('hidden', !isPend);
 
       if (isPend) {
-        // Automatically open drawer so user sees Pending Limit/Stop + Entry input immediately
         ui.drawerOpen = true;
         document.getElementById('mt-advanced-drawer').classList.remove('hidden');
         const btn = document.getElementById('btn-mt-toggle-drawer');
         if (btn) {
           btn.setAttribute('aria-expanded', 'true');
-          btn.textContent = '⚙ Pending / RR / Risk Desk ▴';
+          btn.textContent = '⚙ Pending/RR ▴';
         }
       } else if (ui.tapMode === 'entry') {
         setTapMode(null);
@@ -1824,8 +2332,8 @@
       document.querySelectorAll('.mt-pend-btn').forEach((b) => {
         const act = b.dataset.mtPend === ui.pendingKind;
         b.className = act
-          ? 'mt-pend-btn mt-touch-btn min-h-[38px] rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-800 text-xs font-bold'
-          : 'mt-pend-btn mt-touch-btn min-h-[38px] rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold';
+          ? 'mt-pend-btn mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800'
+          : 'mt-pend-btn mt-touch-btn mt-raw-btn border border-slate-200 bg-white text-slate-600';
       });
       recalcOrderPreview();
     });
@@ -1835,11 +2343,11 @@
       ui.side = s;
       const isBuy = s === 'BUY';
       document.getElementById('btn-mt-side-buy').className = isBuy
-        ? 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-blue-600 bg-blue-600 text-white shadow-xs transition flex items-center justify-between gap-2 lg:min-w-[122px]'
-        : 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-slate-200 bg-white text-blue-700 hover:bg-blue-50 transition flex items-center justify-between gap-2 lg:min-w-[122px]';
+        ? 'mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white justify-between lg:min-w-[112px]'
+        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-blue-700 hover:bg-blue-50 justify-between lg:min-w-[112px]';
       document.getElementById('btn-mt-side-sell').className = !isBuy
-        ? 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-slate-900 bg-slate-900 text-white shadow-xs transition flex items-center justify-between gap-2 lg:min-w-[122px]'
-        : 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-slate-200 bg-white text-slate-900 hover:bg-slate-50 transition flex items-center justify-between gap-2 lg:min-w-[122px]';
+        ? 'mt-touch-btn mt-raw-btn border border-slate-900 bg-slate-900 text-white justify-between lg:min-w-[112px]'
+        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 justify-between lg:min-w-[112px]';
 
       if (ui.activeNCandle) {
         snapNCandleSL(ui.activeNCandle);
@@ -1897,8 +2405,8 @@
         root.querySelectorAll('.mt-rr-btn').forEach((b) => {
           const act = b === btn;
           b.className = act
-            ? 'mt-rr-btn mt-touch-btn min-h-[40px] rounded-lg border border-indigo-500 bg-indigo-50 text-[11px] font-mono font-bold text-indigo-800'
-            : 'mt-rr-btn mt-touch-btn min-h-[40px] rounded-lg border border-slate-200 bg-white text-[11px] font-mono font-bold text-slate-700';
+            ? 'mt-rr-btn mt-touch-btn h-8 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800'
+            : 'mt-rr-btn mt-touch-btn h-8 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700';
         });
         recalcOrderPreview();
       });
@@ -1989,7 +2497,8 @@
       }
     });
 
-    // Blotter tabs
+    // Blotter & Analytics Dock tabs (open / equity / risk / drawdown / history / logs)
+    const blotterPanes = ['open', 'equity', 'risk', 'drawdown', 'history', 'logs'];
     document.getElementById('mt-blotter-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mt-blotter]');
       if (!btn) return;
@@ -1997,12 +2506,13 @@
       document.querySelectorAll('.mt-blotter-tab').forEach((b) => {
         const act = b.dataset.mtBlotter === ui.blotterTab;
         b.className = act
-          ? 'mt-blotter-tab mt-touch-btn min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white'
-          : 'mt-blotter-tab mt-touch-btn min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold text-slate-600';
+          ? 'mt-blotter-tab mt-touch-btn h-7 px-2.5 rounded text-[11px] font-bold bg-slate-900 text-white shrink-0'
+          : 'mt-blotter-tab mt-touch-btn h-7 px-2.5 rounded text-[11px] font-bold text-slate-600 hover:bg-slate-100 shrink-0';
       });
-      document.getElementById('mt-blotter-open').classList.toggle('hidden', ui.blotterTab !== 'open');
-      document.getElementById('mt-blotter-pending').classList.toggle('hidden', ui.blotterTab !== 'pending');
-      document.getElementById('mt-blotter-history').classList.toggle('hidden', ui.blotterTab !== 'history');
+      blotterPanes.forEach((p) => {
+        const el = document.getElementById(`mt-blotter-${p}`);
+        if (el) el.classList.toggle('hidden', ui.blotterTab !== p);
+      });
     });
 
     // Open positions & pending orders action buttons in Blotter
