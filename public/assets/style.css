@@ -2041,4 +2041,14 @@ body.mt-fullscreen-open {
   border: 1px solid #e2e8f0;
 }
 
+/* Keep Quick Layer Pills inline on Desktop and cleanly on Row 2 on Mobile (immune to JS className swaps) */
+@media (max-width: 1023px) {
+  #mt-ea-primary-strip > * {
+    order: 1;
+  }
+  #mt-ea-primary-strip > #mt-quick-layers {
+    order: 2;
+  }
+}
+
 

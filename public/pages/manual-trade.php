@@ -200,8 +200,8 @@
         </div>
       </div>
 
-      <!-- Row 3: SINGLE-ROW PRIMARY EXECUTION BAR (Fits on 1 row on both 390px Mobile & Desktop!) -->
-      <div id="mt-ea-primary-strip" class="flex items-center gap-1">
+      <!-- Row 3: PRIMARY EXECUTION BAR + ALWAYS-VISIBLE QUICK LAYER TOGGLES (Inline on Desktop, 22px 4-pill bar on Mobile!) -->
+      <div id="mt-ea-primary-strip" class="flex flex-wrap lg:flex-nowrap items-center gap-1">
         <button type="button" id="btn-mt-side-buy" class="mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white shrink-0">
           <span>BUY</span>
           <span id="mt-btn-ask-px" class="hidden sm:inline text-[10px] font-mono opacity-95">—</span>
@@ -211,9 +211,29 @@
           <span id="mt-btn-bid-px" class="hidden sm:inline text-[10px] font-mono opacity-80">—</span>
         </button>
 
-        <button type="button" id="btn-mt-execute" disabled class="flex-1 min-w-0 mt-touch-btn mt-raw-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate">
+        <button type="button" id="btn-mt-execute" disabled class="flex-1 min-w-[78px] mt-touch-btn mt-raw-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate">
           OPEN BUY
         </button>
+
+        <!-- Quick Chart Layer Pills: Always at fingertips! Inline before Mkt/Pnd on Desktop, compact 4-col bar on Mobile -->
+        <div id="mt-quick-layers" class="w-full lg:w-auto grid grid-cols-4 lg:inline-flex items-center gap-1 shrink-0 text-[9.5px]">
+          <label class="mt-touch-btn cursor-pointer select-none" title="External / Swing BOS, CHoCH, HH, LL">
+            <input type="checkbox" id="mt-filter-ms" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">Ext BOS</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Internal Structure (iBOS, iCHoCH, iHH, iLL)">
+            <input type="checkbox" id="mt-filter-int-ms" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-sky-600 peer-checked:border-sky-600 peer-checked:text-white">Int BOS</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Liquidity Levels (marked as X on chart)">
+            <input type="checkbox" id="mt-filter-lq" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">LQ (X)</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Previous Period High / Low (PDH/PDL/PWH/PMH)">
+            <input type="checkbox" id="mt-filter-bias" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-amber-600 peer-checked:border-amber-600 peer-checked:text-white">Prev H/L</span>
+          </label>
+        </div>
 
         <div class="inline-flex bg-slate-200/80 p-0.5 rounded border border-slate-300 shrink-0">
           <button type="button" id="btn-mt-ordmode-instant" class="mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold bg-white text-slate-900">Mkt</button>
@@ -224,7 +244,7 @@
           Lines
         </button>
 
-        <button type="button" id="btn-mt-toggle-drawer" aria-expanded="false" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0" title="Layers, Style, Pending Order, R:R &amp; Lot Override">
+        <button type="button" id="btn-mt-toggle-drawer" aria-expanded="false" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0" title="Style, Reset Zoom, Pending Order, R:R &amp; Lot Override">
           ⚙
         </button>
       </div>
@@ -232,37 +252,17 @@
       <!-- Compact Gate Hint (Only shown when blocked/warning — 0px when idle!) -->
       <div id="mt-calc-status-msg" class="hidden text-[9.5px] leading-tight text-rose-600 font-medium px-0.5 truncate"></div>
 
-      <!-- Collapsible Drawer (⚙): Chart Layers/Style/Reset + Pending Entry + Manual SL/RR + Lot Override -->
+      <!-- Collapsible Drawer (⚙): Style/Reset + Pending Entry + Manual SL/RR + Lot Override -->
       <div id="mt-advanced-drawer" class="hidden rounded bg-white border border-slate-200 p-2 space-y-2">
-        <!-- Chart Overlays, Reset & Style Row (Moved here from above chart to save vertical analysis space!) -->
-        <div class="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-slate-100 text-[10px]">
-          <div class="flex flex-wrap items-center gap-1">
-            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700" title="External / Swing BOS, CHoCH, HH, LL">
-              <input type="checkbox" id="mt-filter-ms" class="accent-indigo-600 w-3 h-3" />
-              <span>Ext BOS</span>
-            </label>
-            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-sky-50 border border-sky-200 cursor-pointer select-none font-semibold text-sky-800" title="Internal Structure (iBOS, iCHoCH, iHH, iLL)">
-              <input type="checkbox" id="mt-filter-int-ms" class="accent-sky-600 w-3 h-3" />
-              <span>Int BOS</span>
-            </label>
-            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700" title="Liquidity Levels (marked as X on chart)">
-              <input type="checkbox" id="mt-filter-lq" class="accent-indigo-600 w-3 h-3" />
-              <span>LQ (X)</span>
-            </label>
-            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
-              <input type="checkbox" id="mt-filter-bias" class="accent-indigo-600 w-3 h-3" />
-              <span>Prev H/L</span>
-            </label>
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-100 text-[10px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-bold text-slate-700 shrink-0">Order Controls</span>
+            <span id="mt-ticket-sym-sub" class="font-mono text-slate-500 truncate">—</span>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1 shrink-0">
             <button type="button" id="btn-mt-reset-zoom" class="mt-touch-btn h-6 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">Reset Zoom</button>
             <button type="button" id="btn-mt-open-style" class="mt-touch-btn h-6 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">🎨 Style</button>
           </div>
-        </div>
-
-        <div class="flex items-center justify-between gap-2 text-[10px]">
-          <span class="font-bold text-slate-700">Order Controls</span>
-          <span id="mt-ticket-sym-sub" class="font-mono text-slate-500 truncate">—</span>
         </div>
 
         <div id="mt-pending-type-wrap" class="hidden space-y-1.5">
