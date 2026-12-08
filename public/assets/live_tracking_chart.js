@@ -507,8 +507,30 @@
       pdlLine: null,
       lastCount: 0,
       defaultHeight: height,
+      defaultBarSpacing: barSpacing,
       ro,
       requestRepaint,
+      resetView(totalBars) {
+        const count = Number(totalBars || handle.lastCount || 0);
+        try {
+          chart.priceScale('right').applyOptions({ autoScale: true });
+        } catch (_) {}
+        try {
+          chart.timeScale().applyOptions({ rightOffset: 6, barSpacing: handle.defaultBarSpacing || 9 });
+          if (count > 0) {
+            const visibleBars = Math.min(count, (handle.defaultBarSpacing || 9) < 7 ? 50 : 75);
+            chart.timeScale().setVisibleLogicalRange({
+              from: Math.max(-1, count - visibleBars),
+              to: count + 6,
+            });
+          } else {
+            chart.timeScale().scrollToRealTime();
+          }
+        } catch (_) {
+          try { chart.timeScale().scrollToRealTime(); } catch (__) {}
+        }
+        requestRepaint();
+      },
     };
     activeHandles.add(handle);
     return handle;
@@ -666,13 +688,20 @@
     h.zonesPrim.setZones(opts.zones || []);
     if (h.posPrim) h.posPrim.setPositions(opts.positions || []);
 
-    if (opts.symbolChanged || h.lastCount === 0) {
+    const needReset = Boolean(opts.symbolChanged || h.lastCount === 0);
+    h.lastCount = opts.candles.length;
+    if (needReset && typeof h.resetView === 'function') {
+      h.resetView(opts.candles.length);
+    } else if (needReset) {
+      try { h.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (_) {}
       h.chart.timeScale().scrollToRealTime();
     }
-    h.lastCount = opts.candles.length;
     requestAnimationFrame(() => {
       const cw = h.container.clientWidth;
       if (cw > 50) h.chart.applyOptions({ width: cw, height: h.container.clientHeight || h.defaultHeight });
+      if (needReset) {
+        try { h.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (_) {}
+      }
       h.requestRepaint();
     });
   }

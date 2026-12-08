@@ -67,6 +67,11 @@
     return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
+  function fmtPxClean(v) {
+    if (v === null || v === undefined || v === '' || Number(v) === 0 || !Number.isFinite(Number(v))) return '—';
+    return String(Number(Number(v).toFixed(6)));
+  }
+
   function fmtSignedUsd(v) {
     if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—';
     const n = Number(v);
@@ -2032,10 +2037,10 @@
                       <td class="font-bold text-slate-900">${esc(p.symbol)}</td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span></td>
                       <td>${esc(p.lot)}</td>
-                      <td>${esc(p.entry_price)}</td>
-                      <td>${esc(p.current_price ?? '—')}</td>
-                      <td class="text-rose-600 font-semibold">${esc(p.sl || '—')}</td>
-                      <td class="text-emerald-600 font-semibold">${esc(p.tp || '—')}</td>
+                      <td>${esc(fmtPxClean(p.entry_price))}</td>
+                      <td>${esc(fmtPxClean(p.current_price))}</td>
+                      <td class="text-rose-600 font-semibold">${esc(fmtPxClean(p.sl))}</td>
+                      <td class="text-emerald-600 font-semibold">${esc(fmtPxClean(p.tp))}</td>
                       <td class="text-slate-600">${p.open_risk_usd !== undefined ? fmtUsd(p.open_risk_usd) : '—'}</td>
                       <td><span class="mt-pnl-pill ${pillCls}">${fmtSignedUsd(pnl)}</span></td>
                       <td class="text-right">
@@ -2655,11 +2660,16 @@
     });
     document.getElementById('btn-mt-reset-zoom').addEventListener('click', () => {
       if (ui.primaryHandle && ui.primaryHandle.chart) {
-        ui.primaryHandle.chart.timeScale().scrollToRealTime();
+        if (typeof ui.primaryHandle.resetView === 'function') ui.primaryHandle.resetView();
+        else ui.primaryHandle.chart.timeScale().scrollToRealTime();
         ui.primaryHandle.requestRepaint();
       }
       Object.values(ui.sideHandles).forEach((h) => {
-        if (h && h.chart) { h.chart.timeScale().scrollToRealTime(); h.requestRepaint(); }
+        if (h && h.chart) {
+          if (typeof h.resetView === 'function') h.resetView();
+          else h.chart.timeScale().scrollToRealTime();
+          h.requestRepaint();
+        }
       });
     });
 
@@ -2899,7 +2909,8 @@
           renderTrailPanel();
           updatePositionPriceLines();
           if (ui.primaryHandle && ui.primaryHandle.chart) {
-            ui.primaryHandle.chart.timeScale().scrollToRealTime();
+            if (typeof ui.primaryHandle.resetView === 'function') ui.primaryHandle.resetView();
+            else ui.primaryHandle.chart.timeScale().scrollToRealTime();
             ui.primaryHandle.requestRepaint();
           }
           if (sym) S().showToast(`Viewing ${sym}${tk > 0 ? ' · #' + tk : ''}`);
