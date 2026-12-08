@@ -89,97 +89,57 @@
     </div>
   </section>
 
-  <!-- 3. FULL-WIDTH RAW EA v4.10 CHART WORKSTATION (TRUE FULLSCREEN CONTAINER) -->
+  <!-- 3. FULL-WIDTH RAW EA v4.10 CHART WORKSTATION (FOCUSED FULLSCREEN EXECUTION MODE) -->
   <section id="mt-workspace-card" class="bg-white rounded-lg border border-slate-200 overflow-hidden">
 
-    <!-- Fullscreen-Only Top Bar -->
-    <div id="mt-fs-header" class="mt-fs-only items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-900 text-white border-b border-slate-800 shrink-0">
-      <div class="flex items-center gap-1.5 min-w-0 text-[11px] font-mono">
-        <span id="mt-fs-sym" class="font-extrabold text-white truncate">—</span>
-        <span id="mt-fs-mode" class="px-1.5 py-0.5 rounded bg-indigo-600 text-[9px] font-bold uppercase">SCALP</span>
+    <!-- Fullscreen-Only Ultra-Slim Top Status Bar (26px) -->
+    <div id="mt-fs-header" class="mt-fs-only items-center justify-between gap-1.5 px-2 py-1 bg-slate-900 text-white border-b border-slate-800 shrink-0">
+      <div class="flex items-center gap-1.5 min-w-0 text-[10px] font-mono">
+        <span id="mt-fs-sym" class="font-extrabold text-white shrink-0">—</span>
+        <span id="mt-fs-mode" class="px-1 py-0.5 rounded bg-indigo-600 text-[9px] font-bold uppercase shrink-0">SCALP</span>
         <span id="mt-fs-quote" class="text-[10px] text-slate-300 truncate">Bid — · Ask —</span>
       </div>
-      <button type="button" id="btn-mt-exit-fullscreen" class="mt-touch-btn mt-raw-btn bg-white/15 hover:bg-white/25 text-white shrink-0">✕ Exit</button>
+      <button type="button" id="btn-mt-exit-fullscreen" class="mt-touch-btn h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white shrink-0">✕ Exit</button>
     </div>
 
-    <!-- A. COMPACT TF TABS + LAYERS + STYLE + FULLSCREEN -->
-    <div class="px-2 py-1 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
-      <div class="grid grid-cols-4 gap-0.5 sm:inline-flex bg-white p-0.5 rounded-md border border-slate-200 w-full sm:w-auto" id="mt-tf-tabs">
-        <button type="button" data-mt-pane="main" class="mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-bold transition text-center">Main</button>
-        <button type="button" data-mt-pane="mss"  class="mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-bold transition text-center">MSS</button>
-        <button type="button" data-mt-pane="htf"  class="mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-bold transition text-center">HTF</button>
-        <button type="button" data-mt-pane="bias" class="mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-bold transition text-center">Bias</button>
+    <!-- A. SINGLE COMPACT TOP BAR: TF SWITCHER TABS + SPLIT (PC) + SETTINGS + FULLSCREEN (NO BLOATED LAYER ROW!) -->
+    <div class="px-1.5 py-1 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-1 shrink-0">
+      <div class="grid grid-cols-4 gap-0.5 flex-1 sm:flex-initial sm:inline-flex bg-white p-0.5 rounded border border-slate-200" id="mt-tf-tabs">
+        <button type="button" data-mt-pane="main" class="mt-tf-tab mt-touch-btn h-6 px-1.5 sm:px-2 rounded text-[10px] font-bold transition text-center truncate">Main</button>
+        <button type="button" data-mt-pane="mss"  class="mt-tf-tab mt-touch-btn h-6 px-1.5 sm:px-2 rounded text-[10px] font-bold transition text-center truncate">MSS</button>
+        <button type="button" data-mt-pane="htf"  class="mt-tf-tab mt-touch-btn h-6 px-1.5 sm:px-2 rounded text-[10px] font-bold transition text-center truncate">HTF</button>
+        <button type="button" data-mt-pane="bias" class="mt-tf-tab mt-touch-btn h-6 px-1.5 sm:px-2 rounded text-[10px] font-bold transition text-center truncate">Bias</button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1 text-[10px]">
-        <label class="mt-touch-btn h-7 inline-flex items-center gap-1 px-1.5 rounded bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
-          <input type="checkbox" id="mt-filter-ms" checked class="accent-indigo-600 w-3 h-3" />
-          <span>BOS</span>
-        </label>
-        <label class="mt-touch-btn h-7 inline-flex items-center gap-1 px-1.5 rounded bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
-          <input type="checkbox" id="mt-filter-lq" checked class="accent-indigo-600 w-3 h-3" />
-          <span>LQ</span>
-        </label>
-        <label class="mt-touch-btn h-7 inline-flex items-center gap-1 px-1.5 rounded bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
-          <input type="checkbox" id="mt-filter-bias" checked class="accent-indigo-600 w-3 h-3" />
-          <span>Prev H/L</span>
-        </label>
-        <button type="button" id="btn-mt-reset-zoom" class="mt-touch-btn h-7 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">Reset</button>
-        <button type="button" id="btn-mt-toggle-split" class="mt-desktop-only-btn mt-touch-btn h-7 px-2 items-center gap-1 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700" title="Toggle Optional Desktop Multi-Timeframe Side Rail">⊞ Split</button>
-        <button type="button" id="btn-mt-open-style" class="mt-touch-btn h-7 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700" title="Customize Candle &amp; Grid Colors">🎨 Style</button>
-        <button type="button" id="btn-mt-fullscreen" class="mt-touch-btn h-7 px-2 rounded bg-slate-900 hover:bg-slate-800 font-bold text-white" title="Toggle Fullscreen">⛶ Full</button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btn-mt-toggle-split" class="mt-desktop-only-btn mt-touch-btn h-6 px-2 items-center gap-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700" title="Toggle Optional Desktop Multi-Timeframe Side Rail">⊞ Split</button>
+        <button type="button" id="btn-mt-fullscreen" class="mt-hide-in-fs mt-touch-btn h-6 px-2 rounded bg-slate-900 hover:bg-slate-800 text-[10px] font-bold text-white" title="Open Focused Fullscreen Trade Execution Mode">⛶ Full</button>
       </div>
     </div>
 
-    <!-- B. TIGHT EA v4.10 EXECUTION RIBBON -->
-    <div id="mt-ea-primary-strip" class="px-2 py-1.5 bg-white border-b border-slate-200 shrink-0">
-      <div class="grid grid-cols-2 sm:grid-cols-6 lg:flex lg:flex-wrap lg:items-center gap-1.5">
-        <button type="button" id="btn-mt-side-buy" class="mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white justify-between lg:min-w-[112px]">
-          <span>BUY</span>
-          <span id="mt-btn-ask-px" class="text-[10px] font-mono opacity-95">—</span>
-        </button>
-        <button type="button" id="btn-mt-side-sell" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 justify-between lg:min-w-[112px]">
-          <span>SELL</span>
-          <span id="mt-btn-bid-px" class="text-[10px] font-mono opacity-80">—</span>
-        </button>
-
-        <button type="button" id="btn-mt-execute" disabled class="col-span-2 sm:col-span-2 lg:flex-1 lg:min-w-[160px] mt-touch-btn mt-raw-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed">
-          OPEN TRADE (BUY)
-        </button>
-
-        <div class="grid grid-cols-2 gap-0.5 bg-slate-100 p-0.5 rounded-md border border-slate-200 lg:w-auto">
-          <button type="button" id="btn-mt-ordmode-instant" class="mt-touch-btn h-7 px-2 rounded text-[10px] font-bold bg-white text-slate-900 shadow-2xs transition">Instant</button>
-          <button type="button" id="btn-mt-ordmode-pending" class="mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-500 hover:text-slate-800 transition">Pending</button>
-        </div>
-
-        <button type="button" id="btn-mt-toggle-lines" class="mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800">
-          LINES ON
-        </button>
-      </div>
+    <!-- Tap-Chart Hint Banner (Only visible while picking SL/Entry from chart) -->
+    <div id="mt-tap-hint" class="hidden flex items-center justify-between gap-2 px-2 py-0.5 bg-indigo-600 text-[10px] font-bold text-white shrink-0">
+      <span id="mt-tap-hint-text">Tap chart to set Stop-Loss price</span>
+      <button type="button" id="btn-mt-cancel-tap" class="mt-touch-btn px-1.5 py-0.5 rounded bg-white/20 text-[9px] font-bold text-white">Done</button>
     </div>
 
-    <!-- Tap-Chart Hint Banner -->
-    <div id="mt-tap-hint" class="hidden flex items-center justify-between gap-2 px-2.5 py-1 bg-indigo-50 border-b border-indigo-200 text-[11px] font-semibold text-indigo-800 shrink-0">
-      <span id="mt-tap-hint-text">Tap anywhere on the chart to set Stop-Loss price</span>
-      <button type="button" id="btn-mt-cancel-tap" class="mt-touch-btn px-2 py-0.5 rounded bg-white border border-indigo-200 text-[10px] font-bold text-indigo-700">Done</button>
-    </div>
-
-    <!-- C. CHART CANVAS (Single Full-Width by Default on Mobile & PC; Optional Split MTF Side Rail on Desktop) -->
+    <!-- B. MAXIMUM-HEIGHT CHART CANVAS (Floating compact HUD overlay — zero wasted bar height!) -->
     <div class="mt-chart-grid-wrap grid grid-cols-1 lg:grid-cols-12">
       <div id="mt-primary-col" class="lg:col-span-9 lg:border-r border-slate-200 flex flex-col min-w-0">
-        <div class="flex items-center justify-between px-2.5 py-1 bg-white border-b border-slate-100 text-[10px] font-mono gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span id="mt-primary-pane-label" class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-bold truncate">MAIN</span>
-            <span id="mt-primary-overlay-count" class="text-slate-500 truncate">0 overlays</span>
-            <span id="mt-drag-pill" class="hidden px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[10px]">Dragging…</span>
+        <div id="mt-primary-chart-wrap" class="relative w-full">
+          <!-- Subtle Floating Chart Info Pill (Top-Left, pointer-events-none so it never blocks dragging!) -->
+          <div class="pointer-events-none absolute top-1.5 left-1.5 z-10 flex flex-wrap items-center gap-1 text-[9px] font-mono">
+            <span id="mt-primary-pane-label" class="px-1.5 py-0.5 rounded bg-slate-900/85 text-white font-bold">MAIN</span>
+            <span id="mt-primary-overlay-count" class="px-1.5 py-0.5 rounded bg-white/85 border border-slate-200/80 text-slate-600">0 ov</span>
+            <span id="mt-primary-last-px" class="px-1.5 py-0.5 rounded bg-white/85 border border-slate-200/80 font-bold text-slate-800">—</span>
+            <span id="mt-drag-pill" class="hidden px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-bold">Dragging…</span>
           </div>
-          <span id="mt-primary-last-px" class="font-bold text-slate-800 shrink-0">—</span>
-        </div>
-        <div class="relative w-full">
-          <div id="mt-primary-chart" class="w-full h-[365px] sm:h-[430px] lg:h-[515px] relative cursor-crosshair select-none"></div>
+
+          <div id="mt-primary-chart" class="w-full h-[410px] sm:h-[460px] lg:h-[530px] relative cursor-crosshair select-none"></div>
+
           <!-- Crisp Translucent Loading Overlay for Asset / Swing-Intraday-Scalp Switching -->
           <div id="mt-chart-loader" class="hidden absolute inset-0 z-20 bg-white/80 backdrop-blur-[1.5px] flex items-center justify-center p-4">
-            <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 shadow-md">
+            <div class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-white border border-slate-200 shadow-md">
               <span class="mt-spinner-ring shrink-0"></span>
               <div class="min-w-0">
                 <div id="mt-chart-loader-title" class="text-xs font-extrabold text-slate-900 font-mono truncate">Loading chart…</div>
@@ -194,63 +154,112 @@
       <div class="mt-desktop-side-rail lg:col-span-3 flex-col divide-y divide-slate-200 bg-slate-50/40 min-w-0" id="mt-desktop-side-rail"></div>
     </div>
 
-    <!-- D. TIGHT PRE-TRADE SL SELECTOR & 1-LINE PREVIEW BAR -->
-    <div id="mt-ea-sl-panel" class="px-2 py-1.5 bg-slate-50 border-t border-slate-200 space-y-1.5 shrink-0">
-      <div class="flex flex-col lg:flex-row lg:items-center gap-1.5">
-        <!-- N-Candle SL [1C..10C] -->
-        <div class="grid grid-cols-5 gap-1 lg:flex lg:items-center lg:gap-1">
-          <button type="button" data-mt-ncandle="1"  class="mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800">1C</button>
-          <button type="button" data-mt-ncandle="2"  class="mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800">2C</button>
-          <button type="button" data-mt-ncandle="3"  class="mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800">3C</button>
-          <button type="button" data-mt-ncandle="5"  class="mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800">5C</button>
-          <button type="button" data-mt-ncandle="10" class="mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[40px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800">10C</button>
-        </div>
+    <!-- C. ULTRA-COMPACT BOTTOM TRADE EXECUTION DOCK (Zero scroll in Fullscreen! Always shows Swing ◀ ▶ + 1C..10C + BUY/SELL/OPEN) -->
+    <div id="mt-ea-sl-panel" class="px-1.5 py-1 bg-slate-50 border-t border-slate-200 space-y-1 shrink-0">
 
-        <!-- Structural Swing Stepper + Tap SL -->
-        <div class="flex items-center gap-1 flex-1">
-          <div class="flex items-center flex-1 bg-white rounded-md border border-slate-300 overflow-hidden h-[30px] lg:h-[30px]">
-            <button type="button" id="btn-mt-swing-prev" class="mt-touch-btn h-full w-8 flex items-center justify-center bg-slate-50 hover:bg-slate-100 border-r border-slate-200 text-[11px] font-bold text-slate-700 shrink-0" title="Previous Swing">◀</button>
-            <button type="button" id="btn-mt-swing-apply" class="mt-touch-btn h-full flex-1 px-1.5 text-[10px] font-mono font-bold text-slate-800 hover:bg-indigo-50/70 truncate text-center" title="Snap SL to selected Structural Swing">
-              <span id="mt-swing-snap-label">Swing #1</span>
-            </button>
-            <button type="button" id="btn-mt-swing-next" class="mt-touch-btn h-full w-8 flex items-center justify-center bg-slate-50 hover:bg-slate-100 border-l border-slate-200 text-[11px] font-bold text-slate-700 shrink-0" title="Next Swing (1..5)">▶</button>
-          </div>
-          <button type="button" id="btn-mt-tap-sl" class="mt-touch-btn mt-raw-btn border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 shrink-0">Tap SL</button>
-        </div>
-      </div>
-
-      <!-- Compact 1-Line Preview Strip + Collapsible Settings Toggle -->
-      <div class="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded-md bg-white border border-slate-200 text-[10px] font-mono">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+      <!-- Row 1: Ultra-Slim 1-Line Live Risk/Lot/TP Preview Ticker -->
+      <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9.5px] sm:text-[10px] font-mono">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap min-w-0">
           <span class="text-slate-500">En <strong id="mt-prev-entry" class="text-slate-900">—</strong></span>
           <span class="text-slate-300">|</span>
           <span class="text-slate-500">SL <strong id="mt-prev-sl" class="text-rose-600">—</strong></span>
           <span class="text-slate-300">|</span>
-          <span class="text-slate-500">RR <strong id="mt-prev-rr" class="text-indigo-700">1:2</strong></span>
+          <span id="mt-prev-rr" class="font-bold text-indigo-700">1:2</span>
           <span class="text-slate-300">|</span>
-          <span class="text-slate-500">Lot <strong id="mt-calc-lot" class="text-slate-900">—</strong></span>
+          <span class="text-slate-500"><strong id="mt-calc-lot" class="text-slate-900">—</strong>L</span>
           <span class="text-slate-300">|</span>
-          <span class="text-slate-500">Risk <strong id="mt-calc-risk" class="text-rose-600">—</strong></span>
-          <span class="text-slate-300">|</span>
-          <span class="text-slate-500">TP <strong id="mt-calc-reward" class="text-emerald-600">—</strong></span>
+          <strong id="mt-calc-risk" class="text-rose-600">—</strong>
+          <span class="text-slate-300">/</span>
+          <strong id="mt-calc-reward" class="text-emerald-600">—</strong>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span id="mt-ticket-gate-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9px] font-extrabold text-slate-600">SET SL</span>
-          <button type="button" id="btn-mt-toggle-drawer" aria-expanded="false" class="mt-touch-btn h-6 px-2 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[10px] font-sans font-bold text-slate-700">
-            ⚙ Pending/RR ▾
-          </button>
+        <span id="mt-ticket-gate-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[8.5px] font-extrabold text-slate-600 shrink-0">SET SL</span>
+      </div>
+
+      <!-- Row 2: SL Snaps — [1C..10C] + [◀ Swing #1..#5 ▶] + [Tap] (26px compact buttons!) -->
+      <div class="flex flex-col lg:flex-row lg:items-center gap-1">
+        <!-- N-Candle SL [1C..10C] -->
+        <div class="grid grid-cols-5 gap-1 lg:flex lg:items-center lg:gap-1">
+          <button type="button" data-mt-ncandle="1"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">1C</button>
+          <button type="button" data-mt-ncandle="2"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">2C</button>
+          <button type="button" data-mt-ncandle="3"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">3C</button>
+          <button type="button" data-mt-ncandle="5"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">5C</button>
+          <button type="button" data-mt-ncandle="10" class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[36px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">10C</button>
+        </div>
+
+        <!-- Structural Swing Left/Right Stepper (◀ Swing #1..#5 ▶) + Tap SL -->
+        <div class="flex items-center gap-1 flex-1">
+          <div class="flex items-center flex-1 bg-white rounded border border-slate-300 overflow-hidden h-[26px]">
+            <button type="button" id="btn-mt-swing-prev" class="mt-touch-btn h-full w-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 border-r border-slate-200 text-[10px] font-bold text-slate-800 shrink-0" title="Previous Structural Swing">◀</button>
+            <button type="button" id="btn-mt-swing-apply" class="mt-touch-btn h-full flex-1 px-1.5 text-[10px] font-mono font-bold text-slate-800 hover:bg-indigo-50/70 truncate text-center" title="Snap SL to Structural Swing">
+              <span id="mt-swing-snap-label">Swing #1</span>
+            </button>
+            <button type="button" id="btn-mt-swing-next" class="mt-touch-btn h-full w-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 border-l border-slate-200 text-[10px] font-bold text-slate-800 shrink-0" title="Next Structural Swing (1..5)">▶</button>
+          </div>
+          <button type="button" id="btn-mt-tap-sl" class="mt-touch-btn h-[26px] px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700 shrink-0">Tap SL</button>
         </div>
       </div>
 
-      <div id="mt-calc-status-msg" class="text-[10px] leading-tight text-slate-500 px-0.5">
-        Tap [1C..10C], [Swing #1..#5], [Tap SL], or drag SL on chart to preview MT5 lot &amp; Auto-TP.
+      <!-- Row 3: SINGLE-ROW PRIMARY EXECUTION BAR (Fits on 1 row on both 390px Mobile & Desktop!) -->
+      <div id="mt-ea-primary-strip" class="flex items-center gap-1">
+        <button type="button" id="btn-mt-side-buy" class="mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white shrink-0">
+          <span>BUY</span>
+          <span id="mt-btn-ask-px" class="hidden sm:inline text-[10px] font-mono opacity-95">—</span>
+        </button>
+        <button type="button" id="btn-mt-side-sell" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 shrink-0">
+          <span>SELL</span>
+          <span id="mt-btn-bid-px" class="hidden sm:inline text-[10px] font-mono opacity-80">—</span>
+        </button>
+
+        <button type="button" id="btn-mt-execute" disabled class="flex-1 min-w-0 mt-touch-btn mt-raw-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate">
+          OPEN BUY
+        </button>
+
+        <div class="inline-flex bg-slate-200/80 p-0.5 rounded border border-slate-300 shrink-0">
+          <button type="button" id="btn-mt-ordmode-instant" class="mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold bg-white text-slate-900">Mkt</button>
+          <button type="button" id="btn-mt-ordmode-pending" class="mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold text-slate-600">Pnd</button>
+        </div>
+
+        <button type="button" id="btn-mt-toggle-lines" class="mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800 shrink-0" title="Toggle SL/TP Chart Lines">
+          Lines
+        </button>
+
+        <button type="button" id="btn-mt-toggle-drawer" aria-expanded="false" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0" title="Layers, Style, Pending Order, R:R &amp; Lot Override">
+          ⚙
+        </button>
       </div>
 
-      <!-- Collapsible Drawer: Pending Entry, Manual SL/Entry Nudge, RR Presets & Lot Override -->
-      <div id="mt-advanced-drawer" class="hidden rounded-md bg-white border border-slate-200 p-2 space-y-2">
-        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
-          <span class="text-[11px] font-bold text-slate-800">Pending Order, Custom R:R &amp; Lot Controls</span>
-          <span id="mt-ticket-sym-sub" class="text-[10px] font-mono text-slate-500 truncate">—</span>
+      <!-- Compact Gate Hint (Hidden when READY or empty to keep screen clean) -->
+      <div id="mt-calc-status-msg" class="text-[9.5px] leading-tight text-slate-500 px-0.5 truncate">
+        Tap 1C..10C, ◀ Swing ▶, or drag SL line on chart.
+      </div>
+
+      <!-- Collapsible Drawer (⚙): Chart Layers/Style/Reset + Pending Entry + Manual SL/RR + Lot Override -->
+      <div id="mt-advanced-drawer" class="hidden rounded bg-white border border-slate-200 p-2 space-y-2">
+        <!-- Chart Overlays, Reset & Style Row (Moved here from above chart to save vertical analysis space!) -->
+        <div class="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-slate-100 text-[10px]">
+          <div class="flex flex-wrap items-center gap-1">
+            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+              <input type="checkbox" id="mt-filter-ms" checked class="accent-indigo-600 w-3 h-3" />
+              <span>BOS</span>
+            </label>
+            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+              <input type="checkbox" id="mt-filter-lq" checked class="accent-indigo-600 w-3 h-3" />
+              <span>LQ</span>
+            </label>
+            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+              <input type="checkbox" id="mt-filter-bias" checked class="accent-indigo-600 w-3 h-3" />
+              <span>Prev H/L</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" id="btn-mt-reset-zoom" class="mt-touch-btn h-6 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">Reset Zoom</button>
+            <button type="button" id="btn-mt-open-style" class="mt-touch-btn h-6 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">🎨 Style</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <span class="font-bold text-slate-700">Order Controls</span>
+          <span id="mt-ticket-sym-sub" class="font-mono text-slate-500 truncate">—</span>
         </div>
 
         <div id="mt-pending-type-wrap" class="hidden space-y-1.5">
@@ -264,9 +273,9 @@
               <button type="button" id="btn-mt-tap-entry" class="mt-touch-btn px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-[10px] font-bold text-indigo-700">Tap Chart &rarr; Entry</button>
             </div>
             <div class="flex items-center gap-1">
-              <button type="button" data-nudge="entry" data-dir="-1" class="mt-touch-btn w-8 h-8 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">&minus;</button>
-              <input type="number" step="any" id="mt-input-entry" placeholder="Limit / Stop price" class="w-full h-8 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500" />
-              <button type="button" data-nudge="entry" data-dir="1" class="mt-touch-btn w-8 h-8 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">+</button>
+              <button type="button" data-nudge="entry" data-dir="-1" class="mt-touch-btn w-7 h-7 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">&minus;</button>
+              <input type="number" step="any" id="mt-input-entry" placeholder="Limit / Stop price" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500" />
+              <button type="button" data-nudge="entry" data-dir="1" class="mt-touch-btn w-7 h-7 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">+</button>
             </div>
           </div>
         </div>
@@ -278,9 +287,9 @@
               <span id="mt-calc-dist" class="text-[10px] font-mono text-slate-500">Dist: —</span>
             </div>
             <div class="flex items-center gap-1">
-              <button type="button" data-nudge="sl" data-dir="-1" class="mt-touch-btn w-8 h-8 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">&minus;</button>
-              <input type="number" step="any" id="mt-input-sl" placeholder="SL price" class="w-full h-8 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-900 focus:outline-none focus:border-rose-500" />
-              <button type="button" data-nudge="sl" data-dir="1" class="mt-touch-btn w-8 h-8 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">+</button>
+              <button type="button" data-nudge="sl" data-dir="-1" class="mt-touch-btn w-7 h-7 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">&minus;</button>
+              <input type="number" step="any" id="mt-input-sl" placeholder="SL price" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-900 focus:outline-none focus:border-rose-500" />
+              <button type="button" data-nudge="sl" data-dir="1" class="mt-touch-btn w-7 h-7 rounded border border-slate-300 bg-slate-50 font-bold text-slate-700 shrink-0">+</button>
             </div>
           </div>
 
@@ -290,44 +299,38 @@
               <span id="mt-auto-tp-label" class="text-[10px] font-mono font-bold text-emerald-700">TP: —</span>
             </div>
             <div class="grid grid-cols-5 gap-1">
-              <button type="button" data-mt-rr="1.5" class="mt-rr-btn mt-touch-btn h-8 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700">1:1.5</button>
-              <button type="button" data-mt-rr="2"   class="mt-rr-btn mt-touch-btn h-8 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800">1:2</button>
-              <button type="button" data-mt-rr="3"   class="mt-rr-btn mt-touch-btn h-8 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700">1:3</button>
-              <button type="button" data-mt-rr="4"   class="mt-rr-btn mt-touch-btn h-8 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700">1:4</button>
-              <input type="number" step="0.1" min="0.2" id="mt-input-rr" value="2" title="Custom R:R" class="h-8 px-1 rounded border border-slate-300 font-mono text-[10px] font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-500" />
+              <button type="button" data-mt-rr="1.5" class="mt-rr-btn mt-touch-btn h-7 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700">1:1.5</button>
+              <button type="button" data-mt-rr="2"   class="mt-rr-btn mt-touch-btn h-7 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800">1:2</button>
+              <button type="button" data-mt-rr="3"   class="mt-rr-btn mt-touch-btn h-7 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700">1:3</button>
+              <button type="button" data-mt-rr="4"   class="mt-rr-btn mt-touch-btn h-7 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700">1:4</button>
+              <input type="number" step="0.1" min="0.2" id="mt-input-rr" value="2" title="Custom R:R" class="h-7 px-1 rounded border border-slate-300 font-mono text-[10px] font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-500" />
             </div>
           </div>
 
           <div class="space-y-1">
             <label for="mt-input-lot-override" class="text-[10px] font-bold text-slate-700 block">Lot Override <span class="text-slate-400 font-normal">(optional, capped)</span></label>
-            <input type="number" step="any" min="0" id="mt-input-lot-override" placeholder="Auto MT5 Lot" class="w-full h-8 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500" />
+            <input type="number" step="any" min="0" id="mt-input-lot-override" placeholder="Auto MT5 Lot" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500" />
           </div>
         </div>
       </div>
     </div>
 
-    <!-- E. COMPACT DARK POSITION TRAIL STRIP (Shown when Open Position or Pending Order exists) -->
-    <div id="mt-ea-trail-panel" class="hidden px-2.5 py-2 bg-slate-900 text-white border-t border-slate-800 space-y-1.5 shrink-0">
-      <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono">
-        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span class="px-1.5 py-0.5 rounded bg-indigo-600 text-[9px] font-extrabold uppercase">ACTIVE</span>
-          <span id="mt-trail-pos-summary" class="font-bold text-white truncate">—</span>
-        </div>
-        <span id="mt-be-status-badge" class="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30">BE…</span>
+    <!-- D. SINGLE-ROW COMPACT DARK POSITION TRAIL BAR (Shown ONLY when Open Position or Pending Order exists) -->
+    <div id="mt-ea-trail-panel" class="hidden px-1.5 py-1 bg-slate-900 text-white border-t border-slate-800 space-y-1 shrink-0">
+      <div class="flex items-center justify-between gap-1 text-[9.5px] font-mono">
+        <span id="mt-trail-pos-summary" class="font-bold text-white truncate">—</span>
+        <span id="mt-be-status-badge" class="px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 shrink-0">BE…</span>
       </div>
 
-      <div class="grid grid-cols-3 lg:grid-cols-6 gap-1">
-        <button type="button" id="btn-mt-trail-be" disabled class="mt-touch-btn mt-raw-btn bg-emerald-600 hover:bg-emerald-500 text-white disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">TRAIL BE</button>
-        <button type="button" id="btn-mt-trail-1c" class="mt-touch-btn mt-raw-btn bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TRAIL 1C</button>
-        <button type="button" id="btn-mt-trail-2c" class="mt-touch-btn mt-raw-btn bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TRAIL 2C</button>
-        <button type="button" id="btn-mt-trail-tp" class="mt-touch-btn mt-raw-btn bg-indigo-600 hover:bg-indigo-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TRAIL TP</button>
-        <button type="button" id="btn-mt-undo-trail" disabled class="mt-touch-btn mt-raw-btn bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">UNDO</button>
-        <button type="button" id="btn-mt-close-active" class="mt-touch-btn mt-raw-btn bg-rose-600 hover:bg-rose-500 text-white">CLOSE</button>
+      <div class="grid grid-cols-6 gap-1">
+        <button type="button" id="btn-mt-trail-be" disabled class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">BE</button>
+        <button type="button" id="btn-mt-trail-1c" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">1C</button>
+        <button type="button" id="btn-mt-trail-2c" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">2C</button>
+        <button type="button" id="btn-mt-trail-tp" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TP</button>
+        <button type="button" id="btn-mt-undo-trail" disabled class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">Undo</button>
+        <button type="button" id="btn-mt-close-active" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-rose-600 hover:bg-rose-500 text-white">Close</button>
       </div>
-      <div class="text-[9px] font-mono text-slate-400 flex flex-wrap items-center justify-between gap-1">
-        <span>Drag solid SL / TP line on chart to modify (undoable).</span>
-        <span id="mt-undo-hint" class="text-amber-300"></span>
-      </div>
+      <div id="mt-undo-hint" class="hidden text-[9px] font-mono text-amber-300 truncate"></div>
     </div>
   </section>
 

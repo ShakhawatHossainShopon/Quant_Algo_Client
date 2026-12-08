@@ -473,8 +473,8 @@
       btn.textContent = labels[r] || r.toUpperCase();
       btn.title = `${labels[r]} · ${pCount} overlays`;
       btn.className = isAct
-        ? 'mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-extrabold bg-blue-600 text-white transition text-center'
-        : 'mt-tf-tab mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-600 hover:bg-slate-100 transition text-center';
+        ? 'mt-tf-tab mt-touch-btn h-6 px-1.5 sm:px-2 rounded text-[10px] font-extrabold bg-blue-600 text-white transition text-center truncate'
+        : 'mt-tf-tab mt-touch-btn h-6 px-1.5 sm:px-2 rounded text-[10px] font-bold text-slate-600 hover:bg-slate-100 transition text-center truncate';
     });
   }
 
@@ -892,8 +892,8 @@
     const cntEl = document.getElementById('mt-primary-overlay-count');
     const pxEl = document.getElementById('mt-primary-last-px');
     if (lblEl) lblEl.textContent = `${snap.active_symbol} · ${role.toUpperCase()} (${pane.timeframe})`;
-    if (cntEl) cntEl.textContent = `${zones.length} overlay${zones.length === 1 ? '' : 's'} · ${pane.candles.length} bars`;
-    if (pxEl) pxEl.textContent = `Last ${fmtNum(lastBar.close, digits)}`;
+    if (cntEl) cntEl.textContent = `${zones.length} ov`;
+    if (pxEl) pxEl.textContent = `${fmtNum(lastBar.close, digits)}`;
 
     renderDesktopSideRail(snap, filters, symbolChanged);
     ui.lastChartKey = chartKey;
@@ -970,8 +970,8 @@
       const n = Number(btn.dataset.mtNcandle);
       const act = ui.activeNCandle === n;
       btn.className = act
-        ? 'mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-blue-600 bg-blue-600 font-mono text-white transition'
-        : 'mt-ncandle-btn mt-touch-btn mt-raw-btn lg:min-w-[38px] border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-slate-800 transition';
+        ? 'mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-blue-600 bg-blue-600 font-mono text-[10px] font-bold text-white transition'
+        : 'mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800 transition';
     });
   }
 
@@ -1221,8 +1221,13 @@
     const sgOk = sg.allowed !== false;
     const riskHalted = Boolean(sum.risk_halted);
     const openTotal = Number(sum.open_trades_count || 0) + Number(sum.pending_orders_count || 0);
-    const maxOpen = Number(sum.max_open_trades || 1);
-    const capOk = openTotal < maxOpen;
+    const tradesToday = Number(sg.trades_today || 0);
+    const maxDaily = Number(sg.max_trades_daily || sum.max_open_trades || 6);
+    const dailyTotalUsed = Number(sum.daily_total_used ?? (tradesToday + openTotal));
+    const effBal = Number(sum.effective_balance ?? sum.cycle_balance ?? 0);
+    const termFloor = Number(sum.terminal_floor ?? 0);
+    const capOk = dailyTotalUsed < maxDaily;
+    const floorOk = effBal > termFloor;
 
     let ready = true;
     let msg = sizerMsg;
@@ -1234,7 +1239,10 @@
       msg = `Risk Model halted: ${sum.halt_reason || 'Target/Floor reached'}`;
     } else if (!capOk) {
       ready = false;
-      msg = `Max open/pending trade cap reached (${openTotal}/${maxOpen}).`;
+      msg = `Daily Trade Cap reached (${tradesToday} closed + ${openTotal} open/pending = ${dailyTotalUsed}/${maxDaily}).`;
+    } else if (!floorOk) {
+      ready = false;
+      msg = `Open risk reached Terminal Floor ($${termFloor.toFixed(2)}).`;
     } else if (!sizerOk) {
       ready = false;
     }
@@ -1301,10 +1309,10 @@
     }
     if (execBtn) {
       const oType = getActiveOrderType().replace('_', ' ');
-      execBtn.textContent = ui.orderMode === 'instant' ? `OPEN TRADE (${oType})` : `PLACE ${oType}`;
+      execBtn.textContent = ui.orderMode === 'instant' ? `OPEN ${oType}` : `PLACE ${oType}`;
       execBtn.disabled = !calc.ready;
       const isBuy = ui.side === 'BUY';
-      execBtn.className = `col-span-2 sm:col-span-2 lg:flex-1 lg:min-w-[160px] mt-touch-btn mt-raw-btn text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed`;
+      execBtn.className = `flex-1 min-w-0 mt-touch-btn mt-raw-btn text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate`;
     }
 
     updatePreviewPriceLines(calc);
@@ -1377,12 +1385,13 @@
       btnUndo.title = undo ? `Restore #${undo.ticket} SL=${undo.previous_sl} TP=${undo.previous_tp}` : 'No trail/drag to undo';
     }
     if (undoHint) {
+      undoHint.classList.toggle('hidden', !undo);
       undoHint.textContent = undo
         ? `Undo ready (#${undo.ticket}: SL ${undo.previous_sl}, TP ${undo.previous_tp})`
         : '';
     }
     if (btnClose) {
-      btnClose.textContent = isPos ? 'CLOSE TRADE' : 'CANCEL ORDER';
+      btnClose.textContent = isPos ? 'Close' : 'Cancel';
     }
   }
 
@@ -1401,8 +1410,8 @@
     }
     if (slBtn) {
       slBtn.className = mode === 'sl'
-        ? 'mt-touch-btn mt-raw-btn border border-rose-600 bg-rose-600 text-white shrink-0'
-        : 'mt-touch-btn mt-raw-btn border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 shrink-0';
+        ? 'mt-touch-btn h-[26px] px-2 rounded border border-rose-600 bg-rose-600 text-[10px] font-bold text-white shrink-0'
+        : 'mt-touch-btn h-[26px] px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700 shrink-0';
     }
     if (enBtn) {
       enBtn.className = mode === 'entry'
@@ -1415,10 +1424,10 @@
     ui.linesVisible = Boolean(vis);
     const btn = document.getElementById('btn-mt-toggle-lines');
     if (btn) {
-      btn.textContent = ui.linesVisible ? 'LINES ON' : 'LINES OFF';
+      btn.textContent = ui.linesVisible ? 'Lines' : 'Lines Off';
       btn.className = ui.linesVisible
-        ? 'mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800'
-        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-slate-100 text-slate-500';
+        ? 'mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800 shrink-0'
+        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-slate-100 text-slate-500 shrink-0';
     }
     if (!ui.linesVisible) {
       clearPreviewLines();
@@ -2247,7 +2256,7 @@
     if (splitBtn) splitBtn.addEventListener('click', () => setSplitMtf(!ui.splitMtf, true));
     setSplitMtf(ui.splitMtf, false);
 
-    // Collapsible Advanced Drawer toggle
+    // Collapsible Advanced Drawer toggle (⚙)
     document.getElementById('btn-mt-toggle-drawer').addEventListener('click', () => {
       ui.drawerOpen = !ui.drawerOpen;
       const drawer = document.getElementById('mt-advanced-drawer');
@@ -2255,8 +2264,11 @@
       if (drawer) drawer.classList.toggle('hidden', !ui.drawerOpen);
       if (btn) {
         btn.setAttribute('aria-expanded', String(ui.drawerOpen));
-        btn.textContent = ui.drawerOpen ? '⚙ Pending/RR ▴' : '⚙ Pending/RR ▾';
+        btn.className = ui.drawerOpen
+          ? 'mt-touch-btn mt-raw-btn border border-indigo-500 bg-indigo-50 text-indigo-700 shrink-0'
+          : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0';
       }
+      if (ui.fullscreen) setFullscreen(true);
     });
 
     // Style modal live color inputs & reset
@@ -2384,11 +2396,11 @@
       ui.orderMode = m;
       const isPend = m === 'pending';
       document.getElementById('btn-mt-ordmode-instant').className = !isPend
-        ? 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold bg-white text-slate-900 shadow-2xs transition'
-        : 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-500 hover:text-slate-800 transition';
+        ? 'mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold bg-white text-slate-900'
+        : 'mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold text-slate-600';
       document.getElementById('btn-mt-ordmode-pending').className = isPend
-        ? 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold bg-white text-slate-900 shadow-2xs transition'
-        : 'mt-touch-btn h-7 px-2 rounded text-[10px] font-bold text-slate-500 hover:text-slate-800 transition';
+        ? 'mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold bg-white text-slate-900'
+        : 'mt-touch-btn h-[22px] px-1.5 rounded text-[9.5px] font-bold text-slate-600';
       document.getElementById('mt-pending-type-wrap').classList.toggle('hidden', !isPend);
 
       if (isPend) {
@@ -2397,7 +2409,7 @@
         const btn = document.getElementById('btn-mt-toggle-drawer');
         if (btn) {
           btn.setAttribute('aria-expanded', 'true');
-          btn.textContent = '⚙ Pending/RR ▴';
+          btn.className = 'mt-touch-btn mt-raw-btn border border-indigo-500 bg-indigo-50 text-indigo-700 shrink-0';
         }
       } else if (ui.tapMode === 'entry') {
         setTapMode(null);
@@ -2426,11 +2438,11 @@
       ui.side = s;
       const isBuy = s === 'BUY';
       document.getElementById('btn-mt-side-buy').className = isBuy
-        ? 'mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white justify-between lg:min-w-[112px]'
-        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-blue-700 hover:bg-blue-50 justify-between lg:min-w-[112px]';
+        ? 'mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white shrink-0'
+        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-blue-700 hover:bg-blue-50 shrink-0';
       document.getElementById('btn-mt-side-sell').className = !isBuy
-        ? 'mt-touch-btn mt-raw-btn border border-slate-900 bg-slate-900 text-white justify-between lg:min-w-[112px]'
-        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 justify-between lg:min-w-[112px]';
+        ? 'mt-touch-btn mt-raw-btn border border-slate-900 bg-slate-900 text-white shrink-0'
+        : 'mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 shrink-0';
 
       if (ui.activeNCandle) {
         snapNCandleSL(ui.activeNCandle);
@@ -2488,8 +2500,8 @@
         root.querySelectorAll('.mt-rr-btn').forEach((b) => {
           const act = b === btn;
           b.className = act
-            ? 'mt-rr-btn mt-touch-btn h-8 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800'
-            : 'mt-rr-btn mt-touch-btn h-8 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700';
+            ? 'mt-rr-btn mt-touch-btn h-7 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800'
+            : 'mt-rr-btn mt-touch-btn h-7 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700';
         });
         recalcOrderPreview();
       });

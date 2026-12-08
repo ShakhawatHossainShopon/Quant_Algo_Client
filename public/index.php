@@ -62,7 +62,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       },
     };
   </script>
-  <link rel="stylesheet" href="/assets/style.css?v=39" />
+  <link rel="stylesheet" href="/assets/style.css?v=40" />
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900" data-initial-tab="<?= htmlspecialchars($activeTab, ENT_QUOTES, 'UTF-8') ?>">
   <!-- Desktop Fixed Institutional Sidebar (>= 1024px) -->
@@ -371,7 +371,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   <script src="/assets/app.js?v=40"></script>
   <script src="/assets/backtest.js?v=39"></script>
   <script src="/assets/live_tracking_chart.js?v=4"></script>
-  <script src="/assets/manual_trade.js?v=4"></script>
+  <script src="/assets/manual_trade.js?v=5"></script>
   <script src="/assets/algo_clients.js?v=40"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>
