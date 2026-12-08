@@ -34,9 +34,9 @@
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     filters: (function () {
-      const def = { showMs: true, showInternalMs: true, showLiq: true, showBias: true };
+      const def = { showMs: false, showInternalMs: false, showLiq: false, showBias: false };
       try {
-        const raw = localStorage.getItem('quant_mt_filters_v1');
+        const raw = localStorage.getItem('quant_mt_filters_v2');
         if (raw) return { ...def, ...JSON.parse(raw) };
       } catch (_) {}
       return def;
@@ -2577,7 +2577,7 @@
           ui.filters.showInternalMs = Boolean((document.getElementById('mt-filter-int-ms') || {}).checked);
           ui.filters.showLiq = Boolean((document.getElementById('mt-filter-lq') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
-          try { localStorage.setItem('quant_mt_filters_v1', JSON.stringify(ui.filters)); } catch (_) {}
+          try { localStorage.setItem('quant_mt_filters_v2', JSON.stringify(ui.filters)); } catch (_) {}
           renderCharts();
         });
       }

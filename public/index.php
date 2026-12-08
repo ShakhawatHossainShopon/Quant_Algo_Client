@@ -371,7 +371,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   <script src="/assets/app.js?v=40"></script>
   <script src="/assets/backtest.js?v=39"></script>
   <script src="/assets/live_tracking_chart.js?v=5"></script>
-  <script src="/assets/manual_trade.js?v=9"></script>
+  <script src="/assets/manual_trade.js?v=10"></script>
   <script src="/assets/algo_clients.js?v=40"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>

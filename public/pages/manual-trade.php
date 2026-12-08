@@ -238,19 +238,19 @@
         <div class="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-slate-100 text-[10px]">
           <div class="flex flex-wrap items-center gap-1">
             <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700" title="External / Swing BOS, CHoCH, HH, LL">
-              <input type="checkbox" id="mt-filter-ms" checked class="accent-indigo-600 w-3 h-3" />
+              <input type="checkbox" id="mt-filter-ms" class="accent-indigo-600 w-3 h-3" />
               <span>Ext BOS</span>
             </label>
             <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-sky-50 border border-sky-200 cursor-pointer select-none font-semibold text-sky-800" title="Internal Structure (iBOS / iCHoCH)">
-              <input type="checkbox" id="mt-filter-int-ms" checked class="accent-sky-600 w-3 h-3" />
+              <input type="checkbox" id="mt-filter-int-ms" class="accent-sky-600 w-3 h-3" />
               <span>Int BOS</span>
             </label>
             <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
-              <input type="checkbox" id="mt-filter-lq" checked class="accent-indigo-600 w-3 h-3" />
+              <input type="checkbox" id="mt-filter-lq" class="accent-indigo-600 w-3 h-3" />
               <span>LQ</span>
             </label>
             <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
-              <input type="checkbox" id="mt-filter-bias" checked class="accent-indigo-600 w-3 h-3" />
+              <input type="checkbox" id="mt-filter-bias" class="accent-indigo-600 w-3 h-3" />
               <span>Prev H/L</span>
             </label>
           </div>
