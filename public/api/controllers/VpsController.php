@@ -225,6 +225,9 @@ class VpsController
         if (isset($body['algo_clients_live']) && is_array($body['algo_clients_live'])) {
             $this->db->syncAlgoClientsTelemetry($body['algo_clients_live']);
         }
+        if (isset($body['manual_desk_live']) && is_array($body['manual_desk_live'])) {
+            $this->db->saveManualDeskSnapshot($body['manual_desk_live']);
+        }
         if (isset($body['backend_logs']) && is_array($body['backend_logs'])) {
             $bl = $body['backend_logs'];
             $entries = isset($bl['entries']) && is_array($bl['entries']) ? array_slice($bl['entries'], -120) : [];
@@ -241,6 +244,7 @@ class VpsController
 
         $pendingBacktestJobs = $this->db->claimPendingBacktestJobs(3);
         $pendingAlgoCommands = $this->db->getPendingAlgoCommands(10);
+        $pendingManualCommands = $this->db->getPendingManualCommands(15);
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
@@ -250,6 +254,7 @@ class VpsController
             'pending_commands' => $pending,
             'pending_backtest_jobs' => $pendingBacktestJobs,
             'pending_algo_commands' => $pendingAlgoCommands,
+            'pending_manual_commands' => $pendingManualCommands,
         ], 'Snapshot synced');
     }
 

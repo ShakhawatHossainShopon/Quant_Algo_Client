@@ -499,6 +499,9 @@
         }
         renderDashboard();
       }
+      if (state.activeTab === 'manual-trade' && window.ManualTradeUI && typeof window.ManualTradeUI.onTick === 'function') {
+        window.ManualTradeUI.onTick();
+      }
     } catch (err) {
       console.error('NOC poll error:', err);
     }
@@ -1099,6 +1102,7 @@
 
   const TAB_URL_MAP = {
     'noc': '/',
+    'manual-trade': '/manual-trade',
     'algo-clients': '/algo-clients',
     'backtest': '/backtest',
     'strategies': '/strategies',
@@ -1110,6 +1114,7 @@
   };
   const TAB_TITLE_MAP = {
     'noc': 'VPS Overview',
+    'manual-trade': 'Manual Trade',
     'algo-clients': 'Algo Clients',
     'backtest': 'Backtest Engine',
     'strategies': 'Strategies (Blueprints)',
@@ -1122,6 +1127,7 @@
   const MORE_SHEET_TABS = new Set(['strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins']);
 
   function loadTabData(tab) {
+    if (tab === 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onOpen();
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
     if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
     if (tab === 'strategies') loadStrategies();
@@ -1150,6 +1156,8 @@
     document.title = `${title} — Quant Algo VPS`;
 
     document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
+    const mtTabEl = document.getElementById('tab-manual-trade');
+    if (mtTabEl) mtTabEl.classList.toggle('hidden', validTab !== 'manual-trade');
     document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
     document.getElementById('tab-backtest').classList.toggle('hidden', validTab !== 'backtest');
     document.getElementById('tab-strategies').classList.toggle('hidden', validTab !== 'strategies');
@@ -1159,6 +1167,7 @@
     document.getElementById('tab-daily-drawdown').classList.toggle('hidden', validTab !== 'daily-drawdown');
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
+    if (validTab !== 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onLeave();
     if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
     if (validTab !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
 

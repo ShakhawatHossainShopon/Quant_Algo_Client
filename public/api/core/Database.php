@@ -302,6 +302,18 @@ class Database
                 completed_at TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_algo_commands_status ON algo_commands(status, id);
+
+            CREATE TABLE IF NOT EXISTS manual_commands (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                payload_json TEXT,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                message TEXT,
+                result_json TEXT,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_manual_commands_status ON manual_commands(status, id);
         ");
 
         // Safe idempotent column migration for existing vps.sqlite files
@@ -408,8 +420,9 @@ class Database
                 'backtest_jobs' => [],
                 'algo_clients' => [],
                 'algo_commands' => [],
+                'manual_commands' => [],
                 'settings' => [],
-                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0],
             ];
             $this->saveJson($data);
         }
@@ -2288,5 +2301,192 @@ class Database
         }
         $this->saveJson($data);
         return $found;
+    }
+
+    // ---------- Manual Trade Desk Snapshot & Command Queue ----------
+    public function listMt5Symbols(int $limit = 150): array
+    {
+        return $this->searchMt5Symbols('', $limit);
+    }
+
+    public function saveManualDeskSnapshot(array $snapshot): void
+    {
+        $json = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json !== false) {
+            $this->setSetting('manual_desk_live_json', $json);
+        }
+    }
+
+    public function getManualDeskSnapshot(): ?array
+    {
+        $raw = $this->getSetting('manual_desk_live_json', '');
+        if ($raw === '') {
+            return null;
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    private function formatManualCommandRow(array $r): array
+    {
+        return [
+            'id' => (int)$r['id'],
+            'action' => (string)$r['action'],
+            'payload' => !empty($r['payload_json']) ? (json_decode((string)$r['payload_json'], true) ?: []) : [],
+            'status' => (string)$r['status'],
+            'message' => isset($r['message']) && $r['message'] !== null ? (string)$r['message'] : null,
+            'result' => !empty($r['result_json']) ? json_decode((string)$r['result_json'], true) : null,
+            'created_at' => (string)$r['created_at'],
+            'completed_at' => isset($r['completed_at']) && $r['completed_at'] !== null ? (string)$r['completed_at'] : null,
+        ];
+    }
+
+    public function enqueueManualCommand(string $action, array $payload = []): array
+    {
+        $nowIso = gmdate('c');
+        $act = strtoupper(trim($action));
+        $pJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO manual_commands (action, payload_json, status, created_at)
+                VALUES (:act, :p, 'PENDING', :ca)
+            ");
+            $stmt->execute([':act' => $act, ':p' => $pJson, ':ca' => $nowIso]);
+            $id = (int)$this->pdo->lastInsertId();
+            return [
+                'id' => $id,
+                'action' => $act,
+                'payload' => $payload,
+                'status' => 'PENDING',
+                'message' => null,
+                'result' => null,
+                'created_at' => $nowIso,
+                'completed_at' => null,
+            ];
+        }
+
+        $data = $this->loadJson();
+        $data['seq']['manual_commands'] = ($data['seq']['manual_commands'] ?? 0) + 1;
+        $cmd = [
+            'id' => $data['seq']['manual_commands'],
+            'action' => $act,
+            'payload_json' => $pJson,
+            'status' => 'PENDING',
+            'message' => null,
+            'result_json' => null,
+            'created_at' => $nowIso,
+            'completed_at' => null,
+        ];
+        $data['manual_commands'][] = $cmd;
+        $this->saveJson($data);
+        return $this->formatManualCommandRow($cmd);
+    }
+
+    public function getPendingManualCommands(int $limit = 15): array
+    {
+        $limit = min(max(1, $limit), 30);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM manual_commands WHERE status = 'PENDING' ORDER BY id ASC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $rows = array_slice(
+                array_values(array_filter($data['manual_commands'] ?? [], fn($c) => ($c['status'] ?? '') === 'PENDING')),
+                0,
+                $limit
+            );
+        }
+        return array_map(fn($r) => [
+            'id' => (int)$r['id'],
+            'action' => (string)$r['action'],
+            'payload' => !empty($r['payload_json']) ? (json_decode((string)$r['payload_json'], true) ?: []) : [],
+            'status' => (string)$r['status'],
+            'created_at' => (string)$r['created_at'],
+        ], $rows);
+    }
+
+    public function ackManualCommand(int $cmdId, string $status, string $message, ?array $result = null): bool
+    {
+        $nowIso = gmdate('c');
+        $st = in_array(strtoupper($status), ['DONE', 'FAILED'], true) ? strtoupper($status) : 'DONE';
+        $resJson = ($result !== null) ? json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE manual_commands
+                SET status = :st, message = :msg, result_json = :res, completed_at = :ca
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                ':st' => $st,
+                ':msg' => $message,
+                ':res' => $resJson,
+                ':ca' => $nowIso,
+                ':id' => $cmdId,
+            ]);
+            // Keep latest 50 finished manual commands (zero bloat)
+            $this->pdo->exec("
+                DELETE FROM manual_commands
+                WHERE status != 'PENDING' AND id NOT IN (SELECT id FROM manual_commands ORDER BY id DESC LIMIT 50)
+            ");
+            return $stmt->rowCount() > 0;
+        }
+
+        $data = $this->loadJson();
+        $found = false;
+        foreach ($data['manual_commands'] as &$c) {
+            if ((int)$c['id'] === $cmdId) {
+                $c['status'] = $st;
+                $c['message'] = $message;
+                $c['result_json'] = $resJson;
+                $c['completed_at'] = $nowIso;
+                $found = true;
+                break;
+            }
+        }
+        $pending = array_values(array_filter($data['manual_commands'] ?? [], fn($c) => ($c['status'] ?? '') === 'PENDING'));
+        $finished = array_slice(array_values(array_filter($data['manual_commands'] ?? [], fn($c) => ($c['status'] ?? '') !== 'PENDING')), -50);
+        $data['manual_commands'] = array_merge($finished, $pending);
+        $this->saveJson($data);
+        return $found;
+    }
+
+    public function getManualCommand(int $cmdId): ?array
+    {
+        if ($cmdId <= 0) {
+            return null;
+        }
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM manual_commands WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $cmdId]);
+            $row = $stmt->fetch();
+            return $row ? $this->formatManualCommandRow($row) : null;
+        }
+        $data = $this->loadJson();
+        foreach ($data['manual_commands'] ?? [] as $c) {
+            if ((int)$c['id'] === $cmdId) {
+                return $this->formatManualCommandRow($c);
+            }
+        }
+        return null;
+    }
+
+    public function listRecentManualCommands(int $limit = 15): array
+    {
+        $limit = min(max(1, $limit), 50);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM manual_commands ORDER BY id DESC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $all = array_reverse($data['manual_commands'] ?? []);
+            $rows = array_slice($all, 0, $limit);
+        }
+        return array_map(fn($r) => $this->formatManualCommandRow($r), $rows);
     }
 }

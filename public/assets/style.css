@@ -43,7 +43,8 @@ body {
 }
 
 /* Responsive Institutional Shell (immune to .hidden !important used by JS tabs/modals) */
-.desktop-sidebar {
+.desktop-sidebar,
+.mt-desktop-side-rail {
   display: none;
 }
 .mobile-header {
@@ -58,7 +59,8 @@ body {
   padding-bottom: 5.25rem;
 }
 @media (min-width: 1024px) {
-  .desktop-sidebar {
+  .desktop-sidebar,
+  .mt-desktop-side-rail {
     display: flex;
   }
   .mobile-header,

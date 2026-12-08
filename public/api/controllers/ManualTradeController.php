@@ -1,0 +1,205 @@
+<?php
+declare(strict_types=1);
+
+class ManualTradeController
+{
+    private Database $db;
+
+    private const ALLOWED_ACTIONS = [
+        'CONFIGURE_DESK',
+        'ADD_SYMBOL',
+        'REMOVE_SYMBOL',
+        'SET_ACTIVE',
+        'PLACE_ORDER',
+        'MODIFY_SL_TP',
+        'MOVE_BREAKEVEN',
+        'CLOSE_POSITION',
+        'CANCEL_ORDER',
+    ];
+
+    private const ALLOWED_ORDER_TYPES = [
+        'BUY',
+        'SELL',
+        'BUY_LIMIT',
+        'SELL_LIMIT',
+        'BUY_STOP',
+        'SELL_STOP',
+    ];
+
+    public function __construct(Database $db)
+    {
+        $this->db = $db;
+    }
+
+    private function getLiveBalanceUsd(): ?float
+    {
+        $snap = $this->db->getSnapshot();
+        $mc = !empty($snap['mt5_connection_json']) ? json_decode((string)$snap['mt5_connection_json'], true) : null;
+        if (is_array($mc) && isset($mc['balance_usd']) && is_numeric($mc['balance_usd'])) {
+            return round((float)$mc['balance_usd'], 2);
+        }
+        $acc = !empty($snap['account_json']) ? json_decode((string)$snap['account_json'], true) : null;
+        if (is_array($acc) && isset($acc['balance_usd']) && is_numeric($acc['balance_usd'])) {
+            return round((float)$acc['balance_usd'], 2);
+        }
+        return null;
+    }
+
+    private function computeActiveAlgoValuation(): float
+    {
+        $clients = $this->db->listAlgoClients();
+        $sum = 0.0;
+        foreach ($clients as $c) {
+            if (strtoupper((string)($c['status'] ?? '')) === 'STOPPED') {
+                continue;
+            }
+            $tel = is_array($c['telemetry'] ?? null) ? $c['telemetry'] : [];
+            if (isset($tel['cycle_balance']) && is_numeric($tel['cycle_balance'])) {
+                $sum += max(0.0, (float)$tel['cycle_balance']);
+            } elseif (isset($tel['current_balance']) && is_numeric($tel['current_balance'])) {
+                $sum += max(0.0, (float)$tel['current_balance']);
+            } else {
+                $sum += max(0.0, (float)($c['allocated_capital'] ?? 0.0));
+            }
+        }
+        return round($sum, 2);
+    }
+
+    public function snapshot(): void
+    {
+        $vpsSnap = $this->db->getSnapshot();
+        $lastHb = (int)($vpsSnap['last_heartbeat'] ?? 0);
+        $now = time();
+        $rawStatus = strtoupper((string)($vpsSnap['vps_status'] ?? 'OFFLINE'));
+        $vpsStatus = ($lastHb > 0 && ($now - $lastHb) <= OFFLINE_THRESHOLD_SECONDS) ? $rawStatus : 'OFFLINE';
+
+        $deskSnap = $this->db->getManualDeskSnapshot();
+
+        json_response(true, [
+            'snapshot' => $deskSnap,
+            'vps_status' => $vpsStatus,
+            'last_heartbeat' => $lastHb,
+            'last_heartbeat_iso' => $lastHb > 0 ? gmdate('c', $lastHb) : null,
+            'mt5_account_mode' => $this->db->getSetting('mt5_account_mode', 'UNKNOWN'),
+            'mt5_symbols' => $this->db->listMt5Symbols(150),
+            'risk_models' => $this->db->listRiskModels(),
+            'daily_drawdown_models' => $this->db->listRegistryModels('daily_drawdown_models'),
+            'position_sizers' => $this->db->listRegistryModels('position_sizers'),
+            'recent_commands' => $this->db->listRecentManualCommands(15),
+            'live_balance_usd' => $this->getLiveBalanceUsd(),
+            'active_algo_valuation' => $this->computeActiveAlgoValuation(),
+        ], 'Manual trade desk snapshot retrieved');
+    }
+
+    public function getCommand(int $id): void
+    {
+        if ($id <= 0) {
+            json_response(false, null, 'Valid command id is required', 400);
+        }
+        $cmd = $this->db->getManualCommand($id);
+        if (!$cmd) {
+            json_response(false, null, "Manual command #{$id} not found", 404);
+        }
+        json_response(true, ['command' => $cmd], 'Manual command retrieved');
+    }
+
+    public function enqueueCommand(array $body): void
+    {
+        $action = strtoupper(trim((string)($body['action'] ?? '')));
+        if (!in_array($action, self::ALLOWED_ACTIONS, true)) {
+            json_response(false, null, 'Invalid action. Allowed: ' . implode(', ', self::ALLOWED_ACTIONS), 400);
+        }
+
+        $payload = is_array($body['payload'] ?? null) ? $body['payload'] : [];
+
+        if ($action === 'PLACE_ORDER') {
+            $orderType = strtoupper(trim((string)($payload['order_type'] ?? '')));
+            if (!in_array($orderType, self::ALLOWED_ORDER_TYPES, true)) {
+                json_response(false, null, 'PLACE_ORDER requires valid order_type: ' . implode(', ', self::ALLOWED_ORDER_TYPES), 400);
+            }
+            $payload['order_type'] = $orderType;
+
+            if (!isset($payload['sl_price']) || !is_numeric($payload['sl_price']) || (float)$payload['sl_price'] <= 0) {
+                json_response(false, null, 'PLACE_ORDER requires a valid positive sl_price', 400);
+            }
+            $payload['sl_price'] = (float)$payload['sl_price'];
+
+            $isPending = !in_array($orderType, ['BUY', 'SELL'], true);
+            if ($isPending) {
+                if (!isset($payload['entry_price']) || !is_numeric($payload['entry_price']) || (float)$payload['entry_price'] <= 0) {
+                    json_response(false, null, "{$orderType} requires a valid positive entry_price", 400);
+                }
+                $payload['entry_price'] = (float)$payload['entry_price'];
+            }
+        } elseif ($action === 'ADD_SYMBOL' || $action === 'REMOVE_SYMBOL') {
+            $sym = trim((string)($payload['symbol'] ?? ''));
+            if ($sym === '') {
+                json_response(false, null, "{$action} requires a non-empty symbol", 400);
+            }
+            $payload['symbol'] = $sym;
+        } elseif ($action === 'SET_ACTIVE') {
+            $mode = isset($payload['active_mode']) ? strtolower(trim((string)$payload['active_mode']))
+                : (isset($payload['mode']) ? strtolower(trim((string)$payload['mode'])) : '');
+            if ($mode !== '' && !in_array($mode, ['swing', 'intraday', 'scalp'], true)) {
+                json_response(false, null, 'Invalid active_mode. Use swing, intraday, or scalp', 400);
+            }
+        } elseif (in_array($action, ['MODIFY_SL_TP', 'MOVE_BREAKEVEN', 'CLOSE_POSITION', 'CANCEL_ORDER'], true)) {
+            $ticket = (int)($payload['ticket'] ?? 0);
+            if ($ticket <= 0) {
+                json_response(false, null, "{$action} requires a valid ticket number", 400);
+            }
+            $payload['ticket'] = $ticket;
+        } elseif ($action === 'CONFIGURE_DESK') {
+            $reqAlloc = null;
+            if (isset($payload['allocated_capital']) && is_numeric($payload['allocated_capital'])) {
+                $reqAlloc = round((float)$payload['allocated_capital'], 2);
+            } elseif (isset($payload['risk_config']['allocated_capital']) && is_numeric($payload['risk_config']['allocated_capital'])) {
+                $reqAlloc = round((float)$payload['risk_config']['allocated_capital'], 2);
+            }
+            if ($reqAlloc !== null) {
+                if ($reqAlloc <= 0) {
+                    json_response(false, null, 'allocated_capital must be > 0', 400);
+                }
+                $liveBal = $this->getLiveBalanceUsd();
+                $algoVal = $this->computeActiveAlgoValuation();
+                $deskSnap = $this->db->getManualDeskSnapshot();
+                $curAlloc = (float)($deskSnap['desk_summary']['allocated_capital'] ?? 0.0);
+                if ($liveBal !== null && $reqAlloc > $curAlloc) {
+                    $maxForDesk = round(max(0.0, $liveBal - $algoVal), 2);
+                    if ($reqAlloc > ($maxForDesk + 0.01)) {
+                        json_response(
+                            false,
+                            [
+                                'live_balance_usd' => $liveBal,
+                                'active_algo_valuation' => $algoVal,
+                                'max_available_for_desk' => $maxForDesk,
+                            ],
+                            "Requested Manual Desk allocation ($" . number_format($reqAlloc, 2) . ") exceeds available pool ($" . number_format($maxForDesk, 2) . "). Active Algos: $" . number_format($algoVal, 2) . " / Live MT5 Balance: $" . number_format($liveBal, 2),
+                            400
+                        );
+                    }
+                }
+            }
+        }
+
+        $cmd = $this->db->enqueueManualCommand($action, $payload);
+        json_response(true, ['command' => $cmd], "Queued manual command #{$cmd['id']} ({$action})");
+    }
+
+    public function commandAck(array $body, ?string $vpsKey): void
+    {
+        if (!verify_vps_key($vpsKey)) {
+            json_response(false, null, 'Invalid or missing X-VPS-Key', 401);
+        }
+        $cmdId = (int)($body['command_id'] ?? 0);
+        if ($cmdId <= 0) {
+            json_response(false, null, 'command_id is required', 400);
+        }
+        $status = strtoupper((string)($body['status'] ?? 'DONE'));
+        $message = (string)($body['message'] ?? '');
+        $result = is_array($body['result'] ?? null) ? $body['result'] : null;
+
+        $ok = $this->db->ackManualCommand($cmdId, $status, $message, $result);
+        json_response(true, ['command_id' => $cmdId, 'updated' => $ok], 'Manual command ack recorded');
+    }
+}

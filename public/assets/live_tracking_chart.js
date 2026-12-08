@@ -524,15 +524,20 @@
 
     if (h.pdhLine) { h.candleSeries.removePriceLine(h.pdhLine); h.pdhLine = null; }
     if (h.pdlLine) { h.candleSeries.removePriceLine(h.pdlLine); h.pdlLine = null; }
-    if (opts.showD1 && opts.d1Bias) {
-      if (opts.d1Bias.pdh) {
+    const bLvl = opts.biasLevels || opts.d1Bias;
+    if (opts.showD1 && bLvl) {
+      const hiPx = bLvl.prev_high ?? bLvl.pdh;
+      const loPx = bLvl.prev_low ?? bLvl.pdl;
+      const hiTitle = bLvl.prev_high_label || 'PDH';
+      const loTitle = bLvl.prev_low_label || 'PDL';
+      if (hiPx !== null && hiPx !== undefined && Number.isFinite(Number(hiPx))) {
         h.pdhLine = h.candleSeries.createPriceLine({
-          price: Number(opts.d1Bias.pdh), color: 'rgba(225, 29, 72, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'PDH',
+          price: Number(hiPx), color: 'rgba(225, 29, 72, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: hiTitle,
         });
       }
-      if (opts.d1Bias.pdl) {
+      if (loPx !== null && loPx !== undefined && Number.isFinite(Number(loPx))) {
         h.pdlLine = h.candleSeries.createPriceLine({
-          price: Number(opts.d1Bias.pdl), color: 'rgba(5, 150, 105, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'PDL',
+          price: Number(loPx), color: 'rgba(5, 150, 105, 0.72)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: loTitle,
         });
       }
     }
@@ -683,5 +688,13 @@
     render: renderLiveTrackingChart,
     resize,
     resetView,
+    ZoneBoxesPrimitive,
+    ForecastPositionsPrimitive,
+    timeToLogicalIdx,
+    createChartHandle,
+    destroyChartHandle,
+    buildZonesList,
+    buildPositionsList,
+    updateChartPane,
   };
 })();

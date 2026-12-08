@@ -2,17 +2,18 @@
 declare(strict_types=1);
 
 $routeToTab = [
-    ''               => 'noc',
-    'vps-overview'   => 'noc',
-    'noc'            => 'noc',
-    'algo-clients'   => 'algo-clients',
-    'backtest'       => 'backtest',
+    ''                => 'noc',
+    'vps-overview'    => 'noc',
+    'noc'             => 'noc',
+    'manual-trade'    => 'manual-trade',
+    'algo-clients'    => 'algo-clients',
+    'backtest'        => 'backtest',
     'strategies'      => 'strategies',
     'market-analysis' => 'market-analysis',
     'risk-models'     => 'risk-models',
-    'daily-drawdown' => 'daily-drawdown',
-    'console'        => 'console',
-    'admins'         => 'admins',
+    'daily-drawdown'  => 'daily-drawdown',
+    'console'         => 'console',
+    'admins'          => 'admins',
 ];
 
 $rawPage = strtolower(trim((string)($_GET['page'] ?? ''), '/ '));
@@ -25,15 +26,16 @@ if ($rawPage === '' && isset($_SERVER['REQUEST_URI'])) {
 $activeTab = $routeToTab[$rawPage] ?? 'noc';
 
 $tabTitles = [
-    'noc'            => 'VPS Overview',
-    'algo-clients'   => 'Algo Clients',
-    'backtest'       => 'Backtest Engine',
+    'noc'             => 'VPS Overview',
+    'manual-trade'    => 'Manual Trade',
+    'algo-clients'    => 'Algo Clients',
+    'backtest'        => 'Backtest Engine',
     'strategies'      => 'Strategies (Blueprints)',
     'market-analysis' => 'Market Analysis (Indicators)',
     'risk-models'     => 'Risk Models (Blueprints)',
-    'daily-drawdown' => 'Daily Drawdown (Blueprints)',
-    'console'        => 'Live Backend Console',
-    'admins'         => 'Admin Access Control',
+    'daily-drawdown'  => 'Daily Drawdown (Blueprints)',
+    'console'         => 'Live Backend Console',
+    'admins'          => 'Admin Access Control',
 ];
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
 $isMoreActive = in_array($activeTab, ['strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins'], true);
@@ -60,7 +62,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       },
     };
   </script>
-  <link rel="stylesheet" href="/assets/style.css?v=35" />
+  <link rel="stylesheet" href="/assets/style.css?v=36" />
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900" data-initial-tab="<?= htmlspecialchars($activeTab, ENT_QUOTES, 'UTF-8') ?>">
   <!-- Desktop Fixed Institutional Sidebar (>= 1024px) -->
@@ -95,6 +97,10 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       <div>
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Trading Engine</div>
         <div class="space-y-1">
+          <button type="button" class="tw-nav-item<?= $navCls('manual-trade') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-trade">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+            <span>Manual Trade</span>
+          </button>
           <button type="button" class="tw-nav-item<?= $navCls('algo-clients') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             <span>Algo Clients</span>
@@ -179,39 +185,46 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   </header>
 
   <!-- Native App-Style Mobile Bottom Navigation (< 1024px) -->
-  <nav class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-1 pt-1.5" aria-label="Mobile Navigation">
+  <nav class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
     <button type="button" class="tw-bnav-item<?= $navCls('noc') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="noc">
-      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7" /></svg>
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7" /></svg>
       </span>
       <span>Overview</span>
     </button>
 
+    <button type="button" class="tw-bnav-item<?= $navCls('manual-trade') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="manual-trade">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+      </span>
+      <span>Manual</span>
+    </button>
+
     <button type="button" class="tw-bnav-item<?= $navCls('algo-clients') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="algo-clients">
-      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
       </span>
       <span>Algos</span>
     </button>
 
     <button type="button" class="tw-bnav-item<?= $navCls('backtest') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="backtest">
-      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
       </span>
       <span>Backtest</span>
     </button>
 
     <button type="button" class="tw-bnav-item<?= $navCls('console') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500 relative" data-tab="console">
-      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition relative">
-        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition relative">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
         <span id="mob-console-err-dot" class="hidden absolute -top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-600 ring-2 ring-white"></span>
       </span>
       <span>Console</span>
     </button>
 
     <button id="btn-mobile-more" type="button" class="tw-bnav-item<?= $isMoreActive ? ' active' : '' ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" aria-expanded="false" aria-controls="mobile-more-sheet">
-      <span class="tw-bnav-icon-wrap w-9 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
       </span>
       <span>More</span>
     </button>
@@ -281,6 +294,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
 
       <!-- Modular Page Views (Each Page Lives in public/pages/*.php) -->
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
+      <?php require __DIR__ . '/pages/manual-trade.php'; ?>
       <?php require __DIR__ . '/pages/algo-clients.php'; ?>
       <?php require __DIR__ . '/pages/backtest.php'; ?>
       <?php require __DIR__ . '/pages/risk-models.php'; ?>
@@ -354,9 +368,10 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=39"></script>
+  <script src="/assets/app.js?v=40"></script>
   <script src="/assets/backtest.js?v=39"></script>
-  <script src="/assets/live_tracking_chart.js?v=2"></script>
+  <script src="/assets/live_tracking_chart.js?v=3"></script>
+  <script src="/assets/manual_trade.js?v=1"></script>
   <script src="/assets/algo_clients.js?v=40"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>

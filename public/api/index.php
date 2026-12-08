@@ -24,6 +24,7 @@ require_once __DIR__ . '/controllers/DailyDrawdownController.php';
 require_once __DIR__ . '/controllers/PositionSizerController.php';
 require_once __DIR__ . '/controllers/BacktestController.php';
 require_once __DIR__ . '/controllers/AlgoClientController.php';
+require_once __DIR__ . '/controllers/ManualTradeController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -106,6 +107,7 @@ try {
     $sizerCtrl = new PositionSizerController($db);
     $btCtrl = new BacktestController($db);
     $algoCtrl = new AlgoClientController($db);
+    $manualCtrl = new ManualTradeController($db);
 
     if (preg_match('#^/backtest/jobs/(\d+)$#', $path, $m)) {
         $jobId = (int)$m[1];
@@ -241,6 +243,19 @@ try {
             $algoCtrl->create($body);
         case 'POST /algo-clients/command-ack':
             $algoCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
+
+        // Manual Trade Desk routes
+        case 'GET /manual-trade/snapshot':
+            require_admin($db, $body);
+            $manualCtrl->snapshot();
+        case 'GET /manual-trade/command':
+            require_admin($db, $body);
+            $manualCtrl->getCommand((int)($_GET['id'] ?? 0));
+        case 'POST /manual-trade/command':
+            require_admin($db, $body);
+            $manualCtrl->enqueueCommand($body);
+        case 'POST /manual-trade/command-ack':
+            $manualCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
 
         // Admin CRUD routes
         case 'GET /admin/list':

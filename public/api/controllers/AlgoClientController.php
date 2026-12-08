@@ -46,11 +46,25 @@ class AlgoClientController
         return round(max(0.0, (float)($client['allocated_capital'] ?? 0.0)), 2);
     }
 
+    private function getManualDeskValuation(): float
+    {
+        $snap = $this->db->getManualDeskSnapshot();
+        $summary = is_array($snap['desk_summary'] ?? null) ? $snap['desk_summary'] : [];
+        if (empty($summary)) {
+            return 0.0;
+        }
+        $alloc = isset($summary['allocated_capital']) && is_numeric($summary['allocated_capital'])
+            ? max(0.0, (float)$summary['allocated_capital']) : 0.0;
+        $val = isset($summary['valuation_equity']) && is_numeric($summary['valuation_equity'])
+            ? max(0.0, (float)$summary['valuation_equity']) : 0.0;
+        return round(max($alloc, $val), 2);
+    }
+
     private function computeActiveCapitalTotals(?array $clients = null, ?int $excludeClientId = null): array
     {
         $list = $clients ?? $this->db->listAlgoClients();
         $activeSymbols = [];
-        $totalValuation = 0.0;
+        $algoValuation = 0.0;
         $totalStarting = 0.0;
         foreach ($list as $c) {
             if ($excludeClientId !== null && (int)$c['id'] === $excludeClientId) {
@@ -58,14 +72,18 @@ class AlgoClientController
             }
             if (strtoupper((string)$c['status']) !== 'STOPPED') {
                 $activeSymbols[] = $c['symbol'];
-                $totalValuation += $this->getClientCurrentValuation($c);
+                $algoValuation += $this->getClientCurrentValuation($c);
                 $totalStarting += (float)$c['allocated_capital'];
             }
         }
+        $manualVal = $this->getManualDeskValuation();
+        $totalValuation = $algoValuation + $manualVal;
         return [
             'active_symbols' => array_values(array_unique($activeSymbols)),
+            'algo_allocated_valuation' => round($algoValuation, 2),
+            'manual_desk_valuation' => $manualVal,
             'total_allocated_valuation' => round($totalValuation, 2),
-            'total_starting_allocated' => round($totalStarting, 2),
+            'total_starting_allocated' => round($totalStarting + $manualVal, 2),
         ];
     }
 

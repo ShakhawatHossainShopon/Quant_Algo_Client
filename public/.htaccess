@@ -22,5 +22,5 @@ Options -Indexes
     # Clean page-wise URL routes (so reload stays on the active page!)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^(vps-overview|algo-clients|backtest|strategies|market-analysis|risk-models|daily-drawdown|console|admins)/?$ index.php?page=$1 [QSA,L]
+    RewriteRule ^(vps-overview|manual-trade|algo-clients|backtest|strategies|market-analysis|risk-models|daily-drawdown|console|admins)/?$ index.php?page=$1 [QSA,L]
 </IfModule>
