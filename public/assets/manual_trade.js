@@ -1958,33 +1958,54 @@
       if (!openPos.length) {
         openEl.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-3">No open Manual Trade Desk positions (Magic #820001).</div>`;
       } else {
-        openEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${openPos.map((p) => {
-          const isBuy = String(p.direction).toUpperCase() === 'BUY';
-          const pnl = Number(p.floating_pnl || 0);
-          const canBe = (p.can_breakeven !== undefined ? Boolean(p.can_breakeven) : pnl > 0) && pnl > 0;
-          const beTip = canBe ? 'Move SL to Breakeven' : (p.be_block_reason || 'Requires positive floating profit');
-          return `
-            <div class="rounded-md border border-slate-200 bg-slate-50/60 p-2 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
-                  <strong class="text-xs font-mono text-slate-900">${esc(p.symbol)}</strong>
-                  <span class="text-[10px] font-mono text-slate-500 truncate">${esc(p.lot)} lot · #${esc(p.ticket)}</span>
-                </div>
-                <strong class="text-xs font-mono shrink-0 ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</strong>
-              </div>
-              <div class="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-white rounded border border-slate-200 px-2 py-1">
-                <div><span class="text-slate-400 mr-1">EN</span>${esc(p.entry_price)}</div>
-                <div><span class="text-rose-500 mr-1">SL</span>${esc(p.sl || '—')}</div>
-                <div><span class="text-emerald-600 mr-1">TP</span>${esc(p.tp || '—')}</div>
-              </div>
-              <div class="grid grid-cols-3 gap-1">
-                <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn mt-raw-btn border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-indigo-700">BE</button>
-                <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Edit SL/TP</button>
-                <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn mt-raw-btn border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700">Close</button>
-              </div>
-            </div>`;
-        }).join('')}</div>`;
+        openEl.innerHTML = `
+          <div class="overflow-x-auto rounded border border-slate-200">
+            <table class="mt-table font-mono">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Lot</th>
+                  <th>Entry</th>
+                  <th>Live</th>
+                  <th>SL</th>
+                  <th>TP</th>
+                  <th>Risk</th>
+                  <th>Float PnL</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${openPos.map((p) => {
+                  const isBuy = String(p.direction).toUpperCase() === 'BUY';
+                  const pnl = Number(p.floating_pnl || 0);
+                  const canBe = (p.can_breakeven !== undefined ? Boolean(p.can_breakeven) : pnl > 0) && pnl > 0;
+                  const beTip = canBe ? 'Move SL to Breakeven' : (p.be_block_reason || 'Requires positive floating profit');
+                  return `
+                    <tr>
+                      <td class="text-slate-500">#${esc(p.ticket)}</td>
+                      <td class="font-bold text-slate-900">${esc(p.symbol)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span></td>
+                      <td>${esc(p.lot)}</td>
+                      <td>${esc(p.entry_price)}</td>
+                      <td>${esc(p.current_price ?? '—')}</td>
+                      <td class="text-rose-600">${esc(p.sl || '—')}</td>
+                      <td class="text-emerald-600">${esc(p.tp || '—')}</td>
+                      <td class="text-slate-600">${p.open_risk_usd !== undefined ? fmtUsd(p.open_risk_usd) : '—'}</td>
+                      <td class="font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</td>
+                      <td class="text-right">
+                        <div class="inline-flex items-center gap-1">
+                          <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn h-6 px-1.5 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-[10px] font-bold text-indigo-700">BE</button>
+                          <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700">Edit</button>
+                          <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Close</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
       }
     }
 
@@ -1993,29 +2014,46 @@
     if (pendWrap && pendEl) {
       pendWrap.classList.toggle('hidden', !pendOrd.length);
       if (pendOrd.length) {
-        pendEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${pendOrd.map((o) => {
-          const isBuy = String(o.direction).toUpperCase() === 'BUY';
-          return `
-            <div class="rounded-md border border-slate-200 bg-slate-50/60 p-2 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(o.order_type)}</span>
-                  <strong class="text-xs font-mono text-slate-900">${esc(o.symbol)}</strong>
-                  <span class="text-[10px] font-mono text-slate-500 truncate">${esc(o.lot)} lot · #${esc(o.ticket)}</span>
-                </div>
-                <span class="text-[10px] font-mono text-slate-500 shrink-0">Risk ${fmtUsd(o.estimated_risk_usd)}</span>
-              </div>
-              <div class="grid grid-cols-3 gap-1.5 text-[10px] font-mono bg-white rounded border border-slate-200 px-2 py-1">
-                <div><span class="text-indigo-500 mr-1">EN</span>${esc(o.entry_price)}</div>
-                <div><span class="text-rose-500 mr-1">SL</span>${esc(o.sl || '—')}</div>
-                <div><span class="text-emerald-600 mr-1">TP</span>${esc(o.tp || '—')}</div>
-              </div>
-              <div class="grid grid-cols-2 gap-1">
-                <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Edit</button>
-                <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn mt-raw-btn border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700">Cancel</button>
-              </div>
-            </div>`;
-        }).join('')}</div>`;
+        pendEl.innerHTML = `
+          <div class="overflow-x-auto rounded border border-slate-200">
+            <table class="mt-table font-mono">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Symbol</th>
+                  <th>Type</th>
+                  <th>Lot</th>
+                  <th>Entry</th>
+                  <th>SL</th>
+                  <th>TP</th>
+                  <th>Est. Risk</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pendOrd.map((o) => {
+                  const isBuy = String(o.direction).toUpperCase() === 'BUY';
+                  return `
+                    <tr>
+                      <td class="text-slate-500">#${esc(o.ticket)}</td>
+                      <td class="font-bold text-slate-900">${esc(o.symbol)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(o.order_type)}</span></td>
+                      <td>${esc(o.lot)}</td>
+                      <td class="text-indigo-700 font-semibold">${esc(o.entry_price)}</td>
+                      <td class="text-rose-600">${esc(o.sl || '—')}</td>
+                      <td class="text-emerald-600">${esc(o.tp || '—')}</td>
+                      <td class="text-slate-600">${fmtUsd(o.estimated_risk_usd)}</td>
+                      <td class="text-right">
+                        <div class="inline-flex items-center gap-1">
+                          <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700">Edit</button>
+                          <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Cancel</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
       }
     }
 

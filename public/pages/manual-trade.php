@@ -178,11 +178,12 @@
       <!-- Row 2: SL Snaps — [1C..10C] + [◀ Swing #1..#5 ▶] + [Tap] (26px compact buttons!) -->
       <div class="flex flex-col lg:flex-row lg:items-center gap-1">
         <!-- N-Candle SL [1C..10C] -->
-        <div class="grid grid-cols-5 gap-1 lg:flex lg:items-center lg:gap-1">
+        <div class="grid grid-cols-6 gap-1 lg:flex lg:items-center lg:gap-1">
           <button type="button" data-mt-ncandle="1"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">1C</button>
           <button type="button" data-mt-ncandle="2"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">2C</button>
           <button type="button" data-mt-ncandle="3"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">3C</button>
           <button type="button" data-mt-ncandle="5"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">5C</button>
+          <button type="button" data-mt-ncandle="7"  class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[34px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">7C</button>
           <button type="button" data-mt-ncandle="10" class="mt-ncandle-btn mt-touch-btn h-[26px] lg:min-w-[36px] px-1 rounded border border-slate-300 bg-white hover:bg-indigo-50 font-mono text-[10px] font-bold text-slate-800">10C</button>
         </div>
 
