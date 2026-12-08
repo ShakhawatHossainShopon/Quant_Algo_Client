@@ -197,6 +197,7 @@
             <button type="button" id="btn-mt-swing-next" class="mt-touch-btn h-full w-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 border-l border-slate-200 text-[10px] font-bold text-slate-800 shrink-0" title="Next Structural Swing (1..5)">▶</button>
           </div>
           <button type="button" id="btn-mt-tap-sl" class="mt-touch-btn h-[26px] px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700 shrink-0">Tap SL</button>
+          <button type="button" id="btn-mt-poi-mss" class="mt-touch-btn h-[26px] px-2 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 shrink-0" title="Draggable POI -> Auto MSS -> Origin OB SL + Auto R:R">⚡ POI</button>
         </div>
       </div>
 
@@ -261,6 +262,9 @@
           ⚙
         </button>
       </div>
+
+      <!-- Compact Auto POI -> MSS Bar (Only visible while drafting POI or when Armed/Touched on active symbol — 0px when idle!) -->
+      <div id="mt-poi-bar" class="hidden flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-amber-300 bg-amber-50/90 text-[10px] font-mono"></div>
 
       <!-- Compact Gate Hint (Only shown when blocked/warning — 0px when idle!) -->
       <div id="mt-calc-status-msg" class="hidden text-[9.5px] leading-tight text-rose-600 font-medium px-0.5 truncate"></div>
@@ -382,6 +386,10 @@
       <div id="mt-pend-ord-wrap" class="hidden pt-2 border-t border-slate-100">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Pending Orders</div>
         <div id="mt-pend-ord-list"></div>
+      </div>
+      <div id="mt-poi-triggers-wrap" class="hidden pt-2 border-t border-slate-100">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-1.5">⚡ Armed Auto-MSS POI Triggers</div>
+        <div id="mt-poi-triggers-list"></div>
       </div>
     </div>
 

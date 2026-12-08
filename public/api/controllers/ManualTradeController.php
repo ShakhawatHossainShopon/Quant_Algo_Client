@@ -18,6 +18,9 @@ class ManualTradeController
         'UNDO_TRAIL',
         'CLOSE_POSITION',
         'CANCEL_ORDER',
+        'ARM_MSS_TRIGGER',
+        'UPDATE_MSS_TRIGGER',
+        'CANCEL_MSS_TRIGGER',
     ];
 
     private const ALLOWED_ORDER_TYPES = [
@@ -171,6 +174,35 @@ class ManualTradeController
                     json_response(false, null, 'UNDO_TRAIL ticket must be a positive integer', 400);
                 }
                 $payload['ticket'] = $ticket;
+            }
+        } elseif ($action === 'ARM_MSS_TRIGGER') {
+            $dir = strtoupper(trim((string)($payload['direction'] ?? '')));
+            if (!in_array($dir, ['BUY', 'SELL'], true)) {
+                json_response(false, null, 'ARM_MSS_TRIGGER requires direction BUY or SELL', 400);
+            }
+            $payload['direction'] = $dir;
+            if (!isset($payload['poi_price']) || !is_numeric($payload['poi_price']) || (float)$payload['poi_price'] <= 0) {
+                json_response(false, null, 'ARM_MSS_TRIGGER requires a positive poi_price', 400);
+            }
+            $payload['poi_price'] = (float)$payload['poi_price'];
+        } elseif ($action === 'UPDATE_MSS_TRIGGER') {
+            $tid = (int)($payload['id'] ?? 0);
+            if ($tid <= 0) {
+                json_response(false, null, 'UPDATE_MSS_TRIGGER requires a valid trigger id', 400);
+            }
+            $payload['id'] = $tid;
+            if (!isset($payload['poi_price']) || !is_numeric($payload['poi_price']) || (float)$payload['poi_price'] <= 0) {
+                json_response(false, null, 'UPDATE_MSS_TRIGGER requires a positive poi_price', 400);
+            }
+            $payload['poi_price'] = (float)$payload['poi_price'];
+        } elseif ($action === 'CANCEL_MSS_TRIGGER') {
+            $tid = (int)($payload['id'] ?? 0);
+            $sym = trim((string)($payload['symbol'] ?? ''));
+            if ($tid <= 0 && $sym === '') {
+                json_response(false, null, 'CANCEL_MSS_TRIGGER requires id or symbol', 400);
+            }
+            if ($tid > 0) {
+                $payload['id'] = $tid;
             }
         } elseif ($action === 'CONFIGURE_DESK') {
             $reqAlloc = null;

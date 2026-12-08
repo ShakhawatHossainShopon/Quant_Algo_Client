@@ -35,6 +35,8 @@
     lastChartKey: '',
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
+    poiDraft: null,       // { symbol, direction, price, mssTf } | null
+    poiLines: { draft: null, armed: [] },
     filters: (function () {
       const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showLiq: false, showBias: false };
       try {
@@ -620,10 +622,144 @@
     }
   }
 
+  // ---------- Draggable Auto POI -> MSS Trigger Lines & Status Bar ----------
+  function getActiveSymbolPoiTriggers() {
+    const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+    const all = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+    return all.filter((t) => String(t.symbol || '').toUpperCase() === actSym);
+  }
+
+  function clearPoiLines() {
+    if (ui.primaryHandle && ui.primaryHandle.candleSeries) {
+      const cs = ui.primaryHandle.candleSeries;
+      if (ui.poiLines.draft) {
+        try { cs.removePriceLine(ui.poiLines.draft); } catch (_) {}
+      }
+      (ui.poiLines.armed || []).forEach((it) => {
+        if (it && it.line) {
+          try { cs.removePriceLine(it.line); } catch (_) {}
+        }
+      });
+    }
+    ui.poiLines = { draft: null, armed: [] };
+  }
+
+  function updatePoiPriceLines() {
+    clearPoiLines();
+    if (!ui.primaryHandle || !ui.primaryHandle.candleSeries) return;
+    const cs = ui.primaryHandle.candleSeries;
+    const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+
+    // 1) Armed / Touched VPS triggers on active symbol (draggable -> UPDATE_MSS_TRIGGER)
+    getActiveSymbolPoiTriggers().forEach((tr) => {
+      const px = Number(tr.poi_price || 0);
+      if (!Number.isFinite(px) || px <= 0) return;
+      const isTouched = String(tr.status || '').toUpperCase() === 'TOUCHED';
+      const line = cs.createPriceLine({
+        price: px,
+        color: isTouched ? '#7c3aed' : '#d97706',
+        lineWidth: 2,
+        lineStyle: isTouched ? 0 : 2,
+        axisLabelVisible: true,
+        title: isTouched
+          ? `⇅ TOUCHED · WAIT ${tr.mss_timeframe} ${tr.direction} MSS`
+          : `⇅ ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
+      });
+      ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
+    });
+
+    // 2) Draft POI trigger (before clicking Arm Auto)
+    if (ui.poiDraft && String(ui.poiDraft.symbol || '').toUpperCase() === actSym && Number(ui.poiDraft.price) > 0) {
+      ui.poiLines.draft = cs.createPriceLine({
+        price: Number(ui.poiDraft.price),
+        color: '#ea580c',
+        lineWidth: 2,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: `⇅ DRAG POI ${ui.poiDraft.direction} (${ui.poiDraft.mssTf} MSS)`,
+      });
+    }
+  }
+
+  function renderPoiBar() {
+    const bar = document.getElementById('mt-poi-bar');
+    const poiBtn = document.getElementById('btn-mt-poi-mss');
+    if (!bar) return;
+
+    const snap = ui.snapshot || {};
+    const actSym = String(snap.active_symbol || '');
+    const digits = getDigits();
+    const rrEl = document.getElementById('mt-input-rr');
+    const rrVal = Number.isFinite(parseFloat((rrEl || {}).value)) && parseFloat((rrEl || {}).value) > 0
+      ? parseFloat(rrEl.value)
+      : Number((snap.desk_summary && snap.desk_summary.default_rr) || ui.rrRatio || 2.0);
+    const armedList = getActiveSymbolPoiTriggers();
+
+    if (poiBtn) {
+      const activeMode = Boolean(ui.poiDraft || armedList.length > 0);
+      poiBtn.className = activeMode
+        ? 'mt-touch-btn h-[26px] px-2 rounded border border-amber-500 bg-amber-500 text-white text-[10px] font-bold shrink-0'
+        : 'mt-touch-btn h-[26px] px-2 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 shrink-0';
+    }
+
+    if (ui.poiDraft && String(ui.poiDraft.symbol || '').toUpperCase() === actSym.toUpperCase()) {
+      const d = ui.poiDraft;
+      const isBuy = d.direction === 'BUY';
+      bar.className = 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-amber-400 bg-amber-50 text-[10px] font-mono';
+      bar.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span class="font-extrabold text-amber-900">⚡ DRAG POI</span>
+          <button type="button" id="btn-mt-poi-flip" class="mt-touch-btn h-5 px-1.5 rounded text-[9.5px] font-extrabold ${isBuy ? 'bg-blue-600 text-white' : 'bg-slate-900 text-white'}" title="Click to toggle BUY / SELL">${d.direction}</button>
+          <span class="font-extrabold text-slate-900">@ ${fmtNum(d.price, digits)}</span>
+          <span class="text-slate-600 truncate">Touch → <strong>${d.mssTf} MSS</strong> → OB SL · 1:${rrVal}</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" id="btn-mt-poi-confirm" class="mt-touch-btn h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px]">Arm Auto</button>
+          <button type="button" id="btn-mt-poi-cancel-draft" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px]">✕</button>
+        </div>`;
+      bar.classList.remove('hidden');
+      return;
+    }
+
+    if (armedList.length > 0) {
+      const tr = armedList[0];
+      const isTouched = String(tr.status || '').toUpperCase() === 'TOUCHED';
+      const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+      bar.className = isTouched
+        ? 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-violet-300 bg-violet-50 text-[10px] font-mono'
+        : 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-amber-300 bg-amber-50/90 text-[10px] font-mono';
+      bar.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isTouched ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white'}">${isTouched ? 'POI TOUCHED' : 'ARMED'}</span>
+          <span class="px-1 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${tr.direction}</span>
+          <span class="font-extrabold text-slate-900">@ ${fmtNum(tr.poi_price, digits)}</span>
+          <span class="text-slate-600 truncate">${isTouched ? `Waiting <strong>${tr.mss_timeframe} MSS</strong> → OB SL (1:${tr.rr_ratio})` : `Drag line to adjust · Watch <strong>${tr.mss_timeframe} MSS</strong> → OB SL (1:${tr.rr_ratio})`}</span>
+        </div>
+        <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] shrink-0">✕ Disarm</button>`;
+      bar.classList.remove('hidden');
+      return;
+    }
+
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+  }
+
   // ---------- Interactive Mouse + Touch Chart Line Dragging (Pre-Trade & Post-Trade) ----------
   function getDraggableTargets() {
-    if (!ui.linesVisible) return [];
     const targets = [];
+
+    // 0) Draggable Auto POI -> MSS lines (draft + armed/touched — always draggable!)
+    if (ui.poiDraft && ui.poiLines.draft && Number(ui.poiDraft.price) > 0) {
+      targets.push({ mode: 'poi_draft', field: 'poi', price: Number(ui.poiDraft.price), line: ui.poiLines.draft });
+    }
+    (ui.poiLines.armed || []).forEach((it) => {
+      if (it && it.line && Number(it.price) > 0) {
+        targets.push({ mode: 'poi_armed', field: 'poi', triggerId: it.id, price: Number(it.price), line: it.line });
+      }
+    });
+
+    if (!ui.linesVisible) return targets;
 
     // 1) Post-trade open position or pending order on active symbol
     const active = getActiveDeskTrade();
@@ -718,6 +854,13 @@
         if (enEl) enEl.value = String(rounded);
         if (!ui.linesVisible) setLinesVisible(true);
         S().showToast(`Pending Entry set to ${rounded} from chart`);
+      } else if (ui.tapMode === 'poi' && ui.poiDraft) {
+        ui.poiDraft.price = rounded;
+        updatePoiPriceLines();
+        renderPoiBar();
+        S().showToast(`POI trigger moved to ${rounded} — drag or click Arm Auto`);
+        setTapMode(null);
+        return;
       }
       setTapMode(null);
       recalcOrderPreview();
@@ -738,6 +881,22 @@
       if (!d.moved || !Number.isFinite(d.currentPrice) || d.currentPrice <= 0) return;
 
       const t = d.target;
+      if (t.mode === 'poi_draft') {
+        if (ui.poiDraft) {
+          ui.poiDraft.price = roundPx(d.currentPrice, getDigits());
+          updatePoiPriceLines();
+          renderPoiBar();
+        }
+        return;
+      }
+      if (t.mode === 'poi_armed') {
+        const px = roundPx(d.currentPrice, getDigits());
+        const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, poi_price: px });
+        if (!res || !res.ok) {
+          updatePoiPriceLines();
+        }
+        return;
+      }
       if (t.mode === 'open' || t.mode === 'pending') {
         const spec = (ui.snapshot && ui.snapshot.symbol_spec) || {};
         const digits = getDigits();
@@ -826,9 +985,21 @@
       ui.drag.moved = true;
 
       const t = ui.drag.target;
-      setDragPill(`Dragging ${t.mode === 'pre' ? '' : '#' + t.ticket + ' '}${t.field.toUpperCase()}: ${fmtNum(px, digits)}`);
+      setDragPill(`Dragging ${t.mode === 'pre' ? '' : (t.mode === 'poi_draft' || t.mode === 'poi_armed' ? 'POI ' : '#' + t.ticket + ' ')}${t.field.toUpperCase()}: ${fmtNum(px, digits)}`);
 
-      if (t.mode === 'pre') {
+      if (t.mode === 'poi_draft') {
+        if (ui.poiDraft) {
+          ui.poiDraft.price = px;
+          renderPoiBar();
+        }
+        if (t.line) {
+          try { t.line.applyOptions({ price: px }); } catch (_) {}
+        }
+      } else if (t.mode === 'poi_armed') {
+        if (t.line) {
+          try { t.line.applyOptions({ price: px }); } catch (_) {}
+        }
+      } else if (t.mode === 'pre') {
         if (t.field === 'sl') {
           const slEl = document.getElementById('mt-input-sl');
           if (slEl) slEl.value = String(px);
@@ -939,6 +1110,8 @@
 
     if (!ui.drag) {
       updatePositionPriceLines();
+      updatePoiPriceLines();
+      renderPoiBar();
       recalcOrderPreview();
     }
     updateSwingLabelOnly();
@@ -1457,7 +1630,9 @@
     if (hintText) {
       hintText.textContent = mode === 'entry'
         ? 'Tap anywhere on the chart canvas to set Pending Entry Price'
-        : 'Tap anywhere on the chart canvas to set Stop-Loss Price';
+        : mode === 'poi'
+          ? 'Drag orange POI line (or tap chart) to set Auto-MSS trigger price'
+          : 'Tap anywhere on the chart canvas to set Stop-Loss Price';
     }
     if (slBtn) {
       slBtn.className = mode === 'sl'
@@ -2089,15 +2264,63 @@
                       <td class="font-bold text-slate-900">${esc(o.symbol)}</td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(o.order_type)}</span></td>
                       <td>${esc(o.lot)}</td>
-                      <td class="text-indigo-700 font-semibold">${esc(o.entry_price)}</td>
-                      <td class="text-rose-600">${esc(o.sl || '—')}</td>
-                      <td class="text-emerald-600">${esc(o.tp || '—')}</td>
+                      <td class="text-indigo-700 font-semibold">${esc(fmtPxClean(o.entry_price))}</td>
+                      <td class="text-rose-600">${esc(fmtPxClean(o.sl))}</td>
+                      <td class="text-emerald-600">${esc(fmtPxClean(o.tp))}</td>
                       <td class="text-slate-600">${fmtUsd(o.estimated_risk_usd)}</td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
                           <button type="button" data-mt-view-sym="${esc(o.symbol)}" data-mt-view-ticket="${esc(o.ticket)}" title="Open ${esc(o.symbol)} chart &amp; focus #${esc(o.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
                           <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700">Edit</button>
                           <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Cancel</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+    }
+
+    const poiTriggers = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const poiWrap = document.getElementById('mt-poi-triggers-wrap');
+    const poiEl = document.getElementById('mt-poi-triggers-list');
+    if (poiWrap && poiEl) {
+      poiWrap.classList.toggle('hidden', !poiTriggers.length);
+      if (poiTriggers.length) {
+        poiEl.innerHTML = `
+          <div class="overflow-x-auto rounded border border-amber-200">
+            <table class="mt-table font-mono">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>POI Price</th>
+                  <th>MSS TF</th>
+                  <th>R:R</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${poiTriggers.map((tr) => {
+                  const isBuy = String(tr.direction).toUpperCase() === 'BUY';
+                  const isTouched = String(tr.status).toUpperCase() === 'TOUCHED';
+                  return `
+                    <tr>
+                      <td class="text-slate-500">#${esc(tr.id)}</td>
+                      <td class="font-bold text-slate-900">${esc(tr.symbol)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
+                      <td class="font-bold text-amber-800">${esc(fmtPxClean(tr.poi_price))}</td>
+                      <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)} → OB SL</td>
+                      <td>1:${esc(tr.rr_ratio)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isTouched ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800'}">${isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED'}</span></td>
+                      <td class="text-right">
+                        <div class="inline-flex items-center gap-1">
+                          <button type="button" data-mt-view-sym="${esc(tr.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
+                          <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Disarm</button>
                         </div>
                       </td>
                     </tr>`;
@@ -2413,6 +2636,8 @@
 
     if (symbolChanged) {
       clearPreviewLines();
+      ui.poiDraft = null;
+      if (ui.tapMode === 'poi') setTapMode(null);
       const slEl = document.getElementById('mt-input-sl');
       const enEl = document.getElementById('mt-input-entry');
       if (slEl) slEl.value = '';
@@ -2746,10 +2971,100 @@
     document.getElementById('btn-mt-swing-next').addEventListener('click', () => applyStructuralSwingSnap(1));
     document.getElementById('btn-mt-swing-apply').addEventListener('click', () => applyStructuralSwingSnap(0));
 
-    // Tap-chart toggles
+    // Tap-chart toggles & Draggable Auto-MSS POI button
     document.getElementById('btn-mt-tap-sl').addEventListener('click', () => setTapMode(ui.tapMode === 'sl' ? null : 'sl'));
     document.getElementById('btn-mt-tap-entry').addEventListener('click', () => setTapMode(ui.tapMode === 'entry' ? null : 'entry'));
     document.getElementById('btn-mt-cancel-tap').addEventListener('click', () => setTapMode(null));
+
+    const poiBtn = document.getElementById('btn-mt-poi-mss');
+    if (poiBtn) {
+      poiBtn.addEventListener('click', () => {
+        const snap = ui.snapshot || {};
+        const spec = snap.symbol_spec || {};
+        const sym = String(snap.active_symbol || '');
+        if (!sym || (!spec.bid && !spec.ask)) {
+          S().showToast('Waiting for live MT5 quote…', true);
+          return;
+        }
+        if (ui.poiDraft) {
+          ui.poiDraft = null;
+          if (ui.tapMode === 'poi') setTapMode(null);
+          updatePoiPriceLines();
+          renderPoiBar();
+          if (ui.fullscreen) setFullscreen(true);
+          return;
+        }
+        const digits = getDigits();
+        const isBuy = ui.side === 'BUY';
+        const refPx = Number(isBuy ? (spec.bid || spec.ask) : (spec.ask || spec.bid));
+        // Seed initial draggable POI line cleanly slightly below Bid (BUY) or above Ask (SELL)
+        const pane = (snap.panes && (snap.panes[ui.focusedRole] || snap.panes.main)) || null;
+        let offset = Math.max(Number(spec.spread || 0) * 6, Number(spec.point || 0.01) * 50);
+        if (pane && Array.isArray(pane.candles) && pane.candles.length >= 5) {
+          const tail = pane.candles.slice(-20);
+          const rng = Math.max(...tail.map((c) => Number(c.high))) - Math.min(...tail.map((c) => Number(c.low)));
+          if (rng > 0) offset = rng * 0.18;
+        }
+        const initPx = roundPx(isBuy ? Math.max(Number(spec.point || 0.01), refPx - offset) : (refPx + offset), digits);
+        const mssTf = (snap.timeframes && snap.timeframes.mss) || 'M1';
+        ui.poiDraft = { symbol: sym, direction: ui.side, price: initPx, mssTf };
+        setTapMode('poi');
+        updatePoiPriceLines();
+        renderPoiBar();
+        if (ui.fullscreen) setFullscreen(true);
+        S().showToast(`Drag orange POI line (or tap chart) then click Arm Auto (${mssTf} MSS → OB SL)`);
+      });
+    }
+
+    const poiBarEl = document.getElementById('mt-poi-bar');
+    if (poiBarEl) {
+      poiBarEl.addEventListener('click', async (e) => {
+        if (e.target.closest('#btn-mt-poi-flip') && ui.poiDraft) {
+          ui.poiDraft.direction = ui.poiDraft.direction === 'BUY' ? 'SELL' : 'BUY';
+          updatePoiPriceLines();
+          renderPoiBar();
+          return;
+        }
+        if (e.target.closest('#btn-mt-poi-cancel-draft')) {
+          ui.poiDraft = null;
+          if (ui.tapMode === 'poi') setTapMode(null);
+          updatePoiPriceLines();
+          renderPoiBar();
+          if (ui.fullscreen) setFullscreen(true);
+          return;
+        }
+        if (e.target.closest('#btn-mt-poi-confirm') && ui.poiDraft) {
+          const d = ui.poiDraft;
+          const rrInput = parseFloat((document.getElementById('mt-input-rr') || {}).value);
+          const rr = Number.isFinite(rrInput) && rrInput > 0 ? rrInput : Number(ui.rrRatio || 2.0);
+          const res = await sendManualCommand('ARM_MSS_TRIGGER', {
+            symbol: d.symbol,
+            direction: d.direction,
+            poi_price: d.price,
+            mss_timeframe: d.mssTf,
+            rr_ratio: rr,
+          });
+          if (res && res.ok) {
+            ui.poiDraft = null;
+            if (ui.tapMode === 'poi') setTapMode(null);
+            updatePoiPriceLines();
+            renderPoiBar();
+            if (ui.fullscreen) setFullscreen(true);
+          }
+          return;
+        }
+        const cancelBtn = e.target.closest('[data-mt-cancel-poi]');
+        if (cancelBtn) {
+          const tid = Number(cancelBtn.dataset.mtCancelPoi || 0);
+          if (tid > 0) {
+            await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid });
+            updatePoiPriceLines();
+            renderPoiBar();
+            if (ui.fullscreen) setFullscreen(true);
+          }
+        }
+      });
+    }
 
     // +/- step nudge buttons
     root.querySelectorAll('[data-nudge]').forEach((btn) => {
@@ -2914,6 +3229,16 @@
             ui.primaryHandle.requestRepaint();
           }
           if (sym) S().showToast(`Viewing ${sym}${tk > 0 ? ' · #' + tk : ''}`);
+        }
+        return;
+      }
+      const cancelPoi = e.target.closest('[data-mt-cancel-poi]');
+      if (cancelPoi && !e.target.closest('#mt-poi-bar')) {
+        const tid = Number(cancelPoi.dataset.mtCancelPoi || 0);
+        if (tid > 0) {
+          await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid });
+          updatePoiPriceLines();
+          renderPoiBar();
         }
         return;
       }
