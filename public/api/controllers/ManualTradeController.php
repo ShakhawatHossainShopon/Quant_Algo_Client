@@ -230,4 +230,13 @@ class ManualTradeController
         $ok = $this->db->ackManualCommand($cmdId, $status, $message, $result);
         json_response(true, ['command_id' => $cmdId, 'updated' => $ok], 'Manual command ack recorded');
     }
+
+    public function pendingCommands(?string $vpsKey): void
+    {
+        if (!verify_vps_key($vpsKey)) {
+            json_response(false, null, 'Invalid or missing X-VPS-Key', 401);
+        }
+        $pending = $this->db->getPendingManualCommands(15);
+        json_response(true, ['pending' => $pending], 'Pending manual commands retrieved');
+    }
 }

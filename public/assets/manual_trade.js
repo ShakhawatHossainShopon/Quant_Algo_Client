@@ -7,9 +7,10 @@
     apiData: null,        // Full response data from GET /api/manual-trade/snapshot
     snapshot: null,       // manual_desk_live object
     focusedRole: 'main',  // 'main' | 'mss' | 'htf' | 'bias'
-    pendingSwitch: null,  // { symbol, mode, expiresAt }
+    pendingSwitch: null,  // { symbol, mode, expiresAt, seq }
+    switchSeq: 0,
     paneCache: {},        // key "SYM|mode" -> { timeframes, bias_state, panes, symbol_spec }
-    blotterTab: 'open',   // 'open' | 'pending' | 'history'
+    blotterTab: 'open',   // 'open' | 'equity' | 'risk' | 'drawdown' | 'history' | 'logs'
 
     // EA v4.10 controls state
     orderMode: 'instant', // 'instant' | 'pending'
@@ -19,6 +20,7 @@
     tapMode: null,        // null | 'sl' | 'entry'
     linesVisible: true,   // BTN_LINES ON/OFF
     fullscreen: false,
+    splitMtf: (function () { try { return localStorage.getItem('quant_mt_split_v1') === '1'; } catch (_) { return false; } })(),
     drawerOpen: false,
     activeNCandle: null,  // 1 | 2 | 3 | 5 | 10 | null
     swingIndex: 1,        // 1..5 structural swing snap index
@@ -80,9 +82,62 @@
     return `${String(sym || '').toUpperCase()}|${String(mode || 'scalp').toLowerCase()}`;
   }
 
+  const MODE_TF_DESC = {
+    swing: 'MN1 · 1D · 1H · 15M',
+    intraday: '1W · 4H · 15M · 3M',
+    scalp: '1D · 1H · 5M · 1M',
+  };
+
   function setSwitchSpinner(visible) {
     const el = document.getElementById('mt-switch-spinner');
     if (el) el.classList.toggle('hidden', !visible);
+  }
+
+  function setChartLoader(visible, title, sub) {
+    const el = document.getElementById('mt-chart-loader');
+    const tEl = document.getElementById('mt-chart-loader-title');
+    const sEl = document.getElementById('mt-chart-loader-sub');
+    if (tEl && title) tEl.textContent = title;
+    if (sEl && sub) sEl.textContent = sub;
+    if (el) el.classList.toggle('hidden', !visible);
+  }
+
+  function setSplitMtf(enabled, persist = true) {
+    ui.splitMtf = Boolean(enabled);
+    if (persist) {
+      try { localStorage.setItem('quant_mt_split_v1', ui.splitMtf ? '1' : '0'); } catch (_) {}
+    }
+    const card = document.getElementById('mt-workspace-card');
+    if (card) card.classList.toggle('mt-split-open', ui.splitMtf);
+    const btn = document.getElementById('btn-mt-toggle-split');
+    if (btn) {
+      btn.className = ui.splitMtf
+        ? 'mt-desktop-only-btn mt-touch-btn h-7 px-2 items-center gap-1 rounded border border-indigo-500 bg-indigo-50 text-indigo-700 font-bold'
+        : 'mt-desktop-only-btn mt-touch-btn h-7 px-2 items-center gap-1 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700';
+      btn.textContent = ui.splitMtf ? '⊞ Split ON' : '⊞ Split';
+    }
+    if (!ui.splitMtf) {
+      Object.keys(ui.sideHandles).forEach((k) => LTC().destroyChartHandle(ui.sideHandles[k]));
+      ui.sideHandles = {};
+      ui.sideOrderKey = '';
+    }
+    requestAnimationFrame(() => {
+      if (ui.primaryHandle && ui.primaryHandle.container && ui.primaryHandle.container.clientWidth > 50) {
+        ui.primaryHandle.chart.applyOptions({
+          width: ui.primaryHandle.container.clientWidth,
+          height: ui.primaryHandle.container.clientHeight || 515,
+        });
+        ui.primaryHandle.requestRepaint();
+      }
+      if (ui.splitMtf && ui.snapshot) {
+        renderDesktopSideRail(ui.snapshot, {
+          showMs: ui.filters.showMs,
+          showLiq: ui.filters.showLiq,
+          showStrat: false,
+          showD1: ui.filters.showBias,
+        }, false);
+      }
+    });
   }
 
   function cacheSnapshotPanes(snap) {
@@ -96,11 +151,15 @@
     };
   }
 
-  function applyIncomingSnapshot(snap, fromCommandDone = false) {
+  function applyIncomingSnapshot(snap, fromCommandDone = false, cmdSeq = null) {
     if (!snap || typeof snap !== 'object') return;
     cacheSnapshotPanes(snap);
 
     if (ui.pendingSwitch) {
+      // If a newer switch was started after this command, ignore older command responses
+      if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
+        return;
+      }
       const wantSym = String(ui.pendingSwitch.symbol || '').toUpperCase();
       const wantMode = String(ui.pendingSwitch.mode || '').toLowerCase();
       const gotSym = String(snap.active_symbol || '').toUpperCase();
@@ -108,8 +167,6 @@
       const matches = (gotSym === wantSym && gotMode === wantMode);
 
       if (!fromCommandDone && !matches && Date.now() < ui.pendingSwitch.expiresAt) {
-        // Ignore stale background poll payload while SET_ACTIVE is in flight,
-        // but still refresh non-pane desk summary (positions/orders/PnL) cleanly
         if (ui.snapshot && snap.desk_summary) {
           ui.snapshot = { ...ui.snapshot, desk_summary: snap.desk_summary };
           renderTopStrip();
@@ -121,7 +178,10 @@
       if (matches || fromCommandDone || Date.now() >= ui.pendingSwitch.expiresAt) {
         ui.pendingSwitch = null;
         setSwitchSpinner(false);
+        setChartLoader(false);
       }
+    } else {
+      setChartLoader(false);
     }
 
     ui.snapshot = snap;
@@ -171,6 +231,7 @@
       if (action === 'SET_ACTIVE') {
         ui.pendingSwitch = null;
         setSwitchSpinner(false);
+        setChartLoader(false);
         renderWatchlistAndMode();
       }
       return { ok: false, error: err.message };
@@ -179,24 +240,32 @@
 
   async function pollCommandResult(cmdId, action, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
-    const maxTries = 45; // 45 * 300ms = 13.5s fast polling
+    const cmdSeq = opts.switchSeq ?? null;
+    const maxTries = 60; // 60 * 200ms = 12s ultra-responsive polling
     for (let i = 0; i < maxTries; i++) {
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 200));
+      if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
+        return { ok: true, superseded: true };
+      }
       try {
         const res = await S().api(`/manual-trade/command?id=${cmdId}`);
         const cmd = res && res.data && res.data.command;
         if (cmd && cmd.status && cmd.status !== 'PENDING') {
+          if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
+            return { ok: true, superseded: true };
+          }
           const isOk = cmd.status === 'DONE';
           if (statusEl) statusEl.textContent = `${action}: ${cmd.status} — ${cmd.message || ''}`;
           if (!opts.silentSuccess || !isOk) {
             S().showToast(cmd.message || `${action} ${cmd.status}`, !isOk);
           }
           if (res.data && res.data.snapshot) {
-            applyIncomingSnapshot(res.data.snapshot, true);
+            applyIncomingSnapshot(res.data.snapshot, true, cmdSeq);
           } else {
-            if (action === 'SET_ACTIVE') {
+            if (action === 'SET_ACTIVE' && (cmdSeq === null || cmdSeq === ui.switchSeq)) {
               ui.pendingSwitch = null;
               setSwitchSpinner(false);
+              setChartLoader(false);
             }
             await fetchSnapshot();
           }
@@ -205,9 +274,10 @@
       } catch (_) {}
     }
     if (statusEl) statusEl.textContent = `${action} queued (#${cmdId}) — awaiting VPS sync`;
-    if (action === 'SET_ACTIVE') {
+    if (action === 'SET_ACTIVE' && (cmdSeq === null || cmdSeq === ui.switchSeq)) {
       ui.pendingSwitch = null;
       setSwitchSpinner(false);
+      setChartLoader(false);
     }
     await fetchSnapshot();
     return { ok: true, pending: true };
@@ -837,7 +907,7 @@
 
   function renderDesktopSideRail(snap, filters, symbolChanged) {
     const rail = document.getElementById('mt-desktop-side-rail');
-    if (!rail || window.innerWidth < 1024) return;
+    if (!rail || !ui.splitMtf || window.innerWidth < 1024) return;
     const allRoles = ['main', 'mss', 'htf', 'bias'];
     const sideRoles = allRoles.filter((r) => r !== ui.focusedRole && snap.panes && snap.panes[r]);
     const orderKey = `${snap.active_symbol}|${snap.active_mode}|${sideRoles.join(',')}`;
@@ -2109,12 +2179,23 @@
 
   // ---------- Instant Optimistic Switch Helper (Symbol or Mode) ----------
   async function triggerActiveSwitch(nextSym, nextMode, symbolChanged) {
+    ui.switchSeq += 1;
+    const seq = ui.switchSeq;
     ui.pendingSwitch = {
       symbol: nextSym,
       mode: nextMode,
       expiresAt: Date.now() + 15000,
+      seq,
     };
     setSwitchSpinner(true);
+
+    const tfDesc = MODE_TF_DESC[String(nextMode || 'scalp').toLowerCase()] || 'MTF';
+    const cached = ui.paneCache[cacheKey(nextSym, nextMode)];
+    setChartLoader(
+      true,
+      `Switching to ${nextSym} · ${String(nextMode).toUpperCase()}…`,
+      cached ? `Refreshing live MT5 bars (${tfDesc})` : `Loading ${tfDesc} structure & liquidity from MT5`
+    );
 
     if (symbolChanged) {
       clearPreviewLines();
@@ -2127,8 +2208,7 @@
       highlightNCandleButtons();
     }
 
-    // Apply client-side pane cache immediately if available for 0ms perceived latency
-    const cached = ui.paneCache[cacheKey(nextSym, nextMode)];
+    // Apply client-side pane cache immediately if available for instant preview under loader
     if (cached && ui.snapshot) {
       ui.snapshot = {
         ...ui.snapshot,
@@ -2147,7 +2227,7 @@
     await sendManualCommand(
       'SET_ACTIVE',
       { active_symbol: nextSym, active_mode: nextMode },
-      { silentSuccess: true }
+      { silentSuccess: true, switchSeq: seq }
     );
   }
 
@@ -2163,6 +2243,9 @@
     document.getElementById('btn-mt-fullscreen').addEventListener('click', () => setFullscreen(!ui.fullscreen));
     document.getElementById('btn-mt-exit-fullscreen').addEventListener('click', () => setFullscreen(false));
     document.getElementById('btn-mt-toggle-lines').addEventListener('click', () => setLinesVisible(!ui.linesVisible));
+    const splitBtn = document.getElementById('btn-mt-toggle-split');
+    if (splitBtn) splitBtn.addEventListener('click', () => setSplitMtf(!ui.splitMtf, true));
+    setSplitMtf(ui.splitMtf, false);
 
     // Collapsible Advanced Drawer toggle
     document.getElementById('btn-mt-toggle-drawer').addEventListener('click', () => {
@@ -2629,6 +2712,9 @@
     onOpen() {
       ui.open = true;
       bindEvents();
+      if (!ui.snapshot) {
+        setChartLoader(true, 'Connecting to MT5 Manual Desk…', 'Loading live bars & market structure');
+      }
       fetchSnapshot();
     },
     onLeave() {

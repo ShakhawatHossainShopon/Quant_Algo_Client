@@ -248,6 +248,8 @@ try {
         case 'GET /manual-trade/snapshot':
             require_admin($db, $body);
             $manualCtrl->snapshot();
+        case 'GET /manual-trade/pending':
+            $manualCtrl->pendingCommands(get_header_ci('X-VPS-Key'));
         case 'GET /manual-trade/command':
             require_admin($db, $body);
             $manualCtrl->getCommand((int)($_GET['id'] ?? 0));

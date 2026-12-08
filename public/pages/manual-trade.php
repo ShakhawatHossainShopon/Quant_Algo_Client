@@ -125,6 +125,7 @@
           <span>Prev H/L</span>
         </label>
         <button type="button" id="btn-mt-reset-zoom" class="mt-touch-btn h-7 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">Reset</button>
+        <button type="button" id="btn-mt-toggle-split" class="mt-desktop-only-btn mt-touch-btn h-7 px-2 items-center gap-1 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700" title="Toggle Optional Desktop Multi-Timeframe Side Rail">⊞ Split</button>
         <button type="button" id="btn-mt-open-style" class="mt-touch-btn h-7 px-2 rounded border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700" title="Customize Candle &amp; Grid Colors">🎨 Style</button>
         <button type="button" id="btn-mt-fullscreen" class="mt-touch-btn h-7 px-2 rounded bg-slate-900 hover:bg-slate-800 font-bold text-white" title="Toggle Fullscreen">⛶ Full</button>
       </div>
@@ -163,9 +164,9 @@
       <button type="button" id="btn-mt-cancel-tap" class="mt-touch-btn px-2 py-0.5 rounded bg-white border border-indigo-200 text-[10px] font-bold text-indigo-700">Done</button>
     </div>
 
-    <!-- C. CHART CANVAS + DESKTOP MTF SIDE RAIL -->
+    <!-- C. CHART CANVAS (Single Full-Width by Default on Mobile & PC; Optional Split MTF Side Rail on Desktop) -->
     <div class="mt-chart-grid-wrap grid grid-cols-1 lg:grid-cols-12">
-      <div class="lg:col-span-9 lg:border-r border-slate-200 flex flex-col min-w-0">
+      <div id="mt-primary-col" class="lg:col-span-9 lg:border-r border-slate-200 flex flex-col min-w-0">
         <div class="flex items-center justify-between px-2.5 py-1 bg-white border-b border-slate-100 text-[10px] font-mono gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span id="mt-primary-pane-label" class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-bold truncate">MAIN</span>
@@ -174,10 +175,22 @@
           </div>
           <span id="mt-primary-last-px" class="font-bold text-slate-800 shrink-0">—</span>
         </div>
-        <div id="mt-primary-chart" class="w-full h-[365px] sm:h-[430px] lg:h-[515px] relative cursor-crosshair select-none"></div>
+        <div class="relative w-full">
+          <div id="mt-primary-chart" class="w-full h-[365px] sm:h-[430px] lg:h-[515px] relative cursor-crosshair select-none"></div>
+          <!-- Crisp Translucent Loading Overlay for Asset / Swing-Intraday-Scalp Switching -->
+          <div id="mt-chart-loader" class="hidden absolute inset-0 z-20 bg-white/80 backdrop-blur-[1.5px] flex items-center justify-center p-4">
+            <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 shadow-md">
+              <span class="mt-spinner-ring shrink-0"></span>
+              <div class="min-w-0">
+                <div id="mt-chart-loader-title" class="text-xs font-extrabold text-slate-900 font-mono truncate">Loading chart…</div>
+                <div id="mt-chart-loader-sub" class="text-[10px] text-slate-500 font-mono truncate">Syncing live MT5 bars &amp; structure</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <!-- Desktop MTF Side Rail (hidden on mobile < lg via .mt-desktop-side-rail CSS) -->
+      <!-- Optional Desktop MTF Side Rail (hidden by default; shown when ⊞ Split is enabled on >= lg) -->
       <div class="mt-desktop-side-rail lg:col-span-3 flex-col divide-y divide-slate-200 bg-slate-50/40 min-w-0" id="mt-desktop-side-rail"></div>
     </div>
 
