@@ -178,6 +178,11 @@
                         ctx.strokeStyle = isSweep ? 'rgba(217, 119, 6, 0.90)' : (z.mitigated ? 'rgba(217, 119, 6, 0.52)' : 'rgba(217, 119, 6, 0.92)');
                         ctx.lineWidth = isSweep ? 1.5 : (z.mitigated ? 1.2 : 1.6);
                         ctx.setLineDash([4, 3]);
+                      } else if (isStruct && z.is_internal) {
+                        const isHiStruct = z.kind === 'struct_hh';
+                        ctx.strokeStyle = isHiStruct ? 'rgba(192, 38, 211, 0.72)' : 'rgba(2, 132, 199, 0.76)';
+                        ctx.lineWidth = 1.1;
+                        ctx.setLineDash([3, 3]);
                       } else if (isStruct) {
                         const isHiStruct = z.kind === 'struct_hh';
                         ctx.strokeStyle = isTemp
@@ -295,6 +300,9 @@
                       drawCleanLabel(ctx, z.label, cx, y, '#b45309');
                     } else if (isLqLabel) {
                       drawCleanLabel(ctx, 'X', cx, y, isBull ? '#047857' : '#be123c');
+                    } else if (isStruct && z.is_internal) {
+                      const fg = z.kind === 'struct_hh' ? '#a21caf' : '#0369a1';
+                      drawCleanLabel(ctx, z.label, cx, y, fg);
                     } else if (isStruct) {
                       const fg = z.kind === 'struct_hh' ? (isTemp ? 'rgba(225, 29, 72, 0.78)' : '#be123c') : (isTemp ? 'rgba(5, 150, 105, 0.78)' : '#047857');
                       drawCleanLabel(ctx, z.label, cx, y, fg);
