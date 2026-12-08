@@ -34,9 +34,9 @@
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     filters: (function () {
-      const def = { showMs: false, showInternalMs: false, showLiq: false, showBias: false };
+      const def = { showMs: false, showHhLl: false, showInternalMs: false, showLiq: false, showBias: false };
       try {
-        const raw = localStorage.getItem('quant_mt_filters_v2');
+        const raw = localStorage.getItem('quant_mt_filters_v3');
         if (raw) return { ...def, ...JSON.parse(raw) };
       } catch (_) {}
       return def;
@@ -140,6 +140,7 @@
       if (ui.splitMtf && ui.snapshot) {
         renderDesktopSideRail(ui.snapshot, {
           showMs: ui.filters.showMs,
+          showHhLl: ui.filters.showHhLl,
           showInternalMs: ui.filters.showInternalMs,
           showLiq: ui.filters.showLiq,
           showStrat: false,
@@ -870,6 +871,7 @@
 
     const filters = {
       showMs: ui.filters.showMs,
+      showHhLl: ui.filters.showHhLl,
       showInternalMs: ui.filters.showInternalMs,
       showLiq: ui.filters.showLiq,
       showStrat: false,
@@ -2563,27 +2565,30 @@
       renderCharts();
     });
 
-    // Layer filter toggles (Ext BOS, Int BOS, LQ, Prev H/L) + reset zoom
+    // Layer filter toggles (BOS/CHoCH, HH/LL, Int BOS, LQ (X), Prev H/L) + reset zoom
     const syncFilterCheckboxes = () => {
       const fMs = document.getElementById('mt-filter-ms');
+      const fHhLl = document.getElementById('mt-filter-hhll');
       const fInt = document.getElementById('mt-filter-int-ms');
       const fLq = document.getElementById('mt-filter-lq');
       const fBias = document.getElementById('mt-filter-bias');
       if (fMs) fMs.checked = ui.filters.showMs;
+      if (fHhLl) fHhLl.checked = ui.filters.showHhLl;
       if (fInt) fInt.checked = ui.filters.showInternalMs;
       if (fLq) fLq.checked = ui.filters.showLiq;
       if (fBias) fBias.checked = ui.filters.showBias;
     };
     syncFilterCheckboxes();
-    ['mt-filter-ms', 'mt-filter-int-ms', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
+    ['mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
           ui.filters.showMs = Boolean((document.getElementById('mt-filter-ms') || {}).checked);
+          ui.filters.showHhLl = Boolean((document.getElementById('mt-filter-hhll') || {}).checked);
           ui.filters.showInternalMs = Boolean((document.getElementById('mt-filter-int-ms') || {}).checked);
           ui.filters.showLiq = Boolean((document.getElementById('mt-filter-lq') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
-          try { localStorage.setItem('quant_mt_filters_v2', JSON.stringify(ui.filters)); } catch (_) {}
+          try { localStorage.setItem('quant_mt_filters_v3', JSON.stringify(ui.filters)); } catch (_) {}
           renderCharts();
         });
       }
@@ -3027,6 +3032,7 @@
       if (ui.snapshot) {
         renderDesktopSideRail(ui.snapshot, {
           showMs: ui.filters.showMs,
+          showHhLl: ui.filters.showHhLl,
           showInternalMs: ui.filters.showInternalMs,
           showLiq: ui.filters.showLiq,
           showStrat: false,

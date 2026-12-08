@@ -215,23 +215,27 @@
           OPEN BUY
         </button>
 
-        <!-- Quick Chart Layer Pills: Always at fingertips! Inline before Mkt/Pnd on Desktop, compact 4-col bar on Mobile -->
-        <div id="mt-quick-layers" class="w-full lg:w-auto grid grid-cols-4 lg:inline-flex items-center gap-1 shrink-0 text-[9.5px]">
-          <label class="mt-touch-btn cursor-pointer select-none" title="External / Swing BOS, CHoCH, HH, LL">
+        <!-- Quick Chart Layer Pills: Always at fingertips! Inline before Mkt/Pnd on Desktop, compact 5-col bar on Mobile -->
+        <div id="mt-quick-layers" class="w-full lg:w-auto grid grid-cols-5 lg:inline-flex items-center gap-1 shrink-0 text-[9.5px]">
+          <label class="mt-touch-btn cursor-pointer select-none" title="BOS &amp; CHoCH (External Market Structure Breaks)">
             <input type="checkbox" id="mt-filter-ms" class="peer sr-only" />
-            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">Ext BOS</span>
+            <span class="h-[22px] lg:h-[26px] w-full px-1 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">BOS</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Higher High &amp; Lower Low (HH / LL)">
+            <input type="checkbox" id="mt-filter-hhll" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-1 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-violet-600 peer-checked:border-violet-600 peer-checked:text-white">HH/LL</span>
           </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="Internal Structure (iBOS, iCHoCH, iHH, iLL)">
             <input type="checkbox" id="mt-filter-int-ms" class="peer sr-only" />
-            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-sky-600 peer-checked:border-sky-600 peer-checked:text-white">Int BOS</span>
+            <span class="h-[22px] lg:h-[26px] w-full px-1 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-sky-600 peer-checked:border-sky-600 peer-checked:text-white">Int BOS</span>
           </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="Liquidity Levels (marked as X on chart)">
             <input type="checkbox" id="mt-filter-lq" class="peer sr-only" />
-            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">LQ (X)</span>
+            <span class="h-[22px] lg:h-[26px] w-full px-1 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">LQ (X)</span>
           </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="Previous Period High / Low (PDH/PDL/PWH/PMH)">
             <input type="checkbox" id="mt-filter-bias" class="peer sr-only" />
-            <span class="h-[22px] lg:h-[26px] w-full px-1.5 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-amber-600 peer-checked:border-amber-600 peer-checked:text-white">Prev H/L</span>
+            <span class="h-[22px] lg:h-[26px] w-full px-1 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-amber-600 peer-checked:border-amber-600 peer-checked:text-white">Prev H/L</span>
           </label>
         </div>
 

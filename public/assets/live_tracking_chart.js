@@ -527,11 +527,19 @@
     const curTime = candles[lastIdx].time;
     const combinedRaw = [];
 
+    const showHhLl = filters.showHhLl !== undefined ? Boolean(filters.showHhLl) : Boolean(filters.showMs);
     (analysisPrims || []).forEach((p) => {
       const lbl = String(p.label || '');
+      const kind = p.kind || '';
       const isLq = lbl.includes('LQ');
-      if (isLq && !filters.showLiq) return;
-      if (!isLq && !filters.showMs) return;
+      const isHhLl = kind === 'struct_hh' || kind === 'struct_ll' || kind === 'swing_hi' || kind === 'swing_lo';
+      if (isLq) {
+        if (!filters.showLiq) return;
+      } else if (isHhLl) {
+        if (!showHhLl) return;
+      } else {
+        if (!filters.showMs) return;
+      }
       combinedRaw.push(p);
     });
     if (filters.showInternalMs) {
