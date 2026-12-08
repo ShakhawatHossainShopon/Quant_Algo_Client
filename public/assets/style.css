@@ -1848,3 +1848,55 @@ body.is-loading .real-content { display: none !important; }
   background: #D97706;
   color: #FFFFFF;
 }
+
+/* ---------- Manual Trade EA v4.10 Mobile-First & Fullscreen ---------- */
+.mt-touch-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.mt-fs-only {
+  display: none;
+}
+
+#mt-workspace-card.mt-is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 60 !important;
+  background: #ffffff !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+}
+
+#mt-workspace-card.mt-is-fullscreen .mt-fs-only {
+  display: flex;
+}
+
+#mt-workspace-card.mt-is-fullscreen .mt-chart-grid-wrap {
+  flex: 1 1 auto;
+  min-height: 290px;
+}
+
+#mt-workspace-card.mt-is-fullscreen #mt-primary-chart {
+  height: calc(100dvh - 300px) !important;
+  min-height: 280px !important;
+}
+
+@media (min-width: 1024px) {
+  #mt-workspace-card.mt-is-fullscreen #mt-primary-chart {
+    height: calc(100dvh - 220px) !important;
+    min-height: 440px !important;
+  }
+}
+
+body.mt-fullscreen-open {
+  overflow: hidden !important;
+}
+

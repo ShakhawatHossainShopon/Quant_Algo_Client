@@ -13,6 +13,9 @@ class ManualTradeController
         'PLACE_ORDER',
         'MODIFY_SL_TP',
         'MOVE_BREAKEVEN',
+        'TRAIL_CANDLE',
+        'TRAIL_TP',
+        'UNDO_TRAIL',
         'CLOSE_POSITION',
         'CANCEL_ORDER',
     ];
@@ -100,7 +103,11 @@ class ManualTradeController
         if (!$cmd) {
             json_response(false, null, "Manual command #{$id} not found", 404);
         }
-        json_response(true, ['command' => $cmd], 'Manual command retrieved');
+        $data = ['command' => $cmd];
+        if (strtoupper((string)($cmd['status'] ?? '')) === 'DONE') {
+            $data['snapshot'] = $this->db->getManualDeskSnapshot();
+        }
+        json_response(true, $data, 'Manual command retrieved');
     }
 
     public function enqueueCommand(array $body): void
@@ -143,12 +150,28 @@ class ManualTradeController
             if ($mode !== '' && !in_array($mode, ['swing', 'intraday', 'scalp'], true)) {
                 json_response(false, null, 'Invalid active_mode. Use swing, intraday, or scalp', 400);
             }
-        } elseif (in_array($action, ['MODIFY_SL_TP', 'MOVE_BREAKEVEN', 'CLOSE_POSITION', 'CANCEL_ORDER'], true)) {
+        } elseif (in_array($action, ['MODIFY_SL_TP', 'MOVE_BREAKEVEN', 'TRAIL_TP', 'CLOSE_POSITION', 'CANCEL_ORDER'], true)) {
             $ticket = (int)($payload['ticket'] ?? 0);
             if ($ticket <= 0) {
                 json_response(false, null, "{$action} requires a valid ticket number", 400);
             }
             $payload['ticket'] = $ticket;
+        } elseif ($action === 'TRAIL_CANDLE') {
+            $ticket = (int)($payload['ticket'] ?? 0);
+            if ($ticket <= 0) {
+                json_response(false, null, 'TRAIL_CANDLE requires a valid ticket number', 400);
+            }
+            $payload['ticket'] = $ticket;
+            $cnt = (int)($payload['candle_count'] ?? 1);
+            $payload['candle_count'] = $cnt <= 1 ? 1 : 2;
+        } elseif ($action === 'UNDO_TRAIL') {
+            if (isset($payload['ticket']) && $payload['ticket'] !== '' && $payload['ticket'] !== null) {
+                $ticket = (int)$payload['ticket'];
+                if ($ticket <= 0) {
+                    json_response(false, null, 'UNDO_TRAIL ticket must be a positive integer', 400);
+                }
+                $payload['ticket'] = $ticket;
+            }
         } elseif ($action === 'CONFIGURE_DESK') {
             $reqAlloc = null;
             if (isset($payload['allocated_capital']) && is_numeric($payload['allocated_capital'])) {
@@ -198,6 +221,11 @@ class ManualTradeController
         $status = strtoupper((string)($body['status'] ?? 'DONE'));
         $message = (string)($body['message'] ?? '');
         $result = is_array($body['result'] ?? null) ? $body['result'] : null;
+
+        if (is_array($result) && isset($result['snapshot']) && is_array($result['snapshot'])) {
+            $this->db->saveManualDeskSnapshot($result['snapshot']);
+            unset($result['snapshot']);
+        }
 
         $ok = $this->db->ackManualCommand($cmdId, $status, $message, $result);
         json_response(true, ['command_id' => $cmdId, 'updated' => $ok], 'Manual command ack recorded');

@@ -7,24 +7,34 @@
     apiData: null,        // Full response data from GET /api/manual-trade/snapshot
     snapshot: null,       // manual_desk_live object
     focusedRole: 'main',  // 'main' | 'mss' | 'htf' | 'bias'
-    optimisticMode: null,
-    optimisticSymbol: null,
+    pendingSwitch: null,  // { symbol, mode, expiresAt }
+    paneCache: {},        // key "SYM|mode" -> { timeframes, bias_state, panes, symbol_spec }
     blotterTab: 'open',   // 'open' | 'pending' | 'history'
 
-    // Order ticket state
+    // EA v4.10 controls state
     orderMode: 'instant', // 'instant' | 'pending'
     pendingKind: 'LIMIT', // 'LIMIT' | 'STOP'
     side: 'BUY',          // 'BUY' | 'SELL'
     rrRatio: 2.0,
     tapMode: null,        // null | 'sl' | 'entry'
+    linesVisible: true,   // BTN_LINES ON/OFF
+    fullscreen: false,
+    drawerOpen: false,
+    activeNCandle: null,  // 1 | 2 | 3 | 5 | 10 | null
+    swingIndex: 1,        // 1..5 structural swing snap index
 
-    // Chart handles
+    // Chart handles & price lines
     primaryHandle: null,
     sideHandles: {},
     sideOrderKey: '',
     lastChartKey: '',
     previewLines: { entry: null, sl: null, tp: null },
+    positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     filters: { showMs: true, showLiq: true, showBias: true },
+
+    // Interactive chart line drag state
+    drag: null,           // { target, currentPrice, moved, pointerId }
+    suppressClickUntil: 0,
   };
 
   function S() {
@@ -66,7 +76,59 @@
     return `${ui.side}_${ui.pendingKind}`;
   }
 
-  // ---------- API Fetch & Command Queue Polling ----------
+  function cacheKey(sym, mode) {
+    return `${String(sym || '').toUpperCase()}|${String(mode || 'scalp').toLowerCase()}`;
+  }
+
+  function setSwitchSpinner(visible) {
+    const el = document.getElementById('mt-switch-spinner');
+    if (el) el.classList.toggle('hidden', !visible);
+  }
+
+  function cacheSnapshotPanes(snap) {
+    if (!snap || !snap.active_symbol || !snap.active_mode || !snap.panes) return;
+    const key = cacheKey(snap.active_symbol, snap.active_mode);
+    ui.paneCache[key] = {
+      timeframes: snap.timeframes,
+      bias_state: snap.bias_state,
+      panes: snap.panes,
+      symbol_spec: snap.symbol_spec,
+    };
+  }
+
+  function applyIncomingSnapshot(snap, fromCommandDone = false) {
+    if (!snap || typeof snap !== 'object') return;
+    cacheSnapshotPanes(snap);
+
+    if (ui.pendingSwitch) {
+      const wantSym = String(ui.pendingSwitch.symbol || '').toUpperCase();
+      const wantMode = String(ui.pendingSwitch.mode || '').toLowerCase();
+      const gotSym = String(snap.active_symbol || '').toUpperCase();
+      const gotMode = String(snap.active_mode || '').toLowerCase();
+      const matches = (gotSym === wantSym && gotMode === wantMode);
+
+      if (!fromCommandDone && !matches && Date.now() < ui.pendingSwitch.expiresAt) {
+        // Ignore stale background poll payload while SET_ACTIVE is in flight,
+        // but still refresh non-pane desk summary (positions/orders/PnL) cleanly
+        if (ui.snapshot && snap.desk_summary) {
+          ui.snapshot = { ...ui.snapshot, desk_summary: snap.desk_summary };
+          renderTopStrip();
+          renderTrailPanel();
+          renderBlotter();
+        }
+        return;
+      }
+      if (matches || fromCommandDone || Date.now() >= ui.pendingSwitch.expiresAt) {
+        ui.pendingSwitch = null;
+        setSwitchSpinner(false);
+      }
+    }
+
+    ui.snapshot = snap;
+    renderAll();
+  }
+
+  // ---------- API Fetch & Fast 300ms Command Polling ----------
   async function fetchSnapshot() {
     if (ui.loading || !S().api) return;
     ui.loading = true;
@@ -74,16 +136,11 @@
       const res = await S().api('/manual-trade/snapshot');
       if (res && res.success && res.data) {
         ui.apiData = res.data;
-        ui.snapshot = res.data.snapshot || null;
-        if (ui.snapshot) {
-          if (ui.optimisticMode && ui.snapshot.active_mode === ui.optimisticMode) {
-            ui.optimisticMode = null;
-          }
-          if (ui.optimisticSymbol && String(ui.snapshot.active_symbol || '').toUpperCase() === ui.optimisticSymbol.toUpperCase()) {
-            ui.optimisticSymbol = null;
-          }
+        if (res.data.snapshot) {
+          applyIncomingSnapshot(res.data.snapshot, false);
+        } else {
+          renderAll();
         }
-        renderAll();
       }
     } catch (err) {
       console.error('ManualTrade snapshot fetch error:', err);
@@ -101,37 +158,57 @@
         body: { action, payload: payload || {} },
       });
       const cmd = res.data && res.data.command;
-      if (opts.toastQueued !== false) {
+      if (opts.toastQueued === true) {
         S().showToast(res.message || `Queued ${action}`);
       }
       if (cmd && cmd.id) {
-        return await pollCommandResult(cmd.id, action);
+        return await pollCommandResult(cmd.id, action, opts);
       }
       return { ok: true, command: cmd };
     } catch (err) {
       if (statusEl) statusEl.textContent = `Error: ${err.message}`;
       S().showToast(err.message || `${action} failed`, true);
+      if (action === 'SET_ACTIVE') {
+        ui.pendingSwitch = null;
+        setSwitchSpinner(false);
+        renderWatchlistAndMode();
+      }
       return { ok: false, error: err.message };
     }
   }
 
-  async function pollCommandResult(cmdId, action) {
+  async function pollCommandResult(cmdId, action, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
-    for (let i = 0; i < 12; i++) {
-      await new Promise((r) => setTimeout(r, 1500));
+    const maxTries = 45; // 45 * 300ms = 13.5s fast polling
+    for (let i = 0; i < maxTries; i++) {
+      await new Promise((r) => setTimeout(r, 300));
       try {
         const res = await S().api(`/manual-trade/command?id=${cmdId}`);
         const cmd = res && res.data && res.data.command;
         if (cmd && cmd.status && cmd.status !== 'PENDING') {
           const isOk = cmd.status === 'DONE';
           if (statusEl) statusEl.textContent = `${action}: ${cmd.status} — ${cmd.message || ''}`;
-          S().showToast(cmd.message || `${action} ${cmd.status}`, !isOk);
-          await fetchSnapshot();
-          return { ok: isOk, command: cmd };
+          if (!opts.silentSuccess || !isOk) {
+            S().showToast(cmd.message || `${action} ${cmd.status}`, !isOk);
+          }
+          if (res.data && res.data.snapshot) {
+            applyIncomingSnapshot(res.data.snapshot, true);
+          } else {
+            if (action === 'SET_ACTIVE') {
+              ui.pendingSwitch = null;
+              setSwitchSpinner(false);
+            }
+            await fetchSnapshot();
+          }
+          return { ok: isOk, command: cmd, snapshot: res.data && res.data.snapshot };
         }
       } catch (_) {}
     }
     if (statusEl) statusEl.textContent = `${action} queued (#${cmdId}) — awaiting VPS sync`;
+    if (action === 'SET_ACTIVE') {
+      ui.pendingSwitch = null;
+      setSwitchSpinner(false);
+    }
     await fetchSnapshot();
     return { ok: true, pending: true };
   }
@@ -166,7 +243,7 @@
     if (elAlloc) elAlloc.textContent = alloc !== null ? `${fmtUsd(alloc)} / ${fmtUsd(valEq)}` : 'Waiting for VPS…';
     if (elNet) {
       elNet.textContent = alloc !== null ? `Net: ${fmtSignedUsd(netPnl)}` : 'No snapshot yet';
-      elNet.className = `text-[10px] font-mono mt-0.5 ${netPnl > 0 ? 'text-emerald-600 font-bold' : netPnl < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
+      elNet.className = `text-[10px] font-mono mt-0.5 truncate ${netPnl > 0 ? 'text-emerald-600 font-bold' : netPnl < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
     }
 
     const elTier = document.getElementById('mt-kpi-tier');
@@ -185,7 +262,7 @@
     if (elSg) {
       const okSg = sg.allowed !== false;
       elSg.textContent = sg.max_trades_daily ? `${sg.trades_today || 0}/${sg.max_trades_daily}T · ${sg.losses_today || 0}/${sg.max_daily_losses}L` : '—';
-      elSg.className = `text-xs sm:text-[13px] font-extrabold font-mono mt-0.5 ${okSg ? 'text-emerald-700' : 'text-rose-700'}`;
+      elSg.className = `text-xs sm:text-[13px] font-extrabold font-mono mt-0.5 truncate ${okSg ? 'text-emerald-700' : 'text-rose-700'}`;
     }
     if (elSgSub) elSgSub.textContent = sg.allowed === false ? `PAUSED: ${sg.reason || 'LIMIT'}` : `Allowed · WR ${sg.win_rate_pct ?? 0}%`;
 
@@ -197,7 +274,7 @@
     if (elOpen) elOpen.textContent = `${openCnt} / ${pendCnt}`;
     if (elFloat) {
       elFloat.textContent = `Float: ${fmtSignedUsd(flt)}`;
-      elFloat.className = `text-[10px] font-mono mt-0.5 ${flt > 0 ? 'text-emerald-600 font-bold' : flt < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
+      elFloat.className = `text-[10px] font-mono mt-0.5 truncate ${flt > 0 ? 'text-emerald-600 font-bold' : flt < 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}`;
     }
 
     const liveBal = sum.live_balance_usd ?? d.live_balance_usd ?? null;
@@ -212,8 +289,8 @@
     const esc = S().esc || ((x) => String(x ?? ''));
     const snap = ui.snapshot || {};
     const wl = Array.isArray(snap.watchlist) && snap.watchlist.length ? snap.watchlist : ['BTCUSDTm', 'XAUUSDm'];
-    const activeSym = ui.optimisticSymbol || snap.active_symbol || wl[0];
-    const activeMode = ui.optimisticMode || snap.active_mode || 'scalp';
+    const activeSym = (ui.pendingSwitch && ui.pendingSwitch.symbol) || snap.active_symbol || wl[0];
+    const activeMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || snap.active_mode || 'scalp';
 
     const wlBar = document.getElementById('mt-watchlist-bar');
     if (wlBar) {
@@ -221,9 +298,9 @@
         .map((sym) => {
           const isAct = String(sym).toUpperCase() === String(activeSym).toUpperCase();
           return `
-            <div class="inline-flex items-center rounded-xl border ${isAct ? 'border-indigo-500 bg-indigo-600 text-white shadow-xs' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'} shrink-0 transition">
-              <button type="button" data-mt-select-sym="${esc(sym)}" class="px-2.5 py-1.5 text-xs font-mono font-bold">${esc(sym)}</button>
-              ${wl.length > 1 ? `<button type="button" data-mt-remove-sym="${esc(sym)}" title="Remove ${esc(sym)}" class="pr-2 pl-0.5 py-1 text-[10px] ${isAct ? 'text-indigo-200 hover:text-white' : 'text-slate-400 hover:text-rose-600'}">✕</button>` : ''}
+            <div class="inline-flex items-center rounded-xl border ${isAct ? 'border-blue-600 bg-blue-600 text-white shadow-xs' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'} shrink-0 transition">
+              <button type="button" data-mt-select-sym="${esc(sym)}" class="mt-touch-btn min-h-[38px] px-3 py-1.5 text-xs font-mono font-bold">${esc(sym)}</button>
+              ${wl.length > 1 ? `<button type="button" data-mt-remove-sym="${esc(sym)}" title="Remove ${esc(sym)}" class="mt-touch-btn pr-2.5 pl-0.5 py-1.5 text-[11px] ${isAct ? 'text-blue-200 hover:text-white' : 'text-slate-400 hover:text-rose-600'}">✕</button>` : ''}
             </div>`;
         })
         .join('');
@@ -233,8 +310,8 @@
       const m = btn.dataset.mtMode;
       const isAct = m === activeMode;
       btn.className = isAct
-        ? 'mt-mode-btn px-2.5 py-1.5 rounded-lg text-left sm:text-center bg-slate-900 text-white shadow-xs transition'
-        : 'mt-mode-btn px-2.5 py-1.5 rounded-lg text-left sm:text-center text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
+        ? 'mt-mode-btn mt-touch-btn min-h-[38px] px-2.5 py-1.5 rounded-lg text-center bg-slate-900 text-white shadow-xs transition'
+        : 'mt-mode-btn mt-touch-btn min-h-[38px] px-2.5 py-1.5 rounded-lg text-center text-slate-600 hover:text-slate-900 hover:bg-white/70 transition';
     });
 
     const bs = snap.bias_state || {};
@@ -255,12 +332,19 @@
     }
 
     const spec = snap.symbol_spec;
+    const qText = spec
+      ? `Bid ${fmtNum(spec.bid, digits)} · Ask ${fmtNum(spec.ask, digits)} · Sp ${fmtNum(spec.spread, digits)}`
+      : 'Waiting for MT5 tick…';
     const qEl = document.getElementById('mt-quote-strip');
-    if (qEl) {
-      qEl.textContent = spec
-        ? `Bid ${fmtNum(spec.bid, digits)} · Ask ${fmtNum(spec.ask, digits)} · Sp ${fmtNum(spec.spread, digits)}`
-        : 'Waiting for MT5 tick…';
-    }
+    if (qEl) qEl.textContent = qText;
+
+    // Sync fullscreen topbar
+    const fsSym = document.getElementById('mt-fs-sym');
+    const fsMode = document.getElementById('mt-fs-mode');
+    const fsQuote = document.getElementById('mt-fs-quote');
+    if (fsSym) fsSym.textContent = activeSym;
+    if (fsMode) fsMode.textContent = String(activeMode).toUpperCase();
+    if (fsQuote) fsQuote.textContent = qText;
 
     const askBtnEl = document.getElementById('mt-btn-ask-px');
     const bidBtnEl = document.getElementById('mt-btn-bid-px');
@@ -269,10 +353,29 @@
 
     const subEl = document.getElementById('mt-ticket-sym-sub');
     if (subEl) {
+      const stopNote = spec && Number(spec.min_stop_dist || 0) > 0 ? ` · MinStop ${fmtNum(spec.min_stop_dist, digits)}` : '';
       subEl.textContent = spec
-        ? `${spec.symbol} · Min ${spec.volume_min} / Step ${spec.volume_step} · Tick $${spec.tick_value}`
+        ? `${spec.symbol} · Min ${spec.volume_min} / Step ${spec.volume_step}${stopNote}`
         : activeSym;
     }
+  }
+
+  // ---------- Active Position / Pending Order Helper ----------
+  function getActiveDeskTrade() {
+    const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+    const openPos = Array.isArray(sum.open_positions) ? sum.open_positions : [];
+    const pendOrd = Array.isArray(sum.pending_orders) ? sum.pending_orders : [];
+    const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+
+    const symPos = openPos.find((p) => String(p.symbol || '').toUpperCase() === actSym);
+    if (symPos) return { kind: 'position', item: symPos, onActiveChart: true };
+    if (openPos.length) return { kind: 'position', item: openPos[0], onActiveChart: false };
+
+    const symPend = pendOrd.find((o) => String(o.symbol || '').toUpperCase() === actSym);
+    if (symPend) return { kind: 'pending', item: symPend, onActiveChart: true };
+    if (pendOrd.length) return { kind: 'pending', item: pendOrd[0], onActiveChart: false };
+
+    return null;
   }
 
   // ---------- Render: Charts (Mobile Tabbed + Desktop Multi-Pane) ----------
@@ -293,8 +396,8 @@
       btn.textContent = labels[r] || r.toUpperCase();
       btn.title = `${labels[r]} · ${pCount} overlays`;
       btn.className = isAct
-        ? 'mt-tf-tab px-2 py-1.5 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white shadow-xs transition text-center'
-        : 'mt-tf-tab px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition text-center';
+        ? 'mt-tf-tab mt-touch-btn min-h-[36px] px-2 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600 text-white shadow-xs transition text-center'
+        : 'mt-tf-tab mt-touch-btn min-h-[36px] px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition text-center';
     });
   }
 
@@ -311,19 +414,34 @@
     });
   }
 
+  function clearPositionLines() {
+    if (!ui.primaryHandle || !ui.primaryHandle.candleSeries) {
+      ui.positionLines = { entry: null, sl: null, tp: null, ticket: null, kind: null };
+      return;
+    }
+    ['entry', 'sl', 'tp'].forEach((k) => {
+      if (ui.positionLines[k]) {
+        try { ui.primaryHandle.candleSeries.removePriceLine(ui.positionLines[k]); } catch (_) {}
+        ui.positionLines[k] = null;
+      }
+    });
+    ui.positionLines.ticket = null;
+    ui.positionLines.kind = null;
+  }
+
   function updatePreviewPriceLines(calc) {
     clearPreviewLines();
-    if (!ui.primaryHandle || !ui.primaryHandle.candleSeries || !calc) return;
+    if (!ui.linesVisible || !ui.primaryHandle || !ui.primaryHandle.candleSeries || !calc) return;
     const cs = ui.primaryHandle.candleSeries;
     const d = getDigits();
     if (Number.isFinite(calc.entry) && calc.entry > 0) {
       ui.previewLines.entry = cs.createPriceLine({
         price: calc.entry,
-        color: '#4f46e5',
+        color: '#2563EB',
         lineWidth: 2,
-        lineStyle: ui.orderMode === 'pending' ? 2 : 0,
+        lineStyle: ui.orderMode === 'pending' ? 2 : 1,
         axisLabelVisible: true,
-        title: `${getActiveOrderType()} ${calc.entry.toFixed(d)}`,
+        title: `${ui.orderMode === 'pending' ? '⇅ ' : ''}${getActiveOrderType()} ${calc.entry.toFixed(d)}`,
       });
     }
     if (Number.isFinite(calc.sl) && calc.sl > 0) {
@@ -333,7 +451,7 @@
         lineWidth: 2,
         lineStyle: 2,
         axisLabelVisible: true,
-        title: `SL ${calc.estRisk > 0 ? '(-$' + calc.estRisk.toFixed(2) + ')' : ''}`,
+        title: `⇅ SL ${calc.estRisk > 0 ? '(-$' + calc.estRisk.toFixed(2) + ')' : ''}`,
       });
     }
     if (Number.isFinite(calc.tp) && calc.tp > 0) {
@@ -343,31 +461,304 @@
         lineWidth: 2,
         lineStyle: 2,
         axisLabelVisible: true,
-        title: `TP 1:${calc.rr.toFixed(1)} ${calc.estReward > 0 ? '(+$' + calc.estReward.toFixed(2) + ')' : ''}`,
+        title: `⇅ TP 1:${calc.rr.toFixed(1)} ${calc.estReward > 0 ? '(+$' + calc.estReward.toFixed(2) + ')' : ''}`,
       });
     }
   }
 
-  function bindChartClick(handle) {
-    if (!handle || !handle.chart || !handle.candleSeries || handle._mtClickBound) return;
-    handle._mtClickBound = true;
-    handle.chart.subscribeClick((param) => {
+  function updatePositionPriceLines() {
+    clearPositionLines();
+    if (!ui.linesVisible || !ui.primaryHandle || !ui.primaryHandle.candleSeries) return;
+    const active = getActiveDeskTrade();
+    if (!active || !active.onActiveChart) return;
+    const cs = ui.primaryHandle.candleSeries;
+    const item = active.item;
+    const isPend = active.kind === 'pending';
+
+    ui.positionLines.ticket = Number(item.ticket);
+    ui.positionLines.kind = active.kind;
+
+    const entryPx = Number(item.entry_price || 0);
+    const slPx = Number(item.sl || 0);
+    const tpPx = Number(item.tp || 0);
+
+    if (entryPx > 0) {
+      ui.positionLines.entry = cs.createPriceLine({
+        price: entryPx,
+        color: '#4f46e5',
+        lineWidth: 2,
+        lineStyle: isPend ? 2 : 0,
+        axisLabelVisible: true,
+        title: `${isPend ? '⇅ PEND' : 'POS'} #${item.ticket} ${item.direction || ''}`,
+      });
+    }
+    if (slPx > 0) {
+      ui.positionLines.sl = cs.createPriceLine({
+        price: slPx,
+        color: '#be123c',
+        lineWidth: 2,
+        lineStyle: 0,
+        axisLabelVisible: true,
+        title: `⇅ SL #${item.ticket}`,
+      });
+    }
+    if (tpPx > 0) {
+      ui.positionLines.tp = cs.createPriceLine({
+        price: tpPx,
+        color: '#047857',
+        lineWidth: 2,
+        lineStyle: 0,
+        axisLabelVisible: true,
+        title: `⇅ TP #${item.ticket}`,
+      });
+    }
+  }
+
+  // ---------- Interactive Mouse + Touch Chart Line Dragging (Pre-Trade & Post-Trade) ----------
+  function getDraggableTargets() {
+    if (!ui.linesVisible) return [];
+    const targets = [];
+
+    // 1) Post-trade open position or pending order on active symbol
+    const active = getActiveDeskTrade();
+    if (active && active.onActiveChart) {
+      const it = active.item;
+      const mode = active.kind === 'pending' ? 'pending' : 'open';
+      const tk = Number(it.ticket);
+      const dir = String(it.direction || '').toUpperCase() || (String(it.order_type || '').startsWith('BUY') ? 'BUY' : 'SELL');
+      if (Number(it.sl) > 0 && ui.positionLines.sl) {
+        targets.push({ mode, field: 'sl', price: Number(it.sl), ticket: tk, direction: dir, entryPrice: Number(it.entry_price || 0), line: ui.positionLines.sl });
+      }
+      if (Number(it.tp) > 0 && ui.positionLines.tp) {
+        targets.push({ mode, field: 'tp', price: Number(it.tp), ticket: tk, direction: dir, entryPrice: Number(it.entry_price || 0), line: ui.positionLines.tp });
+      }
+      if (mode === 'pending' && Number(it.entry_price) > 0 && ui.positionLines.entry) {
+        targets.push({ mode, field: 'entry', price: Number(it.entry_price), ticket: tk, direction: dir, entryPrice: Number(it.entry_price || 0), line: ui.positionLines.entry });
+      }
+    }
+
+    // 2) Pre-trade SL, TP, and Pending Entry lines
+    const slVal = parseFloat((document.getElementById('mt-input-sl') || {}).value);
+    const enVal = parseFloat((document.getElementById('mt-input-entry') || {}).value);
+    if (Number.isFinite(slVal) && slVal > 0 && ui.previewLines.sl) {
+      targets.push({ mode: 'pre', field: 'sl', price: slVal, line: ui.previewLines.sl });
+    }
+    if (ui.previewLines.tp) {
+      const calc = computeOrderCalc();
+      if (calc && Number.isFinite(calc.tp) && calc.tp > 0) {
+        targets.push({ mode: 'pre', field: 'tp', price: calc.tp, line: ui.previewLines.tp });
+      }
+    }
+    if (ui.orderMode === 'pending' && Number.isFinite(enVal) && enVal > 0 && ui.previewLines.entry) {
+      targets.push({ mode: 'pre', field: 'entry', price: enVal, line: ui.previewLines.entry });
+    }
+
+    return targets;
+  }
+
+  function findHitDragTarget(relY, isTouch) {
+    if (!ui.primaryHandle || !ui.primaryHandle.candleSeries) return null;
+    const cs = ui.primaryHandle.candleSeries;
+    const threshold = isTouch ? 26 : 20;
+    let best = null;
+    let bestDist = Infinity;
+    getDraggableTargets().forEach((t) => {
+      const py = cs.priceToCoordinate(t.price);
+      if (py === null || py === undefined || !Number.isFinite(py)) return;
+      const dist = Math.abs(relY - py);
+      if (dist <= threshold && dist < bestDist) {
+        bestDist = dist;
+        best = t;
+      }
+    });
+    return best;
+  }
+
+  function setDragPill(text) {
+    const pill = document.getElementById('mt-drag-pill');
+    if (!pill) return;
+    if (!text) {
+      pill.classList.add('hidden');
+      pill.textContent = '';
+    } else {
+      pill.textContent = text;
+      pill.classList.remove('hidden');
+    }
+  }
+
+  function bindChartInteractions(handle) {
+    if (!handle || !handle.chart || !handle.candleSeries || handle._mtInteractionsBound) return;
+    handle._mtInteractionsBound = true;
+    const container = handle.container;
+    const cs = handle.candleSeries;
+    const chart = handle.chart;
+
+    // 1) Tap-to-Set Click (SL / Entry) — suppressed right after dragging
+    chart.subscribeClick((param) => {
+      if (Date.now() < ui.suppressClickUntil) return;
       if (!ui.tapMode || !param || !param.point) return;
-      const price = handle.candleSeries.coordinateToPrice(param.point.y);
+      const price = cs.coordinateToPrice(param.point.y);
       if (price === null || price === undefined || !Number.isFinite(Number(price)) || Number(price) <= 0) return;
       const rounded = roundPx(price);
       if (ui.tapMode === 'sl') {
         const slEl = document.getElementById('mt-input-sl');
         if (slEl) slEl.value = String(rounded);
+        ui.activeNCandle = null;
+        highlightNCandleButtons();
+        if (!ui.linesVisible) setLinesVisible(true);
         S().showToast(`Stop-Loss set to ${rounded} from chart`);
       } else if (ui.tapMode === 'entry') {
         const enEl = document.getElementById('mt-input-entry');
         if (enEl) enEl.value = String(rounded);
+        if (!ui.linesVisible) setLinesVisible(true);
         S().showToast(`Pending Entry set to ${rounded} from chart`);
       }
       setTapMode(null);
       recalcOrderPreview();
     });
+
+    const getRelY = (clientY) => clientY - container.getBoundingClientRect().top;
+
+    const finishDrag = async () => {
+      const d = ui.drag;
+      if (!d) return;
+      ui.drag = null;
+      container.style.touchAction = '';
+      container.style.cursor = 'crosshair';
+      chart.applyOptions({ handleScroll: true, handleScale: true });
+      setDragPill(null);
+      ui.suppressClickUntil = Date.now() + 260;
+
+      if (!d.moved || !Number.isFinite(d.currentPrice) || d.currentPrice <= 0) return;
+
+      const t = d.target;
+      if (t.mode === 'open' || t.mode === 'pending') {
+        const spec = (ui.snapshot && ui.snapshot.symbol_spec) || {};
+        const digits = getDigits();
+        const bid = Number(spec.bid || 0);
+        const ask = Number(spec.ask || 0);
+        const minDist = Math.max(Number(spec.min_stop_dist || 0), Number(spec.point || 0));
+        const isBuy = t.direction === 'BUY';
+        const px = roundPx(d.currentPrice, digits);
+
+        // Client-side broker min stop distance guard before firing MT5 command
+        if (t.mode === 'open' && bid > 0 && ask > 0) {
+          if (t.field === 'sl') {
+            if (isBuy && px >= (bid - minDist)) {
+              S().showToast(`Invalid BUY SL: must stay below Bid - MinStop (${fmtNum(bid - minDist, digits)})`, true);
+              updatePositionPriceLines();
+              return;
+            }
+            if (!isBuy && px <= (ask + minDist)) {
+              S().showToast(`Invalid SELL SL: must stay above Ask + MinStop (${fmtNum(ask + minDist, digits)})`, true);
+              updatePositionPriceLines();
+              return;
+            }
+          } else if (t.field === 'tp') {
+            if (isBuy && px <= (bid + minDist)) {
+              S().showToast(`Invalid BUY TP: must stay above Bid + MinStop (${fmtNum(bid + minDist, digits)})`, true);
+              updatePositionPriceLines();
+              return;
+            }
+            if (!isBuy && px >= (ask - minDist)) {
+              S().showToast(`Invalid SELL TP: must stay below Ask - MinStop (${fmtNum(ask - minDist, digits)})`, true);
+              updatePositionPriceLines();
+              return;
+            }
+          }
+        }
+
+        const payload = { ticket: t.ticket };
+        if (t.field === 'sl') payload.sl_price = px;
+        if (t.field === 'tp') payload.tp_price = px;
+        if (t.field === 'entry') payload.entry_price = px;
+
+        const res = await sendManualCommand('MODIFY_SL_TP', payload);
+        if (!res || !res.ok) {
+          updatePositionPriceLines();
+        }
+      }
+    };
+
+    // 2) PointerDown (Mouse + Touch unified)
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      const relY = getRelY(e.clientY);
+      const hit = findHitDragTarget(relY, e.pointerType === 'touch');
+      if (!hit) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      ui.drag = {
+        target: hit,
+        currentPrice: hit.price,
+        moved: false,
+        pointerId: e.pointerId,
+      };
+      container.style.touchAction = 'none';
+      container.style.cursor = 'ns-resize';
+      chart.applyOptions({ handleScroll: false, handleScale: false });
+      try { container.setPointerCapture(e.pointerId); } catch (_) {}
+      setDragPill(`Dragging ${hit.field.toUpperCase()}: ${fmtNum(hit.price, getDigits())}`);
+    });
+
+    container.addEventListener('pointermove', (e) => {
+      const relY = getRelY(e.clientY);
+      if (!ui.drag) {
+        if (e.pointerType === 'mouse') {
+          const hover = findHitDragTarget(relY, false);
+          container.style.cursor = hover ? 'ns-resize' : 'crosshair';
+        }
+        return;
+      }
+      e.preventDefault();
+      const rawPx = cs.coordinateToPrice(relY);
+      if (rawPx === null || rawPx === undefined || !Number.isFinite(Number(rawPx)) || Number(rawPx) <= 0) return;
+      const digits = getDigits();
+      const px = roundPx(rawPx, digits);
+      ui.drag.currentPrice = px;
+      ui.drag.moved = true;
+
+      const t = ui.drag.target;
+      setDragPill(`Dragging ${t.mode === 'pre' ? '' : '#' + t.ticket + ' '}${t.field.toUpperCase()}: ${fmtNum(px, digits)}`);
+
+      if (t.mode === 'pre') {
+        if (t.field === 'sl') {
+          const slEl = document.getElementById('mt-input-sl');
+          if (slEl) slEl.value = String(px);
+          ui.activeNCandle = null;
+          highlightNCandleButtons();
+          recalcOrderPreview();
+        } else if (t.field === 'entry') {
+          const enEl = document.getElementById('mt-input-entry');
+          if (enEl) enEl.value = String(px);
+          recalcOrderPreview();
+        } else if (t.field === 'tp') {
+          const calc = computeOrderCalc();
+          if (calc && Number.isFinite(calc.entry) && Number.isFinite(calc.slDist) && calc.slDist > 0) {
+            const isBuy = ui.side === 'BUY';
+            const dist = isBuy ? (px - calc.entry) : (calc.entry - px);
+            if (dist > 0) {
+              const newRr = Math.max(0.2, Number((dist / calc.slDist).toFixed(2)));
+              ui.rrRatio = newRr;
+              const rrEl = document.getElementById('mt-input-rr');
+              if (rrEl) rrEl.value = String(newRr);
+              recalcOrderPreview();
+            }
+          }
+        }
+      } else if (t.line) {
+        try { t.line.applyOptions({ price: px }); } catch (_) {}
+      }
+    });
+
+    container.addEventListener('pointerup', finishDrag);
+    container.addEventListener('pointercancel', finishDrag);
+
+    // Extra mobile Safari/Chrome touchmove guard so dragging never scrolls the page
+    container.addEventListener('touchmove', (e) => {
+      if (ui.drag) e.preventDefault();
+    }, { passive: false });
   }
 
   function renderCharts() {
@@ -386,9 +777,9 @@
 
     if (!ui.primaryHandle || ui.primaryHandle.container !== container) {
       if (ui.primaryHandle) LTC().destroyChartHandle(ui.primaryHandle);
-      const h = container.clientHeight || (window.innerWidth >= 1024 ? 505 : 395);
+      const h = container.clientHeight || (window.innerWidth >= 1024 ? 520 : 365);
       ui.primaryHandle = LTC().createChartHandle(container, h, 9, true);
-      bindChartClick(ui.primaryHandle);
+      bindChartInteractions(ui.primaryHandle);
     }
 
     const filters = {
@@ -430,8 +821,11 @@
     renderDesktopSideRail(snap, filters, symbolChanged);
     ui.lastChartKey = chartKey;
 
-    // Re-apply live preview price lines after chart update
-    recalcOrderPreview();
+    if (!ui.drag) {
+      updatePositionPriceLines();
+      recalcOrderPreview();
+    }
+    updateSwingLabelOnly();
   }
 
   function renderDesktopSideRail(snap, filters, symbolChanged) {
@@ -453,17 +847,17 @@
               <button type="button" data-mt-promote="${r}" title="Click to promote ${r.toUpperCase()} (${p.timeframe}) to primary chart" class="flex items-center justify-between px-2.5 py-1.5 bg-slate-50/90 hover:bg-indigo-50/70 border-b border-slate-100 text-[10px] font-mono w-full text-left transition">
                 <div class="flex items-center gap-1.5">
                   <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">${r.toUpperCase()} · ${p.timeframe}</span>
-                  <span id="mt-side-ov-${r}" class="text-slate-500">0 overlays</span>
+                  <span id="mt-side-ov-${r}" class="text-slate-500">0 ov</span>
                 </div>
                 <span id="mt-side-px-${r}" class="font-bold text-slate-700">—</span>
               </button>
-              <div id="mt-side-chart-${r}" class="w-full h-[142px]"></div>
+              <div id="mt-side-chart-${r}" class="w-full h-[146px]"></div>
             </div>`;
         })
         .join('');
       sideRoles.forEach((r) => {
         const el = document.getElementById(`mt-side-chart-${r}`);
-        if (el) ui.sideHandles[r] = LTC().createChartHandle(el, 142, 6, false);
+        if (el) ui.sideHandles[r] = LTC().createChartHandle(el, 146, 6, false);
       });
       ui.sideOrderKey = orderKey;
     }
@@ -479,7 +873,7 @@
       const tfSec = Number(p.timeframe_seconds || 300);
       const zones = LTC().buildZonesList(p.candles, tfSec, p.analysis_primitives || [], [], filters);
       const ovEl = document.getElementById(`mt-side-ov-${r}`);
-      if (ovEl) ovEl.textContent = `${zones.length} overlay${zones.length === 1 ? '' : 's'}`;
+      if (ovEl) ovEl.textContent = `${zones.length} ov`;
       LTC().updateChartPane(h, {
         candles: p.candles,
         series: p.series || [],
@@ -491,6 +885,153 @@
         symbolChanged,
       });
     });
+  }
+
+  // ---------- EA v4.10 Pre-Trade SL Snaps: 1C..10C & Structural Swing #1..#5 ----------
+  function highlightNCandleButtons() {
+    document.querySelectorAll('.mt-ncandle-btn').forEach((btn) => {
+      const n = Number(btn.dataset.mtNcandle);
+      const act = ui.activeNCandle === n;
+      btn.className = act
+        ? 'mt-ncandle-btn mt-touch-btn min-h-[38px] lg:min-w-[44px] px-2 rounded-xl border-2 border-blue-600 bg-blue-600 font-mono text-xs font-extrabold text-white shadow-xs transition'
+        : 'mt-ncandle-btn mt-touch-btn min-h-[38px] lg:min-w-[44px] px-2 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 font-mono text-xs font-extrabold text-slate-800 transition';
+    });
+  }
+
+  function snapNCandleSL(n) {
+    const snap = ui.snapshot;
+    if (!snap || !snap.panes) return;
+    const pane = snap.panes[ui.focusedRole] || snap.panes.main;
+    if (!pane || !Array.isArray(pane.candles) || pane.candles.length < 2) return;
+
+    // Use strictly completed candles (exclude forming last bar when enough bars exist)
+    const count = Math.max(1, Math.min(20, Number(n) || 1));
+    const slice = pane.candles.length > count
+      ? pane.candles.slice(-(count + 1), -1)
+      : pane.candles.slice(-count);
+
+    const isBuy = ui.side === 'BUY';
+    const rawPx = isBuy
+      ? Math.min(...slice.map((c) => Number(c.low)))
+      : Math.max(...slice.map((c) => Number(c.high)));
+
+    if (!Number.isFinite(rawPx) || rawPx <= 0) return;
+    const rounded = roundPx(rawPx, getDigits());
+    const slEl = document.getElementById('mt-input-sl');
+    if (slEl) slEl.value = String(rounded);
+    ui.activeNCandle = count;
+    highlightNCandleButtons();
+    if (!ui.linesVisible) setLinesVisible(true);
+    recalcOrderPreview();
+  }
+
+  function getStructuralSwingLevels(kind) {
+    const snap = ui.snapshot;
+    if (!snap || !snap.panes) return [];
+    const pane = snap.panes[ui.focusedRole] || snap.panes.main;
+    if (!pane || !Array.isArray(pane.candles) || !pane.candles.length) return [];
+
+    const candles = pane.candles;
+    const spec = snap.symbol_spec || {};
+    const digits = getDigits();
+    const minSep = Math.max(Number(spec.point || 0.01) * 3, Number(spec.spread || 0) * 0.5);
+    const refPx = kind === 'low'
+      ? Number(spec.ask || candles[candles.length - 1].close)
+      : Number(spec.bid || candles[candles.length - 1].close);
+
+    const candidates = [];
+
+    // 1) Causal structural swing & liquidity primitives (newest first)
+    const prims = pane.analysis_primitives || [];
+    for (let i = prims.length - 1; i >= 0; i--) {
+      const p = prims[i];
+      const match = kind === 'low'
+        ? (p.kind === 'swing_lo' || p.kind === 'struct_ll' || p.kind === 'liq_ssl')
+        : (p.kind === 'swing_hi' || p.kind === 'struct_hh' || p.kind === 'liq_bsl');
+      if (!match) continue;
+      const lvl = Number(kind === 'low' ? p.low : p.high);
+      if (!Number.isFinite(lvl) || lvl <= 0) continue;
+      if (kind === 'low' && lvl >= refPx) continue;
+      if (kind === 'high' && lvl <= refPx) continue;
+      candidates.push({ price: roundPx(lvl, digits), time: Number(p.t1 || p.confirm_time || 0) });
+    }
+
+    // 2) Causal 3-bar fractal pivots from completed candles (newest first) so 1..5 swings are always populated
+    for (let i = candles.length - 3; i >= 1; i--) {
+      const prev = candles[i - 1];
+      const cur = candles[i];
+      const next = candles[i + 1];
+      if (kind === 'low') {
+        const lo = Number(cur.low);
+        if (lo <= Number(prev.low) && lo <= Number(next.low) && lo < refPx) {
+          candidates.push({ price: roundPx(lo, digits), time: Number(cur.time || 0) });
+        }
+      } else {
+        const hi = Number(cur.high);
+        if (hi >= Number(prev.high) && hi >= Number(next.high) && hi > refPx) {
+          candidates.push({ price: roundPx(hi, digits), time: Number(cur.time || 0) });
+        }
+      }
+    }
+
+    // Sort newest-to-oldest & deduplicate close levels
+    candidates.sort((a, b) => b.time - a.time);
+    const unique = [];
+    for (const c of candidates) {
+      if (unique.some((u) => Math.abs(u.price - c.price) <= minSep)) continue;
+      unique.push(c);
+      if (unique.length >= 5) break;
+    }
+
+    // Fallback to rolling candle extremes if fewer than 5 found
+    const windows = [3, 6, 12, 20, 35];
+    for (let wIdx = 0; wIdx < windows.length && unique.length < 5; wIdx++) {
+      const slice = candles.slice(-(windows[wIdx] + 1), -1);
+      if (!slice.length) continue;
+      const px = roundPx(
+        kind === 'low' ? Math.min(...slice.map((c) => Number(c.low))) : Math.max(...slice.map((c) => Number(c.high))),
+        digits
+      );
+      if ((kind === 'low' && px < refPx) || (kind === 'high' && px > refPx)) {
+        if (!unique.some((u) => Math.abs(u.price - px) <= minSep)) {
+          unique.push({ price: px, time: 0 });
+        }
+      }
+    }
+
+    return unique.slice(0, 5);
+  }
+
+  function updateSwingLabelOnly() {
+    const lbl = document.getElementById('mt-swing-snap-label');
+    if (!lbl) return;
+    const kind = ui.side === 'BUY' ? 'low' : 'high';
+    const levels = getStructuralSwingLevels(kind);
+    const idx = Math.max(1, Math.min(5, ui.swingIndex));
+    const chosen = levels[idx - 1] || levels[levels.length - 1];
+    lbl.textContent = chosen
+      ? `Swing #${idx} (${fmtNum(chosen.price, getDigits())})`
+      : `Swing #${idx}`;
+  }
+
+  function applyStructuralSwingSnap(stepDelta = 0) {
+    if (stepDelta !== 0) {
+      ui.swingIndex = ((ui.swingIndex - 1 + stepDelta + 5) % 5) + 1;
+    }
+    const kind = ui.side === 'BUY' ? 'low' : 'high';
+    const levels = getStructuralSwingLevels(kind);
+    updateSwingLabelOnly();
+    if (!levels.length) return;
+
+    const chosen = levels[Math.min(ui.swingIndex - 1, levels.length - 1)];
+    if (!chosen || !Number.isFinite(chosen.price) || chosen.price <= 0) return;
+
+    const slEl = document.getElementById('mt-input-sl');
+    if (slEl) slEl.value = String(chosen.price);
+    ui.activeNCandle = null;
+    highlightNCandleButtons();
+    if (!ui.linesVisible) setLinesVisible(true);
+    recalcOrderPreview();
   }
 
   // ---------- Exness-Style Live Auto-Lot & Auto-TP Calculator (1:1 with Python UniversalPositionSizer) ----------
@@ -519,10 +1060,10 @@
       : (Number.isFinite(entryInput) && entryInput > 0 ? roundPx(entryInput, digits) : NaN);
 
     if (!Number.isFinite(entry) || entry <= 0) {
-      return { ready: false, rr, msg: `Enter a valid ${orderType} entry price (or tap the chart).` };
+      return { ready: false, rr, msg: `Enter a valid ${orderType} entry price (open ⚙ Pending drawer or Tap Chart).` };
     }
     if (!Number.isFinite(slInput) || slInput <= 0) {
-      return { ready: false, entry, rr, msg: 'Tap the chart or enter Stop-Loss to calculate exact MT5 lot & TP.' };
+      return { ready: false, entry, rr, msg: 'Tap [1C..10C], [Swing #1..#5], or [Tap SL] to preview exact MT5 lot & Auto-TP.' };
     }
     const sl = roundPx(slInput, digits);
 
@@ -534,16 +1075,16 @@
     }
 
     if (orderType === 'BUY_LIMIT' && entry >= ask) {
-      return { ready: false, entry, sl, rr, msg: `BUY_LIMIT entry (${entry.toFixed(digits)}) must be below current Ask (${ask.toFixed(digits)}).` };
+      return { ready: false, entry, sl, rr, msg: `BUY_LIMIT entry (${entry.toFixed(digits)}) must be below Ask (${ask.toFixed(digits)}).` };
     }
     if (orderType === 'SELL_LIMIT' && entry <= bid) {
-      return { ready: false, entry, sl, rr, msg: `SELL_LIMIT entry (${entry.toFixed(digits)}) must be above current Bid (${bid.toFixed(digits)}).` };
+      return { ready: false, entry, sl, rr, msg: `SELL_LIMIT entry (${entry.toFixed(digits)}) must be above Bid (${bid.toFixed(digits)}).` };
     }
     if (orderType === 'BUY_STOP' && entry <= ask) {
-      return { ready: false, entry, sl, rr, msg: `BUY_STOP entry (${entry.toFixed(digits)}) must be above current Ask (${ask.toFixed(digits)}).` };
+      return { ready: false, entry, sl, rr, msg: `BUY_STOP entry (${entry.toFixed(digits)}) must be above Ask (${ask.toFixed(digits)}).` };
     }
     if (orderType === 'SELL_STOP' && entry >= bid) {
-      return { ready: false, entry, sl, rr, msg: `SELL_STOP entry (${entry.toFixed(digits)}) must be below current Bid (${bid.toFixed(digits)}).` };
+      return { ready: false, entry, sl, rr, msg: `SELL_STOP entry (${entry.toFixed(digits)}) must be below Bid (${bid.toFixed(digits)}).` };
     }
 
     const slDist = Math.abs(entry - sl);
@@ -593,7 +1134,7 @@
           sizerMsg = `Auto-lot matched: ${lot} lot -> Risk ${fmtUsd(estRisk)} (band ${fmtUsd(minAllowed)}–${fmtUsd(maxAllowed)}).`;
         } else {
           sizerOk = false;
-          sizerMsg = `Risk band not matched: closest valid lot ${lot} = ${fmtUsd(estRisk)} (need ${fmtUsd(minAllowed)}–${fmtUsd(maxAllowed)}). Adjust SL distance.`;
+          sizerMsg = `Risk band not matched: closest valid lot ${lot} = ${fmtUsd(estRisk)} (need ${fmtUsd(minAllowed)}–${fmtUsd(maxAllowed)}). Drag SL on chart to adjust.`;
         }
       }
     }
@@ -645,6 +1186,9 @@
     const calc = computeOrderCalc();
     const d = getDigits();
 
+    const pEntry = document.getElementById('mt-prev-entry');
+    const pSl = document.getElementById('mt-prev-sl');
+    const pRr = document.getElementById('mt-prev-rr');
     const tpLbl = document.getElementById('mt-auto-tp-label');
     const lotEl = document.getElementById('mt-calc-lot');
     const distEl = document.getElementById('mt-calc-dist');
@@ -654,14 +1198,17 @@
     const gatePill = document.getElementById('mt-ticket-gate-pill');
     const execBtn = document.getElementById('btn-mt-execute');
 
+    if (pEntry) pEntry.textContent = Number.isFinite(calc.entry) ? fmtNum(calc.entry, d) : '—';
+    if (pSl) pSl.textContent = Number.isFinite(calc.sl) ? fmtNum(calc.sl, d) : '—';
+    if (pRr) pRr.textContent = `1:${Number(calc.rr || 2).toFixed(1).replace(/\.0$/, '')}`;
     if (tpLbl) tpLbl.textContent = Number.isFinite(calc.tp) ? `TP: ${fmtNum(calc.tp, d)}` : 'TP: —';
-    if (lotEl) lotEl.textContent = calc.lot > 0 ? `${calc.lot} lot` : '—';
-    if (distEl) distEl.textContent = Number.isFinite(calc.slDist) ? `${fmtNum(calc.slDist, d)}` : '—';
+    if (lotEl) lotEl.textContent = calc.lot > 0 ? `${calc.lot}` : '—';
+    if (distEl) distEl.textContent = Number.isFinite(calc.slDist) ? `Dist: ${fmtNum(calc.slDist, d)}` : 'Dist: —';
     if (riskEl) riskEl.textContent = calc.estRisk > 0 ? `-${fmtUsd(calc.estRisk)}` : '—';
     if (rewEl) rewEl.textContent = calc.estReward > 0 ? `+${fmtUsd(calc.estReward)}` : '—';
     if (msgEl) {
       msgEl.textContent = calc.msg || '';
-      msgEl.className = `text-[11px] leading-snug pt-1.5 border-t border-slate-200/70 ${calc.ready ? 'text-emerald-700 font-semibold' : (calc.sl ? 'text-rose-600 font-medium' : 'text-slate-500')}`;
+      msgEl.className = `text-[11px] leading-snug px-1 ${calc.ready ? 'text-emerald-700 font-semibold' : (calc.sl ? 'text-rose-600 font-medium' : 'text-slate-500')}`;
     }
     if (gatePill) {
       if (calc.ready) {
@@ -677,47 +1224,88 @@
     }
     if (execBtn) {
       const oType = getActiveOrderType().replace('_', ' ');
-      execBtn.textContent = ui.orderMode === 'instant' ? `Execute Market ${oType}` : `Place ${oType}`;
+      execBtn.textContent = ui.orderMode === 'instant' ? `OPEN TRADE (${oType})` : `PLACE ${oType}`;
       execBtn.disabled = !calc.ready;
       const isBuy = ui.side === 'BUY';
-      execBtn.className = `w-full py-3 rounded-xl font-extrabold text-xs sm:text-sm text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-sm transition`;
+      execBtn.className = `col-span-2 sm:col-span-2 lg:flex-1 lg:min-w-[180px] mt-touch-btn min-h-[42px] px-4 py-1.5 rounded-xl font-extrabold text-xs sm:text-[13px] text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed shadow-xs transition`;
     }
 
     updatePreviewPriceLines(calc);
     return calc;
   }
 
-  function snapSwingLevel(kind) {
-    const snap = ui.snapshot;
-    if (!snap || !snap.panes) return;
-    const pane = snap.panes[ui.focusedRole] || snap.panes.main;
-    if (!pane || !Array.isArray(pane.candles) || !pane.candles.length) return;
-    const spec = snap.symbol_spec || {};
-    const digits = getDigits();
-    const spreadBuf = Math.max(Number(spec.spread || 0) * 1.2, Number(spec.point || 0.01) * 5);
-    const recent = pane.candles.slice(-20);
-    let targetPx = null;
-
-    // Prefer latest causal HH/LL structural level if valid relative to current price
-    const prims = (pane.analysis_primitives || []).filter((p) =>
-      kind === 'low' ? (p.kind === 'struct_ll' || p.kind === 'liq_ssl') : (p.kind === 'struct_hh' || p.kind === 'liq_bsl')
-    );
-    const refPx = ui.side === 'BUY' ? Number(spec.ask || recent[recent.length - 1].close) : Number(spec.bid || recent[recent.length - 1].close);
-    for (let i = prims.length - 1; i >= 0; i--) {
-      const lvl = Number(kind === 'low' ? prims[i].low : prims[i].high);
-      if (kind === 'low' && lvl < refPx) { targetPx = lvl - spreadBuf; break; }
-      if (kind === 'high' && lvl > refPx) { targetPx = lvl + spreadBuf; break; }
-    }
-    if (targetPx === null) {
-      targetPx = kind === 'low'
-        ? (Math.min(...recent.map((c) => Number(c.low))) - spreadBuf)
-        : (Math.max(...recent.map((c) => Number(c.high))) + spreadBuf);
+  // ---------- Render: EA v4.10 Position Trail Grid ----------
+  function renderTrailPanel() {
+    const panel = document.getElementById('mt-ea-trail-panel');
+    if (!panel) return;
+    const active = getActiveDeskTrade();
+    if (!active) {
+      panel.classList.add('hidden');
+      return;
     }
 
-    const slEl = document.getElementById('mt-input-sl');
-    if (slEl && Number.isFinite(targetPx) && targetPx > 0) {
-      slEl.value = String(roundPx(targetPx, digits));
-      recalcOrderPreview();
+    panel.classList.remove('hidden');
+    const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+    const it = active.item;
+    const isPos = active.kind === 'position';
+    const pnl = isPos ? Number(it.floating_pnl || 0) : 0;
+
+    const sumEl = document.getElementById('mt-trail-pos-summary');
+    if (sumEl) {
+      if (isPos) {
+        sumEl.textContent = `${it.direction} ${it.symbol} · ${it.lot} lot · #${it.ticket} · Float ${fmtSignedUsd(pnl)} · SL ${it.sl || '—'} · TP ${it.tp || '—'}`;
+      } else {
+        sumEl.textContent = `PENDING ${it.order_type} ${it.symbol} · ${it.lot} lot · #${it.ticket} · Entry ${it.entry_price} · SL ${it.sl || '—'}`;
+      }
+    }
+
+    // Strict Breakeven Gate check
+    const posCanBe = isPos
+      ? (it.can_breakeven !== undefined ? Boolean(it.can_breakeven) : Boolean(sum.can_breakeven)) && (pnl > 0)
+      : false;
+    const beReason = isPos
+      ? (it.be_block_reason || sum.be_block_reason || (pnl <= 0 ? `Floating loss (${fmtSignedUsd(pnl)}) — BE requires profit` : 'BE Ready'))
+      : 'Pending order — BE applies after fill';
+
+    const badgeEl = document.getElementById('mt-be-status-badge');
+    if (badgeEl) {
+      if (posCanBe) {
+        badgeEl.textContent = 'BE Ready (In Profit)';
+        badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40';
+      } else {
+        badgeEl.textContent = `BE Blocked: ${beReason}`;
+        badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40';
+      }
+    }
+
+    const btnBe = document.getElementById('btn-mt-trail-be');
+    const btn1c = document.getElementById('btn-mt-trail-1c');
+    const btn2c = document.getElementById('btn-mt-trail-2c');
+    const btnTp = document.getElementById('btn-mt-trail-tp');
+    const btnUndo = document.getElementById('btn-mt-undo-trail');
+    const btnClose = document.getElementById('btn-mt-close-active');
+    const undoHint = document.getElementById('mt-undo-hint');
+
+    if (btnBe) {
+      btnBe.disabled = !posCanBe;
+      btnBe.title = posCanBe ? 'Move SL to Breakeven (Entry)' : `Disabled: ${beReason}`;
+    }
+    if (btn1c) btn1c.disabled = !isPos;
+    if (btn2c) btn2c.disabled = !isPos;
+    if (btnTp) btnTp.disabled = !isPos;
+
+    const undo = sum.undo_available && typeof sum.undo_available === 'object' ? sum.undo_available : null;
+    if (btnUndo) {
+      btnUndo.disabled = !undo;
+      btnUndo.title = undo ? `Restore #${undo.ticket} SL=${undo.previous_sl} TP=${undo.previous_tp}` : 'No trail/drag to undo';
+    }
+    if (undoHint) {
+      undoHint.textContent = undo
+        ? `Undo ready (#${undo.ticket}: SL ${undo.previous_sl}, TP ${undo.previous_tp})`
+        : '';
+    }
+    if (btnClose) {
+      btnClose.textContent = isPos ? 'CLOSE TRADE' : 'CANCEL ORDER';
     }
   }
 
@@ -736,14 +1324,64 @@
     }
     if (slBtn) {
       slBtn.className = mode === 'sl'
-        ? 'px-2.5 py-1 rounded-lg border border-rose-600 bg-rose-600 text-[10px] font-bold text-white shadow-xs transition'
-        : 'px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-700 hover:bg-rose-100 transition';
+        ? 'mt-touch-btn min-h-[38px] px-3 rounded-xl border border-rose-600 bg-rose-600 text-[11px] font-extrabold text-white shrink-0 shadow-xs transition'
+        : 'mt-touch-btn min-h-[38px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-extrabold text-rose-700 shrink-0 transition';
     }
     if (enBtn) {
       enBtn.className = mode === 'entry'
-        ? 'px-2 py-0.5 rounded-lg border border-indigo-600 bg-indigo-600 text-[10px] font-bold text-white shadow-xs transition'
-        : 'px-2 py-0.5 rounded-lg border border-indigo-200 bg-indigo-50 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 transition';
+        ? 'mt-touch-btn px-2.5 py-1 rounded-lg border border-indigo-600 bg-indigo-600 text-[10px] font-bold text-white'
+        : 'mt-touch-btn px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[10px] font-bold text-indigo-700';
     }
+  }
+
+  function setLinesVisible(vis) {
+    ui.linesVisible = Boolean(vis);
+    const btn = document.getElementById('btn-mt-toggle-lines');
+    if (btn) {
+      btn.textContent = ui.linesVisible ? 'LINES ON' : 'LINES OFF';
+      btn.className = ui.linesVisible
+        ? 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-800 text-[11px] font-extrabold tracking-tight transition'
+        : 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-[11px] font-extrabold tracking-tight transition';
+    }
+    if (!ui.linesVisible) {
+      clearPreviewLines();
+      clearPositionLines();
+    } else {
+      updatePositionPriceLines();
+      recalcOrderPreview();
+    }
+  }
+
+  function setFullscreen(enabled) {
+    ui.fullscreen = Boolean(enabled);
+    const card = document.getElementById('mt-workspace-card');
+    if (card) card.classList.toggle('mt-is-fullscreen', ui.fullscreen);
+    document.body.classList.toggle('mt-fullscreen-open', ui.fullscreen);
+
+    const btn = document.getElementById('btn-mt-fullscreen');
+    if (btn) btn.textContent = ui.fullscreen ? '✕ Exit' : '⛶ Full';
+
+    // Resize chart cleanly & repaint primitive boxes
+    const resizeAll = () => {
+      if (ui.primaryHandle && ui.primaryHandle.container) {
+        const cw = ui.primaryHandle.container.clientWidth;
+        const ch = ui.primaryHandle.container.clientHeight;
+        if (cw > 50 && ch > 50) {
+          ui.primaryHandle.chart.applyOptions({ width: cw, height: ch });
+          ui.primaryHandle.requestRepaint();
+        }
+      }
+      Object.values(ui.sideHandles).forEach((h) => {
+        if (h && h.container && h.container.clientWidth > 50) {
+          h.chart.applyOptions({ width: h.container.clientWidth, height: h.container.clientHeight || 146 });
+          h.requestRepaint();
+        }
+      });
+    };
+    requestAnimationFrame(() => {
+      resizeAll();
+      setTimeout(resizeAll, 120);
+    });
   }
 
   // ---------- Render: Open Positions, Pending Orders & Closed History ----------
@@ -769,25 +1407,27 @@
         openEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${openPos.map((p) => {
           const isBuy = String(p.direction).toUpperCase() === 'BUY';
           const pnl = Number(p.floating_pnl || 0);
+          const canBe = (p.can_breakeven !== undefined ? Boolean(p.can_breakeven) : pnl > 0) && pnl > 0;
+          const beTip = canBe ? 'Move SL to Breakeven' : (p.be_block_reason || 'Requires positive floating profit');
           return `
             <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBuy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(p.direction)}</span>
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
                   <strong class="text-xs font-mono text-slate-900">${esc(p.symbol)}</strong>
-                  <span class="text-[11px] font-mono text-slate-500">${esc(p.lot)} lot · #${esc(p.ticket)}</span>
+                  <span class="text-[11px] font-mono text-slate-500 truncate">${esc(p.lot)} lot · #${esc(p.ticket)}</span>
                 </div>
-                <strong class="text-xs font-mono ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</strong>
+                <strong class="text-xs font-mono shrink-0 ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</strong>
               </div>
               <div class="grid grid-cols-3 gap-2 text-[11px] font-mono bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
                 <div><span class="text-slate-400 block text-[9px]">ENTRY</span>${esc(p.entry_price)}</div>
                 <div><span class="text-rose-400 block text-[9px]">SL</span>${esc(p.sl || '—')}</div>
                 <div><span class="text-emerald-500 block text-[9px]">TP</span>${esc(p.tp || '—')}</div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-mt-be="${esc(p.ticket)}" class="flex-1 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[11px] font-bold text-indigo-700">BE</button>
-                <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="flex-1 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">Edit SL/TP</button>
-                <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="flex-1 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Close</button>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-[11px] font-bold text-indigo-700">BE</button>
+                <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">Edit SL/TP</button>
+                <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Close</button>
               </div>
             </div>`;
         }).join('')}</div>`;
@@ -804,21 +1444,21 @@
           return `
             <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBuy ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(o.order_type)}</span>
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(o.order_type)}</span>
                   <strong class="text-xs font-mono text-slate-900">${esc(o.symbol)}</strong>
-                  <span class="text-[11px] font-mono text-slate-500">${esc(o.lot)} lot · #${esc(o.ticket)}</span>
+                  <span class="text-[11px] font-mono text-slate-500 truncate">${esc(o.lot)} lot · #${esc(o.ticket)}</span>
                 </div>
-                <span class="text-[11px] font-mono text-slate-500">Risk ${fmtUsd(o.estimated_risk_usd)}</span>
+                <span class="text-[11px] font-mono text-slate-500 shrink-0">Risk ${fmtUsd(o.estimated_risk_usd)}</span>
               </div>
               <div class="grid grid-cols-3 gap-2 text-[11px] font-mono bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
                 <div><span class="text-indigo-400 block text-[9px]">ENTRY</span>${esc(o.entry_price)}</div>
                 <div><span class="text-rose-400 block text-[9px]">SL</span>${esc(o.sl || '—')}</div>
                 <div><span class="text-emerald-500 block text-[9px]">TP</span>${esc(o.tp || '—')}</div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="flex-1 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">Edit</button>
-                <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="flex-1 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Cancel</button>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">Edit</button>
+                <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn min-h-[38px] rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700">Cancel</button>
               </div>
             </div>`;
         }).join('')}</div>`;
@@ -851,7 +1491,7 @@
                     <tr>
                       <td class="py-2 pr-3 text-slate-500">#${esc(t.deal_ticket)}</td>
                       <td class="py-2 pr-3 font-bold text-slate-900">${esc(t.symbol)}</td>
-                      <td class="py-2 pr-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.direction === 'BUY' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(t.direction)}</span></td>
+                      <td class="py-2 pr-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(t.direction)}</span></td>
                       <td class="py-2 pr-3">${esc(t.lot)}</td>
                       <td class="py-2 pr-3">${esc(t.entry_price)} &rarr; ${esc(t.exit_price)}</td>
                       <td class="py-2 pr-3 font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</td>
@@ -870,10 +1510,24 @@
     renderWatchlistAndMode();
     renderTfTabs();
     renderCharts();
+    renderTrailPanel();
     renderBlotter();
   }
 
-  // ---------- Modals: Config, Add Symbol, Modify SL/TP ----------
+  // ---------- Modals: Style, Config, Add Symbol, Modify SL/TP ----------
+  function openStyleModal() {
+    const st = (LTC().getChartStyle && LTC().getChartStyle()) || {};
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    setVal('mt-style-up', st.upColor || '#2563EB');
+    setVal('mt-style-down', st.downColor || '#000000');
+    setVal('mt-style-border', st.borderUpColor || '#000000');
+    setVal('mt-style-wick', st.wickUpColor || '#000000');
+    setVal('mt-style-bg', st.bg || '#ffffff');
+    const bv = document.getElementById('mt-style-border-vis');
+    if (bv) bv.checked = st.borderVisible !== false;
+    document.getElementById('modal-mt-style').classList.remove('hidden');
+  }
+
   function openConfigModal() {
     const d = ui.apiData || {};
     const cfg = (ui.snapshot && ui.snapshot.config) || {};
@@ -944,6 +1598,50 @@
     document.getElementById('modal-mt-modify').classList.remove('hidden');
   }
 
+  // ---------- Instant Optimistic Switch Helper (Symbol or Mode) ----------
+  async function triggerActiveSwitch(nextSym, nextMode, symbolChanged) {
+    ui.pendingSwitch = {
+      symbol: nextSym,
+      mode: nextMode,
+      expiresAt: Date.now() + 15000,
+    };
+    setSwitchSpinner(true);
+
+    if (symbolChanged) {
+      clearPreviewLines();
+      const slEl = document.getElementById('mt-input-sl');
+      const enEl = document.getElementById('mt-input-entry');
+      if (slEl) slEl.value = '';
+      if (enEl) enEl.value = '';
+      ui.activeNCandle = null;
+      ui.swingIndex = 1;
+      highlightNCandleButtons();
+    }
+
+    // Apply client-side pane cache immediately if available for 0ms perceived latency
+    const cached = ui.paneCache[cacheKey(nextSym, nextMode)];
+    if (cached && ui.snapshot) {
+      ui.snapshot = {
+        ...ui.snapshot,
+        active_symbol: nextSym,
+        active_mode: nextMode,
+        timeframes: cached.timeframes,
+        bias_state: cached.bias_state,
+        panes: cached.panes,
+        symbol_spec: cached.symbol_spec || ui.snapshot.symbol_spec,
+      };
+      renderAll();
+    } else {
+      renderWatchlistAndMode();
+    }
+
+    await sendManualCommand(
+      'SET_ACTIVE',
+      { active_symbol: nextSym, active_mode: nextMode },
+      { silentSuccess: true }
+    );
+  }
+
   // ---------- Event Wiring ----------
   function bindEvents() {
     const root = document.getElementById('tab-manual-trade');
@@ -952,12 +1650,62 @@
 
     document.getElementById('btn-mt-refresh').addEventListener('click', () => fetchSnapshot());
     document.getElementById('btn-mt-open-config').addEventListener('click', openConfigModal);
+    document.getElementById('btn-mt-open-style').addEventListener('click', openStyleModal);
+    document.getElementById('btn-mt-fullscreen').addEventListener('click', () => setFullscreen(!ui.fullscreen));
+    document.getElementById('btn-mt-exit-fullscreen').addEventListener('click', () => setFullscreen(false));
+    document.getElementById('btn-mt-toggle-lines').addEventListener('click', () => setLinesVisible(!ui.linesVisible));
+
+    // Collapsible Advanced Drawer toggle
+    document.getElementById('btn-mt-toggle-drawer').addEventListener('click', () => {
+      ui.drawerOpen = !ui.drawerOpen;
+      const drawer = document.getElementById('mt-advanced-drawer');
+      const btn = document.getElementById('btn-mt-toggle-drawer');
+      if (drawer) drawer.classList.toggle('hidden', !ui.drawerOpen);
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(ui.drawerOpen));
+        btn.textContent = ui.drawerOpen ? '⚙ Pending / RR / Risk Desk ▴' : '⚙ Pending / RR / Risk Desk ▾';
+      }
+    });
+
+    // Style modal live color inputs & reset
+    const applyStyleInputs = () => {
+      if (!LTC().setChartStyle) return;
+      const bCol = document.getElementById('mt-style-border').value;
+      const wCol = document.getElementById('mt-style-wick').value;
+      LTC().setChartStyle({
+        upColor: document.getElementById('mt-style-up').value,
+        downColor: document.getElementById('mt-style-down').value,
+        borderUpColor: bCol,
+        borderDownColor: bCol,
+        wickUpColor: wCol,
+        wickDownColor: wCol,
+        bg: document.getElementById('mt-style-bg').value,
+        borderVisible: document.getElementById('mt-style-border-vis').checked,
+      });
+    };
+    ['mt-style-up', 'mt-style-down', 'mt-style-border', 'mt-style-wick', 'mt-style-bg', 'mt-style-border-vis'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', applyStyleInputs);
+      if (el) el.addEventListener('change', applyStyleInputs);
+    });
+    document.getElementById('btn-mt-style-reset').addEventListener('click', () => {
+      if (!LTC().resetChartStyle) return;
+      const def = LTC().resetChartStyle();
+      document.getElementById('mt-style-up').value = def.upColor;
+      document.getElementById('mt-style-down').value = def.downColor;
+      document.getElementById('mt-style-border').value = def.borderUpColor;
+      document.getElementById('mt-style-wick').value = def.wickUpColor;
+      document.getElementById('mt-style-bg').value = def.bg;
+      document.getElementById('mt-style-border-vis').checked = def.borderVisible !== false;
+      S().showToast('Chart style reset to Blue/Black institutional default');
+    });
+
+    // Add Asset modal
     document.getElementById('btn-mt-add-symbol').addEventListener('click', () => {
       document.getElementById('mt-symbol-search').value = '';
       renderSymbolPickerList('');
       document.getElementById('modal-mt-add-symbol').classList.remove('hidden');
     });
-
     document.getElementById('mt-symbol-search').addEventListener('input', (e) => renderSymbolPickerList(e.target.value));
     document.getElementById('mt-symbol-list').addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-mt-pick-sym]');
@@ -985,17 +1733,8 @@
       const sel = e.target.closest('[data-mt-select-sym]');
       if (sel) {
         const sym = sel.dataset.mtSelectSym;
-        ui.optimisticSymbol = sym;
-        clearPreviewLines();
-        const slEl = document.getElementById('mt-input-sl');
-        const enEl = document.getElementById('mt-input-entry');
-        if (slEl) slEl.value = '';
-        if (enEl) enEl.value = '';
-        renderWatchlistAndMode();
-        await sendManualCommand('SET_ACTIVE', {
-          active_symbol: sym,
-          active_mode: ui.optimisticMode || (ui.snapshot && ui.snapshot.active_mode) || 'scalp',
-        });
+        const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
+        await triggerActiveSwitch(sym, curMode, true);
       }
     });
 
@@ -1004,12 +1743,8 @@
       const btn = e.target.closest('[data-mt-mode]');
       if (!btn) return;
       const mode = btn.dataset.mtMode;
-      ui.optimisticMode = mode;
-      renderWatchlistAndMode();
-      await sendManualCommand('SET_ACTIVE', {
-        active_symbol: ui.optimisticSymbol || (ui.snapshot && ui.snapshot.active_symbol) || 'BTCUSDTm',
-        active_mode: mode,
-      });
+      const curSym = (ui.pendingSwitch && ui.pendingSwitch.symbol) || (ui.snapshot && ui.snapshot.active_symbol) || 'BTCUSDTm';
+      await triggerActiveSwitch(curSym, mode, false);
     });
 
     // Mobile & unified TF Tabs
@@ -1057,14 +1792,25 @@
       ui.orderMode = m;
       const isPend = m === 'pending';
       document.getElementById('btn-mt-ordmode-instant').className = !isPend
-        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition'
-        : 'py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition';
+        ? 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-xs transition'
+        : 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 transition';
       document.getElementById('btn-mt-ordmode-pending').className = isPend
-        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition'
-        : 'py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition';
+        ? 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-xs transition'
+        : 'mt-touch-btn min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 transition';
       document.getElementById('mt-pending-type-wrap').classList.toggle('hidden', !isPend);
-      document.getElementById('mt-entry-input-wrap').classList.toggle('hidden', !isPend);
-      if (!isPend && ui.tapMode === 'entry') setTapMode(null);
+
+      if (isPend) {
+        // Automatically open drawer so user sees Pending Limit/Stop + Entry input immediately
+        ui.drawerOpen = true;
+        document.getElementById('mt-advanced-drawer').classList.remove('hidden');
+        const btn = document.getElementById('btn-mt-toggle-drawer');
+        if (btn) {
+          btn.setAttribute('aria-expanded', 'true');
+          btn.textContent = '⚙ Pending / RR / Risk Desk ▴';
+        }
+      } else if (ui.tapMode === 'entry') {
+        setTapMode(null);
+      }
       recalcOrderPreview();
     };
     document.getElementById('btn-mt-ordmode-instant').addEventListener('click', () => setOrderMode('instant'));
@@ -1078,8 +1824,8 @@
       document.querySelectorAll('.mt-pend-btn').forEach((b) => {
         const act = b.dataset.mtPend === ui.pendingKind;
         b.className = act
-          ? 'mt-pend-btn py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-800 text-[11px] font-bold'
-          : 'mt-pend-btn py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-[11px] font-bold';
+          ? 'mt-pend-btn mt-touch-btn min-h-[38px] rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-800 text-xs font-bold'
+          : 'mt-pend-btn mt-touch-btn min-h-[38px] rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold';
       });
       recalcOrderPreview();
     });
@@ -1089,24 +1835,36 @@
       ui.side = s;
       const isBuy = s === 'BUY';
       document.getElementById('btn-mt-side-buy').className = isBuy
-        ? 'py-2.5 rounded-xl font-extrabold text-xs border-2 border-emerald-600 bg-emerald-600 text-white shadow-sm transition'
-        : 'py-2.5 rounded-xl font-extrabold text-xs border-2 border-slate-200 bg-white text-emerald-700 hover:bg-emerald-50 transition';
+        ? 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-blue-600 bg-blue-600 text-white shadow-xs transition flex items-center justify-between gap-2 lg:min-w-[122px]'
+        : 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-slate-200 bg-white text-blue-700 hover:bg-blue-50 transition flex items-center justify-between gap-2 lg:min-w-[122px]';
       document.getElementById('btn-mt-side-sell').className = !isBuy
-        ? 'py-2.5 rounded-xl font-extrabold text-xs border-2 border-rose-600 bg-rose-600 text-white shadow-sm transition'
-        : 'py-2.5 rounded-xl font-extrabold text-xs border-2 border-slate-200 bg-white text-rose-700 hover:bg-rose-50 transition';
-      recalcOrderPreview();
+        ? 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-slate-900 bg-slate-900 text-white shadow-xs transition flex items-center justify-between gap-2 lg:min-w-[122px]'
+        : 'mt-touch-btn min-h-[42px] px-3 py-1.5 rounded-xl font-extrabold text-xs border-2 border-slate-200 bg-white text-slate-900 hover:bg-slate-50 transition flex items-center justify-between gap-2 lg:min-w-[122px]';
+
+      if (ui.activeNCandle) {
+        snapNCandleSL(ui.activeNCandle);
+      } else {
+        updateSwingLabelOnly();
+        recalcOrderPreview();
+      }
     };
     document.getElementById('btn-mt-side-buy').addEventListener('click', () => setSide('BUY'));
     document.getElementById('btn-mt-side-sell').addEventListener('click', () => setSide('SELL'));
+
+    // N-Candle SL buttons (1C, 2C, 3C, 5C, 10C)
+    root.querySelectorAll('.mt-ncandle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => snapNCandleSL(Number(btn.dataset.mtNcandle)));
+    });
+
+    // Structural Swing Snap Stepper (◀ Swing #1..#5 ▶)
+    document.getElementById('btn-mt-swing-prev').addEventListener('click', () => applyStructuralSwingSnap(-1));
+    document.getElementById('btn-mt-swing-next').addEventListener('click', () => applyStructuralSwingSnap(1));
+    document.getElementById('btn-mt-swing-apply').addEventListener('click', () => applyStructuralSwingSnap(0));
 
     // Tap-chart toggles
     document.getElementById('btn-mt-tap-sl').addEventListener('click', () => setTapMode(ui.tapMode === 'sl' ? null : 'sl'));
     document.getElementById('btn-mt-tap-entry').addEventListener('click', () => setTapMode(ui.tapMode === 'entry' ? null : 'entry'));
     document.getElementById('btn-mt-cancel-tap').addEventListener('click', () => setTapMode(null));
-
-    // Swing Low / High quick snap
-    document.getElementById('btn-mt-snap-swing-lo').addEventListener('click', () => snapSwingLevel('low'));
-    document.getElementById('btn-mt-snap-swing-hi').addEventListener('click', () => snapSwingLevel('high'));
 
     // +/- step nudge buttons
     root.querySelectorAll('[data-nudge]').forEach((btn) => {
@@ -1121,6 +1879,10 @@
         const base = Number.isFinite(cur) && cur > 0 ? cur : Number(ui.side === 'BUY' ? spec.ask : spec.bid) || 0;
         if (base > 0) {
           input.value = String(roundPx(base + dir * step, digits));
+          if (target === 'sl') {
+            ui.activeNCandle = null;
+            highlightNCandleButtons();
+          }
           recalcOrderPreview();
         }
       });
@@ -1135,15 +1897,23 @@
         root.querySelectorAll('.mt-rr-btn').forEach((b) => {
           const act = b === btn;
           b.className = act
-            ? 'mt-rr-btn py-1.5 rounded-lg border border-indigo-500 bg-indigo-50 text-[11px] font-mono font-bold text-indigo-800'
-            : 'mt-rr-btn py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-mono font-bold text-slate-700';
+            ? 'mt-rr-btn mt-touch-btn min-h-[40px] rounded-lg border border-indigo-500 bg-indigo-50 text-[11px] font-mono font-bold text-indigo-800'
+            : 'mt-rr-btn mt-touch-btn min-h-[40px] rounded-lg border border-slate-200 bg-white text-[11px] font-mono font-bold text-slate-700';
         });
         recalcOrderPreview();
       });
     });
     ['mt-input-entry', 'mt-input-sl', 'mt-input-rr', 'mt-input-lot-override'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('input', () => recalcOrderPreview());
+      if (el) {
+        el.addEventListener('input', () => {
+          if (id === 'mt-input-sl') {
+            ui.activeNCandle = null;
+            highlightNCandleButtons();
+          }
+          recalcOrderPreview();
+        });
+      }
     });
 
     // Execute order button
@@ -1170,9 +1940,53 @@
         document.getElementById('mt-input-sl').value = '';
         document.getElementById('mt-input-entry').value = '';
         document.getElementById('mt-input-lot-override').value = '';
+        ui.activeNCandle = null;
+        highlightNCandleButtons();
         clearPreviewLines();
       }
       recalcOrderPreview();
+    });
+
+    // EA v4.10 Position Trail Grid buttons
+    document.getElementById('btn-mt-trail-be').addEventListener('click', async () => {
+      const active = getActiveDeskTrade();
+      if (!active || active.kind !== 'position') return;
+      await sendManualCommand('MOVE_BREAKEVEN', { ticket: Number(active.item.ticket) });
+    });
+    document.getElementById('btn-mt-trail-1c').addEventListener('click', async () => {
+      const active = getActiveDeskTrade();
+      if (!active || active.kind !== 'position') return;
+      await sendManualCommand('TRAIL_CANDLE', { ticket: Number(active.item.ticket), candle_count: 1 });
+    });
+    document.getElementById('btn-mt-trail-2c').addEventListener('click', async () => {
+      const active = getActiveDeskTrade();
+      if (!active || active.kind !== 'position') return;
+      await sendManualCommand('TRAIL_CANDLE', { ticket: Number(active.item.ticket), candle_count: 2 });
+    });
+    document.getElementById('btn-mt-trail-tp').addEventListener('click', async () => {
+      const active = getActiveDeskTrade();
+      if (!active || active.kind !== 'position') return;
+      await sendManualCommand('TRAIL_TP', { ticket: Number(active.item.ticket) });
+    });
+    document.getElementById('btn-mt-undo-trail').addEventListener('click', async () => {
+      const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+      const undo = sum.undo_available;
+      if (!undo || !undo.ticket) return;
+      await sendManualCommand('UNDO_TRAIL', { ticket: Number(undo.ticket) });
+    });
+    document.getElementById('btn-mt-close-active').addEventListener('click', async () => {
+      const active = getActiveDeskTrade();
+      if (!active) return;
+      const tk = Number(active.item.ticket);
+      if (active.kind === 'position') {
+        if (confirm(`Close Manual Desk position #${tk} (${active.item.symbol}) at market?`)) {
+          await sendManualCommand('CLOSE_POSITION', { ticket: tk });
+        }
+      } else {
+        if (confirm(`Cancel pending order #${tk} (${active.item.symbol})?`)) {
+          await sendManualCommand('CANCEL_ORDER', { ticket: tk });
+        }
+      }
     });
 
     // Blotter tabs
@@ -1183,18 +1997,18 @@
       document.querySelectorAll('.mt-blotter-tab').forEach((b) => {
         const act = b.dataset.mtBlotter === ui.blotterTab;
         b.className = act
-          ? 'mt-blotter-tab px-3 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white'
-          : 'mt-blotter-tab px-3 py-1 rounded-lg text-xs font-bold text-slate-600';
+          ? 'mt-blotter-tab mt-touch-btn min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white'
+          : 'mt-blotter-tab mt-touch-btn min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold text-slate-600';
       });
       document.getElementById('mt-blotter-open').classList.toggle('hidden', ui.blotterTab !== 'open');
       document.getElementById('mt-blotter-pending').classList.toggle('hidden', ui.blotterTab !== 'pending');
       document.getElementById('mt-blotter-history').classList.toggle('hidden', ui.blotterTab !== 'history');
     });
 
-    // Open positions & pending orders action buttons
+    // Open positions & pending orders action buttons in Blotter
     root.addEventListener('click', async (e) => {
       const beBtn = e.target.closest('[data-mt-be]');
-      if (beBtn) {
+      if (beBtn && !beBtn.disabled) {
         await sendManualCommand('MOVE_BREAKEVEN', { ticket: Number(beBtn.dataset.mtBe) });
         return;
       }
@@ -1273,7 +2087,13 @@
       await sendManualCommand('MODIFY_SL_TP', payload);
     });
 
-    window.addEventListener('resize', () => {
+    // Keyboard Escape exits fullscreen
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && ui.fullscreen) setFullscreen(false);
+    });
+
+    // Resize & orientationchange handler
+    const handleViewportResize = () => {
       if (!ui.open) return;
       if (ui.primaryHandle && ui.primaryHandle.container && ui.primaryHandle.container.clientWidth > 50) {
         ui.primaryHandle.chart.applyOptions({
@@ -1290,7 +2110,9 @@
           showD1: ui.filters.showBias,
         }, false);
       }
-    });
+    };
+    window.addEventListener('resize', handleViewportResize);
+    window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 180));
   }
 
   window.ManualTradeUI = {
@@ -1302,11 +2124,11 @@
     onLeave() {
       ui.open = false;
       setTapMode(null);
+      if (ui.fullscreen) setFullscreen(false);
     },
     onTick() {
-      if (ui.open) fetchSnapshot();
+      if (ui.open && !ui.drag) fetchSnapshot();
     },
-    // Exposed for automated verification / debugging
     _debugState: () => ui,
   };
 })();

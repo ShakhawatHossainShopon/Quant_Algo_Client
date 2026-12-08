@@ -1,6 +1,82 @@
 (function () {
   'use strict';
 
+  const CHART_STYLE_STORAGE_KEY = 'quant_chart_style_v1';
+  const DEFAULT_CHART_STYLE = Object.freeze({
+    bg: '#ffffff',
+    grid: 'rgba(15, 23, 42, 0.045)',
+    upColor: '#2563EB',
+    downColor: '#000000',
+    borderVisible: true,
+    borderUpColor: '#000000',
+    borderDownColor: '#000000',
+    wickUpColor: '#000000',
+    wickDownColor: '#000000',
+  });
+
+  const activeHandles = new Set();
+
+  function getChartStyle() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(CHART_STYLE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return { ...DEFAULT_CHART_STYLE, ...parsed };
+        }
+      }
+    } catch (_) {}
+    return { ...DEFAULT_CHART_STYLE };
+  }
+
+  function applyChartStyleToHandle(h, style) {
+    if (!h || !h.chart || !h.candleSeries) return;
+    const st = style || getChartStyle();
+    try {
+      h.chart.applyOptions({
+        layout: {
+          background: { type: 'solid', color: st.bg || DEFAULT_CHART_STYLE.bg },
+        },
+        grid: {
+          vertLines: { color: st.grid || DEFAULT_CHART_STYLE.grid },
+          horzLines: { color: st.grid || DEFAULT_CHART_STYLE.grid },
+        },
+      });
+      h.candleSeries.applyOptions({
+        upColor: st.upColor || DEFAULT_CHART_STYLE.upColor,
+        downColor: st.downColor || DEFAULT_CHART_STYLE.downColor,
+        borderVisible: st.borderVisible !== false,
+        borderUpColor: st.borderUpColor || DEFAULT_CHART_STYLE.borderUpColor,
+        borderDownColor: st.borderDownColor || DEFAULT_CHART_STYLE.borderDownColor,
+        wickUpColor: st.wickUpColor || DEFAULT_CHART_STYLE.wickUpColor,
+        wickDownColor: st.wickDownColor || DEFAULT_CHART_STYLE.wickDownColor,
+      });
+      if (h.requestRepaint) h.requestRepaint();
+    } catch (_) {}
+  }
+
+  function setChartStyle(patch) {
+    const next = { ...getChartStyle(), ...(patch || {}) };
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(CHART_STYLE_STORAGE_KEY, JSON.stringify(next));
+      }
+    } catch (_) {}
+    activeHandles.forEach((h) => applyChartStyleToHandle(h, next));
+    return next;
+  }
+
+  function resetChartStyle() {
+    try {
+      if (window.localStorage) {
+        window.localStorage.removeItem(CHART_STYLE_STORAGE_KEY);
+      }
+    } catch (_) {}
+    const def = { ...DEFAULT_CHART_STYLE };
+    activeHandles.forEach((h) => applyChartStyleToHandle(h, def));
+    return def;
+  }
+
   const ltState = {
     main: null,
     mtf: {},
@@ -344,30 +420,33 @@
 
   function createChartHandle(container, height, barSpacing, withPositions) {
     if (!container || !window.LightweightCharts) return null;
+    const st = getChartStyle();
     const w = Math.max(260, container.clientWidth || 340);
     const chart = window.LightweightCharts.createChart(container, {
       width: w,
       height,
       layout: {
-        background: { type: 'solid', color: '#ffffff' },
+        background: { type: 'solid', color: st.bg },
         textColor: '#334155',
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
         fontSize: barSpacing < 7 ? 10 : 11,
       },
       grid: {
-        vertLines: { color: '#f1f5f9' },
-        horzLines: { color: '#f1f5f9' },
+        vertLines: { color: st.grid },
+        horzLines: { color: st.grid },
       },
       crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
       rightPriceScale: { borderColor: '#cbd5e1', scaleMargins: { top: 0.12, bottom: 0.12 } },
       timeScale: { borderColor: '#cbd5e1', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing },
     });
     const cs = chart.addCandlestickSeries({
-      upColor: '#10b981',
-      downColor: '#f43f5e',
-      borderVisible: false,
-      wickUpColor: '#10b981',
-      wickDownColor: '#f43f5e',
+      upColor: st.upColor,
+      downColor: st.downColor,
+      borderVisible: st.borderVisible !== false,
+      borderUpColor: st.borderUpColor,
+      borderDownColor: st.borderDownColor,
+      wickUpColor: st.wickUpColor,
+      wickDownColor: st.wickDownColor,
     });
     const zonesPrim = new ZoneBoxesPrimitive();
     cs.attachPrimitive(zonesPrim);
@@ -396,7 +475,7 @@
       ro.observe(container);
     }
 
-    return {
+    const handle = {
       container,
       chart,
       candleSeries: cs,
@@ -410,10 +489,13 @@
       ro,
       requestRepaint,
     };
+    activeHandles.add(handle);
+    return handle;
   }
 
   function destroyChartHandle(h) {
     if (!h) return;
+    activeHandles.delete(h);
     if (h.ro) { try { h.ro.disconnect(); } catch (_) {} }
     if (h.chart) { try { h.chart.remove(); } catch (_) {} }
   }
@@ -688,6 +770,11 @@
     render: renderLiveTrackingChart,
     resize,
     resetView,
+    DEFAULT_CHART_STYLE,
+    getChartStyle,
+    setChartStyle,
+    resetChartStyle,
+    applyChartStyleToHandle,
     ZoneBoxesPrimitive,
     ForecastPositionsPrimitive,
     timeToLogicalIdx,
