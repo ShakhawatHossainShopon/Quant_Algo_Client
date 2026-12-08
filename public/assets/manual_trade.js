@@ -1941,7 +1941,9 @@
             <thead><tr><th>Deal</th><th>Closed (BDT)</th><th>Symbol</th><th>Side</th><th>Lot</th><th>Entry → Exit</th><th>Stage</th><th>PnL</th><th>Bal</th></tr></thead>
             <tbody>${todayTrades.map((t) => {
               const p = Number(t.pnl || 0);
-              return `<tr>
+              const rowCls = p > 0 ? 'mt-row-profit' : (p < 0 ? 'mt-row-loss' : '');
+              const pillCls = p > 0 ? 'mt-pnl-pill-win' : (p < 0 ? 'mt-pnl-pill-loss' : 'mt-pnl-pill-flat');
+              return `<tr class="${rowCls}">
                 <td class="text-slate-500">#${esc(t.deal_ticket)}</td>
                 <td>${esc(fmtBdtShort(t.closed_at))}</td>
                 <td class="font-bold">${esc(t.symbol)}</td>
@@ -1949,7 +1951,7 @@
                 <td>${esc(t.lot)}</td>
                 <td>${esc(t.entry_price)} → ${esc(t.exit_price)}</td>
                 <td class="text-slate-600">${esc(t.risk_tier || '—')}</td>
-                <td class="font-bold ${p >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(p)}</td>
+                <td><span class="mt-pnl-pill ${pillCls}">${fmtSignedUsd(p)}</span></td>
                 <td>${fmtUsd(t.balance_after)}</td>
               </tr>`;
             }).join('')}</tbody>
@@ -2003,20 +2005,22 @@
                 ${openPos.map((p) => {
                   const isBuy = String(p.direction).toUpperCase() === 'BUY';
                   const pnl = Number(p.floating_pnl || 0);
+                  const rowCls = pnl > 0 ? 'mt-row-profit' : (pnl < 0 ? 'mt-row-loss' : '');
+                  const pillCls = pnl > 0 ? 'mt-pnl-pill-win' : (pnl < 0 ? 'mt-pnl-pill-loss' : 'mt-pnl-pill-flat');
                   const canBe = (p.can_breakeven !== undefined ? Boolean(p.can_breakeven) : pnl > 0) && pnl > 0;
                   const beTip = canBe ? 'Move SL to Breakeven' : (p.be_block_reason || 'Requires positive floating profit');
                   return `
-                    <tr>
+                    <tr class="${rowCls}">
                       <td class="text-slate-500">#${esc(p.ticket)}</td>
                       <td class="font-bold text-slate-900">${esc(p.symbol)}</td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span></td>
                       <td>${esc(p.lot)}</td>
                       <td>${esc(p.entry_price)}</td>
                       <td>${esc(p.current_price ?? '—')}</td>
-                      <td class="text-rose-600">${esc(p.sl || '—')}</td>
-                      <td class="text-emerald-600">${esc(p.tp || '—')}</td>
+                      <td class="text-rose-600 font-semibold">${esc(p.sl || '—')}</td>
+                      <td class="text-emerald-600 font-semibold">${esc(p.tp || '—')}</td>
                       <td class="text-slate-600">${p.open_risk_usd !== undefined ? fmtUsd(p.open_risk_usd) : '—'}</td>
-                      <td class="font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</td>
+                      <td><span class="mt-pnl-pill ${pillCls}">${fmtSignedUsd(pnl)}</span></td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
                           <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn h-6 px-1.5 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-[10px] font-bold text-indigo-700">BE</button>
@@ -2105,8 +2109,10 @@
               <tbody>
                 ${trades.map((t) => {
                   const pnl = Number(t.pnl || 0);
+                  const rowCls = pnl > 0 ? 'mt-row-profit' : (pnl < 0 ? 'mt-row-loss' : '');
+                  const pillCls = pnl > 0 ? 'mt-pnl-pill-win' : (pnl < 0 ? 'mt-pnl-pill-loss' : 'mt-pnl-pill-flat');
                   return `
-                    <tr>
+                    <tr class="${rowCls}">
                       <td class="text-slate-500">#${esc(t.deal_ticket)}</td>
                       <td>${esc(fmtBdtShort(t.closed_at))}</td>
                       <td class="font-bold text-slate-900">${esc(t.symbol)}</td>
@@ -2115,7 +2121,7 @@
                       <td>${esc(t.entry_price)} &rarr; ${esc(t.exit_price)}</td>
                       <td class="text-slate-600">${esc(t.risk_tier || '—')}</td>
                       <td class="text-slate-500">${t.risk_amount !== null && t.risk_amount !== undefined ? fmtUsd(t.risk_amount) : '—'}</td>
-                      <td class="font-bold ${pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtSignedUsd(pnl)}</td>
+                      <td><span class="mt-pnl-pill ${pillCls}">${fmtSignedUsd(pnl)}</span></td>
                       <td class="font-semibold">${fmtUsd(t.balance_after)}</td>
                     </tr>`;
                 }).join('')}
