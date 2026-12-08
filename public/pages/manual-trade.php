@@ -215,8 +215,8 @@
           OPEN BUY
         </button>
 
-        <!-- Quick Chart Layer Pills: Always at fingertips! Inline before Mkt/Pnd on Desktop, compact 5-col bar on Mobile -->
-        <div id="mt-quick-layers" class="w-full lg:w-auto grid grid-cols-5 lg:inline-flex items-center gap-1 shrink-0 text-[9.5px]">
+        <!-- Quick Chart Layer Pills: Always inline on Desktop; collapsed behind Layers toggle on Mobile -->
+        <div id="mt-quick-layers" class="hidden lg:inline-flex w-full lg:w-auto grid-cols-5 items-center gap-1 shrink-0 text-[9.5px]">
           <label class="mt-touch-btn cursor-pointer select-none" title="BOS &amp; CHoCH (External Market Structure Breaks)">
             <input type="checkbox" id="mt-filter-ms" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-1 lg:px-2 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">BOS</span>
@@ -246,6 +246,11 @@
 
         <button type="button" id="btn-mt-toggle-lines" class="mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-800 shrink-0" title="Toggle SL/TP Chart Lines">
           Lines
+        </button>
+
+        <button type="button" id="btn-mt-toggle-layers" aria-expanded="false" class="mt-mobile-only-btn mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0 gap-0.5" title="Chart Layers (BOS, HH/LL, Int BOS, LQ, Prev H/L)">
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          <span id="mt-layers-cnt" class="hidden font-mono text-[9px] font-extrabold leading-none">0</span>
         </button>
 
         <button type="button" id="btn-mt-toggle-drawer" aria-expanded="false" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0" title="Style, Reset Zoom, Pending Order, R:R &amp; Lot Override">

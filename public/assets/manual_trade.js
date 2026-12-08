@@ -22,6 +22,7 @@
     fullscreen: false,
     splitMtf: (function () { try { return localStorage.getItem('quant_mt_split_v1') === '1'; } catch (_) { return false; } })(),
     drawerOpen: false,
+    layersOpen: false,
     trailDrawerOpen: false,
     activeNCandle: null,  // 1 | 2 | 3 | 5 | 10 | null
     swingIndex: 1,        // 1..5 structural swing snap index
@@ -2452,6 +2453,44 @@
       });
     }
 
+    // Mobile Quick Layers Strip toggle (collapsed by default on mobile to maximize chart height; always inline on desktop)
+    const syncMobileLayersToggle = () => {
+      const bar = document.getElementById('mt-quick-layers');
+      const btn = document.getElementById('btn-mt-toggle-layers');
+      const cntEl = document.getElementById('mt-layers-cnt');
+      const activeCnt = [
+        ui.filters.showMs,
+        ui.filters.showHhLl,
+        ui.filters.showInternalMs,
+        ui.filters.showLiq,
+        ui.filters.showBias,
+      ].filter(Boolean).length;
+      if (bar) {
+        bar.classList.toggle('hidden', !ui.layersOpen);
+        bar.classList.toggle('grid', ui.layersOpen);
+      }
+      if (cntEl) {
+        cntEl.textContent = String(activeCnt);
+        cntEl.classList.toggle('hidden', activeCnt === 0);
+      }
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(ui.layersOpen));
+        btn.className = ui.layersOpen
+          ? 'mt-mobile-only-btn mt-touch-btn mt-raw-btn border border-indigo-500 bg-indigo-600 text-white shrink-0 gap-0.5'
+          : activeCnt > 0
+            ? 'mt-mobile-only-btn mt-touch-btn mt-raw-btn border border-indigo-300 bg-indigo-50 text-indigo-700 shrink-0 gap-0.5'
+            : 'mt-mobile-only-btn mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shrink-0 gap-0.5';
+      }
+    };
+    const layersToggleBtn = document.getElementById('btn-mt-toggle-layers');
+    if (layersToggleBtn) {
+      layersToggleBtn.addEventListener('click', () => {
+        ui.layersOpen = !ui.layersOpen;
+        syncMobileLayersToggle();
+        if (ui.fullscreen) setFullscreen(true);
+      });
+    }
+
     // Collapsible Advanced Drawer toggle (⚙)
     document.getElementById('btn-mt-toggle-drawer').addEventListener('click', () => {
       ui.drawerOpen = !ui.drawerOpen;
@@ -2577,6 +2616,7 @@
       if (fInt) fInt.checked = ui.filters.showInternalMs;
       if (fLq) fLq.checked = ui.filters.showLiq;
       if (fBias) fBias.checked = ui.filters.showBias;
+      syncMobileLayersToggle();
     };
     syncFilterCheckboxes();
     ['mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
@@ -2589,6 +2629,7 @@
           ui.filters.showLiq = Boolean((document.getElementById('mt-filter-lq') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
           try { localStorage.setItem('quant_mt_filters_v3', JSON.stringify(ui.filters)); } catch (_) {}
+          syncMobileLayersToggle();
           renderCharts();
         });
       }

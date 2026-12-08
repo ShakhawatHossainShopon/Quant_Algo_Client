@@ -1891,6 +1891,9 @@ body.is-loading .real-content { display: none !important; }
   .mt-desktop-only-btn {
     display: inline-flex;
   }
+  .mt-mobile-only-btn {
+    display: none !important;
+  }
 }
 
 /* By default PC shows a single clean full-width chart; side rail opens ONLY when Split MTF is toggled on */
