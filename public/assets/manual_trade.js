@@ -33,7 +33,14 @@
     lastChartKey: '',
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
-    filters: { showMs: true, showLiq: true, showBias: true },
+    filters: (function () {
+      const def = { showMs: true, showInternalMs: true, showLiq: true, showBias: true };
+      try {
+        const raw = localStorage.getItem('quant_mt_filters_v1');
+        if (raw) return { ...def, ...JSON.parse(raw) };
+      } catch (_) {}
+      return def;
+    })(),
 
     // Interactive chart line drag state
     drag: null,           // { target, currentPrice, moved, pointerId }
@@ -133,6 +140,7 @@
       if (ui.splitMtf && ui.snapshot) {
         renderDesktopSideRail(ui.snapshot, {
           showMs: ui.filters.showMs,
+          showInternalMs: ui.filters.showInternalMs,
           showLiq: ui.filters.showLiq,
           showStrat: false,
           showD1: ui.filters.showBias,
@@ -862,13 +870,21 @@
 
     const filters = {
       showMs: ui.filters.showMs,
+      showInternalMs: ui.filters.showInternalMs,
       showLiq: ui.filters.showLiq,
       showStrat: false,
       showD1: ui.filters.showBias,
     };
 
     const tfSec = Number(pane.timeframe_seconds || 300);
-    const zones = LTC().buildZonesList(pane.candles, tfSec, pane.analysis_primitives || [], [], filters);
+    const zones = LTC().buildZonesList(
+      pane.candles,
+      tfSec,
+      pane.analysis_primitives || [],
+      [],
+      filters,
+      pane.internal_primitives || []
+    );
     const openPos = ((snap.desk_summary && snap.desk_summary.open_positions) || []).filter(
       (p) => String(p.symbol || '').toUpperCase() === String(snap.active_symbol || '').toUpperCase()
     );
@@ -949,7 +965,14 @@
       const pxEl = document.getElementById(`mt-side-px-${r}`);
       if (pxEl) pxEl.textContent = fmtNum(lastBar.close, digits);
       const tfSec = Number(p.timeframe_seconds || 300);
-      const zones = LTC().buildZonesList(p.candles, tfSec, p.analysis_primitives || [], [], filters);
+      const zones = LTC().buildZonesList(
+        p.candles,
+        tfSec,
+        p.analysis_primitives || [],
+        [],
+        filters,
+        p.internal_primitives || []
+      );
       const ovEl = document.getElementById(`mt-side-ov-${r}`);
       if (ovEl) ovEl.textContent = `${zones.length} ov`;
       LTC().updateChartPane(h, {
@@ -2534,14 +2557,27 @@
       renderCharts();
     });
 
-    // Layer filter toggles + reset zoom
-    ['mt-filter-ms', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
+    // Layer filter toggles (Ext BOS, Int BOS, LQ, Prev H/L) + reset zoom
+    const syncFilterCheckboxes = () => {
+      const fMs = document.getElementById('mt-filter-ms');
+      const fInt = document.getElementById('mt-filter-int-ms');
+      const fLq = document.getElementById('mt-filter-lq');
+      const fBias = document.getElementById('mt-filter-bias');
+      if (fMs) fMs.checked = ui.filters.showMs;
+      if (fInt) fInt.checked = ui.filters.showInternalMs;
+      if (fLq) fLq.checked = ui.filters.showLiq;
+      if (fBias) fBias.checked = ui.filters.showBias;
+    };
+    syncFilterCheckboxes();
+    ['mt-filter-ms', 'mt-filter-int-ms', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
-          ui.filters.showMs = document.getElementById('mt-filter-ms').checked;
-          ui.filters.showLiq = document.getElementById('mt-filter-lq').checked;
-          ui.filters.showBias = document.getElementById('mt-filter-bias').checked;
+          ui.filters.showMs = Boolean((document.getElementById('mt-filter-ms') || {}).checked);
+          ui.filters.showInternalMs = Boolean((document.getElementById('mt-filter-int-ms') || {}).checked);
+          ui.filters.showLiq = Boolean((document.getElementById('mt-filter-lq') || {}).checked);
+          ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
+          try { localStorage.setItem('quant_mt_filters_v1', JSON.stringify(ui.filters)); } catch (_) {}
           renderCharts();
         });
       }
@@ -2985,6 +3021,7 @@
       if (ui.snapshot) {
         renderDesktopSideRail(ui.snapshot, {
           showMs: ui.filters.showMs,
+          showInternalMs: ui.filters.showInternalMs,
           showLiq: ui.filters.showLiq,
           showStrat: false,
           showD1: ui.filters.showBias,

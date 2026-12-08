@@ -185,6 +185,10 @@
                           : (isHiStruct ? 'rgba(225, 29, 72, 0.78)' : 'rgba(5, 150, 105, 0.78)');
                         ctx.lineWidth = isTemp ? 1.1 : 1.3;
                         ctx.setLineDash(isTemp ? [4, 3] : []);
+                      } else if (isMss && z.is_internal) {
+                        ctx.strokeStyle = isBull ? 'rgba(2, 132, 199, 0.86)' : 'rgba(192, 38, 211, 0.82)';
+                        ctx.lineWidth = 1.2;
+                        ctx.setLineDash([4, 3]);
                       } else {
                         ctx.strokeStyle = isMss
                           ? (isBull ? 'rgba(5, 150, 105, 0.95)' : 'rgba(225, 29, 72, 0.95)')
@@ -291,6 +295,8 @@
                     } else if (isStruct) {
                       const fg = z.kind === 'struct_hh' ? (isTemp ? 'rgba(225, 29, 72, 0.78)' : '#be123c') : (isTemp ? 'rgba(5, 150, 105, 0.78)' : '#047857');
                       drawCleanLabel(ctx, z.label, cx, y, fg);
+                    } else if (isMss && z.is_internal) {
+                      drawCleanLabel(ctx, z.label, cx, y, isBull ? '#0369a1' : '#a21caf');
                     } else {
                       drawCleanLabel(ctx, z.label, cx, y, isBull ? '#047857' : '#be123c');
                     }
@@ -500,7 +506,7 @@
     if (h.chart) { try { h.chart.remove(); } catch (_) {} }
   }
 
-  function buildZonesList(candles, tfSec, analysisPrims, strategyPrims, filters) {
+  function buildZonesList(candles, tfSec, analysisPrims, strategyPrims, filters, internalPrims) {
     if (!candles.length) return [];
     const lastIdx = candles.length - 1;
     const curTime = candles[lastIdx].time;
@@ -513,6 +519,9 @@
       if (!isLq && !filters.showMs) return;
       combinedRaw.push(p);
     });
+    if (filters.showInternalMs) {
+      (internalPrims || []).forEach((p) => combinedRaw.push({ ...p, is_internal: true }));
+    }
     if (filters.showStrat) {
       (strategyPrims || []).forEach((p) => combinedRaw.push(p));
     }
@@ -534,7 +543,7 @@
       if (idx2 < -2) return;
       zones.push({
         idx1, idx2, low: Number(p.low), high: Number(p.high), kind,
-        label: p.label || '', is_temp: !!p.is_temp, mitigated: !isEvent && !isFvg && hasEnded,
+        label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal, mitigated: !isEvent && !isFvg && hasEnded,
       });
     });
     return zones;
