@@ -2483,8 +2483,7 @@
         ui.filters.showBias,
       ].filter(Boolean).length;
       if (bar) {
-        bar.classList.toggle('hidden', !ui.layersOpen);
-        bar.classList.toggle('grid', ui.layersOpen);
+        bar.classList.toggle('mt-layers-open', ui.layersOpen);
       }
       if (cntEl) {
         cntEl.textContent = String(activeCnt);

@@ -216,7 +216,7 @@
         </button>
 
         <!-- Quick Chart Layer Pills: Always inline on Desktop; collapsed behind Layers toggle on Mobile -->
-        <div id="mt-quick-layers" class="hidden lg:inline-flex w-full lg:w-auto grid-cols-6 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
+        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-6 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
           <label class="mt-touch-btn cursor-pointer select-none" title="External BOS &amp; CHoCH">
             <input type="checkbox" id="mt-filter-ms" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">BOS</span>
