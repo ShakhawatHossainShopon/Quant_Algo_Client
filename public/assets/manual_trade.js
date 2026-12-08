@@ -2160,6 +2160,96 @@
     document.getElementById('modal-mt-style').classList.remove('hidden');
   }
 
+  function buildAutoScaledLadders(alloc, target, floor) {
+    const a = Number(alloc) > 0 ? Number(alloc) : 200;
+    const t = Number(target) > a ? Number(target) : Number((a * 2).toFixed(2));
+    const f = Number(floor) >= 0 && Number(floor) < a ? Number(floor) : 0;
+    const weights = [0.40, 0.30, 0.20, 0.10];
+
+    const upSpan = t - a;
+    const profit_tiers = [];
+    let pCur = a;
+    weights.forEach((w, idx) => {
+      const step = idx + 1;
+      const nxt = step === 4 ? t : Number((pCur + upSpan * w).toFixed(2));
+      const cush = Number((nxt - pCur).toFixed(2));
+      profit_tiers.push({
+        step,
+        min: Number(pCur.toFixed(2)),
+        max: nxt,
+        cushion: cush,
+        risk: Number(Math.max(0.01, cush / 4).toFixed(2)),
+      });
+      pCur = nxt;
+    });
+
+    const dnSpan = a - f;
+    const dd_tiers = [];
+    let dCur = a;
+    weights.forEach((w, idx) => {
+      const step = idx + 1;
+      const nxt = step === 4 ? f : Number((dCur - dnSpan * w).toFixed(2));
+      const cush = Number((-(dCur - nxt)).toFixed(2));
+      dd_tiers.push({
+        step,
+        max: Number(dCur.toFixed(2)),
+        min: nxt,
+        cushion: cush,
+        risk: Number(Math.max(0.01, (dCur - nxt) / 4).toFixed(2)),
+      });
+      dCur = nxt;
+    });
+    return { profit_tiers, dd_tiers };
+  }
+
+  function renderConfigLadders(profitTiers, ddTiers) {
+    const pBody = document.getElementById('mt-cfg-profit-tbody');
+    const dBody = document.getElementById('mt-cfg-dd-tbody');
+    const inpCls = 'w-16 h-6 px-1 rounded border border-slate-300 font-mono text-[10px] font-bold text-slate-900 focus:outline-none focus:border-indigo-500';
+
+    if (pBody) {
+      pBody.innerHTML = (profitTiers || []).slice(0, 4).map((t, idx) => {
+        const s = idx + 1;
+        return `<tr data-cfg-ptier="${s}">
+          <td class="font-bold text-emerald-700">#${s}</td>
+          <td><input type="number" step="any" data-field="min" value="${Number(t.min ?? 0)}" class="${inpCls}" /></td>
+          <td><input type="number" step="any" data-field="max" value="${Number(t.max ?? 0)}" class="${inpCls}" /></td>
+          <td><input type="number" step="any" data-field="cushion" value="${Number(t.cushion ?? 0)}" class="${inpCls}" /></td>
+          <td><input type="number" step="any" min="0.01" data-field="risk" value="${Number(t.risk ?? 0)}" class="${inpCls} text-rose-700" /></td>
+        </tr>`;
+      }).join('');
+    }
+    if (dBody) {
+      dBody.innerHTML = (ddTiers || []).slice(0, 4).map((t, idx) => {
+        const s = idx + 1;
+        return `<tr data-cfg-dtier="${s}">
+          <td class="font-bold text-amber-700">#${s}</td>
+          <td><input type="number" step="any" data-field="max" value="${Number(t.max ?? 0)}" class="${inpCls}" /></td>
+          <td><input type="number" step="any" data-field="min" value="${Number(t.min ?? 0)}" class="${inpCls}" /></td>
+          <td><input type="number" step="any" data-field="cushion" value="${Number(t.cushion ?? 0)}" class="${inpCls}" /></td>
+          <td><input type="number" step="any" min="0.01" data-field="risk" value="${Number(t.risk ?? 0)}" class="${inpCls} text-rose-700" /></td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  function readConfigLadders() {
+    const readRows = (sel) => Array.from(document.querySelectorAll(sel)).map((tr, idx) => {
+      const getVal = (f) => parseFloat((tr.querySelector(`[data-field="${f}"]`) || {}).value);
+      return {
+        step: idx + 1,
+        min: getVal('min'),
+        max: getVal('max'),
+        cushion: getVal('cushion'),
+        risk: getVal('risk'),
+      };
+    });
+    return {
+      profit_tiers: readRows('#mt-cfg-profit-tbody tr[data-cfg-ptier]'),
+      dd_tiers: readRows('#mt-cfg-dd-tbody tr[data-cfg-dtier]'),
+    };
+  }
+
   function openConfigModal() {
     const d = ui.apiData || {};
     const cfg = (ui.snapshot && ui.snapshot.config) || {};
@@ -2179,15 +2269,33 @@
     fillSelect('mt-cfg-dd-id', d.daily_drawdown_models, cfg.daily_drawdown_id || 'daily_trade_safeguard', 'daily_trade_safeguard', 'Daily Trade Safeguard');
     fillSelect('mt-cfg-sz-id', d.position_sizers, cfg.position_sizer_id || 'universal_position_sizer', 'universal_position_sizer', 'Universal Position Sizer');
 
-    document.getElementById('mt-cfg-capital').value = cfg.allocated_capital ?? 200;
+    const alloc = Number(cfg.allocated_capital ?? 200);
+    const target = Number(rc.profit_target ?? alloc * 2);
+    const floor = Number(rc.terminal_floor ?? 0);
+
+    document.getElementById('mt-cfg-capital').value = alloc;
     document.getElementById('mt-cfg-rr').value = cfg.default_rr ?? 2.0;
-    document.getElementById('mt-cfg-max-open').value = rc.max_open_trades ?? 1;
-    document.getElementById('mt-cfg-target').value = rc.profit_target ?? 400;
-    document.getElementById('mt-cfg-floor').value = rc.terminal_floor ?? 0;
+    document.getElementById('mt-cfg-max-open').value = dc.max_trades_daily ?? rc.max_open_trades ?? 6;
+    document.getElementById('mt-cfg-target').value = target;
+    document.getElementById('mt-cfg-floor').value = floor;
     document.getElementById('mt-cfg-max-trades').value = dc.max_trades_daily ?? 6;
     document.getElementById('mt-cfg-max-losses').value = dc.max_daily_losses ?? 4;
     document.getElementById('mt-cfg-min-wr-trades').value = dc.min_trades_for_win_rate ?? 5;
+    const minWrPctEl = document.getElementById('mt-cfg-min-wr-pct');
+    if (minWrPctEl) minWrPctEl.value = dc.min_win_rate_pct ?? 40;
+    const resetHrEl = document.getElementById('mt-cfg-reset-hr');
+    if (resetHrEl) resetHrEl.value = dc.reset_hour_bdt ?? 3;
     document.getElementById('mt-cfg-tol').value = sc.risk_tolerance ?? 2.0;
+
+    const resetCyc = document.getElementById('mt-cfg-reset-cycle');
+    const resetDd = document.getElementById('mt-cfg-reset-dd');
+    if (resetCyc) resetCyc.checked = false;
+    if (resetDd) resetDd.checked = false;
+
+    const fallbackLadders = buildAutoScaledLadders(alloc, target, floor);
+    const pTiers = Array.isArray(rc.profit_tiers) && rc.profit_tiers.length === 4 ? rc.profit_tiers : fallbackLadders.profit_tiers;
+    const dTiers = Array.isArray(rc.dd_tiers) && rc.dd_tiers.length === 4 ? rc.dd_tiers : fallbackLadders.dd_tiers;
+    renderConfigLadders(pTiers, dTiers);
 
     document.getElementById('modal-mt-config').classList.remove('hidden');
   }
@@ -2701,27 +2809,137 @@
       }
     });
 
-    // Save Desk Config form
+    // Quick Edit Risk, Reset Risk Cycle & Reset Daily Safeguard actions
+    const runQuickReset = async (resetCycle, resetDaily) => {
+      const label = resetCycle && resetDaily
+        ? 'Reset BOTH Risk Cycle & Daily Drawdown counters?'
+        : resetCycle
+          ? 'Reset Risk Management Cycle back to Allocated Capital ($0 realized PnL, Cycle #1)?'
+          : 'Reset Daily Drawdown Safeguard counters (0 trades, 0 losses, un-pause today)?';
+      if (!confirm(label)) return;
+      document.getElementById('modal-mt-config').classList.add('hidden');
+      await sendManualCommand('CONFIGURE_DESK', {
+        reset_cycle: Boolean(resetCycle),
+        reset_daily_safeguard: Boolean(resetDaily),
+      });
+    };
+
+    const btnRiskEdit = document.getElementById('btn-mt-risk-edit');
+    if (btnRiskEdit) btnRiskEdit.addEventListener('click', openConfigModal);
+    const btnResetCycle = document.getElementById('btn-mt-reset-cycle');
+    if (btnResetCycle) btnResetCycle.addEventListener('click', () => runQuickReset(true, false));
+    const btnResetDaily = document.getElementById('btn-mt-reset-daily');
+    if (btnResetDaily) btnResetDaily.addEventListener('click', () => runQuickReset(false, true));
+    const btnModalResetCycle = document.getElementById('btn-mt-modal-reset-cycle');
+    if (btnModalResetCycle) btnModalResetCycle.addEventListener('click', () => runQuickReset(true, false));
+    const btnModalResetDd = document.getElementById('btn-mt-modal-reset-dd');
+    if (btnModalResetDd) btnModalResetDd.addEventListener('click', () => runQuickReset(false, true));
+
+    // Auto-Scale 4-Step Ladders from Capital / Target / Floor
+    const btnAutoScale = document.getElementById('btn-mt-cfg-autoscale');
+    if (btnAutoScale) {
+      btnAutoScale.addEventListener('click', () => {
+        const cap = parseFloat(document.getElementById('mt-cfg-capital').value);
+        const tgt = parseFloat(document.getElementById('mt-cfg-target').value);
+        const flr = parseFloat(document.getElementById('mt-cfg-floor').value);
+        if (!Number.isFinite(cap) || cap <= 0) {
+          S().showToast('Enter a valid positive Allocated Capital first', true);
+          return;
+        }
+        const safeTgt = Number.isFinite(tgt) && tgt > cap ? tgt : Number((cap * 2).toFixed(2));
+        const safeFlr = Number.isFinite(flr) && flr >= 0 && flr < cap ? flr : 0;
+        document.getElementById('mt-cfg-target').value = safeTgt;
+        document.getElementById('mt-cfg-floor').value = safeFlr;
+        const scaled = buildAutoScaledLadders(cap, safeTgt, safeFlr);
+        renderConfigLadders(scaled.profit_tiers, scaled.dd_tiers);
+        S().showToast('4-Step Profit & Drawdown ladders auto-scaled');
+      });
+    }
+
+    // Auto-update Cushion cell when user edits Min or Max inside either ladder table
+    ['mt-cfg-profit-tbody', 'mt-cfg-dd-tbody'].forEach((tbodyId) => {
+      const tb = document.getElementById(tbodyId);
+      if (!tb) return;
+      tb.addEventListener('input', (e) => {
+        const inp = e.target.closest('input[data-field]');
+        if (!inp) return;
+        const f = inp.dataset.field;
+        if (f !== 'min' && f !== 'max') return;
+        const tr = inp.closest('tr');
+        if (!tr) return;
+        const mn = parseFloat((tr.querySelector('[data-field="min"]') || {}).value);
+        const mx = parseFloat((tr.querySelector('[data-field="max"]') || {}).value);
+        const cInp = tr.querySelector('[data-field="cushion"]');
+        if (cInp && Number.isFinite(mn) && Number.isFinite(mx)) {
+          cInp.value = tbodyId === 'mt-cfg-profit-tbody'
+            ? Number((mx - mn).toFixed(2))
+            : Number((-(mx - mn)).toFixed(2));
+        }
+      });
+    });
+
+    // Save Desk Config form (full independent 4-step ladders + daily safeguard + optional resets)
     document.getElementById('form-mt-config').addEventListener('submit', async (e) => {
       e.preventDefault();
       const cap = parseFloat(document.getElementById('mt-cfg-capital').value);
+      const target = parseFloat(document.getElementById('mt-cfg-target').value);
+      const floor = parseFloat(document.getElementById('mt-cfg-floor').value);
       const rr = parseFloat(document.getElementById('mt-cfg-rr').value);
+      const maxTrades = parseInt(document.getElementById('mt-cfg-max-trades').value, 10) || 6;
+      const maxLosses = parseInt(document.getElementById('mt-cfg-max-losses').value, 10) || 4;
+      const minWrTrades = parseInt(document.getElementById('mt-cfg-min-wr-trades').value, 10) || 5;
+      const minWrPct = parseFloat((document.getElementById('mt-cfg-min-wr-pct') || {}).value);
+      const resetHr = parseInt((document.getElementById('mt-cfg-reset-hr') || {}).value, 10);
+
+      if (!Number.isFinite(cap) || cap <= 0) {
+        S().showToast('Allocated Capital must be > 0', true);
+        return;
+      }
+      if (!Number.isFinite(target) || target <= cap) {
+        S().showToast('Profit Target must be strictly greater than Allocated Capital', true);
+        return;
+      }
+      if (!Number.isFinite(floor) || floor < 0 || floor >= cap) {
+        S().showToast('Terminal Floor must be >= 0 and strictly less than Allocated Capital', true);
+        return;
+      }
+
+      const { profit_tiers, dd_tiers } = readConfigLadders();
+      for (const t of profit_tiers) {
+        if (!Number.isFinite(t.min) || !Number.isFinite(t.max) || !Number.isFinite(t.risk) || t.max <= t.min || t.risk <= 0) {
+          S().showToast(`Invalid Profit Step #${t.step}: require Max > Min and Risk > 0`, true);
+          return;
+        }
+      }
+      for (const t of dd_tiers) {
+        if (!Number.isFinite(t.min) || !Number.isFinite(t.max) || !Number.isFinite(t.risk) || t.max <= t.min || t.risk <= 0) {
+          S().showToast(`Invalid Drawdown Step #${t.step}: require Max > Min and Risk > 0`, true);
+          return;
+        }
+      }
+
       const payload = {
         allocated_capital: cap,
         default_rr: rr,
+        reset_cycle: Boolean((document.getElementById('mt-cfg-reset-cycle') || {}).checked),
+        reset_daily_safeguard: Boolean((document.getElementById('mt-cfg-reset-dd') || {}).checked),
         risk_model_id: document.getElementById('mt-cfg-rm-id').value,
         risk_config: {
           allocated_capital: cap,
-          profit_target: parseFloat(document.getElementById('mt-cfg-target').value),
-          terminal_floor: parseFloat(document.getElementById('mt-cfg-floor').value),
-          max_open_trades: parseInt(document.getElementById('mt-cfg-max-open').value, 10) || 1,
+          profit_target: target,
+          terminal_floor: floor,
+          max_open_trades: maxTrades,
           rr_ratio: rr,
+          profit_tiers,
+          dd_tiers,
         },
         daily_drawdown_id: document.getElementById('mt-cfg-dd-id').value,
         daily_drawdown_config: {
-          max_trades_daily: parseInt(document.getElementById('mt-cfg-max-trades').value, 10) || 6,
-          max_daily_losses: parseInt(document.getElementById('mt-cfg-max-losses').value, 10) || 4,
-          min_trades_for_win_rate: parseInt(document.getElementById('mt-cfg-min-wr-trades').value, 10) || 5,
+          max_trades_daily: maxTrades,
+          max_daily_losses: maxLosses,
+          min_trades_for_win_rate: minWrTrades,
+          min_win_rate_pct: Number.isFinite(minWrPct) ? minWrPct : 40,
+          reset_hour_bdt: Number.isFinite(resetHr) && resetHr >= 0 && resetHr <= 23 ? resetHr : 3,
         },
         position_sizer_id: document.getElementById('mt-cfg-sz-id').value,
         position_sizer_config: {

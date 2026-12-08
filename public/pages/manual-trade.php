@@ -400,8 +400,12 @@
           <strong class="text-slate-900">4-Step Dynamic Risk Management</strong>
           <span id="mt-risk-stage-badge" class="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold text-[10px]">Stage: —</span>
           <span id="mt-risk-cycle-badge" class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px] font-bold text-slate-700">Cycle #1</span>
+          <span id="mt-risk-halt-badge" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-bold">ACTIVE</span>
         </div>
-        <span id="mt-risk-halt-badge" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-bold">ACTIVE</span>
+        <div class="flex flex-wrap items-center gap-1 shrink-0">
+          <button type="button" id="btn-mt-risk-edit" class="mt-touch-btn h-6 px-2 rounded bg-slate-900 hover:bg-slate-800 text-[10px] font-bold text-white">✎ Edit Risk &amp; Steps</button>
+          <button type="button" id="btn-mt-reset-cycle" class="mt-touch-btn h-6 px-2 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800" title="Reset Risk Cycle back to Allocated Capital ($0 realized)">↻ Reset Cycle</button>
+        </div>
       </div>
 
       <!-- Compact Risk Balance Isolation Strip -->
@@ -463,7 +467,10 @@
           <div id="mt-dd-banner-title" class="text-xs font-extrabold">Daily Trade Safeguard: SAFE TO TRADE</div>
           <div id="mt-dd-banner-sub" class="text-[10px] font-mono opacity-80">Trading Day: — · Auto Reset 03:00 AM BDT</div>
         </div>
-        <span id="mt-dd-daily-pnl" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs font-extrabold text-slate-900">Today: $0.00</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="mt-dd-daily-pnl" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-xs font-extrabold text-slate-900">Today: $0.00</span>
+          <button type="button" id="btn-mt-reset-daily" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-white hover:bg-rose-50 text-[10px] font-bold text-rose-700" title="Reset today's trade count, losses & pause lockout">↻ Reset Daily</button>
+        </div>
       </div>
 
       <!-- 3 Visual Daily Safeguard Limit Gauges -->
@@ -537,70 +544,135 @@
   </div>
 </div>
 
-<!-- MODAL: DESK RISK CONFIG (CONFIGURE_DESK) -->
+<!-- MODAL: FULL INDEPENDENT RISK MANAGEMENT, 4-STEP LADDERS & RESET CONFIG (CONFIGURE_DESK) -->
 <div id="modal-mt-config" class="modal-backdrop hidden">
-  <div class="w-full max-w-xl bg-white rounded-xl border border-slate-200 shadow-xl p-4 sm:p-5 max-h-[90vh] overflow-y-auto">
-    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+  <div class="w-full max-w-3xl bg-white rounded-xl border border-slate-200 shadow-xl p-3.5 sm:p-4 max-h-[92vh] overflow-y-auto">
+    <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
       <div>
-        <h3 class="text-sm font-extrabold text-slate-900">Manual Desk Risk &amp; Safeguard Config</h3>
-        <p class="text-[10px] text-slate-500 mt-0.5">Shares Conservation-of-Money balance pool with active Algo Clients (Magic #820001)</p>
+        <h3 class="text-sm font-extrabold text-slate-900">Manual Desk Risk Management &amp; 4-Step Ladder Editor</h3>
+        <p class="text-[10px] text-slate-500 mt-0.5">Edit capital, every Profit/DD Step (Min, Max, Cushion, Risk), Daily Drawdown rules, or Reset fresh</p>
       </div>
-      <button type="button" class="w-7 h-7 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center text-xs" data-close-modal="modal-mt-config">✕</button>
+      <button type="button" class="w-7 h-7 rounded border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center text-xs shrink-0" data-close-modal="modal-mt-config">✕</button>
     </div>
+
     <form id="form-mt-config" class="space-y-3 mt-3" novalidate>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <label class="field">
-          <span>Allocated Capital ($)</span>
-          <input type="number" step="any" min="1" id="mt-cfg-capital" required />
+      <!-- Core Capital, Target, Floor, R:R & Daily Safeguard Inputs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Allocated Capital ($)</span>
+          <input type="number" step="any" min="1" id="mt-cfg-capital" required class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Default R:R (1:X)</span>
-          <input type="number" step="0.1" min="0.5" id="mt-cfg-rr" required />
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Profit Target ($)</span>
+          <input type="number" step="any" min="1" id="mt-cfg-target" required class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Risk Model</span>
-          <select id="mt-cfg-rm-id"></select>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Terminal Floor ($)</span>
+          <input type="number" step="any" min="0" id="mt-cfg-floor" required class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Max Open Trades</span>
-          <input type="number" step="1" min="1" max="10" id="mt-cfg-max-open" />
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Default R:R (1:X)</span>
+          <input type="number" step="0.1" min="0.5" id="mt-cfg-rr" required class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Profit Target ($)</span>
-          <input type="number" step="any" min="1" id="mt-cfg-target" />
+
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Max Trades Daily</span>
+          <input type="number" step="1" min="1" id="mt-cfg-max-trades" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Terminal Floor ($)</span>
-          <input type="number" step="any" min="0" id="mt-cfg-floor" />
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Max Daily Losses</span>
+          <input type="number" step="1" min="1" id="mt-cfg-max-losses" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Daily Safeguard Model</span>
-          <select id="mt-cfg-dd-id"></select>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Min Trades (WR Gate)</span>
+          <input type="number" step="1" min="1" id="mt-cfg-min-wr-trades" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Position Sizer</span>
-          <select id="mt-cfg-sz-id"></select>
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Min Win Rate (%)</span>
+          <input type="number" step="1" min="0" max="100" id="mt-cfg-min-wr-pct" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Max Trades Daily</span>
-          <input type="number" step="1" min="1" id="mt-cfg-max-trades" />
+
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Reset Hour (BDT 0-23)</span>
+          <input type="number" step="1" min="0" max="23" id="mt-cfg-reset-hr" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Max Daily Losses</span>
-          <input type="number" step="1" min="1" id="mt-cfg-max-losses" />
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Risk Tolerance ($)</span>
+          <input type="number" step="0.5" min="0" id="mt-cfg-tol" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
         </label>
-        <label class="field">
-          <span>Min Trades for WR Check</span>
-          <input type="number" step="1" min="1" id="mt-cfg-min-wr-trades" />
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Risk Model</span>
+          <select id="mt-cfg-rm-id" class="w-full h-7 px-1.5 rounded border border-slate-300 text-[10px] font-semibold bg-white"></select>
         </label>
-        <label class="field">
-          <span>Risk Tolerance ($)</span>
-          <input type="number" step="0.5" min="0" id="mt-cfg-tol" />
+        <label class="space-y-0.5">
+          <span class="text-[10px] font-bold text-slate-600 block">Position Sizer</span>
+          <select id="mt-cfg-sz-id" class="w-full h-7 px-1.5 rounded border border-slate-300 text-[10px] font-semibold bg-white"></select>
         </label>
+        <input type="hidden" id="mt-cfg-max-open" value="6" />
+        <select id="mt-cfg-dd-id" class="hidden"></select>
       </div>
-      <div class="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-100">
-        <button type="button" class="mt-raw-btn border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3" data-close-modal="modal-mt-config">Cancel</button>
-        <button type="submit" id="btn-mt-save-config" class="mt-raw-btn bg-indigo-600 hover:bg-indigo-700 text-white px-3">Save Config</button>
+
+      <!-- Editable 4-Step Profit Scaling & Drawdown Defense Ladders -->
+      <div class="pt-2 border-t border-slate-200 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-900">Independent 4-Step Ladder Values (Edit Any Step Freely)</span>
+          <button type="button" id="btn-mt-cfg-autoscale" class="mt-touch-btn h-6 px-2.5 rounded border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700">⚡ Auto-Scale from Capital / Target / Floor</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <!-- Profit Scaling Ladder Editor -->
+          <div class="rounded border border-slate-200 overflow-hidden">
+            <div class="px-2 py-1 bg-emerald-50 border-b border-slate-200 text-[10px] font-bold text-emerald-900 flex items-center justify-between">
+              <span>Profit Scaling Ladder (Steps 1–4)</span>
+              <span class="font-mono text-[9px]">min &le; bal &lt; max</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="mt-table font-mono">
+                <thead><tr><th>Step</th><th>Min ($)</th><th>Max ($)</th><th>Cushion</th><th>Risk ($)</th></tr></thead>
+                <tbody id="mt-cfg-profit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Drawdown Defense Ladder Editor -->
+          <div class="rounded border border-slate-200 overflow-hidden">
+            <div class="px-2 py-1 bg-amber-50 border-b border-slate-200 text-[10px] font-bold text-amber-900 flex items-center justify-between">
+              <span>Drawdown Defense Ladder (Steps 1–4)</span>
+              <span class="font-mono text-[9px]">min &lt; bal &le; max</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="mt-table font-mono">
+                <thead><tr><th>Step</th><th>Max ($)</th><th>Min ($)</th><th>Cushion</th><th>Risk ($)</th></tr></thead>
+                <tbody id="mt-cfg-dd-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fresh Start / Reset Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded bg-slate-50 border border-slate-200 text-[10px]">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-slate-700">
+            <input type="checkbox" id="mt-cfg-reset-cycle" class="accent-amber-600 w-3.5 h-3.5" />
+            <span>Reset Risk Cycle (fresh from Allocated Capital)</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-slate-700">
+            <input type="checkbox" id="mt-cfg-reset-dd" class="accent-rose-600 w-3.5 h-3.5" />
+            <span>Reset Daily Drawdown (clear today's trades &amp; losses)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-mt-modal-reset-cycle" class="mt-touch-btn mt-raw-btn border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800">↻ Reset Risk Cycle</button>
+          <button type="button" id="btn-mt-modal-reset-dd" class="mt-touch-btn mt-raw-btn border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700">↻ Reset Daily</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" class="mt-raw-btn border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3" data-close-modal="modal-mt-config">Cancel</button>
+          <button type="submit" id="btn-mt-save-config" class="mt-raw-btn bg-indigo-600 hover:bg-indigo-700 text-white px-3.5">Save Risk Config</button>
+        </div>
       </div>
     </form>
   </div>
