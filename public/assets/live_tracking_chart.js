@@ -128,9 +128,12 @@
             list.push({ z, x1: x1Raw, x2: x1Raw, yHi, yLo, isSwing: true });
             return;
           }
-          const x1 = Math.max(-4, x1Raw);
-          const x2 = Math.min(w + 4, Math.max(x1 + 14, x2Raw));
-          if (x2 < 0 || x1 > w) return;
+          // Strictly cull off-screen primitives BEFORE clamping so old off-screen lines never pile up on the left edge
+          const x2Adj = Math.max(x1Raw + 10, x2Raw);
+          if (x2Adj < 0 || x1Raw > w) return;
+          const x1 = Math.max(0, x1Raw);
+          const x2 = Math.min(w, x2Adj);
+          if (x2 - x1 < 4) return;
           list.push({ z, x1, x2, yHi, yLo, isSwing: false });
         });
         return list;
@@ -290,11 +293,12 @@
                     if (z.mitigated && !isMss && !isIdm && !isSweep && !isStruct) return;
                     const visLeft = Math.max(0, x1);
                     const visRight = Math.min(w, x2);
-                    if (visRight - visLeft < 6) return;
+                    const isLqLabel = (isLiq && !isIdm && !isSweep) || String(z.label || '').toUpperCase().includes('LQ');
+                    const visSpan = visRight - visLeft;
+                    if (visSpan < (isLqLabel ? 10 : 18)) return;
                     const isBull = z.kind === 'mss_bull' || z.kind === 'liq_bsl' || z.kind === 'struct_ll';
                     const y = (yHi + yLo) * 0.5;
-                    const cx = Math.max(32, Math.min(w - 32, (visLeft + visRight) * 0.5));
-                    const isLqLabel = (isLiq && !isIdm && !isSweep) || String(z.label || '').toUpperCase().includes('LQ');
+                    const cx = Math.max(12, Math.min(w - 12, (visLeft + visRight) * 0.5));
                     ctx.save();
                     if (isIdm || isSweep) {
                       drawCleanLabel(ctx, z.label, cx, y, '#b45309');
@@ -551,7 +555,7 @@
       if (p.retire_on_end && hasEnded) return;
       const idx1 = timeToLogicalIdx(candles, p.t1, tfSec);
       const idx2 = isSwing ? idx1 : (hasEnded ? timeToLogicalIdx(candles, p.end_time, tfSec) : (lastIdx + 4));
-      if (idx2 < -2) return;
+      if (idx2 < 0) return;
       zones.push({
         idx1, idx2, low: Number(p.low), high: Number(p.high), kind,
         label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal, mitigated: !isEvent && !isFvg && hasEnded,
