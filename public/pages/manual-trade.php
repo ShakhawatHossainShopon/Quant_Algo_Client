@@ -217,7 +217,7 @@
         </button>
 
         <!-- Quick Chart Layer Pills: Always inline on Desktop; collapsed behind Layers toggle on Mobile -->
-        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-6 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
+        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-4 sm:grid-cols-7 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
           <label class="mt-touch-btn cursor-pointer select-none" title="External BOS &amp; CHoCH">
             <input type="checkbox" id="mt-filter-ms" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">BOS</span>
@@ -233,6 +233,10 @@
           <label class="mt-touch-btn cursor-pointer select-none" title="Internal Higher High &amp; Lower Low (iHH / iLL)">
             <input type="checkbox" id="mt-filter-int-hhll" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-fuchsia-600 peer-checked:border-fuchsia-600 peer-checked:text-white">iHH/iLL</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Market Structure Shift (MSS) + Displacement FVG &amp; OB Zones (M1/M3/M15)">
+            <input type="checkbox" id="mt-filter-mss" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-teal-600 peer-checked:border-teal-600 peer-checked:text-white">MSS/FVG</span>
           </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="Liquidity Levels (marked as X on chart)">
             <input type="checkbox" id="mt-filter-lq" class="peer sr-only" />

@@ -193,6 +193,14 @@
                           : (isHiStruct ? 'rgba(225, 29, 72, 0.78)' : 'rgba(5, 150, 105, 0.78)');
                         ctx.lineWidth = isTemp ? 1.1 : 1.3;
                         ctx.setLineDash(isTemp ? [4, 3] : []);
+                      } else if (isMss && z.is_poi_mss) {
+                        ctx.strokeStyle = isTemp ? 'rgba(124, 58, 237, 0.92)' : (isBull ? 'rgba(5, 150, 105, 0.98)' : 'rgba(225, 29, 72, 0.98)');
+                        ctx.lineWidth = isTemp ? 1.7 : 2.0;
+                        ctx.setLineDash(isTemp ? [5, 3] : []);
+                      } else if (isMss && z.is_mss_zone && isTemp) {
+                        ctx.strokeStyle = isBull ? 'rgba(13, 148, 136, 0.85)' : 'rgba(234, 88, 12, 0.85)';
+                        ctx.lineWidth = 1.4;
+                        ctx.setLineDash([5, 3]);
                       } else if (isMss && z.is_internal) {
                         ctx.strokeStyle = isBull ? 'rgba(2, 132, 199, 0.86)' : 'rgba(192, 38, 211, 0.82)';
                         ctx.lineWidth = 1.2;
@@ -310,6 +318,10 @@
                     } else if (isStruct) {
                       const fg = z.kind === 'struct_hh' ? (isTemp ? 'rgba(225, 29, 72, 0.78)' : '#be123c') : (isTemp ? 'rgba(5, 150, 105, 0.78)' : '#047857');
                       drawCleanLabel(ctx, z.label, cx, y, fg);
+                    } else if (isMss && z.is_poi_mss) {
+                      drawCleanLabel(ctx, z.label, cx, y, isTemp ? '#6d28d9' : (isBull ? '#047857' : '#be123c'));
+                    } else if (isMss && z.is_mss_zone && isTemp) {
+                      drawCleanLabel(ctx, z.label, cx, y, isBull ? '#0f766e' : '#c2410c');
                     } else if (isMss && z.is_internal) {
                       drawCleanLabel(ctx, z.label, cx, y, isBull ? '#0369a1' : '#a21caf');
                     } else {
@@ -543,7 +555,7 @@
     if (h.chart) { try { h.chart.remove(); } catch (_) {} }
   }
 
-  function buildZonesList(candles, tfSec, analysisPrims, strategyPrims, filters, internalPrims) {
+  function buildZonesList(candles, tfSec, analysisPrims, strategyPrims, filters, internalPrims, mssPrims, poiMssPrims) {
     if (!candles.length) return [];
     const lastIdx = candles.length - 1;
     const curTime = candles[lastIdx].time;
@@ -574,6 +586,11 @@
         combinedRaw.push({ ...p, is_internal: true });
       });
     }
+    if (filters.showMssFvg) {
+      (mssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_mss_zone: true }));
+    }
+    // Always render armed/touched/filled POI MSS trigger lines & OB/FVG zones when present!
+    (poiMssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_poi_mss: true }));
     if (filters.showStrat) {
       (strategyPrims || []).forEach((p) => combinedRaw.push(p));
     }
@@ -582,7 +599,7 @@
     combinedRaw.forEach((p) => {
       if (p.low === undefined || p.high === undefined) return;
       const conf = p.confirm_time ?? p.t1 ?? 0;
-      if (conf > curTime) return;
+      if (!p.is_temp && !p.is_poi_mss && conf > curTime) return;
       const kind = p.kind || 'bull_ob';
       const isSwing = kind === 'swing_hi' || kind === 'swing_lo';
       const isStruct = kind === 'struct_hh' || kind === 'struct_ll';
@@ -595,7 +612,9 @@
       if (idx2 < 0) return;
       zones.push({
         idx1, idx2, low: Number(p.low), high: Number(p.high), kind,
-        label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal, mitigated: !isEvent && !isFvg && hasEnded,
+        label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal,
+        is_mss_zone: !!p.is_mss_zone, is_poi_mss: !!p.is_poi_mss,
+        mitigated: !isEvent && !isFvg && hasEnded,
       });
     });
     return zones;

@@ -38,9 +38,9 @@
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
     poiLines: { draft: null, armed: [] },
     filters: (function () {
-      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showLiq: false, showBias: false };
+      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showLiq: false, showBias: false };
       try {
-        const raw = localStorage.getItem('quant_mt_filters_v4');
+        const raw = localStorage.getItem('quant_mt_filters_v5');
         if (raw) return { ...def, ...JSON.parse(raw) };
       } catch (_) {}
       return def;
@@ -152,6 +152,7 @@
           showHhLl: ui.filters.showHhLl,
           showInternalMs: ui.filters.showInternalMs,
           showInternalHhLl: ui.filters.showInternalHhLl,
+          showMssFvg: ui.filters.showMssFvg,
           showLiq: ui.filters.showLiq,
           showStrat: false,
           showD1: ui.filters.showBias,
@@ -1064,6 +1065,7 @@
       showHhLl: ui.filters.showHhLl,
       showInternalMs: ui.filters.showInternalMs,
       showInternalHhLl: ui.filters.showInternalHhLl,
+      showMssFvg: ui.filters.showMssFvg,
       showLiq: ui.filters.showLiq,
       showStrat: false,
       showD1: ui.filters.showBias,
@@ -1076,7 +1078,9 @@
       pane.analysis_primitives || [],
       [],
       filters,
-      pane.internal_primitives || []
+      pane.internal_primitives || [],
+      pane.mss_primitives || [],
+      pane.poi_mss_primitives || []
     );
     const openPos = ((snap.desk_summary && snap.desk_summary.open_positions) || []).filter(
       (p) => String(p.symbol || '').toUpperCase() === String(snap.active_symbol || '').toUpperCase()
@@ -1166,7 +1170,9 @@
         p.analysis_primitives || [],
         [],
         filters,
-        p.internal_primitives || []
+        p.internal_primitives || [],
+        p.mss_primitives || [],
+        p.poi_mss_primitives || []
       );
       const ovEl = document.getElementById(`mt-side-ov-${r}`);
       if (ovEl) ovEl.textContent = `${zones.length} ov`;
@@ -2709,6 +2715,7 @@
         ui.filters.showHhLl,
         ui.filters.showInternalMs,
         ui.filters.showInternalHhLl,
+        ui.filters.showMssFvg,
         ui.filters.showLiq,
         ui.filters.showBias,
       ].filter(Boolean).length;
@@ -2850,24 +2857,26 @@
       renderCharts();
     });
 
-    // Layer filter toggles (BOS/CHoCH, HH/LL, iBOS/iCHoCH, iHH/iLL, LQ (X), Prev H/L) + reset zoom
+    // Layer filter toggles (BOS/CHoCH, HH/LL, iBOS/iCHoCH, iHH/iLL, MSS/FVG, LQ (X), Prev H/L) + reset zoom
     const syncFilterCheckboxes = () => {
       const fMs = document.getElementById('mt-filter-ms');
       const fHhLl = document.getElementById('mt-filter-hhll');
       const fInt = document.getElementById('mt-filter-int-ms');
       const fIntHhLl = document.getElementById('mt-filter-int-hhll');
+      const fMss = document.getElementById('mt-filter-mss');
       const fLq = document.getElementById('mt-filter-lq');
       const fBias = document.getElementById('mt-filter-bias');
       if (fMs) fMs.checked = ui.filters.showMs;
       if (fHhLl) fHhLl.checked = ui.filters.showHhLl;
       if (fInt) fInt.checked = ui.filters.showInternalMs;
       if (fIntHhLl) fIntHhLl.checked = ui.filters.showInternalHhLl;
+      if (fMss) fMss.checked = ui.filters.showMssFvg;
       if (fLq) fLq.checked = ui.filters.showLiq;
       if (fBias) fBias.checked = ui.filters.showBias;
       syncMobileLayersToggle();
     };
     syncFilterCheckboxes();
-    ['mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
+    ['mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
@@ -2875,9 +2884,10 @@
           ui.filters.showHhLl = Boolean((document.getElementById('mt-filter-hhll') || {}).checked);
           ui.filters.showInternalMs = Boolean((document.getElementById('mt-filter-int-ms') || {}).checked);
           ui.filters.showInternalHhLl = Boolean((document.getElementById('mt-filter-int-hhll') || {}).checked);
+          ui.filters.showMssFvg = Boolean((document.getElementById('mt-filter-mss') || {}).checked);
           ui.filters.showLiq = Boolean((document.getElementById('mt-filter-lq') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
-          try { localStorage.setItem('quant_mt_filters_v4', JSON.stringify(ui.filters)); } catch (_) {}
+          try { localStorage.setItem('quant_mt_filters_v5', JSON.stringify(ui.filters)); } catch (_) {}
           syncMobileLayersToggle();
           renderCharts();
         });
@@ -3453,6 +3463,7 @@
           showHhLl: ui.filters.showHhLl,
           showInternalMs: ui.filters.showInternalMs,
           showInternalHhLl: ui.filters.showInternalHhLl,
+          showMssFvg: ui.filters.showMssFvg,
           showLiq: ui.filters.showLiq,
           showStrat: false,
           showD1: ui.filters.showBias,
