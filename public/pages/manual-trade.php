@@ -228,10 +228,8 @@
         </button>
       </div>
 
-      <!-- Compact Gate Hint (Hidden when READY or empty to keep screen clean) -->
-      <div id="mt-calc-status-msg" class="text-[9.5px] leading-tight text-slate-500 px-0.5 truncate">
-        Tap 1C..10C, ◀ Swing ▶, or drag SL line on chart.
-      </div>
+      <!-- Compact Gate Hint (Only shown when blocked/warning — 0px when idle!) -->
+      <div id="mt-calc-status-msg" class="hidden text-[9.5px] leading-tight text-rose-600 font-medium px-0.5 truncate"></div>
 
       <!-- Collapsible Drawer (⚙): Chart Layers/Style/Reset + Pending Entry + Manual SL/RR + Lot Override -->
       <div id="mt-advanced-drawer" class="hidden rounded bg-white border border-slate-200 p-2 space-y-2">
@@ -315,22 +313,34 @@
       </div>
     </div>
 
-    <!-- D. SINGLE-ROW COMPACT DARK POSITION TRAIL BAR (Shown ONLY when Open Position or Pending Order exists) -->
-    <div id="mt-ea-trail-panel" class="hidden px-1.5 py-1 bg-slate-900 text-white border-t border-slate-800 space-y-1 shrink-0">
-      <div class="flex items-center justify-between gap-1 text-[9.5px] font-mono">
-        <span id="mt-trail-pos-summary" class="font-bold text-white truncate">—</span>
-        <span id="mt-be-status-badge" class="px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 shrink-0">BE…</span>
+    <!-- D. ULTRA-SLIM 1-LINE ACTIVE TRADE BAR (26px) + SLIDE-OPEN TRAIL DRAWER (Collapsed by default!) -->
+    <div id="mt-ea-trail-panel" class="hidden px-1.5 py-1 bg-slate-900 text-white border-t border-slate-800 shrink-0">
+      <!-- Slim 1-Line Bar: Active Trade + Simple Close + Trail Toggle -->
+      <div class="flex items-center justify-between gap-1.5 text-[10px] font-mono">
+        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <span id="mt-trail-pos-summary" class="font-bold text-white truncate">—</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" id="btn-mt-toggle-trail" aria-expanded="false" class="mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200">Trail ▴</button>
+          <button type="button" id="btn-mt-close-active" class="mt-touch-btn h-6 px-2 rounded bg-rose-600 hover:bg-rose-500 text-[10px] font-extrabold text-white" title="Close Active Position / Cancel Order">✕ Close</button>
+        </div>
       </div>
 
-      <div class="grid grid-cols-6 gap-1">
-        <button type="button" id="btn-mt-trail-be" disabled class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">BE</button>
-        <button type="button" id="btn-mt-trail-1c" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">1C</button>
-        <button type="button" id="btn-mt-trail-2c" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">2C</button>
-        <button type="button" id="btn-mt-trail-tp" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TP</button>
-        <button type="button" id="btn-mt-undo-trail" disabled class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">Undo</button>
-        <button type="button" id="btn-mt-close-active" class="mt-touch-btn h-[26px] px-1 rounded text-[10px] font-extrabold bg-rose-600 hover:bg-rose-500 text-white">Close</button>
+      <!-- Slide-Open Trail Controls (Hidden by default so chart stays huge!) -->
+      <div id="mt-trail-drawer" class="hidden pt-1.5 mt-1 border-t border-slate-800 space-y-1">
+        <div class="flex items-center justify-between gap-1 text-[9px] font-mono">
+          <span id="mt-be-status-badge" class="text-amber-300 truncate">BE…</span>
+          <span id="mt-undo-hint" class="hidden text-amber-200 truncate"></span>
+        </div>
+        <div class="grid grid-cols-5 gap-1">
+          <button type="button" id="btn-mt-trail-be" disabled class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">BE</button>
+          <button type="button" id="btn-mt-trail-1c" class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">1C</button>
+          <button type="button" id="btn-mt-trail-2c" class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white disabled:bg-slate-800 disabled:text-slate-500">2C</button>
+          <button type="button" id="btn-mt-trail-tp" class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TP</button>
+          <button type="button" id="btn-mt-undo-trail" disabled class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">Undo</button>
+        </div>
       </div>
-      <div id="mt-undo-hint" class="hidden text-[9px] font-mono text-amber-300 truncate"></div>
     </div>
   </section>
 

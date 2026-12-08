@@ -22,6 +22,7 @@
     fullscreen: false,
     splitMtf: (function () { try { return localStorage.getItem('quant_mt_split_v1') === '1'; } catch (_) { return false; } })(),
     drawerOpen: false,
+    trailDrawerOpen: false,
     activeNCandle: null,  // 1 | 2 | 3 | 5 | 10 | null
     swingIndex: 1,        // 1..5 structural swing snap index
 
@@ -1292,8 +1293,10 @@
     if (riskEl) riskEl.textContent = calc.estRisk > 0 ? `-${fmtUsd(calc.estRisk)}` : '—';
     if (rewEl) rewEl.textContent = calc.estReward > 0 ? `+${fmtUsd(calc.estReward)}` : '—';
     if (msgEl) {
-      msgEl.textContent = calc.msg || '';
-      msgEl.className = `text-[10px] leading-tight px-0.5 ${calc.ready ? 'text-emerald-700 font-semibold' : (calc.sl ? 'text-rose-600 font-medium' : 'text-slate-500')}`;
+      const showWarn = Boolean(!calc.ready && calc.sl && calc.msg);
+      msgEl.classList.toggle('hidden', !showWarn);
+      msgEl.textContent = showWarn ? calc.msg : '';
+      msgEl.className = `${showWarn ? '' : 'hidden '}text-[9.5px] leading-tight text-rose-600 font-medium px-0.5 truncate`;
     }
     if (gatePill) {
       if (calc.ready) {
@@ -1319,17 +1322,21 @@
     return calc;
   }
 
-  // ---------- Render: EA v4.10 Position Trail Grid ----------
+  // ---------- Render: Slim 1-Line Active Trade Bar + Slide-Open Trail Drawer ----------
   function renderTrailPanel() {
     const panel = document.getElementById('mt-ea-trail-panel');
     if (!panel) return;
+    const wasHidden = panel.classList.contains('hidden');
     const active = getActiveDeskTrade();
     if (!active) {
       panel.classList.add('hidden');
+      if (!wasHidden && ui.fullscreen) setFullscreen(true);
       return;
     }
 
     panel.classList.remove('hidden');
+    if (wasHidden && ui.fullscreen) setFullscreen(true);
+
     const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
     const it = active.item;
     const isPos = active.kind === 'position';
@@ -1338,9 +1345,10 @@
     const sumEl = document.getElementById('mt-trail-pos-summary');
     if (sumEl) {
       if (isPos) {
-        sumEl.textContent = `${it.direction} ${it.symbol} · ${it.lot} lot · #${it.ticket} · Float ${fmtSignedUsd(pnl)} · SL ${it.sl || '—'} · TP ${it.tp || '—'}`;
+        const pnlCls = pnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        sumEl.innerHTML = `${S().esc ? S().esc(it.direction) : it.direction} ${S().esc ? S().esc(it.symbol) : it.symbol} ${it.lot}L <span class="${pnlCls}">${fmtSignedUsd(pnl)}</span>`;
       } else {
-        sumEl.textContent = `PENDING ${it.order_type} ${it.symbol} · ${it.lot} lot · #${it.ticket} · Entry ${it.entry_price} · SL ${it.sl || '—'}`;
+        sumEl.textContent = `PEND ${it.order_type} ${it.symbol} ${it.lot}L @ ${it.entry_price}`;
       }
     }
 
@@ -1349,17 +1357,17 @@
       ? (it.can_breakeven !== undefined ? Boolean(it.can_breakeven) : Boolean(sum.can_breakeven)) && (pnl > 0)
       : false;
     const beReason = isPos
-      ? (it.be_block_reason || sum.be_block_reason || (pnl <= 0 ? `Floating loss (${fmtSignedUsd(pnl)}) — BE requires profit` : 'BE Ready'))
-      : 'Pending order — BE applies after fill';
+      ? (it.be_block_reason || sum.be_block_reason || (pnl <= 0 ? `Loss (${fmtSignedUsd(pnl)})` : 'BE Ready'))
+      : 'Pending order';
 
     const badgeEl = document.getElementById('mt-be-status-badge');
     if (badgeEl) {
       if (posCanBe) {
         badgeEl.textContent = 'BE Ready (In Profit)';
-        badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40';
+        badgeEl.className = 'text-[9px] font-bold text-emerald-400 truncate';
       } else {
         badgeEl.textContent = `BE Blocked: ${beReason}`;
-        badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40';
+        badgeEl.className = 'text-[9px] font-semibold text-rose-300 truncate';
       }
     }
 
@@ -1386,12 +1394,10 @@
     }
     if (undoHint) {
       undoHint.classList.toggle('hidden', !undo);
-      undoHint.textContent = undo
-        ? `Undo ready (#${undo.ticket}: SL ${undo.previous_sl}, TP ${undo.previous_tp})`
-        : '';
+      undoHint.textContent = undo ? `Undo: SL ${undo.previous_sl}` : '';
     }
     if (btnClose) {
-      btnClose.textContent = isPos ? 'Close' : 'Cancel';
+      btnClose.textContent = isPos ? '✕ Close' : '✕ Cancel';
     }
   }
 
@@ -2255,6 +2261,19 @@
     const splitBtn = document.getElementById('btn-mt-toggle-split');
     if (splitBtn) splitBtn.addEventListener('click', () => setSplitMtf(!ui.splitMtf, true));
     setSplitMtf(ui.splitMtf, false);
+
+    // Slide-open Trail Drawer toggle (collapsed by default so mobile chart stays huge)
+    const trailToggleBtn = document.getElementById('btn-mt-toggle-trail');
+    if (trailToggleBtn) {
+      trailToggleBtn.addEventListener('click', () => {
+        ui.trailDrawerOpen = !ui.trailDrawerOpen;
+        const td = document.getElementById('mt-trail-drawer');
+        if (td) td.classList.toggle('hidden', !ui.trailDrawerOpen);
+        trailToggleBtn.setAttribute('aria-expanded', String(ui.trailDrawerOpen));
+        trailToggleBtn.textContent = ui.trailDrawerOpen ? 'Trail ▾' : 'Trail ▴';
+        if (ui.fullscreen) setFullscreen(true);
+      });
+    }
 
     // Collapsible Advanced Drawer toggle (⚙)
     document.getElementById('btn-mt-toggle-drawer').addEventListener('click', () => {
