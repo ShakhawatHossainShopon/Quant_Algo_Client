@@ -289,9 +289,12 @@
                     const isBull = z.kind === 'mss_bull' || z.kind === 'liq_bsl' || z.kind === 'struct_ll';
                     const y = (yHi + yLo) * 0.5;
                     const cx = Math.max(32, Math.min(w - 32, (visLeft + visRight) * 0.5));
+                    const isLqLabel = (isLiq && !isIdm && !isSweep) || String(z.label || '').toUpperCase().includes('LQ');
                     ctx.save();
                     if (isIdm || isSweep) {
                       drawCleanLabel(ctx, z.label, cx, y, '#b45309');
+                    } else if (isLqLabel) {
+                      drawCleanLabel(ctx, 'X', cx, y, isBull ? '#047857' : '#be123c');
                     } else if (isStruct) {
                       const fg = z.kind === 'struct_hh' ? (isTemp ? 'rgba(225, 29, 72, 0.78)' : '#be123c') : (isTemp ? 'rgba(5, 150, 105, 0.78)' : '#047857');
                       drawCleanLabel(ctx, z.label, cx, y, fg);

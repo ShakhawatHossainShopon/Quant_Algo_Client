@@ -245,9 +245,9 @@
               <input type="checkbox" id="mt-filter-int-ms" class="accent-sky-600 w-3 h-3" />
               <span>Int BOS</span>
             </label>
-            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+            <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700" title="Liquidity Levels (marked as X on chart)">
               <input type="checkbox" id="mt-filter-lq" class="accent-indigo-600 w-3 h-3" />
-              <span>LQ</span>
+              <span>LQ (X)</span>
             </label>
             <label class="mt-touch-btn h-6 inline-flex items-center gap-1 px-1.5 rounded bg-slate-50 border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
               <input type="checkbox" id="mt-filter-bias" class="accent-indigo-600 w-3 h-3" />
