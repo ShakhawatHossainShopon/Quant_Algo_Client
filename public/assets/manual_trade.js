@@ -24,6 +24,7 @@
     drawerOpen: false,
     layersOpen: false,
     trailDrawerOpen: false,
+    selectedTicket: null,
     activeNCandle: null,  // 1 | 2 | 3 | 5 | 10 | null
     swingIndex: 1,        // 1..5 structural swing snap index
 
@@ -455,6 +456,17 @@
     const openPos = Array.isArray(sum.open_positions) ? sum.open_positions : [];
     const pendOrd = Array.isArray(sum.pending_orders) ? sum.pending_orders : [];
     const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+
+    if (ui.selectedTicket) {
+      const selPos = openPos.find((p) => Number(p.ticket) === Number(ui.selectedTicket));
+      if (selPos && String(selPos.symbol || '').toUpperCase() === actSym) {
+        return { kind: 'position', item: selPos, onActiveChart: true };
+      }
+      const selPend = pendOrd.find((o) => Number(o.ticket) === Number(ui.selectedTicket));
+      if (selPend && String(selPend.symbol || '').toUpperCase() === actSym) {
+        return { kind: 'pending', item: selPend, onActiveChart: true };
+      }
+    }
 
     const symPos = openPos.find((p) => String(p.symbol || '').toUpperCase() === actSym);
     if (symPos) return { kind: 'position', item: symPos, onActiveChart: true };
@@ -2028,6 +2040,7 @@
                       <td><span class="mt-pnl-pill ${pillCls}">${fmtSignedUsd(pnl)}</span></td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
+                          <button type="button" data-mt-view-sym="${esc(p.symbol)}" data-mt-view-ticket="${esc(p.ticket)}" title="Open ${esc(p.symbol)} chart &amp; focus #${esc(p.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
                           <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn h-6 px-1.5 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-[10px] font-bold text-indigo-700">BE</button>
                           <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700">Edit</button>
                           <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Close</button>
@@ -2077,6 +2090,7 @@
                       <td class="text-slate-600">${fmtUsd(o.estimated_risk_usd)}</td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
+                          <button type="button" data-mt-view-sym="${esc(o.symbol)}" data-mt-view-ticket="${esc(o.ticket)}" title="Open ${esc(o.symbol)} chart &amp; focus #${esc(o.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
                           <button type="button" data-mt-edit-pend="${esc(o.ticket)}" data-entry="${esc(o.entry_price)}" data-sl="${esc(o.sl || '')}" data-tp="${esc(o.tp || '')}" data-sym="${esc(o.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700">Edit</button>
                           <button type="button" data-mt-cancel-ord="${esc(o.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Cancel</button>
                         </div>
@@ -2871,6 +2885,28 @@
 
     // Open positions & pending orders action buttons in Blotter
     root.addEventListener('click', async (e) => {
+      const viewBtn = e.target.closest('[data-mt-view-sym]');
+      if (viewBtn) {
+        const sym = String(viewBtn.dataset.mtViewSym || '').trim();
+        const tk = Number(viewBtn.dataset.mtViewTicket || 0);
+        if (tk > 0) ui.selectedTicket = tk;
+        const ws = document.getElementById('mt-workspace-card');
+        if (ws) ws.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const curSym = (ui.pendingSwitch && ui.pendingSwitch.symbol) || (ui.snapshot && ui.snapshot.active_symbol) || '';
+        const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
+        if (sym && sym.toUpperCase() !== String(curSym).toUpperCase()) {
+          await triggerActiveSwitch(sym, curMode, true);
+        } else {
+          renderTrailPanel();
+          updatePositionPriceLines();
+          if (ui.primaryHandle && ui.primaryHandle.chart) {
+            ui.primaryHandle.chart.timeScale().scrollToRealTime();
+            ui.primaryHandle.requestRepaint();
+          }
+          if (sym) S().showToast(`Viewing ${sym}${tk > 0 ? ' · #' + tk : ''}`);
+        }
+        return;
+      }
       const beBtn = e.target.closest('[data-mt-be]');
       if (beBtn && !beBtn.disabled) {
         await sendManualCommand('MOVE_BREAKEVEN', { ticket: Number(beBtn.dataset.mtBe) });
