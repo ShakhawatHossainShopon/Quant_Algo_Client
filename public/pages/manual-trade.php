@@ -1,56 +1,6 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-manual-trade" class="space-y-2 max-w-full overflow-x-hidden<?= ($activeTab === 'manual-trade' ? '' : ' hidden') ?>">
 
-  <!-- 1. COMPACT RAW TERMINAL HEADER & HAIRLINE KPI TICKER -->
-  <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/70">
-      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-        <h2 class="text-xs sm:text-[13px] font-extrabold tracking-tight text-slate-900">MANUAL DESK</h2>
-        <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">#820001</span>
-        <span id="mt-account-mode-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">MT5: …</span>
-        <span id="mt-vps-state-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Sync…</span>
-      </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <button type="button" id="btn-mt-open-config" class="mt-touch-btn mt-raw-btn bg-slate-900 hover:bg-slate-800 text-white">Risk Config</button>
-        <button type="button" id="btn-mt-refresh" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh</button>
-      </div>
-    </div>
-
-    <!-- Tight 6-Cell Hairline Ticker Grid -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 divide-x divide-slate-200 bg-white text-[11px]">
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Alloc / Equity</div>
-        <div id="mt-kpi-alloc" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-netpnl" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Net: —</div>
-      </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Risk Stage</div>
-        <div id="mt-kpi-tier" class="font-extrabold text-indigo-700 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-cycle" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Cycle #1</div>
-      </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Next Risk</div>
-        <div id="mt-kpi-risk" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-band" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Band: —</div>
-      </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Daily Guard</div>
-        <div id="mt-kpi-safeguard" class="font-extrabold font-mono text-emerald-700 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-safeguard-sub" class="text-[10px] font-mono text-slate-500 truncate leading-tight">—</div>
-      </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Open / Pend</div>
-        <div id="mt-kpi-open" class="font-extrabold font-mono text-slate-900 leading-tight mt-0.5">0 / 0</div>
-        <div id="mt-kpi-float" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Float: $0.00</div>
-      </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Free Pool</div>
-        <div id="mt-kpi-pool" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-pool-sub" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Live: —</div>
-      </div>
-    </div>
-  </section>
-
   <!-- 2. COMPACT WATCHLIST + 3-MODE + BIAS + QUOTE TOOLBAR -->
   <section class="bg-white rounded-lg border border-slate-200 px-2.5 py-1.5 space-y-1.5">
     <div class="flex items-center justify-between gap-1.5">
@@ -389,6 +339,56 @@
           <button type="button" id="btn-mt-trail-tp" class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white disabled:bg-slate-800 disabled:text-slate-500">TP</button>
           <button type="button" id="btn-mt-undo-trail" disabled class="mt-touch-btn h-6 px-1 rounded text-[10px] font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed">Undo</button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. COMPACT RAW TERMINAL HEADER & HAIRLINE KPI TICKER -->
+  <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/70">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <h2 class="text-xs sm:text-[13px] font-extrabold tracking-tight text-slate-900">MANUAL DESK</h2>
+        <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">#820001</span>
+        <span id="mt-account-mode-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">MT5: …</span>
+        <span id="mt-vps-state-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Sync…</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btn-mt-open-config" class="mt-touch-btn mt-raw-btn bg-slate-900 hover:bg-slate-800 text-white">Risk Config</button>
+        <button type="button" id="btn-mt-refresh" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh</button>
+      </div>
+    </div>
+
+    <!-- Tight 6-Cell Hairline Ticker Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 divide-x divide-slate-200 bg-white text-[11px]">
+      <div class="px-2.5 py-1.5 min-w-0">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Alloc / Equity</div>
+        <div id="mt-kpi-alloc" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
+        <div id="mt-kpi-netpnl" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Net: —</div>
+      </div>
+      <div class="px-2.5 py-1.5 min-w-0">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Risk Stage</div>
+        <div id="mt-kpi-tier" class="font-extrabold text-indigo-700 truncate leading-tight mt-0.5">—</div>
+        <div id="mt-kpi-cycle" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Cycle #1</div>
+      </div>
+      <div class="px-2.5 py-1.5 min-w-0">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Next Risk</div>
+        <div id="mt-kpi-risk" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
+        <div id="mt-kpi-band" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Band: —</div>
+      </div>
+      <div class="px-2.5 py-1.5 min-w-0">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Daily Guard</div>
+        <div id="mt-kpi-safeguard" class="font-extrabold font-mono text-emerald-700 truncate leading-tight mt-0.5">—</div>
+        <div id="mt-kpi-safeguard-sub" class="text-[10px] font-mono text-slate-500 truncate leading-tight">—</div>
+      </div>
+      <div class="px-2.5 py-1.5 min-w-0">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Open / Pend</div>
+        <div id="mt-kpi-open" class="font-extrabold font-mono text-slate-900 leading-tight mt-0.5">0 / 0</div>
+        <div id="mt-kpi-float" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Float: $0.00</div>
+      </div>
+      <div class="px-2.5 py-1.5 min-w-0">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Free Pool</div>
+        <div id="mt-kpi-pool" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
+        <div id="mt-kpi-pool-sub" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Live: —</div>
       </div>
     </div>
   </section>
