@@ -77,6 +77,82 @@
     return def;
   }
 
+  const NY_KZ_FMT = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+    ? new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      })
+    : null;
+
+  const KILL_ZONE_DEFS = {
+    ASIAN:     { title: 'Asian',        bg: 'rgba(99, 102, 241, 0.06)',  border: 'rgba(99, 102, 241, 0.42)',  fg: '#4338ca' },
+    LONDON:    { title: 'London',       bg: 'rgba(14, 165, 233, 0.06)',  border: 'rgba(14, 165, 233, 0.42)',  fg: '#0369a1' },
+    NY:        { title: 'NY',           bg: 'rgba(16, 185, 129, 0.06)',  border: 'rgba(16, 185, 129, 0.42)',  fg: '#047857' },
+    LDN_CLOSE: { title: 'London Close', bg: 'rgba(245, 158, 11, 0.06)',  border: 'rgba(245, 158, 11, 0.42)',  fg: '#b45309' },
+  };
+
+  function getNyKillZoneInfo(unixSec) {
+    if (!NY_KZ_FMT) return null;
+    const parts = NY_KZ_FMT.formatToParts(new Date(Number(unixSec) * 1000));
+    let yr = '', mo = '', dy = '', hr = -1;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.type === 'year') yr = p.value;
+      else if (p.type === 'month') mo = p.value;
+      else if (p.type === 'day') dy = p.value;
+      else if (p.type === 'hour') hr = Number(p.value);
+    }
+    if (hr === 24) hr = 0;
+    let id = null;
+    if (hr >= 19) id = 'ASIAN';
+    else if (hr >= 2 && hr < 5) id = 'LONDON';
+    else if (hr >= 7 && hr < 10) id = 'NY';
+    else if (hr >= 10 && hr < 12) id = 'LDN_CLOSE';
+    if (!id) return null;
+    return { key: `${id}|${yr}-${mo}-${dy}`, id };
+  }
+
+  function buildKillZoneZones(candles, tfSec) {
+    if (!candles || !candles.length || Number(tfSec) >= 86400) return [];
+    const groups = new Map();
+    for (let i = 0; i < candles.length; i++) {
+      const c = candles[i];
+      const info = getNyKillZoneInfo(c.time);
+      if (!info) continue;
+      let g = groups.get(info.key);
+      if (!g) {
+        g = { id: info.id, idx1: i, idx2: i, high: Number(c.high), low: Number(c.low) };
+        groups.set(info.key, g);
+      } else {
+        g.idx2 = i;
+        if (Number(c.high) > g.high) g.high = Number(c.high);
+        if (Number(c.low) < g.low) g.low = Number(c.low);
+      }
+    }
+    const out = [];
+    groups.forEach((g) => {
+      const def = KILL_ZONE_DEFS[g.id];
+      if (!def) return;
+      out.push({
+        idx1: g.idx1,
+        idx2: g.idx2 + 0.5,
+        low: g.low,
+        high: g.high,
+        kind: 'kill_zone',
+        label: def.title,
+        kzBg: def.bg,
+        kzBorder: def.border,
+        kzFg: def.fg,
+      });
+    });
+    return out;
+  }
+
   const ltState = {
     main: null,
     mtf: {},
@@ -164,6 +240,27 @@
                   const items = computeDrawZones(w);
                   items.forEach(({ z, x1, x2, yHi, yLo, isSwing }) => {
                     if (isSwing) return;
+                    const isKillZone = z.kind === 'kill_zone';
+                    if (isKillZone) {
+                      const top = Math.min(yHi, yLo);
+                      const boxH = Math.max(4, Math.abs(yLo - yHi));
+                      const boxW = Math.max(6, x2 - x1);
+                      ctx.save();
+                      ctx.fillStyle = z.kzBg || 'rgba(99, 102, 241, 0.06)';
+                      ctx.fillRect(x1, top, boxW, boxH);
+                      ctx.strokeStyle = z.kzBorder || 'rgba(99, 102, 241, 0.40)';
+                      ctx.lineWidth = 1;
+                      ctx.setLineDash([3, 3]);
+                      ctx.beginPath();
+                      ctx.moveTo(x1, yHi);
+                      ctx.lineTo(x2, yHi);
+                      ctx.moveTo(x1, yLo);
+                      ctx.lineTo(x2, yLo);
+                      ctx.stroke();
+                      ctx.setLineDash([]);
+                      ctx.restore();
+                      return;
+                    }
                     const isMss = z.kind === 'mss_bull' || z.kind === 'mss_bear';
                     const isLiq = z.kind === 'liq_bsl' || z.kind === 'liq_ssl';
                     const isStruct = z.kind === 'struct_hh' || z.kind === 'struct_ll';
@@ -288,6 +385,17 @@
                       ctx.fillStyle = fg;
                       ctx.fill();
                       drawCleanLabel(ctx, z.label, x1, isHi ? (yPt - 10) : (yPt + 11), fg);
+                      ctx.restore();
+                      return;
+                    }
+                    if (z.kind === 'kill_zone' && z.label) {
+                      const visLeft = Math.max(0, x1);
+                      const visRight = Math.min(w, x2);
+                      if (visRight - visLeft < 18) return;
+                      const cx = Math.max(24, Math.min(w - 24, (visLeft + visRight) * 0.5));
+                      const topY = Math.min(yHi, yLo) + 9;
+                      ctx.save();
+                      drawCleanLabel(ctx, z.label, cx, topY, z.kzFg || '#4338ca');
                       ctx.restore();
                       return;
                     }
@@ -595,7 +703,7 @@
       (strategyPrims || []).forEach((p) => combinedRaw.push(p));
     }
 
-    const zones = [];
+    const zones = filters.showKillZones ? buildKillZoneZones(candles, tfSec) : [];
     combinedRaw.forEach((p) => {
       if (p.low === undefined || p.high === undefined) return;
       const conf = p.confirm_time ?? p.t1 ?? 0;
@@ -773,7 +881,7 @@
       const pxEl = document.getElementById(`ac-lt-mtf-px-${p.timeframe}`);
       if (pxEl) pxEl.textContent = fmtPx(lastBar.close);
       const tfSec = Number(p.timeframe_seconds || 300);
-      const zones = buildZonesList(cList, tfSec, p.analysis_primitives, p.strategy_primitives, filters);
+      const zones = buildZonesList(cList, tfSec, p.analysis_primitives, p.strategy_primitives, { ...filters, showKillZones: false });
       const badgeEl = document.getElementById(`ac-lt-mtf-badge-${p.timeframe}`);
       if (badgeEl) badgeEl.textContent = `${zones.length} overlay${zones.length === 1 ? '' : 's'}`;
       updateChartPane(h, {

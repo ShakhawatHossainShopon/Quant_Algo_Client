@@ -372,6 +372,10 @@
               <input type="checkbox" id="ac-lt-f-trades" checked class="accent-indigo-600" />
               <span class="font-semibold text-slate-700">Trades</span>
             </label>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200" title="NY Time Kill Zones High/Low (Asian, London, NY, London Close)">
+              <input type="checkbox" id="ac-lt-f-kz" class="accent-indigo-600" />
+              <span class="font-semibold text-slate-700">Kill Zones</span>
+            </label>
             <button type="button" id="btn-ac-lt-reset" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-600">Reset Zoom</button>
           </div>
         </div>

@@ -265,6 +265,10 @@
             <input type="checkbox" id="mt-filter-bias" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-amber-600 peer-checked:border-amber-600 peer-checked:text-white">Prev H/L</span>
           </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="NY Time Kill Zones High/Low (Asian 19-00, London 2-5, NY 7-10, Ldn Close 10-12)">
+            <input type="checkbox" id="mt-filter-kz" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-slate-800 peer-checked:border-slate-800 peer-checked:text-white">Kill Zones</span>
+          </label>
         </div>
 
         <div class="inline-flex bg-slate-200/80 p-0.5 rounded border border-slate-300 shrink-0">

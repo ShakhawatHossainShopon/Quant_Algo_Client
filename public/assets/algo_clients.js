@@ -22,7 +22,7 @@
     strategies: [],
     marketAnalysis: [],
     positionSizers: [],
-    ltFilters: { showMs: true, showLiq: true, showStrat: true, showTrades: true, showD1: true },
+    ltFilters: { showMs: true, showLiq: true, showStrat: true, showTrades: true, showD1: true, showKillZones: false },
     activeClientId: null,
     activeClientData: null,
     nextCandleCloseUnix: 0,
@@ -1599,6 +1599,7 @@
     bindLtFilter('ac-lt-f-strat', 'showStrat');
     bindLtFilter('ac-lt-f-d1', 'showD1');
     bindLtFilter('ac-lt-f-trades', 'showTrades');
+    bindLtFilter('ac-lt-f-kz', 'showKillZones');
     const resetLtBtn = document.getElementById('btn-ac-lt-reset');
     if (resetLtBtn) resetLtBtn.addEventListener('click', () => {
       if (window.LiveTrackingChart) window.LiveTrackingChart.resetView();

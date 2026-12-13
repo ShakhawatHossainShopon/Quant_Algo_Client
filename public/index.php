@@ -370,9 +370,9 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=40"></script>
   <script src="/assets/backtest.js?v=39"></script>
-  <script src="/assets/live_tracking_chart.js?v=12"></script>
-  <script src="/assets/manual_trade.js?v=22"></script>
-  <script src="/assets/algo_clients.js?v=40"></script>
+  <script src="/assets/live_tracking_chart.js?v=13"></script>
+  <script src="/assets/manual_trade.js?v=23"></script>
+  <script src="/assets/algo_clients.js?v=41"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>
     (function () {
