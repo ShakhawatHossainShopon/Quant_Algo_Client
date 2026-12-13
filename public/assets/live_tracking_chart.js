@@ -141,7 +141,7 @@
       if (!def) return;
       out.push({
         idx1: g.idx1,
-        idx2: g.idx2 + 0.5,
+        idx2: g.idx2,
         low: g.low,
         high: g.high,
         kind: 'kill_zone',
@@ -560,6 +560,59 @@
     return ans;
   }
 
+  const NY_CROSSHAIR_FMT = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const NY_AXIS_TIME_FMT = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const NY_AXIS_DAY_FMT = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+  });
+  const NY_AXIS_MONTH_FMT = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    year: '2-digit',
+  });
+  const NY_AXIS_YEAR_FMT = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+  });
+
+  function formatNyCrosshairTime(time) {
+    if (typeof time === 'number') {
+      return `${NY_CROSSHAIR_FMT.format(new Date(time * 1000))} NY`;
+    }
+    if (time && typeof time === 'object' && time.year) {
+      return `${time.year}-${String(time.month).padStart(2, '0')}-${String(time.day).padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function formatNyTickMark(time, tickMarkType) {
+    if (typeof time !== 'number') {
+      if (time && typeof time === 'object' && time.year) {
+        return `${String(time.month).padStart(2, '0')}/${String(time.day).padStart(2, '0')}`;
+      }
+      return '';
+    }
+    const d = new Date(time * 1000);
+    if (tickMarkType === 0) return NY_AXIS_YEAR_FMT.format(d);
+    if (tickMarkType === 1) return NY_AXIS_MONTH_FMT.format(d);
+    if (tickMarkType === 2) return NY_AXIS_DAY_FMT.format(d);
+    return NY_AXIS_TIME_FMT.format(d);
+  }
+
   function createChartHandle(container, height, barSpacing, withPositions) {
     if (!container || !window.LightweightCharts) return null;
     const st = getChartStyle();
@@ -577,9 +630,19 @@
         vertLines: { color: st.grid },
         horzLines: { color: st.grid },
       },
+      localization: {
+        timeFormatter: formatNyCrosshairTime,
+      },
       crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
       rightPriceScale: { borderColor: '#cbd5e1', scaleMargins: { top: 0.12, bottom: 0.12 } },
-      timeScale: { borderColor: '#cbd5e1', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing },
+      timeScale: {
+        borderColor: '#cbd5e1',
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 6,
+        barSpacing,
+        tickMarkFormatter: formatNyTickMark,
+      },
     });
     const cs = chart.addCandlestickSeries({
       upColor: st.upColor,
