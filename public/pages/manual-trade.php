@@ -107,9 +107,9 @@
       <button type="button" id="btn-mt-replay-step1" class="mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-violet-700 text-[10px] font-bold text-white">⏭ +1 Bar</button>
       <button type="button" id="btn-mt-replay-step5" class="mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-violet-700 text-[10px] font-bold text-white">⏩ +5 Bars</button>
       <select id="mt-replay-speed" class="h-6 px-1 rounded bg-violet-900 border border-violet-700 text-white text-[10px]">
-        <option value="1200">1x</option>
-        <option value="600">2x</option>
-        <option value="250">5x</option>
+        <option value="600">1x</option>
+        <option value="250">2x</option>
+        <option value="40">5x</option>
       </select>
       <span id="mt-replay-cursor-lbl" class="px-1.5 py-0.5 rounded bg-violet-900 border border-violet-700 text-[10px] text-amber-300 font-bold">—</span>
       <button type="button" id="btn-mt-replay-csv" class="mt-touch-btn h-6 px-2 rounded bg-sky-600 hover:bg-sky-500 text-[10px] font-bold text-white" title="Download Backtest Trade History as CSV">⬇ CSV</button>

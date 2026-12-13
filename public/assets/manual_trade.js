@@ -306,8 +306,8 @@
   async function pollCommandResult(cmdId, action, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
     const cmdSeq = opts.switchSeq ?? null;
-    const pollMs = String(action).startsWith('REPLAY_') ? 25 : 200;
-    const maxTries = String(action).startsWith('REPLAY_') ? 200 : 60;
+    const pollMs = String(action).startsWith('REPLAY_') ? 75 : 200;
+    const maxTries = String(action).startsWith('REPLAY_') ? 160 : 60;
     for (let i = 0; i < maxTries; i++) {
       await new Promise((r) => setTimeout(r, pollMs));
       if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
@@ -3844,6 +3844,7 @@
     // Replay Backtest Mirror controls (100% isolated from live MT5)
     const stopReplayTimer = () => {
       ui.replay.playing = false;
+      ui.replay.queuedSteps = 0;
       if (ui.replay.timer) {
         clearTimeout(ui.replay.timer);
         ui.replay.timer = null;
@@ -3853,24 +3854,41 @@
     };
 
     const runReplayStep = async (steps) => {
-      if (!ui.replay.active || ui.replay.stepping) return;
-      ui.replay.stepping = true;
+      if (!ui.replay.active) return;
       const n = Math.max(1, Number(steps || 1));
+      if (ui.replay.stepping) {
+        // Queue rapid clicks instead of silently dropping them
+        ui.replay.queuedSteps = Math.min(30, Number(ui.replay.queuedSteps || 0) + n);
+        return;
+      }
+      ui.replay.stepping = true;
+      let batch = n;
       try {
-        await sendManualCommand('REPLAY_STEP', { steps: n }, { silentSuccess: true });
+        while (batch > 0 && ui.replay.active) {
+          await sendManualCommand('REPLAY_STEP', { steps: batch }, { silentSuccess: true });
+          batch = Number(ui.replay.queuedSteps || 0);
+          ui.replay.queuedSteps = 0;
+        }
       } finally {
         ui.replay.stepping = false;
+        ui.replay.queuedSteps = 0;
       }
     };
 
-    const scheduleReplayTick = () => {
+    const scheduleReplayTick = (immediate = false) => {
       if (!ui.replay.active || !ui.replay.playing) return;
       const spdEl = document.getElementById('mt-replay-speed');
-      const ms = Math.max(40, Number((spdEl && spdEl.value) || 300));
+      const targetMs = Math.max(40, Number((spdEl && spdEl.value) || 600));
+      const delay = immediate ? 0 : targetMs;
       ui.replay.timer = setTimeout(async () => {
+        if (!ui.replay.active || !ui.replay.playing) return;
+        const t0 = performance.now();
         await runReplayStep(1);
-        scheduleReplayTick();
-      }, ms);
+        if (!ui.replay.active || !ui.replay.playing) return;
+        const elapsed = performance.now() - t0;
+        const nextDelay = Math.max(20, targetMs - elapsed);
+        ui.replay.timer = setTimeout(() => scheduleReplayTick(true), nextDelay);
+      }, delay);
     };
 
     const setReplayMode = (enabled) => {
@@ -3947,7 +3965,7 @@
         } else {
           ui.replay.playing = true;
           rPlay.textContent = '⏸ Pause';
-          scheduleReplayTick();
+          scheduleReplayTick(true);
         }
       });
     }
