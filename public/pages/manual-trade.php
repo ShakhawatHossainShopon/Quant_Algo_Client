@@ -182,7 +182,7 @@
         </button>
 
         <!-- Quick Chart Layer Pills: Always inline on Desktop; collapsed behind Layers toggle on Mobile -->
-        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-4 sm:grid-cols-8 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
+        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-5 sm:grid-cols-10 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
           <label class="mt-touch-btn cursor-pointer select-none" title="Show/Hide Long &amp; Short Trade Forecast Boxes (Open &amp; Hit History)">
             <input type="checkbox" id="mt-filter-trades" checked class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-blue-600 peer-checked:border-blue-600 peer-checked:text-white">Trades</span>
@@ -207,9 +207,13 @@
             <input type="checkbox" id="mt-filter-mss" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-teal-600 peer-checked:border-teal-600 peer-checked:text-white">MSS/FVG</span>
           </label>
-          <label class="mt-touch-btn cursor-pointer select-none" title="Liquidity Levels (marked as X on chart)">
-            <input type="checkbox" id="mt-filter-lq" class="peer sr-only" />
-            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">LQ (X)</span>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Buyside Liquidity (Swing Highs / Bearish FVG X)">
+            <input type="checkbox" id="mt-filter-bx" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">B.X</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Sellside Liquidity (Swing Lows / Bullish FVG X)">
+            <input type="checkbox" id="mt-filter-sx" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-rose-600 peer-checked:border-rose-600 peer-checked:text-white">S.X</span>
           </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="Previous Period High / Low (PDH/PDL/PWH/PMH)">
             <input type="checkbox" id="mt-filter-bias" class="peer sr-only" />

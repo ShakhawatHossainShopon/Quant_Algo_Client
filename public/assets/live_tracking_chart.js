@@ -781,10 +781,18 @@
     (analysisPrims || []).forEach((p) => {
       const lbl = String(p.label || '');
       const kind = p.kind || '';
-      const isLq = lbl.includes('LQ');
+      const isBsl = kind === 'liq_bsl' || (lbl.includes('LQ') && lbl.includes('BSL'));
+      const isSsl = kind === 'liq_ssl' || (lbl.includes('LQ') && lbl.includes('SSL'));
+      const isLq = isBsl || isSsl || lbl.includes('LQ');
       const isHhLl = kind === 'struct_hh' || kind === 'struct_ll' || kind === 'swing_hi' || kind === 'swing_lo';
       if (isLq) {
-        if (!filters.showLiq) return;
+        if (filters.showBsl !== undefined || filters.showSsl !== undefined) {
+          if (isBsl && !filters.showBsl) return;
+          if (isSsl && !filters.showSsl) return;
+          if (!isBsl && !isSsl && !filters.showBsl && !filters.showSsl) return;
+        } else if (!filters.showLiq) {
+          return;
+        }
       } else if (isHhLl) {
         if (!showHhLl) return;
       } else {
