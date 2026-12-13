@@ -37,7 +37,7 @@
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
-    replay: { active: false, playing: false, timer: null, stepping: false },
+    replay: { active: false, playing: false, timer: null, stepping: false, futureBars: [] },
     poiLines: { draft: null, armed: [] },
     filters: (function () {
       const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showLiq: false, showBias: false, showTrades: true, showKillZones: false };
@@ -281,9 +281,10 @@
   async function pollCommandResult(cmdId, action, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
     const cmdSeq = opts.switchSeq ?? null;
-    const maxTries = 60; // 60 * 200ms = 12s ultra-responsive polling
+    const pollMs = String(action).startsWith('REPLAY_') ? 80 : 200;
+    const maxTries = String(action).startsWith('REPLAY_') ? 120 : 60;
     for (let i = 0; i < maxTries; i++) {
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, pollMs));
       if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
         return { ok: true, superseded: true };
       }
@@ -301,6 +302,9 @@
           }
           if (cmd.result && cmd.result.replay_snapshot) {
             const rs = cmd.result.replay_snapshot;
+            if (Array.isArray(rs.replay_future_bars)) {
+              ui.replay.futureBars = rs.replay_future_bars.slice();
+            }
             const cLbl = document.getElementById('mt-replay-cursor-lbl');
             if (cLbl && rs.replay_cursor_ny) cLbl.textContent = rs.replay_cursor_ny;
             if (rs.replay_finished && ui.replay.playing) {
@@ -3804,8 +3808,22 @@
     const runReplayStep = async (steps) => {
       if (!ui.replay.active || ui.replay.stepping) return;
       ui.replay.stepping = true;
+      const n = Math.max(1, Number(steps || 1));
+      // 0ms instant visual bar advance on chart from pre-fetched futureBars
+      if (ui.replay.futureBars && ui.replay.futureBars.length && ui.focusedRole === 'main' && ui.primaryHandle && ui.primaryHandle.candleSeries) {
+        const take = ui.replay.futureBars.splice(0, n);
+        take.forEach((b) => {
+          try { ui.primaryHandle.candleSeries.update(b); } catch (_) {}
+        });
+        const lastB = take[take.length - 1];
+        if (lastB) {
+          const digits = getDigits();
+          const qEl = document.getElementById('mt-chart-quote');
+          if (qEl) qEl.textContent = fmtNum(lastB.close, digits);
+        }
+      }
       try {
-        await sendManualCommand('REPLAY_STEP', { steps: steps || 1 }, { silentSuccess: true });
+        await sendManualCommand('REPLAY_STEP', { steps: n }, { silentSuccess: true });
       } finally {
         ui.replay.stepping = false;
       }
