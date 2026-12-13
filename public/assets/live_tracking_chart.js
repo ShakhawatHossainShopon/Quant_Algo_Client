@@ -760,9 +760,8 @@
     }
     if (filters.showMssFvg) {
       (mssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_mss_zone: true }));
+      (poiMssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_poi_mss: true }));
     }
-    // Always render armed/touched/filled POI MSS trigger lines & OB/FVG zones when present!
-    (poiMssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_poi_mss: true }));
     if (filters.showStrat) {
       (strategyPrims || []).forEach((p) => combinedRaw.push(p));
     }
