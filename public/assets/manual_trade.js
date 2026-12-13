@@ -592,7 +592,7 @@
 
   function updatePreviewPriceLines(calc) {
     clearPreviewLines();
-    if (!ui.linesVisible || !ui.primaryHandle || !ui.primaryHandle.candleSeries || !calc) return;
+    if (!ui.linesVisible || !ui.primaryHandle || !ui.primaryHandle.candleSeries || !calc || calc.assetLocked) return;
     const cs = ui.primaryHandle.candleSeries;
     const d = getDigits();
     if (Number.isFinite(calc.entry) && calc.entry > 0) {
@@ -1557,9 +1557,23 @@
     const capOk = dailyTotalUsed < maxDaily;
     const floorOk = effBal > termFloor;
 
+    const activeSym = String(snap.active_symbol || '').toUpperCase();
+    const symOpenPos = (Array.isArray(sum.open_positions) ? sum.open_positions : []).some(
+      (p) => String(p.symbol || '').toUpperCase() === activeSym
+    );
+    const symPendOrd = (Array.isArray(sum.pending_orders) ? sum.pending_orders : []).some(
+      (o) => String(o.symbol || '').toUpperCase() === activeSym
+    );
+    const assetLocked = symOpenPos || symPendOrd;
+
     let ready = true;
     let msg = sizerMsg;
-    if (!sgOk) {
+    if (assetLocked) {
+      ready = false;
+      msg = symOpenPos
+        ? `1 asset = 1 trade: ${activeSym} already has an open position.`
+        : `1 asset = 1 trade: ${activeSym} already has a pending order.`;
+    } else if (!sgOk) {
       ready = false;
       msg = `Daily Safeguard paused: ${sg.reason || 'Daily limit reached'}`;
     } else if (riskHalted) {
@@ -1577,6 +1591,9 @@
 
     return {
       ready,
+      assetLocked,
+      symOpenPos,
+      symPendOrd,
       orderType,
       entry,
       sl,
@@ -1620,13 +1637,16 @@
     if (riskEl) riskEl.textContent = calc.estRisk > 0 ? `-${fmtUsd(calc.estRisk)}` : '—';
     if (rewEl) rewEl.textContent = calc.estReward > 0 ? `+${fmtUsd(calc.estReward)}` : '—';
     if (msgEl) {
-      const showWarn = Boolean(!calc.ready && calc.sl && calc.msg);
+      const showWarn = Boolean(!calc.ready && (calc.sl || calc.assetLocked) && calc.msg);
       msgEl.classList.toggle('hidden', !showWarn);
       msgEl.textContent = showWarn ? calc.msg : '';
       msgEl.className = `${showWarn ? '' : 'hidden '}text-[9.5px] leading-tight text-rose-600 font-medium px-0.5 truncate`;
     }
     if (gatePill) {
-      if (calc.ready) {
+      if (calc.assetLocked) {
+        gatePill.className = 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[9px] font-extrabold text-amber-700';
+        gatePill.textContent = calc.symOpenPos ? 'POS OPEN' : 'ORD PEND';
+      } else if (calc.ready) {
         gatePill.className = 'px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[9px] font-extrabold text-emerald-700';
         gatePill.textContent = 'READY';
       } else if (!calc.sl) {
@@ -1639,7 +1659,9 @@
     }
     if (execBtn) {
       const oType = getActiveOrderType().replace('_', ' ');
-      execBtn.textContent = ui.orderMode === 'instant' ? `OPEN ${oType}` : `PLACE ${oType}`;
+      execBtn.textContent = calc.assetLocked
+        ? (calc.symOpenPos ? 'POSITION OPEN (1/ASSET)' : 'ORDER PENDING (1/ASSET)')
+        : (ui.orderMode === 'instant' ? `OPEN ${oType}` : `PLACE ${oType}`);
       execBtn.disabled = !calc.ready;
       const isBuy = ui.side === 'BUY';
       execBtn.className = `flex-1 min-w-0 mt-touch-btn mt-raw-btn text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate`;
