@@ -2620,8 +2620,8 @@
             </div>`;
         }).join('');
         poiEl.innerHTML = `
-          <div class="md:hidden space-y-2">${mobCards}</div>
-          <div class="hidden md:block overflow-x-auto rounded border border-amber-200">
+          <div class="mt-mobile-cards-only space-y-2">${mobCards}</div>
+          <div class="mt-desktop-table-only overflow-x-auto rounded border border-amber-200">
             <table class="mt-table font-mono">
               <thead>
                 <tr>
@@ -2815,7 +2815,7 @@
       }).join('');
 
       const mobileCardsHtml = g.triggers.length
-        ? `<div class="md:hidden p-2 space-y-2">${g.triggers.map((tr) => {
+        ? `<div class="mt-mobile-cards-only p-2 space-y-2">${g.triggers.map((tr) => {
             const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
             const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
             const st = String(tr.status || '').toUpperCase();
@@ -2855,7 +2855,7 @@
       const rowsHtml = g.triggers.length
         ? `
           ${mobileCardsHtml}
-          <div class="hidden md:block overflow-x-auto">
+          <div class="mt-desktop-table-only overflow-x-auto">
             <table class="mt-table font-mono">
               <thead>
                 <tr>

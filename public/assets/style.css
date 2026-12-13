@@ -2104,4 +2104,20 @@ body.mt-fullscreen-open {
   }
 }
 
+/* Mobile Stacked Cards vs Desktop Table (immune to .hidden !important) */
+.mt-mobile-cards-only {
+  display: block;
+}
+.mt-desktop-table-only {
+  display: none;
+}
+@media (min-width: 768px) {
+  .mt-mobile-cards-only {
+    display: none;
+  }
+  .mt-desktop-table-only {
+    display: block;
+  }
+}
+
 
