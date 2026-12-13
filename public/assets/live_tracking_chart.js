@@ -118,7 +118,8 @@
   }
 
   function buildKillZoneZones(candles, tfSec) {
-    if (!candles || !candles.length || Number(tfSec) >= 86400) return [];
+    const s = Number(tfSec);
+    if (!candles || !candles.length || (s !== 300 && s !== 900 && s !== 3600)) return [];
     const groups = new Map();
     for (let i = 0; i < candles.length; i++) {
       const c = candles[i];
