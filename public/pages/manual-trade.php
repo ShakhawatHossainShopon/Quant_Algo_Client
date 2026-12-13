@@ -403,6 +403,7 @@
         <button type="button" data-mt-blotter="drawdown"  class="mt-blotter-tab mt-touch-btn h-7 px-2.5 rounded text-[11px] font-bold text-slate-600 shrink-0">Daily Drawdown</button>
         <button type="button" data-mt-blotter="history"   class="mt-blotter-tab mt-touch-btn h-7 px-2.5 rounded text-[11px] font-bold text-slate-600 shrink-0">History (<span id="mt-cnt-history">0</span>)</button>
         <button type="button" data-mt-blotter="logs"      class="mt-blotter-tab mt-touch-btn h-7 px-2.5 rounded text-[11px] font-bold text-slate-600 shrink-0">Logs (<span id="mt-cnt-logs">0</span>)</button>
+        <button type="button" data-mt-blotter="profile"   class="mt-blotter-tab mt-touch-btn h-7 px-2.5 rounded text-[11px] font-bold text-indigo-700 shrink-0">AI Profile <span id="mt-profile-tab-badge" class="ml-0.5 px-1 py-0.2 rounded bg-indigo-100 text-indigo-800 text-[9px] font-extrabold">—</span></button>
       </div>
       <div id="mt-last-cmd-status" class="text-[10px] font-mono text-slate-500 truncate max-w-full">Ready</div>
     </div>
@@ -546,6 +547,11 @@
     <!-- TAB 6: LIVE DESK EVENT & DECISION LOGS -->
     <div id="mt-blotter-logs" class="hidden p-2.5">
       <div class="text-xs text-slate-400 text-center py-4">No desk events recorded yet.</div>
+    </div>
+
+    <!-- TAB 7: ASSET-WISE AI DAILY PROFILE PREDICTOR (9 CASES) -->
+    <div id="mt-blotter-profile" class="hidden p-2.5 space-y-2.5">
+      <div class="text-xs text-slate-400 text-center py-4">Waiting for live asset session profile…</div>
     </div>
   </section>
 

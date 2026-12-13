@@ -2245,6 +2245,82 @@
   }
 
   // ---------- Render: Open Positions, Pending Orders, Closed History & Event Logs ----------
+  function renderDailyProfile() {
+    const esc = S().esc || ((x) => String(x ?? ''));
+    const dp = ui.snapshot && ui.snapshot.daily_profile;
+    const badge = document.getElementById('mt-profile-tab-badge');
+    const box = document.getElementById('mt-blotter-profile');
+    if (!dp || !dp.top_case) {
+      if (badge) badge.textContent = '—';
+      if (box) box.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">Waiting for live NY-session bars for ${esc((ui.snapshot && ui.snapshot.active_symbol) || 'asset')}…</div>`;
+      return;
+    }
+    const top = dp.top_case;
+    if (badge) badge.textContent = `#${top.id} ${top.score}%`;
+    if (!box) return;
+
+    const si = dp.session_inputs || {};
+    const ar = dp.asian_range || {};
+    const lr = dp.london_range || {};
+    const cases = Array.isArray(dp.cases) ? dp.cases : [];
+
+    const pill = (lbl, val) => {
+      const v = String(val || 'unknown').toUpperCase();
+      const cls = v === 'BULL' || v === 'YES' || v === 'EXPAND' || v === 'CONTINUE'
+        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        : v === 'BEAR' || v === 'REVERSE'
+          ? 'bg-rose-50 text-rose-800 border-rose-200'
+          : 'bg-slate-50 text-slate-700 border-slate-200';
+      return `<span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${cls}">${esc(lbl)}: ${esc(v)}</span>`;
+    };
+
+    box.innerHTML = `
+      <div class="rounded-md border border-indigo-200 bg-indigo-50/70 p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold font-mono">${esc(dp.symbol)}</span>
+            <span class="text-xs font-extrabold text-slate-900">Top Profile: #${esc(top.id)} ${esc(top.name)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold font-mono">${esc(top.score)}%</span>
+            <span class="text-[10px] font-mono text-slate-500">(${esc(dp.engine || 'ML')} · Rule ${esc(top.rule_score)}% · ML ${esc(top.ml_prob)}%)</span>
+          </div>
+          <div class="text-[11px] text-slate-700 mt-1"><strong>NY Outlook:</strong> ${esc(top.ny)}</div>
+        </div>
+        <div class="text-[10px] font-mono text-slate-600 shrink-0">
+          ${ar.range_points ? `Asian Rng: <strong>${esc(ar.range_points)}</strong>` : ''}
+          ${lr.range_points ? ` · London Rng: <strong>${esc(lr.range_points)}</strong>` : ''}
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${pill('Asia', si.asia)}
+        ${pill('AsiaDir', si.asiaDir)}
+        ${pill('London', si.london)}
+        ${pill('LondonDir', si.londonDir)}
+        ${pill('Sweep', si.sweep)}
+        ${pill('Strong', si.strong)}
+        ${pill('Bias', si.bias)}
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+        ${cases.map((c, idx) => {
+          const isTop = idx === 0;
+          const barW = Math.max(4, Math.min(100, Number(c.score || 0)));
+          return `
+            <div class="rounded border ${isTop ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-white'} p-2 space-y-1">
+              <div class="flex items-center justify-between gap-1 text-[11px]">
+                <span class="font-extrabold text-slate-900 truncate">#${esc(c.id)} ${esc(c.name)}</span>
+                <span class="font-mono font-extrabold ${isTop ? 'text-indigo-700' : 'text-slate-700'}">${esc(c.score)}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full ${isTop ? 'bg-indigo-600' : 'bg-slate-400'}" style="width:${barW}%"></div>
+              </div>
+              <div class="text-[10px] text-slate-500 font-mono">Rule ${esc(c.rule_score)}% · ML ${esc(c.ml_prob)}% · ${esc(c.bias_action)}</div>
+              <div class="text-[10px] text-slate-600 leading-snug">${esc(c.ny)}</div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
   function renderBlotter() {
     const esc = S().esc || ((x) => String(x ?? ''));
     const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
@@ -2261,6 +2337,7 @@
     if (cPend) cPend.textContent = String(pendOrd.length);
     if (cHist) cHist.textContent = String(trades.length);
     if (cLogs) cLogs.textContent = String(events.length);
+    renderDailyProfile();
 
     const openEl = document.getElementById('mt-open-pos-list');
     if (openEl) {
@@ -3357,8 +3434,8 @@
       }
     });
 
-    // Blotter & Analytics Dock tabs (open / equity / risk / drawdown / history / logs)
-    const blotterPanes = ['open', 'equity', 'risk', 'drawdown', 'history', 'logs'];
+    // Blotter & Analytics Dock tabs (open / equity / risk / drawdown / history / logs / profile)
+    const blotterPanes = ['open', 'equity', 'risk', 'drawdown', 'history', 'logs', 'profile'];
     document.getElementById('mt-blotter-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mt-blotter]');
       if (!btn) return;
