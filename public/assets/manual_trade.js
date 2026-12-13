@@ -1198,7 +1198,10 @@
         .join('');
       sideRoles.forEach((r) => {
         const el = document.getElementById(`mt-side-chart-${r}`);
-        if (el) ui.sideHandles[r] = LTC().createChartHandle(el, 146, 6, false);
+        if (el) {
+          const hPx = Math.max(146, el.clientHeight || 146);
+          ui.sideHandles[r] = LTC().createChartHandle(el, hPx, 6, false);
+        }
       });
       ui.sideOrderKey = orderKey;
     }
@@ -1731,6 +1734,7 @@
   function setFullscreen(enabled) {
     ui.fullscreen = Boolean(enabled);
     if (!ui.fullscreen) setFsAssetsOpen(false);
+    else if (window.innerWidth >= 1024) setFsAssetsOpen(true);
     const card = document.getElementById('mt-workspace-card');
     if (card) card.classList.toggle('mt-is-fullscreen', ui.fullscreen);
     document.body.classList.toggle('mt-fullscreen-open', ui.fullscreen);
@@ -2264,7 +2268,7 @@
                 </tr>
               </thead>
               <tbody>
-                ${openPos.map((p) => {
+                ${openPos.map((p, idx) => {
                   const isBuy = String(p.direction).toUpperCase() === 'BUY';
                   const pnl = Number(p.floating_pnl || 0);
                   const rowCls = pnl > 0 ? 'mt-row-profit' : (pnl < 0 ? 'mt-row-loss' : '');
@@ -2286,6 +2290,7 @@
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
                           <button type="button" data-mt-view-sym="${esc(p.symbol)}" data-mt-view-ticket="${esc(p.ticket)}" title="Open ${esc(p.symbol)} chart &amp; focus #${esc(p.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
+                          <button type="button" data-mt-snap-open="${idx}" title="Open interactive chart snapshot #${esc(p.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-700">Snap</button>
                           <button type="button" data-mt-be="${esc(p.ticket)}" ${canBe ? '' : 'disabled'} title="${esc(beTip)}" class="mt-touch-btn h-6 px-1.5 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed text-[10px] font-bold text-indigo-700">BE</button>
                           <button type="button" data-mt-edit-pos="${esc(p.ticket)}" data-sl="${esc(p.sl || '')}" data-tp="${esc(p.tp || '')}" data-sym="${esc(p.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700">Edit</button>
                           <button type="button" data-mt-close-pos="${esc(p.ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Close</button>
@@ -2417,10 +2422,11 @@
                   <th>Risk</th>
                   <th>PnL</th>
                   <th>Bal After</th>
+                  <th class="text-right">Snap</th>
                 </tr>
               </thead>
               <tbody>
-                ${trades.map((t) => {
+                ${trades.map((t, idx) => {
                   const pnl = Number(t.pnl || 0);
                   const rowCls = pnl > 0 ? 'mt-row-profit' : (pnl < 0 ? 'mt-row-loss' : '');
                   const pillCls = pnl > 0 ? 'mt-pnl-pill-win' : (pnl < 0 ? 'mt-pnl-pill-loss' : 'mt-pnl-pill-flat');
@@ -2436,6 +2442,7 @@
                       <td class="text-slate-500">${t.risk_amount !== null && t.risk_amount !== undefined ? fmtUsd(t.risk_amount) : '—'}</td>
                       <td><span class="mt-pnl-pill ${pillCls}">${fmtSignedUsd(pnl)}</span></td>
                       <td class="font-semibold">${fmtUsd(t.balance_after)}</td>
+                      <td class="text-right"><button type="button" data-mt-snap-hist="${idx}" title="View trade snapshot #${esc(t.deal_ticket)}" class="mt-touch-btn h-6 px-1.5 rounded border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-700">Snap</button></td>
                     </tr>`;
                 }).join('')}
               </tbody>
@@ -3349,6 +3356,58 @@
 
     // Open positions & pending orders action buttons in Blotter
     root.addEventListener('click', async (e) => {
+      const snapOpenBtn = e.target.closest('[data-mt-snap-open]');
+      if (snapOpenBtn) {
+        const idx = Number(snapOpenBtn.dataset.mtSnapOpen);
+        const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+        const p = (Array.isArray(sum.open_positions) ? sum.open_positions : [])[idx];
+        if (p && LTC().openTradeSnapshotModal) {
+          const mainTf = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes.main && ui.snapshot.panes.main.timeframe) || 'M5';
+          LTC().openTradeSnapshotModal({
+            source: 'manual',
+            ticket: p.ticket,
+            symbol: p.symbol,
+            side: p.direction,
+            lot: p.lot,
+            entry_price: p.entry_price,
+            sl_price: p.sl,
+            tp_price: p.tp,
+            pnl: p.floating_pnl,
+            open_time_unix: p.open_time_unix || null,
+            status: 'OPEN',
+            timeframe: mainTf,
+          });
+        }
+        return;
+      }
+
+      const snapHistBtn = e.target.closest('[data-mt-snap-hist]');
+      if (snapHistBtn) {
+        const idx = Number(snapHistBtn.dataset.mtSnapHist);
+        const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+        const tr = (Array.isArray(sum.recent_trades) ? sum.recent_trades : [])[idx];
+        if (tr && LTC().openTradeSnapshotModal) {
+          const mainTf = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes.main && ui.snapshot.panes.main.timeframe) || 'M5';
+          LTC().openTradeSnapshotModal({
+            source: 'manual',
+            ticket: tr.deal_ticket || tr.position_id || 0,
+            symbol: tr.symbol,
+            side: tr.direction,
+            lot: tr.lot,
+            entry_price: tr.entry_price,
+            sl_price: tr.sl,
+            tp_price: tr.tp,
+            close_price: tr.exit_price,
+            pnl: tr.pnl,
+            open_time_unix: tr.open_time_unix || tr.opened_at || null,
+            close_time_unix: tr.closed_at_unix || tr.closed_at || null,
+            status: 'CLOSED',
+            timeframe: mainTf,
+          });
+        }
+        return;
+      }
+
       const viewBtn = e.target.closest('[data-mt-view-sym]');
       if (viewBtn) {
         const sym = String(viewBtn.dataset.mtViewSym || '').trim();

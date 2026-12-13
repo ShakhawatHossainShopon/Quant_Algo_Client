@@ -21,6 +21,7 @@ class ManualTradeController
         'ARM_MSS_TRIGGER',
         'UPDATE_MSS_TRIGGER',
         'CANCEL_MSS_TRIGGER',
+        'FETCH_TRADE_SNAPSHOT',
     ];
 
     private const ALLOWED_ORDER_TYPES = [
@@ -211,6 +212,13 @@ class ManualTradeController
             if ($tid > 0) {
                 $payload['id'] = $tid;
             }
+        } elseif ($action === 'FETCH_TRADE_SNAPSHOT') {
+            $sym = trim((string)($payload['symbol'] ?? ''));
+            if ($sym === '') {
+                json_response(false, null, 'FETCH_TRADE_SNAPSHOT requires symbol', 400);
+            }
+            $payload['symbol'] = $sym;
+            $payload['ticket'] = (int)($payload['ticket'] ?? 0);
         } elseif ($action === 'CONFIGURE_DESK') {
             $reqAlloc = null;
             if (isset($payload['allocated_capital']) && is_numeric($payload['allocated_capital'])) {

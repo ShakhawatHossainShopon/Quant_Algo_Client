@@ -1024,10 +1024,239 @@
     });
   }
 
+  // ---------- Interactive Trade Snapshot Modal (PC-Backend Compressed 3-Day Cache) ----------
+  let snapModalState = {
+    handle: null,
+    opts: null,
+    reqSeq: 0,
+  };
+
+  function ensureSnapshotModalDom() {
+    let el = document.getElementById('ltc-snapshot-modal');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'ltc-snapshot-modal';
+    el.className = 'hidden fixed inset-0 z-[95] bg-slate-900/75 backdrop-blur-sm items-center justify-center p-2 sm:p-4';
+    el.innerHTML = `
+      <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[92dvh]">
+        <div class="px-3 py-2 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0 flex-wrap">
+            <span id="ltc-snap-badge" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-indigo-600 text-white">MANUAL</span>
+            <span id="ltc-snap-title" class="text-xs font-extrabold font-mono truncate">—</span>
+            <span id="ltc-snap-pnl" class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-slate-800 text-slate-200">—</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div id="ltc-snap-tfs" class="inline-flex items-center gap-0.5 bg-slate-800 p-0.5 rounded border border-slate-700">
+              <button type="button" data-snap-tf="M1"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">M1</button>
+              <button type="button" data-snap-tf="M5"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-600 text-white">M5</button>
+              <button type="button" data-snap-tf="M15" class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">M15</button>
+              <button type="button" data-snap-tf="H1"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">H1</button>
+            </div>
+            <button type="button" id="ltc-snap-save-png" class="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-[10px] font-bold text-white">⬇ Save PNG</button>
+            <button type="button" id="ltc-snap-close" class="h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white">✕</button>
+          </div>
+        </div>
+        <div id="ltc-snap-meta" class="px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10.5px] font-mono text-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <span id="ltc-snap-levels">—</span>
+          <span class="text-[9.5px] text-slate-400">PC Backend Cache (3-day auto-delete · 0 MB hosting)</span>
+        </div>
+        <div class="relative flex-1 min-h-[320px] sm:min-h-[400px] bg-white">
+          <div id="ltc-snap-chart" class="w-full h-[340px] sm:h-[420px]"></div>
+          <div id="ltc-snap-loader" class="hidden absolute inset-0 bg-white/80 backdrop-blur-[1px] flex items-center justify-center z-10">
+            <div class="px-3 py-2 rounded-lg bg-white border border-slate-200 shadow-md text-xs font-mono font-bold text-slate-700" id="ltc-snap-loader-txt">Loading snapshot from PC backend…</div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+
+    const closeModal = () => {
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      if (snapModalState.handle) {
+        destroyChartHandle(snapModalState.handle);
+        snapModalState.handle = null;
+      }
+    };
+    el.querySelector('#ltc-snap-close').addEventListener('click', closeModal);
+    el.addEventListener('click', (e) => {
+      if (e.target === el) closeModal();
+    });
+    el.querySelectorAll('.ltc-snap-tf').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!snapModalState.opts) return;
+        loadTradeSnapshotIntoModal({ ...snapModalState.opts, timeframe: btn.dataset.snapTf || 'M5' });
+      });
+    });
+    el.querySelector('#ltc-snap-save-png').addEventListener('click', () => {
+      if (!snapModalState.handle || !snapModalState.handle.chart || !snapModalState.opts) return;
+      try {
+        const canvas = snapModalState.handle.chart.takeScreenshot();
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        const o = snapModalState.opts;
+        a.download = `snapshot_${o.symbol || 'TRADE'}_${o.ticket || '0'}_${o.timeframe || 'M5'}.png`;
+        a.href = url;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (err) {
+        alert('Screenshot failed: ' + (err && err.message ? err.message : err));
+      }
+    });
+    return el;
+  }
+
+  async function fetchSnapshotFromPcBackend(opts) {
+    const api = window.QuantShared && window.QuantShared.api;
+    if (!api) throw new Error('API helper unavailable');
+    const enq = await api('/manual-trade/command', {
+      method: 'POST',
+      body: { action: 'FETCH_TRADE_SNAPSHOT', payload: opts },
+    });
+    const cmdId = enq && enq.data && enq.data.command && enq.data.command.id;
+    if (!cmdId) throw new Error('Failed to queue snapshot request');
+    for (let i = 0; i < 35; i++) {
+      await new Promise((r) => setTimeout(r, 280));
+      const res = await api(`/manual-trade/command?id=${cmdId}`);
+      const cmd = res && res.data && res.data.command;
+      if (!cmd) continue;
+      const st = String(cmd.status || '').toUpperCase();
+      if (st === 'DONE') {
+        const snap = cmd.result && cmd.result.trade_snapshot;
+        if (!snap || !Array.isArray(snap.candles) || !snap.candles.length) {
+          throw new Error(cmd.message || 'Empty snapshot returned');
+        }
+        return snap;
+      }
+      if (st === 'FAILED') {
+        throw new Error(cmd.message || 'Snapshot fetch failed');
+      }
+    }
+    throw new Error('PC backend snapshot timeout (is VPS sentinel online?)');
+  }
+
+  async function loadTradeSnapshotIntoModal(opts) {
+    const el = ensureSnapshotModalDom();
+    const mySeq = ++snapModalState.reqSeq;
+    const tf = String(opts.timeframe || 'M5').toUpperCase();
+    snapModalState.opts = { ...opts, timeframe: tf };
+
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+
+    el.querySelectorAll('.ltc-snap-tf').forEach((b) => {
+      const act = b.dataset.snapTf === tf;
+      b.className = act
+        ? 'ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-600 text-white'
+        : 'ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white';
+    });
+
+    const badge = el.querySelector('#ltc-snap-badge');
+    const isAlgo = String(opts.source || '').toLowerCase() === 'algo';
+    badge.textContent = isAlgo ? (opts.client_name ? `ALGO · ${opts.client_name}` : 'ALGO') : 'MANUAL';
+    badge.className = `px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${isAlgo ? 'bg-violet-600 text-white' : 'bg-indigo-600 text-white'}`;
+
+    const side = String(opts.side || 'BUY').toUpperCase();
+    const status = String(opts.status || 'CLOSED').toUpperCase();
+    el.querySelector('#ltc-snap-title').textContent = `${opts.symbol || '—'} · ${side} · #${opts.ticket || '—'} (${status})`;
+
+    const pnlEl = el.querySelector('#ltc-snap-pnl');
+    const pnlNum = Number(opts.pnl);
+    if (Number.isFinite(pnlNum)) {
+      pnlEl.textContent = `${pnlNum >= 0 ? '+' : '-'}$${Math.abs(pnlNum).toFixed(2)}`;
+      pnlEl.className = `px-1.5 py-0.5 rounded text-[10px] font-bold font-mono ${pnlNum >= 0 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`;
+    } else {
+      pnlEl.textContent = 'LIVE';
+      pnlEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold font-mono bg-slate-700 text-slate-200';
+    }
+
+    const lv = [];
+    if (opts.lot) lv.push(`Lot ${opts.lot}`);
+    if (opts.entry_price) lv.push(`Entry ${opts.entry_price}`);
+    if (opts.sl_price) lv.push(`SL ${opts.sl_price}`);
+    if (opts.tp_price) lv.push(`TP ${opts.tp_price}`);
+    if (opts.close_price) lv.push(`Exit ${opts.close_price}`);
+    el.querySelector('#ltc-snap-levels').textContent = lv.join(' · ') || '—';
+
+    const loader = el.querySelector('#ltc-snap-loader');
+    const loaderTxt = el.querySelector('#ltc-snap-loader-txt');
+    loader.classList.remove('hidden');
+    loaderTxt.textContent = `Loading ${opts.symbol || ''} (${tf}) from PC backend…`;
+
+    try {
+      const snap = await fetchSnapshotFromPcBackend(snapModalState.opts);
+      if (mySeq !== snapModalState.reqSeq) return;
+      loader.classList.add('hidden');
+
+      const chartBox = el.querySelector('#ltc-snap-chart');
+      if (snapModalState.handle) {
+        destroyChartHandle(snapModalState.handle);
+        snapModalState.handle = null;
+      }
+      const h = createChartHandle(chartBox, chartBox.clientHeight || 380, 7, true);
+      snapModalState.handle = h;
+      if (!h) return;
+
+      const tr = snap.trade || opts;
+      const digits = Number(snap.digits || 2);
+      const candles = snap.candles || [];
+      const openPos = tr.status === 'OPEN' ? [{
+        ticket: tr.ticket,
+        direction: tr.side,
+        entry_price: tr.entry_price,
+        sl: tr.sl_price,
+        tp: tr.tp_price,
+        open_time_unix: tr.open_time_unix,
+        floating_pnl: tr.pnl,
+      }] : [];
+      const histTr = tr.status !== 'OPEN' ? [{
+        deal_ticket: tr.ticket,
+        direction: tr.side,
+        entry_price: tr.entry_price,
+        exit_price: tr.close_price,
+        sl: tr.sl_price,
+        tp: tr.tp_price,
+        open_time_unix: tr.open_time_unix,
+        closed_at_unix: tr.close_time_unix,
+        pnl: tr.pnl,
+      }] : [];
+
+      const posList = buildPositionsList(candles, Number(snap.timeframe_seconds || 300), openPos, histTr, true);
+      updateChartPane(h, {
+        candles,
+        series: [],
+        zones: [],
+        positions: posList,
+        digits,
+        symbolChanged: true,
+        isPrimary: true,
+        hideTradeMarkers: false,
+      });
+      if (tr.entry_price) {
+        h.candles.createPriceLine({ price: Number(tr.entry_price), color: '#2563EB', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' });
+      }
+      if (tr.sl_price) {
+        h.candles.createPriceLine({ price: Number(tr.sl_price), color: '#E11D48', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'SL' });
+      }
+      if (tr.tp_price) {
+        h.candles.createPriceLine({ price: Number(tr.tp_price), color: '#059669', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP' });
+      }
+      if (tr.close_price) {
+        h.candles.createPriceLine({ price: Number(tr.close_price), color: '#7C3AED', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'EXIT' });
+      }
+      h.chart.timeScale().fitContent();
+      h.requestRepaint();
+    } catch (err) {
+      if (mySeq !== snapModalState.reqSeq) return;
+      loaderTxt.textContent = `⚠ ${err && err.message ? err.message : 'Failed loading snapshot'}`;
+    }
+  }
+
   window.LiveTrackingChart = {
     render: renderLiveTrackingChart,
     resize,
     resetView,
+    openTradeSnapshotModal: loadTradeSnapshotIntoModal,
     DEFAULT_CHART_STYLE,
     getChartStyle,
     setChartStyle,

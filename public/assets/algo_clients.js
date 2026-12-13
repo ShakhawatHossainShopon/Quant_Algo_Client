@@ -1276,11 +1276,14 @@
     document.getElementById('ac-open-sub').textContent =
       `${openPos.length} open position(s) · Committed Open Risk: ${fmtMoney(t.open_risk_amount || 0)} · Floating PnL: ${flt >= 0 ? '+' : '-'}${fmtMoney(Math.abs(flt))}`;
     const openTbody = document.getElementById('ac-open-tbody');
+    window.__acSnapCtx = window.__acSnapCtx || {};
+    window.__acSnapCtx.client = client;
+    window.__acSnapCtx.openPos = openPos;
     if (!openPos.length) {
-      openTbody.innerHTML = '<tr><td colspan="9" class="empty-cell">No open positions on MT5 for this Magic Number</td></tr>';
+      openTbody.innerHTML = '<tr><td colspan="10" class="empty-cell">No open positions on MT5 for this Magic Number</td></tr>';
     } else {
       openTbody.innerHTML = openPos
-        .map((p) => {
+        .map((p, idx) => {
           const fp = Number(p.floating_pnl || 0);
           return `
             <tr>
@@ -1293,9 +1296,36 @@
               <td>${esc(p.tp)}</td>
               <td><strong>${esc(fmtMoney(p.open_risk_usd))}</strong></td>
               <td class="${fp >= 0 ? 'bt-pos' : 'bt-neg'}"><strong>${fp >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(fp)))}</strong></td>
+              <td><button type="button" data-ac-snap-open="${idx}" class="px-2 py-0.5 rounded border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-700">Snap</button></td>
             </tr>`;
         })
         .join('');
+    }
+    if (openTbody && !openTbody.dataset.snapBound) {
+      openTbody.dataset.snapBound = '1';
+      openTbody.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ac-snap-open]');
+        if (!b || !window.LiveTrackingChart || !window.LiveTrackingChart.openTradeSnapshotModal) return;
+        const ctx = window.__acSnapCtx || {};
+        const p = (ctx.openPos || [])[Number(b.dataset.acSnapOpen)];
+        const c = ctx.client || {};
+        if (!p) return;
+        window.LiveTrackingChart.openTradeSnapshotModal({
+          source: 'algo',
+          client_name: c.name || '',
+          ticket: p.ticket,
+          symbol: p.symbol || c.symbol,
+          side: p.direction,
+          lot: p.lot,
+          entry_price: p.entry_price,
+          sl_price: p.sl,
+          tp_price: p.tp,
+          pnl: p.floating_pnl,
+          open_time_unix: p.open_time_unix || null,
+          status: 'OPEN',
+          timeframe: c.timeframe || 'M5',
+        });
+      });
     }
 
     // Live Strategy & Market Brain
@@ -1329,11 +1359,13 @@
     // Reconciled Trade History
     const trades = Array.isArray(t.trades) ? t.trades : [];
     const trTbody = document.getElementById('ac-trades-tbody');
+    window.__acSnapCtx = window.__acSnapCtx || {};
+    window.__acSnapCtx.trades = trades;
     if (!trades.length) {
-      trTbody.innerHTML = '<tr><td colspan="8" class="empty-cell">No closed trades reconciled yet</td></tr>';
+      trTbody.innerHTML = '<tr><td colspan="9" class="empty-cell">No closed trades reconciled yet</td></tr>';
     } else {
       trTbody.innerHTML = trades
-        .map((tr) => {
+        .map((tr, idx) => {
           const p = Number(tr.pnl || 0);
           return `
             <tr>
@@ -1345,9 +1377,38 @@
               <td>${esc(tr.risk_tier || '—')}</td>
               <td class="${p >= 0 ? 'bt-pos' : 'bt-neg'}"><strong>${p >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(p)))}</strong></td>
               <td><strong>${esc(fmtMoney(tr.balance_after))}</strong></td>
+              <td><button type="button" data-ac-snap-hist="${idx}" class="px-2 py-0.5 rounded border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-700">Snap</button></td>
             </tr>`;
         })
         .join('');
+    }
+    if (trTbody && !trTbody.dataset.snapBound) {
+      trTbody.dataset.snapBound = '1';
+      trTbody.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ac-snap-hist]');
+        if (!b || !window.LiveTrackingChart || !window.LiveTrackingChart.openTradeSnapshotModal) return;
+        const ctx = window.__acSnapCtx || {};
+        const tr = (ctx.trades || [])[Number(b.dataset.acSnapHist)];
+        const c = ctx.client || {};
+        if (!tr) return;
+        window.LiveTrackingChart.openTradeSnapshotModal({
+          source: 'algo',
+          client_name: c.name || '',
+          ticket: tr.deal_ticket || tr.position_id || 0,
+          symbol: tr.symbol || c.symbol,
+          side: tr.direction,
+          lot: tr.lot,
+          entry_price: tr.entry_price,
+          sl_price: tr.sl,
+          tp_price: tr.tp,
+          close_price: tr.exit_price,
+          pnl: tr.pnl,
+          open_time_unix: tr.open_time_unix || tr.opened_at || null,
+          close_time_unix: tr.closed_at_unix || tr.closed_at || null,
+          status: 'CLOSED',
+          timeframe: c.timeframe || 'M5',
+        });
+      });
     }
 
     // Live Decision & Alert Log

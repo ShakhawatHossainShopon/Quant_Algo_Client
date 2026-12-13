@@ -458,10 +458,11 @@
                 <th>TP</th>
                 <th>Committed Risk</th>
                 <th>Floating PnL</th>
+                <th>Snap</th>
               </tr>
             </thead>
             <tbody id="ac-open-tbody">
-              <tr><td colspan="9" class="empty-cell">No open positions</td></tr>
+              <tr><td colspan="10" class="empty-cell">No open positions</td></tr>
             </tbody>
           </table>
         </div>
@@ -576,10 +577,11 @@
                 <th>Stage</th>
                 <th>PnL</th>
                 <th>Bal After</th>
+                <th>Snap</th>
               </tr>
             </thead>
             <tbody id="ac-trades-tbody">
-              <tr><td colspan="8" class="empty-cell">No closed trades yet</td></tr>
+              <tr><td colspan="9" class="empty-cell">No closed trades yet</td></tr>
             </tbody>
           </table>
         </div>
