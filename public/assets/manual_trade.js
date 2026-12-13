@@ -37,6 +37,7 @@
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
+    replay: { active: false, playing: false, timer: null, stepping: false },
     poiLines: { draft: null, armed: [] },
     filters: (function () {
       const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showLiq: false, showBias: false, showTrades: true, showKillZones: false };
@@ -212,6 +213,7 @@
 
   // ---------- API Fetch & Fast 300ms Command Polling ----------
   async function fetchSnapshot() {
+    if (ui.replay && ui.replay.active) return;
     if (ui.loading || !S().api) return;
     ui.loading = true;
     try {
@@ -233,18 +235,34 @@
 
   async function sendManualCommand(action, payload, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
+    let effAction = action;
+    if (ui.replay && ui.replay.active && !String(action).startsWith('REPLAY_') && action !== 'FETCH_TRADE_SNAPSHOT') {
+      const replayMap = {
+        PLACE_ORDER: 'REPLAY_PLACE_ORDER',
+        CLOSE_POSITION: 'REPLAY_CLOSE_POS',
+        MODIFY_SL_TP: 'REPLAY_MODIFY_SL_TP',
+        ARM_MSS_TRIGGER: 'REPLAY_ARM_POI',
+        CANCEL_MSS_TRIGGER: 'REPLAY_CANCEL_POI',
+        SET_ACTIVE: 'REPLAY_SET_ACTIVE',
+      };
+      if (replayMap[action]) effAction = replayMap[action];
+      else {
+        S().showToast(`${action} is disabled in Replay Backtest mode`, true);
+        return { ok: false };
+      }
+    }
     try {
-      if (statusEl) statusEl.textContent = `Sending ${action}…`;
+      if (statusEl) statusEl.textContent = `Sending ${effAction}…`;
       const res = await S().api('/manual-trade/command', {
         method: 'POST',
-        body: { action, payload: payload || {} },
+        body: { action: effAction, payload: payload || {} },
       });
       const cmd = res.data && res.data.command;
       if (opts.toastQueued === true) {
-        S().showToast(res.message || `Queued ${action}`);
+        S().showToast(res.message || `Queued ${effAction}`);
       }
       if (cmd && cmd.id) {
-        return await pollCommandResult(cmd.id, action, opts);
+        return await pollCommandResult(cmd.id, effAction, opts);
       }
       return { ok: true, command: cmd };
     } catch (err) {
@@ -281,17 +299,22 @@
           if (!opts.silentSuccess || !isOk) {
             S().showToast(cmd.message || `${action} ${cmd.status}`, !isOk);
           }
-          if (res.data && res.data.snapshot) {
+          if (cmd.result && cmd.result.replay_snapshot) {
+            const rs = cmd.result.replay_snapshot;
+            const cLbl = document.getElementById('mt-replay-cursor-lbl');
+            if (cLbl && rs.replay_cursor_ny) cLbl.textContent = rs.replay_cursor_ny;
+            applyIncomingSnapshot(rs, true, cmdSeq);
+          } else if (res.data && res.data.snapshot) {
             applyIncomingSnapshot(res.data.snapshot, true, cmdSeq);
           } else {
-            if (action === 'SET_ACTIVE' && (cmdSeq === null || cmdSeq === ui.switchSeq)) {
+            if ((action === 'SET_ACTIVE' || action === 'REPLAY_SET_ACTIVE') && (cmdSeq === null || cmdSeq === ui.switchSeq)) {
               ui.pendingSwitch = null;
               setSwitchSpinner(false);
               setChartLoader(false);
             }
-            await fetchSnapshot();
+            if (!(ui.replay && ui.replay.active)) await fetchSnapshot();
           }
-          return { ok: isOk, command: cmd, snapshot: res.data && res.data.snapshot };
+          return { ok: isOk, command: cmd, snapshot: (cmd.result && cmd.result.replay_snapshot) || (res.data && res.data.snapshot) };
         }
       } catch (_) {}
     }
@@ -3760,6 +3783,108 @@
         }, false);
       }
     };
+    // Replay Backtest Mirror controls (100% isolated from live MT5)
+    const stopReplayTimer = () => {
+      ui.replay.playing = false;
+      if (ui.replay.timer) {
+        clearTimeout(ui.replay.timer);
+        ui.replay.timer = null;
+      }
+      const pBtn = document.getElementById('btn-mt-replay-play');
+      if (pBtn) pBtn.textContent = '▶ Play';
+    };
+
+    const runReplayStep = async (steps) => {
+      if (!ui.replay.active || ui.replay.stepping) return;
+      ui.replay.stepping = true;
+      try {
+        await sendManualCommand('REPLAY_STEP', { steps: steps || 1 }, { silentSuccess: true });
+      } finally {
+        ui.replay.stepping = false;
+      }
+    };
+
+    const scheduleReplayTick = () => {
+      if (!ui.replay.active || !ui.replay.playing) return;
+      const spdEl = document.getElementById('mt-replay-speed');
+      const ms = Math.max(200, Number((spdEl && spdEl.value) || 1200));
+      ui.replay.timer = setTimeout(async () => {
+        await runReplayStep(1);
+        scheduleReplayTick();
+      }, ms);
+    };
+
+    const setReplayMode = (enabled) => {
+      ui.replay.active = Boolean(enabled);
+      stopReplayTimer();
+      const bar = document.getElementById('mt-replay-bar');
+      const toggleBtn = document.getElementById('btn-mt-toggle-replay');
+      if (bar) bar.classList.toggle('hidden', !ui.replay.active);
+      if (toggleBtn) {
+        toggleBtn.textContent = ui.replay.active ? '● Replay ON' : '⏪ Replay';
+        toggleBtn.className = ui.replay.active
+          ? 'mt-touch-btn mt-raw-btn bg-violet-600 text-white font-extrabold'
+          : 'mt-touch-btn mt-raw-btn border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800';
+      }
+      if (ui.replay.active) {
+        const stEl = document.getElementById('mt-replay-start');
+        if (stEl && !stEl.value) {
+          // Default to 12 hours ago in NY time
+          const dNy = new Date(Date.now() - 12 * 3600 * 1000);
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hour12: false,
+          }).formatToParts(dNy);
+          const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+          stEl.value = `${m.year}-${m.month}-${m.day}T${m.hour === '24' ? '00' : m.hour}:${m.minute}`;
+        }
+      } else {
+        fetchSnapshot();
+      }
+    };
+
+    const rToggle = document.getElementById('btn-mt-toggle-replay');
+    if (rToggle) rToggle.addEventListener('click', () => setReplayMode(!ui.replay.active));
+    const rExit = document.getElementById('btn-mt-replay-exit');
+    if (rExit) rExit.addEventListener('click', () => setReplayMode(false));
+
+    const rLoad = document.getElementById('btn-mt-replay-load');
+    if (rLoad) {
+      rLoad.addEventListener('click', async () => {
+        stopReplayTimer();
+        const stEl = document.getElementById('mt-replay-start');
+        const capEl = document.getElementById('mt-replay-cap');
+        const sym = (ui.snapshot && ui.snapshot.active_symbol) || 'BTCUSDTm';
+        const mode = (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
+        setChartLoader(true, `Loading Replay ${sym}…`, 'Slicing historical MT5 bars');
+        await sendManualCommand('REPLAY_INIT', {
+          symbol: sym,
+          mode,
+          start_time: stEl ? stEl.value : '',
+          allocated_capital: Number((capEl && capEl.value) || 200),
+        });
+        setChartLoader(false);
+      });
+    }
+
+    const rPlay = document.getElementById('btn-mt-replay-play');
+    if (rPlay) {
+      rPlay.addEventListener('click', () => {
+        if (!ui.replay.active) return;
+        if (ui.replay.playing) {
+          stopReplayTimer();
+        } else {
+          ui.replay.playing = true;
+          rPlay.textContent = '⏸ Pause';
+          scheduleReplayTick();
+        }
+      });
+    }
+    const rStep1 = document.getElementById('btn-mt-replay-step1');
+    if (rStep1) rStep1.addEventListener('click', () => runReplayStep(1));
+    const rStep5 = document.getElementById('btn-mt-replay-step5');
+    if (rStep5) rStep5.addEventListener('click', () => runReplayStep(5));
+
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 180));
   }
