@@ -176,6 +176,31 @@
 
   function applyIncomingSnapshot(snap, fromCommandDone = false, cmdSeq = null) {
     if (!snap || typeof snap !== 'object') return;
+    if (snap.is_replay_delta && ui.snapshot && ui.snapshot.panes && snap.panes) {
+      const limits = { main: 280, mss: 160, htf: 100, bias: 60 };
+      Object.keys(snap.panes).forEach((role) => {
+        const dp = snap.panes[role];
+        const prev = ui.snapshot.panes[role];
+        if (!dp || !prev) return;
+        const base = Array.isArray(prev.candles) ? prev.candles.slice() : [];
+        const deltas = Array.isArray(dp.delta_candles) ? dp.delta_candles : [];
+        deltas.forEach((b) => {
+          const idx = base.findIndex((x) => Number(x.time) === Number(b.time));
+          if (idx >= 0) base[idx] = b;
+          else base.push(b);
+        });
+        const maxLen = limits[role] || 280;
+        dp.candles = base.length > maxLen ? base.slice(-maxLen) : base;
+        if (dp.keep_primitives) {
+          dp.series = prev.series || [];
+          dp.analysis_primitives = prev.analysis_primitives || [];
+          dp.internal_primitives = prev.internal_primitives || [];
+          dp.mss_primitives = prev.mss_primitives || [];
+          dp.poi_mss_primitives = prev.poi_mss_primitives || [];
+        }
+      });
+      if (!snap.modes && ui.snapshot.modes) snap.modes = ui.snapshot.modes;
+    }
     cacheSnapshotPanes(snap);
 
     if (ui.pendingSwitch) {
