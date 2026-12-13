@@ -263,7 +263,39 @@
                       ctx.restore();
                       return;
                     }
+                    const isFibo = z.kind === 'fibo_zone';
+                    if (isFibo) {
+                      const top = Math.min(yHi, yLo);
+                      const boxH = Math.max(4, Math.abs(yLo - yHi));
+                      const boxW = Math.max(10, x2 - x1);
+                      const y50 = Number.isFinite(Number(z.fibo_50)) ? self._series.priceToCoordinate(Number(z.fibo_50)) : ((yHi + yLo) * 0.5);
+                      ctx.save();
+                      ctx.fillStyle = 'rgba(124, 58, 237, 0.06)';
+                      ctx.fillRect(x1, top, boxW, boxH);
+                      ctx.strokeStyle = 'rgba(124, 58, 237, 0.45)';
+                      ctx.lineWidth = 1;
+                      ctx.setLineDash([3, 3]);
+                      ctx.beginPath();
+                      ctx.moveTo(x1, yHi);
+                      ctx.lineTo(x1 + boxW, yHi);
+                      ctx.moveTo(x1, yLo);
+                      ctx.lineTo(x1 + boxW, yLo);
+                      ctx.stroke();
+                      if (y50 !== null && y50 !== undefined) {
+                        ctx.strokeStyle = '#7C3AED';
+                        ctx.lineWidth = 1.6;
+                        ctx.setLineDash([5, 3]);
+                        ctx.beginPath();
+                        ctx.moveTo(x1, y50);
+                        ctx.lineTo(x1 + boxW, y50);
+                        ctx.stroke();
+                      }
+                      ctx.setLineDash([]);
+                      ctx.restore();
+                      return;
+                    }
                     const isMss = z.kind === 'mss_bull' || z.kind === 'mss_bear';
+                    const isFiboLbl = z.kind === 'fibo_zone';
                     const isLiq = z.kind === 'liq_bsl' || z.kind === 'liq_ssl';
                     const isStruct = z.kind === 'struct_hh' || z.kind === 'struct_ll';
                     const isFvg = z.kind === 'bull_fvg' || z.kind === 'bear_fvg';
@@ -293,7 +325,10 @@
                           : (isHiStruct ? 'rgba(225, 29, 72, 0.78)' : 'rgba(5, 150, 105, 0.78)');
                         ctx.lineWidth = isTemp ? 1.1 : 1.3;
                         ctx.setLineDash(isTemp ? [4, 3] : []);
-                      } else if (isMss && z.is_poi_mss) {
+                      } else if (isFiboLbl) {
+                      const y50 = Number.isFinite(Number(z.fibo_50)) ? self._series.priceToCoordinate(Number(z.fibo_50)) : y;
+                      drawCleanLabel(ctx, z.label || '50% FIBO', cx, y50 !== null && y50 !== undefined ? y50 : y, '#6d28d9');
+                    } else if (isMss && z.is_poi_mss) {
                         ctx.strokeStyle = isTemp ? 'rgba(124, 58, 237, 0.92)' : (isBull ? 'rgba(5, 150, 105, 0.98)' : 'rgba(225, 29, 72, 0.98)');
                         ctx.lineWidth = isTemp ? 1.7 : 2.0;
                         ctx.setLineDash(isTemp ? [5, 3] : []);
@@ -405,9 +440,10 @@
                       return;
                     }
                     const isMss = z.kind === 'mss_bull' || z.kind === 'mss_bear';
+                    const isFiboLbl = z.kind === 'fibo_zone';
                     const isLiq = z.kind === 'liq_bsl' || z.kind === 'liq_ssl';
                     const isStruct = z.kind === 'struct_hh' || z.kind === 'struct_ll';
-                    if ((!isMss && !isLiq && !isStruct) || !z.label) return;
+                    if ((!isMss && !isFiboLbl && !isLiq && !isStruct) || !z.label) return;
                     const isIdm = String(z.label || '').includes('IDM');
                     const isSweep = String(z.label || '').includes('Sweep');
                     const isTemp = Boolean(z.is_temp || String(z.label || '').startsWith('t-'));
@@ -432,6 +468,9 @@
                     } else if (isStruct) {
                       const fg = z.kind === 'struct_hh' ? (isTemp ? 'rgba(225, 29, 72, 0.78)' : '#be123c') : (isTemp ? 'rgba(5, 150, 105, 0.78)' : '#047857');
                       drawCleanLabel(ctx, z.label, cx, y, fg);
+                    } else if (isFiboLbl) {
+                      const y50 = Number.isFinite(Number(z.fibo_50)) ? self._series.priceToCoordinate(Number(z.fibo_50)) : y;
+                      drawCleanLabel(ctx, z.label || '50% FIBO', cx, y50 !== null && y50 !== undefined ? y50 : y, '#6d28d9');
                     } else if (isMss && z.is_poi_mss) {
                       drawCleanLabel(ctx, z.label, cx, y, isTemp ? '#6d28d9' : (isBull ? '#047857' : '#be123c'));
                     } else if (isMss && z.is_mss_zone && isTemp) {
@@ -790,6 +829,7 @@
         idx1, idx2, low: Number(p.low), high: Number(p.high), kind,
         label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal,
         is_mss_zone: !!p.is_mss_zone, is_poi_mss: !!p.is_poi_mss, is_tapped: !!p.is_tapped,
+        fibo_50: p.fibo_50 !== undefined ? Number(p.fibo_50) : null,
         mitigated: !isEvent && !isFvg && hasEnded,
       });
     });

@@ -670,23 +670,27 @@
     const cs = ui.primaryHandle.candleSeries;
     const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
 
-    // 1) Armed / Touched VPS triggers on active symbol (draggable -> UPDATE_MSS_TRIGGER)
+    // 1) Armed / Touched / Wait-Fibo VPS triggers on active symbol (draggable -> UPDATE_MSS_TRIGGER)
     getActiveSymbolPoiTriggers().forEach((tr) => {
-      const px = Number(tr.poi_price || 0);
+      const st = String(tr.status || '').toUpperCase();
+      const isWaitFibo = st === 'WAIT_FIBO';
+      const px = Number((isWaitFibo && tr.fibo_50) ? tr.fibo_50 : (tr.poi_price || 0));
       if (!Number.isFinite(px) || px <= 0) return;
       const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
-      const isTouched = String(tr.status || '').toUpperCase() === 'TOUCHED';
+      const isTouched = st === 'TOUCHED';
       const line = cs.createPriceLine({
         price: px,
-        color: isDirect ? '#7c3aed' : (isTouched ? '#7c3aed' : '#d97706'),
+        color: isWaitFibo ? '#7c3aed' : (isDirect ? '#7c3aed' : (isTouched ? '#7c3aed' : '#d97706')),
         lineWidth: 2,
-        lineStyle: isTouched ? 0 : 2,
+        lineStyle: (isTouched || isWaitFibo) ? 0 : 2,
         axisLabelVisible: true,
-        title: isDirect
-          ? `⇅ MSS TRIGGER ${tr.direction} (${tr.mss_timeframe})`
-          : isTouched
-            ? `⇅ TOUCHED · WAIT ${tr.mss_timeframe} ${tr.direction} MSS`
-            : `⇅ ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
+        title: isWaitFibo
+          ? `⇅ WAIT 50% FIBO ${tr.direction} (${tr.mss_timeframe})`
+          : isDirect
+            ? `⇅ MSS TRIGGER ${tr.direction} (${tr.mss_timeframe})`
+            : isTouched
+              ? `⇅ TOUCHED · WAIT ${tr.mss_timeframe} ${tr.direction} MSS`
+              : `⇅ ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
       });
       ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
     });
@@ -769,18 +773,28 @@
 
     if (armedList.length > 0) {
       const tr = armedList[0];
+      const st = String(tr.status || '').toUpperCase();
       const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
-      const isTouched = String(tr.status || '').toUpperCase() === 'TOUCHED';
+      const isTouched = st === 'TOUCHED';
+      const isWaitFibo = st === 'WAIT_FIBO';
       const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
-      bar.className = (isDirect || isTouched)
+      bar.className = (isDirect || isTouched || isWaitFibo)
         ? 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-violet-300 bg-violet-50 text-[10px] font-mono'
         : 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-amber-300 bg-amber-50/90 text-[10px] font-mono';
+      const badgeTxt = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'POI TOUCHED' : 'ARMED POI'));
+      const descTxt = isWaitFibo
+        ? esc(tr.note || `MSS Broken · Waiting 50% Fibo @ ${fmtNum(tr.fibo_50, digits)}`)
+        : isDirect
+          ? `Drag line · Watch <strong>${tr.mss_timeframe} close break</strong> → 50% Fibo (1:${tr.rr_ratio})`
+          : isTouched
+            ? `POI Hit · Waiting <strong>${tr.mss_timeframe} MSS</strong> → 50% Fibo (1:${tr.rr_ratio})`
+            : `Drag line · Watch <strong>${tr.mss_timeframe} MSS</strong> → 50% Fibo (1:${tr.rr_ratio})`;
       bar.innerHTML = `
         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-600 text-white' : (isTouched ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white')}">${isDirect ? 'MSS TRIGGER' : (isTouched ? 'POI TOUCHED' : 'ARMED POI')}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white'}">${badgeTxt}</span>
           <span class="px-1 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${tr.direction}</span>
-          <span class="font-extrabold text-slate-900">@ ${fmtNum(tr.poi_price, digits)}</span>
-          <span class="text-slate-600 truncate">${isDirect ? `Drag line · Watch <strong>${tr.mss_timeframe} close break</strong> → OB SL (1:${tr.rr_ratio})` : (isTouched ? `Waiting <strong>${tr.mss_timeframe} MSS</strong> → OB SL (1:${tr.rr_ratio})` : `Drag line · Watch <strong>${tr.mss_timeframe} MSS</strong> → OB SL (1:${tr.rr_ratio})`)}</span>
+          <span class="font-extrabold text-slate-900">@ ${fmtNum(isWaitFibo && tr.fibo_50 ? tr.fibo_50 : tr.poi_price, digits)}</span>
+          <span class="text-slate-600 truncate">${descTxt}</span>
         </div>
         <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] shrink-0">✕ Disarm</button>`;
       bar.classList.remove('hidden');
@@ -2378,16 +2392,19 @@
                 ${poiTriggers.map((tr) => {
                   const isBuy = String(tr.direction).toUpperCase() === 'BUY';
                   const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
-                  const isTouched = String(tr.status).toUpperCase() === 'TOUCHED';
+                  const st = String(tr.status).toUpperCase();
+                  const isTouched = st === 'TOUCHED';
+                  const isWaitFibo = st === 'WAIT_FIBO';
+                  const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
                   return `
                     <tr>
                       <td class="text-slate-500">#${esc(tr.id)}</td>
                       <td class="font-bold text-slate-900">${esc(tr.symbol)}</td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
-                      <td class="font-bold ${isDirect ? 'text-violet-800' : 'text-amber-800'}">${esc(fmtPxClean(tr.poi_price))}</td>
-                      <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)} ${isDirect ? 'Break' : 'MSS'} → OB SL</td>
+                      <td class="font-bold ${isDirect || isWaitFibo ? 'text-violet-800' : 'text-amber-800'}">${esc(fmtPxClean(isWaitFibo && tr.fibo_50 ? tr.fibo_50 : tr.poi_price))}</td>
+                      <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)} ${isDirect ? 'Break' : 'MSS'} → 50% Fibo</td>
                       <td>1:${esc(tr.rr_ratio)}</td>
-                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-100 text-violet-800' : (isTouched ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800')}">${isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI')}</span></td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800'}" title="${esc(tr.note || '')}">${stLbl}</span></td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
                           <button type="button" data-mt-view-sym="${esc(tr.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
