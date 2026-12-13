@@ -665,6 +665,38 @@
     ui.poiLines = { draft: null, armed: [] };
   }
 
+  function syncSidePoiLines(h, role) {
+    if (!h || !h.candleSeries) return;
+    if (Array.isArray(h._sidePoiLines)) {
+      h._sidePoiLines.forEach((ln) => { try { h.candleSeries.removePriceLine(ln); } catch (_) {} });
+    }
+    h._sidePoiLines = [];
+    if (role !== 'mss') return;
+    getActiveSymbolPoiTriggers().forEach((tr) => {
+      const st = String(tr.status || '').toUpperCase();
+      const isWaitFibo = st === 'WAIT_FIBO';
+      const px = Number((isWaitFibo && tr.fibo_50) ? tr.fibo_50 : (tr.poi_price || 0));
+      if (!Number.isFinite(px) || px <= 0) return;
+      const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+      const isTouched = st === 'TOUCHED';
+      const ln = h.candleSeries.createPriceLine({
+        price: px,
+        color: (isWaitFibo || isDirect || isTouched) ? '#7c3aed' : '#d97706',
+        lineWidth: 2,
+        lineStyle: (isTouched || isWaitFibo) ? 0 : 2,
+        axisLabelVisible: true,
+        title: isWaitFibo
+          ? `50% FIBO ${tr.direction}`
+          : isDirect
+            ? `MSS TRIG ${tr.direction}`
+            : isTouched
+              ? `WAIT MSS ${tr.direction}`
+              : `POI ${tr.direction}`,
+      });
+      h._sidePoiLines.push(ln);
+    });
+  }
+
   function updatePoiPriceLines() {
     clearPoiLines();
     if (!ui.primaryHandle || !ui.primaryHandle.candleSeries) return;
@@ -1257,6 +1289,7 @@
         digits,
         symbolChanged,
       });
+      syncSidePoiLines(h, r);
     });
   }
 
@@ -3235,11 +3268,7 @@
         ? (isBuy ? (refPx + offset) : Math.max(Number(spec.point || 0.01), refPx - offset))
         : (isBuy ? Math.max(Number(spec.point || 0.01), refPx - offset) : (refPx + offset));
       const initPx = roundPx(rawPx, digits);
-      const allowedTfs = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4'];
-      const paneTf = pane && pane.timeframe ? String(pane.timeframe).toUpperCase() : '';
-      const defTf = isDirect
-        ? (allowedTfs.includes(paneTf) ? paneTf : ((snap.timeframes && snap.timeframes.mss) || 'M1'))
-        : ((snap.timeframes && snap.timeframes.mss) || 'M1');
+      const defTf = (snap.timeframes && snap.timeframes.mss) || 'M1';
       ui.poiDraft = { symbol: sym, direction: ui.side, price: initPx, mssTf: defTf, triggerMode };
       setTapMode('poi');
       updatePoiPriceLines();
