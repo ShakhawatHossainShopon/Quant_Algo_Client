@@ -789,9 +789,13 @@
           : isTouched
             ? `POI Hit · Waiting <strong>${tr.mss_timeframe} MSS</strong> → 50% Fibo (1:${tr.rr_ratio})`
             : `Drag line · Watch <strong>${tr.mss_timeframe} MSS</strong> → 50% Fibo (1:${tr.rr_ratio})`;
+      const extraBadge = armedList.length > 1
+        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-slate-200 text-slate-800">+${armedList.length - 1} more</span>`
+        : '';
       bar.innerHTML = `
         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
           <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white'}">${badgeTxt}</span>
+          ${extraBadge}
           <span class="px-1 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${tr.direction}</span>
           <span class="font-extrabold text-slate-900">@ ${fmtNum(isWaitFibo && tr.fibo_50 ? tr.fibo_50 : tr.poi_price, digits)}</span>
           <span class="text-slate-600 truncate">${descTxt}</span>
