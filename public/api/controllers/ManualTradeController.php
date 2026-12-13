@@ -185,6 +185,13 @@ class ManualTradeController
                 json_response(false, null, 'ARM_MSS_TRIGGER requires a positive poi_price', 400);
             }
             $payload['poi_price'] = (float)$payload['poi_price'];
+            if (isset($payload['trigger_mode'])) {
+                $tm = strtoupper(trim((string)$payload['trigger_mode']));
+                $payload['trigger_mode'] = in_array($tm, ['POI_MSS', 'DIRECT_MSS'], true) ? $tm : 'POI_MSS';
+            }
+            if (isset($payload['mss_timeframe'])) {
+                $payload['mss_timeframe'] = strtoupper(trim((string)$payload['mss_timeframe']));
+            }
         } elseif ($action === 'UPDATE_MSS_TRIGGER') {
             $tid = (int)($payload['id'] ?? 0);
             if ($tid <= 0) {

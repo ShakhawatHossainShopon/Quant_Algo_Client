@@ -1937,6 +1937,10 @@ body.is-loading .real-content { display: none !important; }
   display: flex;
 }
 
+#mt-workspace-card.mt-is-fullscreen #mt-fs-asset-drawer.mt-fs-assets-open {
+  display: flex !important;
+}
+
 #mt-workspace-card.mt-is-fullscreen .mt-hide-in-fs {
   display: none !important;
 }

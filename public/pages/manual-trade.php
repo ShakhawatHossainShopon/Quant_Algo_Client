@@ -92,14 +92,28 @@
   <!-- 3. FULL-WIDTH RAW EA v4.10 CHART WORKSTATION (FOCUSED FULLSCREEN EXECUTION MODE) -->
   <section id="mt-workspace-card" class="bg-white rounded-lg border border-slate-200 overflow-hidden">
 
-    <!-- Fullscreen-Only Ultra-Slim Top Status Bar (26px) -->
+    <!-- Fullscreen-Only Ultra-Slim Top Status Bar (28px) + Collapsible Asset/Mode Switcher -->
     <div id="mt-fs-header" class="mt-fs-only items-center justify-between gap-1.5 px-2 py-1 bg-slate-900 text-white border-b border-slate-800 shrink-0">
       <div class="flex items-center gap-1.5 min-w-0 text-[10px] font-mono">
-        <span id="mt-fs-sym" class="font-extrabold text-white shrink-0">—</span>
+        <button type="button" id="btn-mt-fs-assets" aria-expanded="false" class="mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 inline-flex items-center gap-1 text-[10px] font-extrabold text-white shrink-0" title="Switch Asset / Mode">
+          <span id="mt-fs-sym">—</span>
+          <span id="mt-fs-assets-caret" class="text-[9px] text-slate-300">▾</span>
+        </button>
         <span id="mt-fs-mode" class="px-1 py-0.5 rounded bg-indigo-600 text-[9px] font-bold uppercase shrink-0">SCALP</span>
         <span id="mt-fs-quote" class="text-[10px] text-slate-300 truncate">Bid — · Ask —</span>
       </div>
       <button type="button" id="btn-mt-exit-fullscreen" class="mt-touch-btn h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white shrink-0">✕ Exit</button>
+    </div>
+
+    <!-- Fullscreen Collapsible Asset & Mode Drawer (0px on Mobile unless toggled open; compact 28px bar) -->
+    <div id="mt-fs-asset-drawer" class="hidden items-center justify-between gap-1.5 px-2 py-1 bg-slate-800/95 border-b border-slate-700 text-[10px] shrink-0 overflow-x-auto no-scrollbar">
+      <div id="mt-fs-watchlist" class="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar"></div>
+      <div id="mt-fs-modes" class="inline-flex items-center gap-0.5 bg-slate-900/80 p-0.5 rounded border border-slate-700 shrink-0">
+        <button type="button" data-mt-fs-mode="swing" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Swg</button>
+        <button type="button" data-mt-fs-mode="intraday" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Intra</button>
+        <button type="button" data-mt-fs-mode="scalp" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Sclp</button>
+      </div>
+      <button type="button" id="btn-mt-fs-add-sym" class="mt-touch-btn h-5 px-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-[9px] font-bold text-white shrink-0">+ Asset</button>
     </div>
 
     <!-- A. SINGLE COMPACT TOP BAR: TF SWITCHER TABS + SPLIT (PC) + SETTINGS + FULLSCREEN (NO BLOATED LAYER ROW!) -->
@@ -197,7 +211,8 @@
             <button type="button" id="btn-mt-swing-next" class="mt-touch-btn h-full w-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 border-l border-slate-200 text-[10px] font-bold text-slate-800 shrink-0" title="Next Structural Swing (1..5)">▶</button>
           </div>
           <button type="button" id="btn-mt-tap-sl" class="mt-touch-btn h-[26px] px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700 shrink-0">Tap SL</button>
-          <button type="button" id="btn-mt-poi-mss" class="mt-touch-btn h-[26px] px-2 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 shrink-0" title="Draggable POI -> Auto MSS -> Origin OB SL + Auto R:R">⚡ POI</button>
+          <button type="button" id="btn-mt-poi-mss" class="mt-touch-btn h-[26px] px-1.5 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 shrink-0" title="Draggable POI -> Wait Touch -> Auto MSS -> Origin OB SL + Auto R:R">⚡ POI</button>
+          <button type="button" id="btn-mt-direct-mss" class="mt-touch-btn h-[26px] px-1.5 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-800 shrink-0" title="Set exact Draggable MSS Level on ANY timeframe (M1/M3/M5/M15/H1/H4) -> Auto Trade on close break">MSS Trigger</button>
         </div>
       </div>
 
@@ -708,7 +723,7 @@
 </div>
 
 <!-- MODAL: ADD ASSET TO WATCHLIST -->
-<div id="modal-mt-add-symbol" class="modal-backdrop hidden">
+<div id="modal-mt-add-symbol" class="modal-backdrop hidden" style="z-index:70;">
   <div class="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-xl p-4">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
       <h3 class="text-sm font-extrabold text-slate-900">Add Asset to Watchlist</h3>
