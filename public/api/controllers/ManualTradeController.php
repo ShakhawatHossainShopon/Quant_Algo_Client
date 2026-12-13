@@ -30,6 +30,9 @@ class ManualTradeController
         'REPLAY_ARM_POI',
         'REPLAY_CANCEL_POI',
         'REPLAY_SET_ACTIVE',
+        'REPLAY_LIST_SESSIONS',
+        'REPLAY_LOAD_SESSION',
+        'REPLAY_DELETE_SESSION',
     ];
 
     private const ALLOWED_ORDER_TYPES = [

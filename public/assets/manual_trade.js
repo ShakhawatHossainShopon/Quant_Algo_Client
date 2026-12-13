@@ -3912,6 +3912,110 @@
       });
     }
 
+    // Backtest Sessions History Viewer Modal (PC-saved per-session history)
+    const openSessionsModal = async () => {
+      const esc = S().esc || ((x) => String(x ?? ''));
+      let m = document.getElementById('mt-replay-sessions-modal');
+      if (!m) {
+        m = document.createElement('div');
+        m.id = 'mt-replay-sessions-modal';
+        m.className = 'hidden fixed inset-0 z-[92] bg-slate-900/75 backdrop-blur-sm items-center justify-center p-2 sm:p-4';
+        m.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90dvh]">
+            <div class="px-3 py-2 bg-violet-950 text-white flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-violet-600 text-[9px] font-extrabold uppercase">BACKTEST SESSIONS</span>
+                <span class="text-xs font-extrabold font-mono">Saved Replay Sessions (PC Backend)</span>
+              </div>
+              <button type="button" id="mt-rs-close" class="h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white">✕</button>
+            </div>
+            <div id="mt-rs-body" class="p-3 overflow-y-auto space-y-3 text-xs">Loading sessions…</div>
+          </div>`;
+        document.body.appendChild(m);
+        m.querySelector('#mt-rs-close').addEventListener('click', () => { m.classList.add('hidden'); m.classList.remove('flex'); });
+        m.addEventListener('click', (e) => { if (e.target === m) { m.classList.add('hidden'); m.classList.remove('flex'); } });
+      }
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      const bodyEl = m.querySelector('#mt-rs-body');
+      bodyEl.innerHTML = '<div class="text-center text-slate-500 py-4 font-mono">Loading saved backtest sessions…</div>';
+      const res = await sendManualCommand('REPLAY_LIST_SESSIONS', {}, { silentSuccess: true });
+      const sessions = (res && res.command && res.command.result && res.command.result.replay_sessions) || [];
+      if (!sessions.length) {
+        bodyEl.innerHTML = '<div class="text-center text-slate-400 py-6 font-mono">No closed backtest session trades saved yet. Close a simulated trade in Replay to auto-save its session!</div>';
+        return;
+      }
+      bodyEl.innerHTML = `
+        <div class="overflow-x-auto rounded border border-slate-200">
+          <table class="mt-table font-mono">
+            <thead><tr><th>Session</th><th>Range (NY)</th><th>Trades</th><th>Win%</th><th>Net PnL</th><th>Final Bal</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>
+              ${sessions.map((s) => {
+                const pnl = Number(s.net_pnl || 0);
+                return `<tr>
+                  <td class="font-bold text-slate-900">${esc(s.symbol)} · ${esc(s.mode)}</td>
+                  <td class="text-slate-600">${esc(s.start_ny)} → ${esc(s.end_ny)}</td>
+                  <td>${esc(s.trade_count)}</td>
+                  <td>${esc(s.win_rate)}%</td>
+                  <td class="font-bold ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(2)}</td>
+                  <td class="font-bold">$${Number(s.final_balance || 0).toFixed(2)}</td>
+                  <td class="text-right space-x-1">
+                    <button type="button" data-rs-view="${esc(s.session_id)}" class="h-6 px-2 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700">View</button>
+                    <button type="button" data-rs-del="${esc(s.session_id)}" class="h-6 px-2 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Del</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div id="mt-rs-detail"></div>`;
+
+      bodyEl.querySelectorAll('[data-rs-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await sendManualCommand('REPLAY_DELETE_SESSION', { session_id: btn.dataset.rsDel }, { silentSuccess: true });
+          openSessionsModal();
+        });
+      });
+      bodyEl.querySelectorAll('[data-rs-view]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const detEl = bodyEl.querySelector('#mt-rs-detail');
+          detEl.innerHTML = '<div class="text-slate-500 font-mono py-2">Loading session trades…</div>';
+          const r2 = await sendManualCommand('REPLAY_LOAD_SESSION', { session_id: btn.dataset.rsView }, { silentSuccess: true });
+          const d = r2 && r2.command && r2.command.result && r2.command.result.replay_session_detail;
+          if (!d) { detEl.innerHTML = '<div class="text-rose-600">Failed loading session</div>'; return; }
+          const trs = Array.isArray(d.trades) ? d.trades : [];
+          detEl.innerHTML = `
+            <div class="pt-2 border-t border-slate-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="font-mono text-slate-900">${esc(d.label)} · ${trs.length} trades · Win ${esc(d.win_rate)}% · Net ${Number(d.net_pnl) >= 0 ? '+' : '-'}$${Math.abs(Number(d.net_pnl || 0)).toFixed(2)}</strong>
+              </div>
+              <div class="overflow-x-auto rounded border border-slate-200 max-h-[260px] overflow-y-auto">
+                <table class="mt-table font-mono">
+                  <thead><tr><th>#</th><th>Side</th><th>Lot</th><th>Entry → Exit</th><th>SL / TP</th><th>PnL</th><th>Bal After</th></tr></thead>
+                  <tbody>
+                    ${trs.map((t) => {
+                      const p = Number(t.pnl || 0);
+                      return `<tr class="${p >= 0 ? 'mt-row-profit' : 'mt-row-loss'}">
+                        <td>#${esc(t.deal_ticket)}</td>
+                        <td><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(t.direction)}</span></td>
+                        <td>${esc(t.lot)}</td>
+                        <td>${esc(t.entry_price)} → ${esc(t.exit_price)}</td>
+                        <td>${esc(t.sl_price)} / ${esc(t.tp_price)}</td>
+                        <td class="font-bold ${p >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${p >= 0 ? '+' : '-'}$${Math.abs(p).toFixed(2)}</td>
+                        <td class="font-bold">$${Number(t.balance_after || 0).toFixed(2)}</td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>`;
+        });
+      });
+    };
+
+    const rSessions = document.getElementById('btn-mt-replay-sessions');
+    if (rSessions) rSessions.addEventListener('click', openSessionsModal);
+
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 180));
   }

@@ -111,6 +111,7 @@
       </select>
       <span id="mt-replay-cursor-lbl" class="px-1.5 py-0.5 rounded bg-violet-900 border border-violet-700 text-[10px] text-amber-300 font-bold">—</span>
       <button type="button" id="btn-mt-replay-csv" class="mt-touch-btn h-6 px-2 rounded bg-sky-600 hover:bg-sky-500 text-[10px] font-bold text-white" title="Download Backtest Trade History as CSV">⬇ CSV</button>
+      <button type="button" id="btn-mt-replay-sessions" class="mt-touch-btn h-6 px-2 rounded bg-violet-700 hover:bg-violet-600 text-[10px] font-bold text-white" title="View Saved Backtest Sessions">📚 Sessions</button>
       <button type="button" id="btn-mt-replay-exit" class="mt-touch-btn h-6 px-2 rounded bg-rose-600 hover:bg-rose-500 text-[10px] font-bold text-white">✕ Exit</button>
     </div>
   </section>
