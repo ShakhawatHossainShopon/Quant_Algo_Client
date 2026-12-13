@@ -343,6 +343,11 @@
     </div>
   </section>
 
+  <section id="mt-poi-triggers-wrap" class="hidden bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+    <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-1.5">⚡ Armed Auto-MSS POI Triggers</div>
+    <div id="mt-poi-triggers-list"></div>
+  </section>
+
   <!-- 1. COMPACT RAW TERMINAL HEADER & HAIRLINE KPI TICKER -->
   <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/70">
@@ -414,10 +419,6 @@
       <div id="mt-pend-ord-wrap" class="hidden pt-2 border-t border-slate-100">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Pending Orders</div>
         <div id="mt-pend-ord-list"></div>
-      </div>
-      <div id="mt-poi-triggers-wrap" class="hidden pt-2 border-t border-slate-100">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-1.5">⚡ Armed Auto-MSS POI Triggers</div>
-        <div id="mt-poi-triggers-list"></div>
       </div>
     </div>
 
