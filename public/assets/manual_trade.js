@@ -303,6 +303,13 @@
             const rs = cmd.result.replay_snapshot;
             const cLbl = document.getElementById('mt-replay-cursor-lbl');
             if (cLbl && rs.replay_cursor_ny) cLbl.textContent = rs.replay_cursor_ny;
+            if (rs.replay_finished && ui.replay.playing) {
+              ui.replay.playing = false;
+              if (ui.replay.timer) { clearTimeout(ui.replay.timer); ui.replay.timer = null; }
+              const pBtn = document.getElementById('btn-mt-replay-play');
+              if (pBtn) pBtn.textContent = '▶ Play';
+              S().showToast('Replay reached End Time');
+            }
             applyIncomingSnapshot(rs, true, cmdSeq);
           } else if (res.data && res.data.snapshot) {
             applyIncomingSnapshot(res.data.snapshot, true, cmdSeq);
@@ -3828,6 +3835,7 @@
       }
       if (ui.replay.active) {
         const stEl = document.getElementById('mt-replay-start');
+        const endEl = document.getElementById('mt-replay-end');
         if (stEl && !stEl.value) {
           // Default to 12 hours ago in NY time
           const dNy = new Date(Date.now() - 12 * 3600 * 1000);
@@ -3837,6 +3845,15 @@
           }).formatToParts(dNy);
           const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
           stEl.value = `${m.year}-${m.month}-${m.day}T${m.hour === '24' ? '00' : m.hour}:${m.minute}`;
+        }
+        if (endEl && !endEl.value) {
+          const dNow = new Date();
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hour12: false,
+          }).formatToParts(dNow);
+          const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+          endEl.value = `${m.year}-${m.month}-${m.day}T${m.hour === '24' ? '00' : m.hour}:${m.minute}`;
         }
       } else {
         fetchSnapshot();
@@ -3853,6 +3870,7 @@
       rLoad.addEventListener('click', async () => {
         stopReplayTimer();
         const stEl = document.getElementById('mt-replay-start');
+        const endEl = document.getElementById('mt-replay-end');
         const capEl = document.getElementById('mt-replay-cap');
         const sym = (ui.snapshot && ui.snapshot.active_symbol) || 'BTCUSDTm';
         const mode = (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
@@ -3861,6 +3879,7 @@
           symbol: sym,
           mode,
           start_time: stEl ? stEl.value : '',
+          end_time: endEl ? endEl.value : '',
           allocated_capital: Number((capEl && capEl.value) || 200),
         });
         setChartLoader(false);

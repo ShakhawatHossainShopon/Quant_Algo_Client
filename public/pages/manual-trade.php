@@ -96,6 +96,8 @@
       <span class="px-1.5 py-0.5 rounded bg-violet-600 text-[9px] font-extrabold uppercase tracking-wider">REPLAY BACKTEST · SIMULATED</span>
       <label class="text-[10px] text-violet-200">NY Start:</label>
       <input type="datetime-local" id="mt-replay-start" class="h-6 px-1.5 rounded bg-violet-900 border border-violet-700 text-white text-[10px]" />
+      <label class="text-[10px] text-violet-200">End:</label>
+      <input type="datetime-local" id="mt-replay-end" title="Optional NY End Time (leave blank for latest)" class="h-6 px-1.5 rounded bg-violet-900 border border-violet-700 text-white text-[10px]" />
       <label class="text-[10px] text-violet-200">Cap $:</label>
       <input type="number" id="mt-replay-cap" value="200" min="10" step="10" class="w-16 h-6 px-1.5 rounded bg-violet-900 border border-violet-700 text-white text-[10px]" />
       <button type="button" id="btn-mt-replay-load" class="mt-touch-btn h-6 px-2 rounded bg-indigo-600 hover:bg-indigo-500 text-[10px] font-extrabold text-white">Load</button>
