@@ -2593,8 +2593,35 @@
     if (poiWrap && poiEl) {
       poiWrap.classList.toggle('hidden', !poiTriggers.length);
       if (poiTriggers.length) {
+        const mobCards = poiTriggers.map((tr) => {
+          const isBuy = String(tr.direction).toUpperCase() === 'BUY';
+          const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+          const st = String(tr.status).toUpperCase();
+          const isTouched = st === 'TOUCHED';
+          const isWaitFibo = st === 'WAIT_FIBO';
+          const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
+          const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
+          const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '';
+          return `
+            <div class="rounded-lg border ${isDirect || isWaitFibo ? 'border-violet-200 bg-violet-50/40' : 'border-amber-200 bg-amber-50/40'} p-2 space-y-1.5 font-mono text-[11px]">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span class="text-[10px] text-slate-400">#${esc(tr.id)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white'}">${stLbl}</span>
+                </div>
+                <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-[10px] font-extrabold text-rose-700 shrink-0">✕ Disarm</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1.5 text-[10px]">
+                <div><span class="text-slate-400 block text-[9px]">${isWaitFibo ? '50% FIBO' : (isDirect ? 'MSS LEVEL' : 'POI LEVEL')}</span><strong class="text-slate-900 text-[11px]">${esc(fmtPxClean(lvlPx))}</strong></div>
+                <div><span class="text-slate-400 block text-[9px]">${slTxt ? 'EST SL' : 'TF / R:R'}</span><strong class="${slTxt ? 'text-rose-600' : 'text-indigo-700'} text-[11px]">${slTxt ? esc(slTxt) : `${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}`}</strong></div>
+              </div>
+              ${slTxt ? `<div class="text-[10px] text-slate-500 flex items-center justify-between"><span>${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</span><span class="truncate ml-2">${esc(tr.note || '')}</span></div>` : ''}
+            </div>`;
+        }).join('');
         poiEl.innerHTML = `
-          <div class="overflow-x-auto rounded border border-amber-200">
+          <div class="md:hidden space-y-2">${mobCards}</div>
+          <div class="hidden md:block overflow-x-auto rounded border border-amber-200">
             <table class="mt-table font-mono">
               <thead>
                 <tr>
@@ -2787,9 +2814,48 @@
         return `<span class="px-1.5 py-0.5 rounded border ${cls} font-mono text-[10px] font-extrabold">${esc(p.direction)} ${esc(p.lot)}L · ${fmtSignedUsd(pnl)}</span>`;
       }).join('');
 
+      const mobileCardsHtml = g.triggers.length
+        ? `<div class="md:hidden p-2 space-y-2">${g.triggers.map((tr) => {
+            const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+            const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+            const st = String(tr.status || '').toUpperCase();
+            const isTouched = st === 'TOUCHED';
+            const isWaitFibo = st === 'WAIT_FIBO';
+            const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
+            const stCls = isWaitFibo
+              ? 'bg-violet-600 text-white'
+              : isTouched
+                ? 'bg-indigo-100 text-indigo-800'
+                : isDirect
+                  ? 'bg-violet-100 text-violet-800'
+                  : 'bg-amber-100 text-amber-800';
+            const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
+            const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
+            return `
+              <div class="rounded-lg border ${isDirect || isWaitFibo ? 'border-violet-200 bg-violet-50/35' : 'border-amber-200 bg-amber-50/35'} p-2.5 space-y-2 font-mono text-[11px]">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span class="text-[10px] text-slate-400">#${esc(tr.id)}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stCls}">${stLbl}</span>
+                  </div>
+                  <button type="button" data-tr-disarm="${Number(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-rose-700 font-extrabold text-[10px] shrink-0">Disarm</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1.5 text-[10px]">
+                  <div><span class="text-slate-400 block text-[9px]">${isWaitFibo ? '50% FIBO' : 'LEVEL'}</span><strong class="text-slate-900">${esc(fmtPxClean(lvlPx))}</strong></div>
+                  <div><span class="text-slate-400 block text-[9px]">EST SL</span><strong class="text-rose-600">${esc(slTxt)}</strong></div>
+                  <div><span class="text-slate-400 block text-[9px]">TF / R:R</span><strong class="text-indigo-700">${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</strong></div>
+                </div>
+                ${tr.note ? `<div class="text-[10px] text-slate-500 leading-snug">${esc(tr.note)}</div>` : ''}
+              </div>`;
+          }).join('')}</div>`
+        : '';
+
       const rowsHtml = g.triggers.length
         ? `
-          <div class="overflow-x-auto">
+          ${mobileCardsHtml}
+          <div class="hidden md:block overflow-x-auto">
             <table class="mt-table font-mono">
               <thead>
                 <tr>
