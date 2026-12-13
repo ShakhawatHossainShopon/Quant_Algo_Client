@@ -696,8 +696,9 @@
       });
       h._sidePoiLines.push(ln);
       if (isWaitFibo && Number(tr.sl_price) > 0) {
+        const slPx = Number(tr.sl_price);
         const slLn = h.candleSeries.createPriceLine({
-          price: Number(tr.sl_price),
+          price: slPx,
           color: '#e11d48',
           lineWidth: 2,
           lineStyle: 2,
@@ -705,6 +706,22 @@
           title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
         });
         h._sidePoiLines.push(slLn);
+        const fibo50 = Number(tr.fibo_50 || 0);
+        const rr = Number(tr.rr_ratio || 2.0);
+        const isBuyTr = String(tr.direction || '').toUpperCase() === 'BUY';
+        const slDist = isBuyTr ? (fibo50 - slPx) : (slPx - fibo50);
+        if (fibo50 > 0 && slDist > 0 && rr > 0) {
+          const estTp = roundPx(isBuyTr ? (fibo50 + slDist * rr) : (fibo50 - slDist * rr), getDigits());
+          const tpLn = h.candleSeries.createPriceLine({
+            price: estTp,
+            color: '#059669',
+            lineWidth: 2,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
+          });
+          h._sidePoiLines.push(tpLn);
+        }
       }
     });
   }
@@ -739,15 +756,33 @@
       });
       ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
       if (isWaitFibo && Number(tr.sl_price) > 0) {
+        const slPx = Number(tr.sl_price);
+        const fibo50 = Number(tr.fibo_50 || 0);
+        const rr = Number(tr.rr_ratio || 2.0);
+        const isBuyTr = String(tr.direction || '').toUpperCase() === 'BUY';
+        const slDist = isBuyTr ? (fibo50 - slPx) : (slPx - fibo50);
+        let estTpLine = null;
+        if (fibo50 > 0 && slDist > 0 && rr > 0) {
+          const estTp = roundPx(isBuyTr ? (fibo50 + slDist * rr) : (fibo50 - slDist * rr), getDigits());
+          estTpLine = cs.createPriceLine({
+            price: estTp,
+            color: '#059669',
+            lineWidth: 2,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
+          });
+          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: estTp, line: estTpLine, isPreviewTp: true });
+        }
         const estSlLine = cs.createPriceLine({
-          price: Number(tr.sl_price),
+          price: slPx,
           color: '#e11d48',
           lineWidth: 2,
           lineStyle: 2,
           axisLabelVisible: true,
           title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
         });
-        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: Number(tr.sl_price), line: estSlLine, isPreviewSl: true });
+        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: slPx, line: estSlLine, isPreviewSl: true, tpLine: estTpLine, rr });
       }
     });
 
@@ -875,6 +910,7 @@
     }
     (ui.poiLines.armed || []).forEach((it) => {
       if (!it || !it.line || !(Number(it.price) > 0)) return;
+      if (it.isPreviewTp) return;
       if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
         targets.push({
           mode: 'poi_wait_sl',
@@ -882,6 +918,8 @@
           triggerId: it.id,
           direction: String((it.trigger && it.trigger.direction) || 'BUY').toUpperCase(),
           fibo50: Number((it.trigger && it.trigger.fibo_50) || 0),
+          rr: Number(it.rr || (it.trigger && it.trigger.rr_ratio) || 2.0),
+          tpLine: it.tpLine || null,
           price: Number(it.price),
           line: it.line,
         });
@@ -1143,6 +1181,14 @@
       } else if (t.mode === 'poi_armed' || t.mode === 'poi_wait_sl') {
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
+        }
+        if (t.mode === 'poi_wait_sl' && t.tpLine && t.fibo50 > 0) {
+          const isBuyD = t.direction === 'BUY';
+          const slDistD = isBuyD ? (t.fibo50 - px) : (px - t.fibo50);
+          if (slDistD > 0) {
+            const newTp = roundPx(isBuyD ? (t.fibo50 + slDistD * (t.rr || 2.0)) : (t.fibo50 - slDistD * (t.rr || 2.0)), digits);
+            try { t.tpLine.applyOptions({ price: newTp }); } catch (_) {}
+          }
         }
       } else if (t.mode === 'pre') {
         if (t.field === 'sl') {
