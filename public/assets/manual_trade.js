@@ -702,7 +702,7 @@
           lineWidth: 2,
           lineStyle: 2,
           axisLabelVisible: true,
-          title: `EST SL (${tr.sl_source || 'OB'})`,
+          title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
         });
         h._sidePoiLines.push(slLn);
       }
@@ -745,7 +745,7 @@
           lineWidth: 2,
           lineStyle: 2,
           axisLabelVisible: true,
-          title: `EST SL (${tr.sl_source || 'OB'})`,
+          title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
         });
         ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: Number(tr.sl_price), line: estSlLine, isPreviewSl: true });
       }
@@ -874,7 +874,18 @@
       targets.push({ mode: 'poi_draft', field: 'poi', price: Number(ui.poiDraft.price), line: ui.poiLines.draft });
     }
     (ui.poiLines.armed || []).forEach((it) => {
-      if (it && it.line && !it.isPreviewSl && Number(it.price) > 0 && String((it.trigger && it.trigger.status) || '').toUpperCase() !== 'WAIT_FIBO') {
+      if (!it || !it.line || !(Number(it.price) > 0)) return;
+      if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
+        targets.push({
+          mode: 'poi_wait_sl',
+          field: 'sl',
+          triggerId: it.id,
+          direction: String((it.trigger && it.trigger.direction) || 'BUY').toUpperCase(),
+          fibo50: Number((it.trigger && it.trigger.fibo_50) || 0),
+          price: Number(it.price),
+          line: it.line,
+        });
+      } else if (!it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() !== 'WAIT_FIBO') {
         targets.push({ mode: 'poi_armed', field: 'poi', triggerId: it.id, price: Number(it.price), line: it.line });
       }
     });
@@ -1017,6 +1028,20 @@
         }
         return;
       }
+      if (t.mode === 'poi_wait_sl') {
+        const px = roundPx(d.currentPrice, getDigits());
+        const isBuy = t.direction === 'BUY';
+        if (t.fibo50 > 0 && ((isBuy && px >= t.fibo50) || (!isBuy && px <= t.fibo50))) {
+          S().showToast(`EST SL must be ${isBuy ? 'below' : 'above'} 50% Fibo (${t.fibo50})`, true);
+          updatePoiPriceLines();
+          return;
+        }
+        const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, sl_price: px });
+        if (!res || !res.ok) {
+          updatePoiPriceLines();
+        }
+        return;
+      }
       if (t.mode === 'open' || t.mode === 'pending') {
         const spec = (ui.snapshot && ui.snapshot.symbol_spec) || {};
         const digits = getDigits();
@@ -1115,7 +1140,7 @@
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
         }
-      } else if (t.mode === 'poi_armed') {
+      } else if (t.mode === 'poi_armed' || t.mode === 'poi_wait_sl') {
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
         }
