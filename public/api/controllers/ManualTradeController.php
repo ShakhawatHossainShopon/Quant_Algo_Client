@@ -22,17 +22,6 @@ class ManualTradeController
         'UPDATE_MSS_TRIGGER',
         'CANCEL_MSS_TRIGGER',
         'FETCH_TRADE_SNAPSHOT',
-        'REPLAY_INIT',
-        'REPLAY_STEP',
-        'REPLAY_PLACE_ORDER',
-        'REPLAY_CLOSE_POS',
-        'REPLAY_MODIFY_SL_TP',
-        'REPLAY_ARM_POI',
-        'REPLAY_CANCEL_POI',
-        'REPLAY_SET_ACTIVE',
-        'REPLAY_LIST_SESSIONS',
-        'REPLAY_LOAD_SESSION',
-        'REPLAY_DELETE_SESSION',
     ];
 
     private const ALLOWED_ORDER_TYPES = [

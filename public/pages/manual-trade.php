@@ -11,7 +11,6 @@
         <span id="mt-vps-state-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Sync…</span>
       </div>
       <div class="flex items-center gap-1 shrink-0">
-        <button type="button" id="btn-mt-toggle-replay" class="mt-touch-btn mt-raw-btn border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800" title="Toggle Historical Replay Backtest Mirror">⏪ Replay</button>
         <button type="button" id="btn-mt-open-config" class="mt-touch-btn mt-raw-btn bg-slate-900 hover:bg-slate-800 text-white">Risk Config</button>
         <button type="button" id="btn-mt-refresh" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white hover:bg-slate-100 text-slate-700">Refresh</button>
       </div>
@@ -87,34 +86,6 @@
         <span id="mt-bias-levels" class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700">PDH — · PDL —</span>
         <span id="mt-quote-strip" class="px-2 py-0.5 rounded bg-slate-900 text-white font-semibold">Bid — · Ask —</span>
       </div>
-    </div>
-  </section>
-
-  <!-- 2B. HISTORICAL REPLAY BACKTEST CONTROL BAR (Hidden unless Replay Mode ON) -->
-  <section id="mt-replay-bar" class="hidden bg-violet-950 text-white rounded-lg border border-violet-700 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-    <div class="flex flex-wrap items-center gap-1.5">
-      <span class="px-1.5 py-0.5 rounded bg-violet-600 text-[9px] font-extrabold uppercase tracking-wider">REPLAY BACKTEST · SIMULATED</span>
-      <label class="text-[10px] text-violet-200">NY Start:</label>
-      <input type="datetime-local" id="mt-replay-start" class="h-6 px-1.5 rounded bg-violet-900 border border-violet-700 text-white text-[10px]" />
-      <label class="text-[10px] text-violet-200">End:</label>
-      <input type="datetime-local" id="mt-replay-end" title="Optional NY End Time (leave blank for latest)" class="h-6 px-1.5 rounded bg-violet-900 border border-violet-700 text-white text-[10px]" />
-      <label class="text-[10px] text-violet-200">Cap $:</label>
-      <input type="number" id="mt-replay-cap" value="200" min="10" step="10" class="w-16 h-6 px-1.5 rounded bg-violet-900 border border-violet-700 text-white text-[10px]" />
-      <button type="button" id="btn-mt-replay-load" class="mt-touch-btn h-6 px-2 rounded bg-indigo-600 hover:bg-indigo-500 text-[10px] font-extrabold text-white">Load</button>
-    </div>
-    <div class="flex flex-wrap items-center gap-1.5">
-      <button type="button" id="btn-mt-replay-play" class="mt-touch-btn h-6 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[10px] font-extrabold text-white">▶ Play</button>
-      <button type="button" id="btn-mt-replay-step1" class="mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-violet-700 text-[10px] font-bold text-white">⏭ +1 Bar</button>
-      <button type="button" id="btn-mt-replay-step5" class="mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-violet-700 text-[10px] font-bold text-white">⏩ +5 Bars</button>
-      <select id="mt-replay-speed" class="h-6 px-1 rounded bg-violet-900 border border-violet-700 text-white text-[10px]">
-        <option value="600">1x</option>
-        <option value="250">2x</option>
-        <option value="40">5x</option>
-      </select>
-      <span id="mt-replay-cursor-lbl" class="px-1.5 py-0.5 rounded bg-violet-900 border border-violet-700 text-[10px] text-amber-300 font-bold">—</span>
-      <button type="button" id="btn-mt-replay-csv" class="mt-touch-btn h-6 px-2 rounded bg-sky-600 hover:bg-sky-500 text-[10px] font-bold text-white" title="Download Backtest Trade History as CSV">⬇ CSV</button>
-      <button type="button" id="btn-mt-replay-sessions" class="mt-touch-btn h-6 px-2 rounded bg-violet-700 hover:bg-violet-600 text-[10px] font-bold text-white" title="View Saved Backtest Sessions">📚 Sessions</button>
-      <button type="button" id="btn-mt-replay-exit" class="mt-touch-btn h-6 px-2 rounded bg-rose-600 hover:bg-rose-500 text-[10px] font-bold text-white">✕ Exit</button>
     </div>
   </section>
 

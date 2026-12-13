@@ -37,7 +37,6 @@
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
-    replay: { active: false, playing: false, timer: null, stepping: false, futureBars: [] },
     poiLines: { draft: null, armed: [] },
     filters: (function () {
       const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showLiq: false, showBias: false, showTrades: true, showKillZones: false };
@@ -176,31 +175,6 @@
 
   function applyIncomingSnapshot(snap, fromCommandDone = false, cmdSeq = null) {
     if (!snap || typeof snap !== 'object') return;
-    if (snap.is_replay_delta && ui.snapshot && ui.snapshot.panes && snap.panes) {
-      const limits = { main: 280, mss: 160, htf: 100, bias: 60 };
-      Object.keys(snap.panes).forEach((role) => {
-        const dp = snap.panes[role];
-        const prev = ui.snapshot.panes[role];
-        if (!dp || !prev) return;
-        const base = Array.isArray(prev.candles) ? prev.candles.slice() : [];
-        const deltas = Array.isArray(dp.delta_candles) ? dp.delta_candles : [];
-        deltas.forEach((b) => {
-          const idx = base.findIndex((x) => Number(x.time) === Number(b.time));
-          if (idx >= 0) base[idx] = b;
-          else base.push(b);
-        });
-        const maxLen = limits[role] || 280;
-        dp.candles = base.length > maxLen ? base.slice(-maxLen) : base;
-        if (dp.keep_primitives) {
-          dp.series = prev.series || [];
-          dp.analysis_primitives = prev.analysis_primitives || [];
-          dp.internal_primitives = prev.internal_primitives || [];
-          dp.mss_primitives = prev.mss_primitives || [];
-          dp.poi_mss_primitives = prev.poi_mss_primitives || [];
-        }
-      });
-      if (!snap.modes && ui.snapshot.modes) snap.modes = ui.snapshot.modes;
-    }
     cacheSnapshotPanes(snap);
 
     if (ui.pendingSwitch) {
@@ -238,7 +212,6 @@
 
   // ---------- API Fetch & Fast 300ms Command Polling ----------
   async function fetchSnapshot() {
-    if (ui.replay && ui.replay.active) return;
     if (ui.loading || !S().api) return;
     ui.loading = true;
     try {
@@ -260,34 +233,18 @@
 
   async function sendManualCommand(action, payload, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
-    let effAction = action;
-    if (ui.replay && ui.replay.active && !String(action).startsWith('REPLAY_') && action !== 'FETCH_TRADE_SNAPSHOT') {
-      const replayMap = {
-        PLACE_ORDER: 'REPLAY_PLACE_ORDER',
-        CLOSE_POSITION: 'REPLAY_CLOSE_POS',
-        MODIFY_SL_TP: 'REPLAY_MODIFY_SL_TP',
-        ARM_MSS_TRIGGER: 'REPLAY_ARM_POI',
-        CANCEL_MSS_TRIGGER: 'REPLAY_CANCEL_POI',
-        SET_ACTIVE: 'REPLAY_SET_ACTIVE',
-      };
-      if (replayMap[action]) effAction = replayMap[action];
-      else {
-        S().showToast(`${action} is disabled in Replay Backtest mode`, true);
-        return { ok: false };
-      }
-    }
     try {
-      if (statusEl) statusEl.textContent = `Sending ${effAction}…`;
+      if (statusEl) statusEl.textContent = `Sending ${action}…`;
       const res = await S().api('/manual-trade/command', {
         method: 'POST',
-        body: { action: effAction, payload: payload || {} },
+        body: { action, payload: payload || {} },
       });
       const cmd = res.data && res.data.command;
       if (opts.toastQueued === true) {
-        S().showToast(res.message || `Queued ${effAction}`);
+        S().showToast(res.message || `Queued ${action}`);
       }
       if (cmd && cmd.id) {
-        return await pollCommandResult(cmd.id, effAction, opts);
+        return await pollCommandResult(cmd.id, action, opts);
       }
       return { ok: true, command: cmd };
     } catch (err) {
@@ -306,10 +263,9 @@
   async function pollCommandResult(cmdId, action, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
     const cmdSeq = opts.switchSeq ?? null;
-    const pollMs = String(action).startsWith('REPLAY_') ? 75 : 200;
-    const maxTries = String(action).startsWith('REPLAY_') ? 160 : 60;
+    const maxTries = 60; // 60 * 200ms = 12s ultra-responsive polling
     for (let i = 0; i < maxTries; i++) {
-      await new Promise((r) => setTimeout(r, pollMs));
+      await new Promise((r) => setTimeout(r, 200));
       if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
         return { ok: true, superseded: true };
       }
@@ -325,32 +281,17 @@
           if (!opts.silentSuccess || !isOk) {
             S().showToast(cmd.message || `${action} ${cmd.status}`, !isOk);
           }
-          if (cmd.result && cmd.result.replay_snapshot) {
-            const rs = cmd.result.replay_snapshot;
-            if (Array.isArray(rs.replay_future_bars)) {
-              ui.replay.futureBars = rs.replay_future_bars.slice();
-            }
-            const cLbl = document.getElementById('mt-replay-cursor-lbl');
-            if (cLbl && rs.replay_cursor_ny) cLbl.textContent = rs.replay_cursor_ny;
-            if (rs.replay_finished && ui.replay.playing) {
-              ui.replay.playing = false;
-              if (ui.replay.timer) { clearTimeout(ui.replay.timer); ui.replay.timer = null; }
-              const pBtn = document.getElementById('btn-mt-replay-play');
-              if (pBtn) pBtn.textContent = '▶ Play';
-              S().showToast('Replay reached End Time');
-            }
-            applyIncomingSnapshot(rs, true, cmdSeq);
-          } else if (res.data && res.data.snapshot) {
+          if (res.data && res.data.snapshot) {
             applyIncomingSnapshot(res.data.snapshot, true, cmdSeq);
           } else {
-            if ((action === 'SET_ACTIVE' || action === 'REPLAY_SET_ACTIVE') && (cmdSeq === null || cmdSeq === ui.switchSeq)) {
+            if (action === 'SET_ACTIVE' && (cmdSeq === null || cmdSeq === ui.switchSeq)) {
               ui.pendingSwitch = null;
               setSwitchSpinner(false);
               setChartLoader(false);
             }
-            if (!(ui.replay && ui.replay.active)) await fetchSnapshot();
+            await fetchSnapshot();
           }
-          return { ok: isOk, command: cmd, snapshot: (cmd.result && cmd.result.replay_snapshot) || (res.data && res.data.snapshot) };
+          return { ok: isOk, command: cmd, snapshot: res.data && res.data.snapshot };
         }
       } catch (_) {}
     }
@@ -617,7 +558,7 @@
 
   function updatePreviewPriceLines(calc) {
     clearPreviewLines();
-    if (!ui.linesVisible || !ui.primaryHandle || !ui.primaryHandle.candleSeries || !calc || calc.assetLocked) return;
+    if (!ui.linesVisible || !ui.primaryHandle || !ui.primaryHandle.candleSeries || !calc) return;
     const cs = ui.primaryHandle.candleSeries;
     const d = getDigits();
     if (Number.isFinite(calc.entry) && calc.entry > 0) {
@@ -1582,23 +1523,9 @@
     const capOk = dailyTotalUsed < maxDaily;
     const floorOk = effBal > termFloor;
 
-    const activeSym = String(snap.active_symbol || '').toUpperCase();
-    const symOpenPos = (Array.isArray(sum.open_positions) ? sum.open_positions : []).some(
-      (p) => String(p.symbol || '').toUpperCase() === activeSym
-    );
-    const symPendOrd = (Array.isArray(sum.pending_orders) ? sum.pending_orders : []).some(
-      (o) => String(o.symbol || '').toUpperCase() === activeSym
-    );
-    const assetLocked = symOpenPos || symPendOrd;
-
     let ready = true;
     let msg = sizerMsg;
-    if (assetLocked) {
-      ready = false;
-      msg = symOpenPos
-        ? `1 asset = 1 trade: ${activeSym} already has an open position.`
-        : `1 asset = 1 trade: ${activeSym} already has a pending order.`;
-    } else if (!sgOk) {
+    if (!sgOk) {
       ready = false;
       msg = `Daily Safeguard paused: ${sg.reason || 'Daily limit reached'}`;
     } else if (riskHalted) {
@@ -1616,9 +1543,6 @@
 
     return {
       ready,
-      assetLocked,
-      symOpenPos,
-      symPendOrd,
       orderType,
       entry,
       sl,
@@ -1662,16 +1586,13 @@
     if (riskEl) riskEl.textContent = calc.estRisk > 0 ? `-${fmtUsd(calc.estRisk)}` : '—';
     if (rewEl) rewEl.textContent = calc.estReward > 0 ? `+${fmtUsd(calc.estReward)}` : '—';
     if (msgEl) {
-      const showWarn = Boolean(!calc.ready && (calc.sl || calc.assetLocked) && calc.msg);
+      const showWarn = Boolean(!calc.ready && calc.sl && calc.msg);
       msgEl.classList.toggle('hidden', !showWarn);
       msgEl.textContent = showWarn ? calc.msg : '';
       msgEl.className = `${showWarn ? '' : 'hidden '}text-[9.5px] leading-tight text-rose-600 font-medium px-0.5 truncate`;
     }
     if (gatePill) {
-      if (calc.assetLocked) {
-        gatePill.className = 'px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[9px] font-extrabold text-amber-700';
-        gatePill.textContent = calc.symOpenPos ? 'POS OPEN' : 'ORD PEND';
-      } else if (calc.ready) {
+      if (calc.ready) {
         gatePill.className = 'px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[9px] font-extrabold text-emerald-700';
         gatePill.textContent = 'READY';
       } else if (!calc.sl) {
@@ -1684,9 +1605,7 @@
     }
     if (execBtn) {
       const oType = getActiveOrderType().replace('_', ' ');
-      execBtn.textContent = calc.assetLocked
-        ? (calc.symOpenPos ? 'POSITION OPEN (1/ASSET)' : 'ORDER PENDING (1/ASSET)')
-        : (ui.orderMode === 'instant' ? `OPEN ${oType}` : `PLACE ${oType}`);
+      execBtn.textContent = ui.orderMode === 'instant' ? `OPEN ${oType}` : `PLACE ${oType}`;
       execBtn.disabled = !calc.ready;
       const isBuy = ui.side === 'BUY';
       execBtn.className = `flex-1 min-w-0 mt-touch-btn mt-raw-btn text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate`;
@@ -3841,270 +3760,6 @@
         }, false);
       }
     };
-    // Replay Backtest Mirror controls (100% isolated from live MT5)
-    const stopReplayTimer = () => {
-      ui.replay.playing = false;
-      ui.replay.queuedSteps = 0;
-      if (ui.replay.timer) {
-        clearTimeout(ui.replay.timer);
-        ui.replay.timer = null;
-      }
-      const pBtn = document.getElementById('btn-mt-replay-play');
-      if (pBtn) pBtn.textContent = '▶ Play';
-    };
-
-    const runReplayStep = async (steps) => {
-      if (!ui.replay.active) return;
-      const n = Math.max(1, Number(steps || 1));
-      if (ui.replay.stepping) {
-        // Queue rapid clicks instead of silently dropping them
-        ui.replay.queuedSteps = Math.min(30, Number(ui.replay.queuedSteps || 0) + n);
-        return;
-      }
-      ui.replay.stepping = true;
-      let batch = n;
-      try {
-        while (batch > 0 && ui.replay.active) {
-          await sendManualCommand('REPLAY_STEP', { steps: batch }, { silentSuccess: true });
-          batch = Number(ui.replay.queuedSteps || 0);
-          ui.replay.queuedSteps = 0;
-        }
-      } finally {
-        ui.replay.stepping = false;
-        ui.replay.queuedSteps = 0;
-      }
-    };
-
-    const scheduleReplayTick = (immediate = false) => {
-      if (!ui.replay.active || !ui.replay.playing) return;
-      const spdEl = document.getElementById('mt-replay-speed');
-      const targetMs = Math.max(40, Number((spdEl && spdEl.value) || 600));
-      const delay = immediate ? 0 : targetMs;
-      ui.replay.timer = setTimeout(async () => {
-        if (!ui.replay.active || !ui.replay.playing) return;
-        const t0 = performance.now();
-        await runReplayStep(1);
-        if (!ui.replay.active || !ui.replay.playing) return;
-        const elapsed = performance.now() - t0;
-        const nextDelay = Math.max(20, targetMs - elapsed);
-        ui.replay.timer = setTimeout(() => scheduleReplayTick(true), nextDelay);
-      }, delay);
-    };
-
-    const setReplayMode = (enabled) => {
-      ui.replay.active = Boolean(enabled);
-      stopReplayTimer();
-      const bar = document.getElementById('mt-replay-bar');
-      const toggleBtn = document.getElementById('btn-mt-toggle-replay');
-      if (bar) bar.classList.toggle('hidden', !ui.replay.active);
-      if (toggleBtn) {
-        toggleBtn.textContent = ui.replay.active ? '● Replay ON' : '⏪ Replay';
-        toggleBtn.className = ui.replay.active
-          ? 'mt-touch-btn mt-raw-btn bg-violet-600 text-white font-extrabold'
-          : 'mt-touch-btn mt-raw-btn border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800';
-      }
-      if (ui.replay.active) {
-        const stEl = document.getElementById('mt-replay-start');
-        const endEl = document.getElementById('mt-replay-end');
-        if (stEl && !stEl.value) {
-          // Default to 12 hours ago in NY time
-          const dNy = new Date(Date.now() - 12 * 3600 * 1000);
-          const parts = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', hour12: false,
-          }).formatToParts(dNy);
-          const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-          stEl.value = `${m.year}-${m.month}-${m.day}T${m.hour === '24' ? '00' : m.hour}:${m.minute}`;
-        }
-        if (endEl && !endEl.value) {
-          const dNow = new Date();
-          const parts = new Intl.DateTimeFormat('en-CA', {
-            timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', hour12: false,
-          }).formatToParts(dNow);
-          const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-          endEl.value = `${m.year}-${m.month}-${m.day}T${m.hour === '24' ? '00' : m.hour}:${m.minute}`;
-        }
-      } else {
-        fetchSnapshot();
-      }
-    };
-
-    const rToggle = document.getElementById('btn-mt-toggle-replay');
-    if (rToggle) rToggle.addEventListener('click', () => setReplayMode(!ui.replay.active));
-    const rExit = document.getElementById('btn-mt-replay-exit');
-    if (rExit) rExit.addEventListener('click', () => setReplayMode(false));
-
-    const rLoad = document.getElementById('btn-mt-replay-load');
-    if (rLoad) {
-      rLoad.addEventListener('click', async () => {
-        stopReplayTimer();
-        const stEl = document.getElementById('mt-replay-start');
-        const endEl = document.getElementById('mt-replay-end');
-        const capEl = document.getElementById('mt-replay-cap');
-        const sym = (ui.snapshot && ui.snapshot.active_symbol) || 'BTCUSDTm';
-        const mode = (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
-        setChartLoader(true, `Loading Replay ${sym}…`, 'Slicing historical MT5 bars');
-        await sendManualCommand('REPLAY_INIT', {
-          symbol: sym,
-          mode,
-          start_time: stEl ? stEl.value : '',
-          end_time: endEl ? endEl.value : '',
-          allocated_capital: Number((capEl && capEl.value) || 200),
-        });
-        setChartLoader(false);
-      });
-    }
-
-    const rPlay = document.getElementById('btn-mt-replay-play');
-    if (rPlay) {
-      rPlay.addEventListener('click', () => {
-        if (!ui.replay.active) return;
-        if (ui.replay.playing) {
-          stopReplayTimer();
-        } else {
-          ui.replay.playing = true;
-          rPlay.textContent = '⏸ Pause';
-          scheduleReplayTick(true);
-        }
-      });
-    }
-    const rStep1 = document.getElementById('btn-mt-replay-step1');
-    if (rStep1) rStep1.addEventListener('click', () => runReplayStep(1));
-    const rStep5 = document.getElementById('btn-mt-replay-step5');
-    if (rStep5) rStep5.addEventListener('click', () => runReplayStep(5));
-
-    const rCsv = document.getElementById('btn-mt-replay-csv');
-    if (rCsv) {
-      rCsv.addEventListener('click', () => {
-        const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
-        const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
-        if (!trades.length) {
-          S().showToast('No closed backtest trades to export yet', true);
-          return;
-        }
-        const cols = ['deal_ticket', 'symbol', 'direction', 'lot', 'entry_price', 'exit_price', 'sl_price', 'tp_price', 'pnl', 'risk_tier', 'risk_amount', 'balance_after', 'opened_at', 'closed_at'];
-        const rows = [cols.join(',')].concat(
-          trades.map((t) => cols.map((c) => `"${String(t[c] ?? '').replace(/"/g, '""')}"`).join(','))
-        );
-        const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const sym = (ui.snapshot && ui.snapshot.active_symbol) || 'REPLAY';
-        a.href = url;
-        a.download = `backtest_${sym}_${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        S().showToast(`Exported ${trades.length} backtest trades to CSV`);
-      });
-    }
-
-    // Backtest Sessions History Viewer Modal (PC-saved per-session history)
-    const openSessionsModal = async () => {
-      const esc = S().esc || ((x) => String(x ?? ''));
-      let m = document.getElementById('mt-replay-sessions-modal');
-      if (!m) {
-        m = document.createElement('div');
-        m.id = 'mt-replay-sessions-modal';
-        m.className = 'hidden fixed inset-0 z-[92] bg-slate-900/75 backdrop-blur-sm items-center justify-center p-2 sm:p-4';
-        m.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90dvh]">
-            <div class="px-3 py-2 bg-violet-950 text-white flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="px-1.5 py-0.5 rounded bg-violet-600 text-[9px] font-extrabold uppercase">BACKTEST SESSIONS</span>
-                <span class="text-xs font-extrabold font-mono">Saved Replay Sessions (PC Backend)</span>
-              </div>
-              <button type="button" id="mt-rs-close" class="h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white">✕</button>
-            </div>
-            <div id="mt-rs-body" class="p-3 overflow-y-auto space-y-3 text-xs">Loading sessions…</div>
-          </div>`;
-        document.body.appendChild(m);
-        m.querySelector('#mt-rs-close').addEventListener('click', () => { m.classList.add('hidden'); m.classList.remove('flex'); });
-        m.addEventListener('click', (e) => { if (e.target === m) { m.classList.add('hidden'); m.classList.remove('flex'); } });
-      }
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-      const bodyEl = m.querySelector('#mt-rs-body');
-      bodyEl.innerHTML = '<div class="text-center text-slate-500 py-4 font-mono">Loading saved backtest sessions…</div>';
-      const res = await sendManualCommand('REPLAY_LIST_SESSIONS', {}, { silentSuccess: true });
-      const sessions = (res && res.command && res.command.result && res.command.result.replay_sessions) || [];
-      if (!sessions.length) {
-        bodyEl.innerHTML = '<div class="text-center text-slate-400 py-6 font-mono">No closed backtest session trades saved yet. Close a simulated trade in Replay to auto-save its session!</div>';
-        return;
-      }
-      bodyEl.innerHTML = `
-        <div class="overflow-x-auto rounded border border-slate-200">
-          <table class="mt-table font-mono">
-            <thead><tr><th>Session</th><th>Range (NY)</th><th>Trades</th><th>Win%</th><th>Net PnL</th><th>Final Bal</th><th class="text-right">Actions</th></tr></thead>
-            <tbody>
-              ${sessions.map((s) => {
-                const pnl = Number(s.net_pnl || 0);
-                return `<tr>
-                  <td class="font-bold text-slate-900">${esc(s.symbol)} · ${esc(s.mode)}</td>
-                  <td class="text-slate-600">${esc(s.start_ny)} → ${esc(s.end_ny)}</td>
-                  <td>${esc(s.trade_count)}</td>
-                  <td>${esc(s.win_rate)}%</td>
-                  <td class="font-bold ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(2)}</td>
-                  <td class="font-bold">$${Number(s.final_balance || 0).toFixed(2)}</td>
-                  <td class="text-right space-x-1">
-                    <button type="button" data-rs-view="${esc(s.session_id)}" class="h-6 px-2 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[10px] font-bold text-indigo-700">View</button>
-                    <button type="button" data-rs-del="${esc(s.session_id)}" class="h-6 px-2 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Del</button>
-                  </td>
-                </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-        <div id="mt-rs-detail"></div>`;
-
-      bodyEl.querySelectorAll('[data-rs-del]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          await sendManualCommand('REPLAY_DELETE_SESSION', { session_id: btn.dataset.rsDel }, { silentSuccess: true });
-          openSessionsModal();
-        });
-      });
-      bodyEl.querySelectorAll('[data-rs-view]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const detEl = bodyEl.querySelector('#mt-rs-detail');
-          detEl.innerHTML = '<div class="text-slate-500 font-mono py-2">Loading session trades…</div>';
-          const r2 = await sendManualCommand('REPLAY_LOAD_SESSION', { session_id: btn.dataset.rsView }, { silentSuccess: true });
-          const d = r2 && r2.command && r2.command.result && r2.command.result.replay_session_detail;
-          if (!d) { detEl.innerHTML = '<div class="text-rose-600">Failed loading session</div>'; return; }
-          const trs = Array.isArray(d.trades) ? d.trades : [];
-          detEl.innerHTML = `
-            <div class="pt-2 border-t border-slate-200 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <strong class="font-mono text-slate-900">${esc(d.label)} · ${trs.length} trades · Win ${esc(d.win_rate)}% · Net ${Number(d.net_pnl) >= 0 ? '+' : '-'}$${Math.abs(Number(d.net_pnl || 0)).toFixed(2)}</strong>
-              </div>
-              <div class="overflow-x-auto rounded border border-slate-200 max-h-[260px] overflow-y-auto">
-                <table class="mt-table font-mono">
-                  <thead><tr><th>#</th><th>Side</th><th>Lot</th><th>Entry → Exit</th><th>SL / TP</th><th>PnL</th><th>Bal After</th></tr></thead>
-                  <tbody>
-                    ${trs.map((t) => {
-                      const p = Number(t.pnl || 0);
-                      return `<tr class="${p >= 0 ? 'mt-row-profit' : 'mt-row-loss'}">
-                        <td>#${esc(t.deal_ticket)}</td>
-                        <td><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(t.direction)}</span></td>
-                        <td>${esc(t.lot)}</td>
-                        <td>${esc(t.entry_price)} → ${esc(t.exit_price)}</td>
-                        <td>${esc(t.sl_price)} / ${esc(t.tp_price)}</td>
-                        <td class="font-bold ${p >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${p >= 0 ? '+' : '-'}$${Math.abs(p).toFixed(2)}</td>
-                        <td class="font-bold">$${Number(t.balance_after || 0).toFixed(2)}</td>
-                      </tr>`;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>`;
-        });
-      });
-    };
-
-    const rSessions = document.getElementById('btn-mt-replay-sessions');
-    if (rSessions) rSessions.addEventListener('click', openSessionsModal);
-
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 180));
   }
