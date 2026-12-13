@@ -281,8 +281,8 @@
   async function pollCommandResult(cmdId, action, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
     const cmdSeq = opts.switchSeq ?? null;
-    const pollMs = String(action).startsWith('REPLAY_') ? 80 : 200;
-    const maxTries = String(action).startsWith('REPLAY_') ? 120 : 60;
+    const pollMs = String(action).startsWith('REPLAY_') ? 25 : 200;
+    const maxTries = String(action).startsWith('REPLAY_') ? 200 : 60;
     for (let i = 0; i < maxTries; i++) {
       await new Promise((r) => setTimeout(r, pollMs));
       if (cmdSeq !== null && cmdSeq < ui.switchSeq) {
@@ -3831,26 +3831,6 @@
       if (!ui.replay.active || ui.replay.stepping) return;
       ui.replay.stepping = true;
       const n = Math.max(1, Number(steps || 1));
-      // 0ms instant visual bar advance on chart from pre-fetched futureBars
-      if (ui.replay.futureBars && ui.replay.futureBars.length && ui.focusedRole === 'main' && ui.primaryHandle && ui.primaryHandle.candleSeries) {
-        const take = ui.replay.futureBars.splice(0, n);
-        take.forEach((b) => {
-          try { ui.primaryHandle.candleSeries.update(b); } catch (_) {}
-        });
-        const lastB = take[take.length - 1];
-        if (lastB) {
-          const digits = getDigits();
-          const qEl = document.getElementById('mt-chart-quote');
-          if (qEl) qEl.textContent = fmtNum(lastB.close, digits);
-          if (ui.snapshot && ui.snapshot.symbol_spec) {
-            const sp = Number(ui.snapshot.symbol_spec.spread || 0);
-            ui.snapshot.symbol_spec.bid = Number(lastB.close);
-            ui.snapshot.symbol_spec.ask = Number((Number(lastB.close) + sp).toFixed(digits));
-          }
-          renderWatchlistAndMode();
-          recalcOrderPreview();
-        }
-      }
       try {
         await sendManualCommand('REPLAY_STEP', { steps: n }, { silentSuccess: true });
       } finally {
@@ -3861,7 +3841,7 @@
     const scheduleReplayTick = () => {
       if (!ui.replay.active || !ui.replay.playing) return;
       const spdEl = document.getElementById('mt-replay-speed');
-      const ms = Math.max(200, Number((spdEl && spdEl.value) || 1200));
+      const ms = Math.max(40, Number((spdEl && spdEl.value) || 300));
       ui.replay.timer = setTimeout(async () => {
         await runReplayStep(1);
         scheduleReplayTick();
