@@ -812,8 +812,12 @@
     }
     if (filters.showMssFvg) {
       (mssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_mss_zone: true }));
-      (poiMssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_poi_mss: true }));
     }
+    (poiMssPrims || []).forEach((p) => {
+      if (filters.showMssFvg || p.kind === 'fibo_zone') {
+        combinedRaw.push({ ...p, is_poi_mss: true });
+      }
+    });
     if (filters.showStrat) {
       (strategyPrims || []).forEach((p) => combinedRaw.push(p));
     }

@@ -694,6 +694,17 @@
               : `POI ${tr.direction}`,
       });
       h._sidePoiLines.push(ln);
+      if (isWaitFibo && Number(tr.sl_price) > 0) {
+        const slLn = h.candleSeries.createPriceLine({
+          price: Number(tr.sl_price),
+          color: '#e11d48',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `EST SL (${tr.sl_source || 'OB'})`,
+        });
+        h._sidePoiLines.push(slLn);
+      }
     });
   }
 
@@ -726,6 +737,17 @@
               : `⇅ ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
       });
       ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
+      if (isWaitFibo && Number(tr.sl_price) > 0) {
+        const estSlLine = cs.createPriceLine({
+          price: Number(tr.sl_price),
+          color: '#e11d48',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `EST SL (${tr.sl_source || 'OB'})`,
+        });
+        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: Number(tr.sl_price), line: estSlLine, isPreviewSl: true });
+      }
     });
 
     // 2) Draft POI / Direct MSS trigger (before clicking Arm)
@@ -851,7 +873,7 @@
       targets.push({ mode: 'poi_draft', field: 'poi', price: Number(ui.poiDraft.price), line: ui.poiLines.draft });
     }
     (ui.poiLines.armed || []).forEach((it) => {
-      if (it && it.line && Number(it.price) > 0) {
+      if (it && it.line && !it.isPreviewSl && Number(it.price) > 0 && String((it.trigger && it.trigger.status) || '').toUpperCase() !== 'WAIT_FIBO') {
         targets.push({ mode: 'poi_armed', field: 'poi', triggerId: it.id, price: Number(it.price), line: it.line });
       }
     });
@@ -1128,6 +1150,7 @@
 
     container.addEventListener('pointerup', finishDrag);
     container.addEventListener('pointercancel', finishDrag);
+    window.addEventListener('pointerup', finishDrag);
 
     // Extra mobile Safari/Chrome touchmove guard so dragging never scrolls the page
     container.addEventListener('touchmove', (e) => {
