@@ -823,7 +823,8 @@
       const hasEnded = !!(p.end_time && p.end_time <= curTime);
       if (p.retire_on_end && hasEnded) return;
       const idx1 = timeToLogicalIdx(candles, p.t1, tfSec);
-      const idx2 = isSwing ? idx1 : (hasEnded ? timeToLogicalIdx(candles, p.end_time, tfSec) : (lastIdx + 4));
+      const endTarget = hasEnded ? Math.max(Number(p.t1 || 0), Number(p.end_time) - tfSec) : 0;
+      const idx2 = isSwing ? idx1 : (hasEnded ? timeToLogicalIdx(candles, endTarget, tfSec) : lastIdx);
       if (idx2 < 0) return;
       zones.push({
         idx1, idx2, low: Number(p.low), high: Number(p.high), kind,
