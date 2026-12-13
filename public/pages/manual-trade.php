@@ -99,7 +99,7 @@
           <span id="mt-fs-sym">—</span>
           <span id="mt-fs-assets-caret" class="text-[9px] text-slate-300">▾</span>
         </button>
-        <span id="mt-fs-mode" class="px-1 py-0.5 rounded bg-indigo-600 text-[9px] font-bold uppercase shrink-0">SCALP</span>
+        <span id="mt-fs-mode" class="px-1 py-0.5 rounded bg-indigo-600 text-[9px] font-bold uppercase shrink-0">INTRADAY</span>
         <span id="mt-fs-quote" class="text-[10px] text-slate-300 truncate">Bid — · Ask —</span>
       </div>
       <button type="button" id="btn-mt-exit-fullscreen" class="mt-touch-btn h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white shrink-0">✕ Exit</button>
@@ -232,7 +232,11 @@
         </button>
 
         <!-- Quick Chart Layer Pills: Always inline on Desktop; collapsed behind Layers toggle on Mobile -->
-        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-4 sm:grid-cols-7 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
+        <div id="mt-quick-layers" class="w-full lg:w-auto grid-cols-4 sm:grid-cols-8 items-center gap-1 shrink-0 text-[9px] lg:text-[9.5px]">
+          <label class="mt-touch-btn cursor-pointer select-none" title="Show/Hide Long &amp; Short Trade Forecast Boxes (Open &amp; Hit History)">
+            <input type="checkbox" id="mt-filter-trades" checked class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-blue-600 peer-checked:border-blue-600 peer-checked:text-white">Trades</span>
+          </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="External BOS &amp; CHoCH">
             <input type="checkbox" id="mt-filter-ms" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white">BOS</span>

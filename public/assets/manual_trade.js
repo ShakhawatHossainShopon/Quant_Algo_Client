@@ -39,9 +39,9 @@
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
     poiLines: { draft: null, armed: [] },
     filters: (function () {
-      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showLiq: false, showBias: false };
+      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showLiq: false, showBias: false, showTrades: true };
       try {
-        const raw = localStorage.getItem('quant_mt_filters_v5');
+        const raw = localStorage.getItem('quant_mt_filters_v6');
         if (raw) return { ...def, ...JSON.parse(raw) };
       } catch (_) {}
       return def;
@@ -97,7 +97,7 @@
   }
 
   function cacheKey(sym, mode) {
-    return `${String(sym || '').toUpperCase()}|${String(mode || 'scalp').toLowerCase()}`;
+    return `${String(sym || '').toUpperCase()}|${String(mode || 'intraday').toLowerCase()}`;
   }
 
   const MODE_TF_DESC = {
@@ -385,7 +385,7 @@
     const snap = ui.snapshot || {};
     const wl = Array.isArray(snap.watchlist) && snap.watchlist.length ? snap.watchlist : ['BTCUSDTm', 'XAUUSDm'];
     const activeSym = (ui.pendingSwitch && ui.pendingSwitch.symbol) || snap.active_symbol || wl[0];
-    const activeMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || snap.active_mode || 'scalp';
+    const activeMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || snap.active_mode || 'intraday';
 
     const wlBar = document.getElementById('mt-watchlist-bar');
     if (wlBar) {
@@ -1133,7 +1133,9 @@
     const closedTr = ((snap.desk_summary && snap.desk_summary.recent_trades) || []).filter(
       (t) => String(t.symbol || '').toUpperCase() === String(snap.active_symbol || '').toUpperCase()
     );
-    const positions = LTC().buildPositionsList(pane.candles, tfSec, openPos, closedTr);
+    const positions = ui.filters.showTrades
+      ? LTC().buildPositionsList(pane.candles, tfSec, openPos, closedTr)
+      : [];
 
     LTC().updateChartPane(ui.primaryHandle, {
       candles: pane.candles,
@@ -2689,7 +2691,7 @@
     };
     setSwitchSpinner(true);
 
-    const tfDesc = MODE_TF_DESC[String(nextMode || 'scalp').toLowerCase()] || 'MTF';
+    const tfDesc = MODE_TF_DESC[String(nextMode || 'intraday').toLowerCase()] || 'MTF';
     const cached = ui.paneCache[cacheKey(nextSym, nextMode)];
     setChartLoader(
       true,
@@ -2759,7 +2761,7 @@
         const symBtn = e.target.closest('[data-mt-fs-sym]');
         if (symBtn) {
           const sym = symBtn.dataset.mtFsSym;
-          const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
+          const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'intraday';
           if (window.innerWidth < 1024) setFsAssetsOpen(false);
           if (ui.fullscreen) setFullscreen(true);
           await triggerActiveSwitch(sym, curMode, true);
@@ -2921,7 +2923,7 @@
       const sel = e.target.closest('[data-mt-select-sym]');
       if (sel) {
         const sym = sel.dataset.mtSelectSym;
-        const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
+        const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'intraday';
         await triggerActiveSwitch(sym, curMode, true);
       }
     });
@@ -2953,8 +2955,9 @@
       renderCharts();
     });
 
-    // Layer filter toggles (BOS/CHoCH, HH/LL, iBOS/iCHoCH, iHH/iLL, MSS/FVG, LQ (X), Prev H/L) + reset zoom
+    // Layer filter toggles (Trades, BOS/CHoCH, HH/LL, iBOS/iCHoCH, iHH/iLL, MSS/FVG, LQ (X), Prev H/L) + reset zoom
     const syncFilterCheckboxes = () => {
+      const fTr = document.getElementById('mt-filter-trades');
       const fMs = document.getElementById('mt-filter-ms');
       const fHhLl = document.getElementById('mt-filter-hhll');
       const fInt = document.getElementById('mt-filter-int-ms');
@@ -2962,6 +2965,7 @@
       const fMss = document.getElementById('mt-filter-mss');
       const fLq = document.getElementById('mt-filter-lq');
       const fBias = document.getElementById('mt-filter-bias');
+      if (fTr) fTr.checked = ui.filters.showTrades;
       if (fMs) fMs.checked = ui.filters.showMs;
       if (fHhLl) fHhLl.checked = ui.filters.showHhLl;
       if (fInt) fInt.checked = ui.filters.showInternalMs;
@@ -2972,10 +2976,11 @@
       syncMobileLayersToggle();
     };
     syncFilterCheckboxes();
-    ['mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
+    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-lq', 'mt-filter-bias'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
+          ui.filters.showTrades = Boolean((document.getElementById('mt-filter-trades') || {}).checked);
           ui.filters.showMs = Boolean((document.getElementById('mt-filter-ms') || {}).checked);
           ui.filters.showHhLl = Boolean((document.getElementById('mt-filter-hhll') || {}).checked);
           ui.filters.showInternalMs = Boolean((document.getElementById('mt-filter-int-ms') || {}).checked);
@@ -2983,7 +2988,7 @@
           ui.filters.showMssFvg = Boolean((document.getElementById('mt-filter-mss') || {}).checked);
           ui.filters.showLiq = Boolean((document.getElementById('mt-filter-lq') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
-          try { localStorage.setItem('quant_mt_filters_v5', JSON.stringify(ui.filters)); } catch (_) {}
+          try { localStorage.setItem('quant_mt_filters_v6', JSON.stringify(ui.filters)); } catch (_) {}
           syncMobileLayersToggle();
           renderCharts();
         });
@@ -3347,7 +3352,7 @@
         const ws = document.getElementById('mt-workspace-card');
         if (ws) ws.scrollIntoView({ behavior: 'smooth', block: 'start' });
         const curSym = (ui.pendingSwitch && ui.pendingSwitch.symbol) || (ui.snapshot && ui.snapshot.active_symbol) || '';
-        const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'scalp';
+        const curMode = (ui.pendingSwitch && ui.pendingSwitch.mode) || (ui.snapshot && ui.snapshot.active_mode) || 'intraday';
         if (sym && sym.toUpperCase() !== String(curSym).toUpperCase()) {
           await triggerActiveSwitch(sym, curMode, true);
         } else {
