@@ -100,6 +100,7 @@
             <span id="mt-primary-pane-label" class="px-1.5 py-0.5 rounded bg-slate-900/85 text-white font-bold">MAIN</span>
             <span id="mt-primary-overlay-count" class="px-1.5 py-0.5 rounded bg-white/85 border border-slate-200/80 text-slate-600">0 ov</span>
             <span id="mt-primary-last-px" class="px-1.5 py-0.5 rounded bg-white/85 border border-slate-200/80 font-bold text-slate-800">—</span>
+            <span id="mt-primary-countdown" class="px-1 py-0.5 rounded bg-slate-900/85 text-amber-300 font-bold tabular-nums">--:--</span>
             <span id="mt-drag-pill" class="hidden px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-bold">Dragging…</span>
           </div>
 

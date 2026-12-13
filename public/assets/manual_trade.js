@@ -1243,7 +1243,48 @@
       recalcOrderPreview();
     }
     updateSwingLabelOnly();
+    updateManualCandleCountdowns();
   }
+
+  function fmtCandleCountdown(pane) {
+    if (!pane || !Array.isArray(pane.candles) || !pane.candles.length) return '--:--';
+    const tfSec = Math.max(60, Number(pane.timeframe_seconds || 300));
+    const lastOpen = Number(pane.candles[pane.candles.length - 1].time || 0);
+    if (!Number.isFinite(lastOpen) || lastOpen <= 0) return '--:--';
+    const nowSec = Math.floor(Date.now() / 1000);
+    let rem = (lastOpen + tfSec) - nowSec;
+    if (rem < 0) rem = ((rem % tfSec) + tfSec) % tfSec;
+    if (rem >= 86400) {
+      const d = Math.floor(rem / 86400);
+      const h = String(Math.floor((rem % 86400) / 3600)).padStart(2, '0');
+      const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+      return `${d}d ${h}:${m}`;
+    }
+    if (rem >= 3600) {
+      const h = Math.floor(rem / 3600);
+      const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+      const s = String(rem % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+    const m = String(Math.floor(rem / 60)).padStart(2, '0');
+    const s = String(rem % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function updateManualCandleCountdowns() {
+    if (!ui.open || !ui.snapshot || !ui.snapshot.panes) return;
+    const role = ui.focusedRole || 'main';
+    const pPane = ui.snapshot.panes[role] || ui.snapshot.panes.main;
+    const pEl = document.getElementById('mt-primary-countdown');
+    if (pEl) pEl.textContent = fmtCandleCountdown(pPane);
+    ['main', 'mss', 'htf', 'bias'].forEach((r) => {
+      const el = document.getElementById(`mt-side-cd-${r}`);
+      if (el && ui.snapshot.panes[r]) {
+        el.textContent = fmtCandleCountdown(ui.snapshot.panes[r]);
+      }
+    });
+  }
+  setInterval(updateManualCandleCountdowns, 1000);
 
   function renderDesktopSideRail(snap, filters, symbolChanged) {
     const rail = document.getElementById('mt-desktop-side-rail');
@@ -1266,7 +1307,10 @@
                   <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-bold">${r.toUpperCase()} · ${p.timeframe}</span>
                   <span id="mt-side-ov-${r}" class="text-slate-500">0 ov</span>
                 </div>
-                <span id="mt-side-px-${r}" class="font-bold text-slate-700">—</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="mt-side-cd-${r}" class="text-[9px] text-amber-600 font-bold tabular-nums">--:--</span>
+                  <span id="mt-side-px-${r}" class="font-bold text-slate-700">—</span>
+                </div>
               </button>
               <div id="mt-side-chart-${r}" class="w-full h-[146px]"></div>
             </div>`;
