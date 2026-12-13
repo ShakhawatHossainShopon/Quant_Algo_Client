@@ -499,7 +499,7 @@
         }
         renderDashboard();
       }
-      if (state.activeTab === 'manual-trade' && window.ManualTradeUI && typeof window.ManualTradeUI.onTick === 'function') {
+      if ((state.activeTab === 'manual-trade' || state.activeTab === 'trigger-radar') && window.ManualTradeUI && typeof window.ManualTradeUI.onTick === 'function') {
         window.ManualTradeUI.onTick();
       }
     } catch (err) {
@@ -1103,6 +1103,7 @@
   const TAB_URL_MAP = {
     'noc': '/',
     'manual-trade': '/manual-trade',
+    'trigger-radar': '/trigger-radar',
     'algo-clients': '/algo-clients',
     'backtest': '/backtest',
     'strategies': '/strategies',
@@ -1115,6 +1116,7 @@
   const TAB_TITLE_MAP = {
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
+    'trigger-radar': 'Trigger Radar',
     'algo-clients': 'Algo Clients',
     'backtest': 'Backtest Engine',
     'strategies': 'Strategies (Blueprints)',
@@ -1124,10 +1126,11 @@
     'console': 'Live Backend Console',
     'admins': 'Admin Access Control',
   };
-  const MORE_SHEET_TABS = new Set(['strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins']);
+  const MORE_SHEET_TABS = new Set(['trigger-radar', 'strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins']);
 
   function loadTabData(tab) {
     if (tab === 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onOpen();
+    if (tab === 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarOpen === 'function') window.ManualTradeUI.onRadarOpen();
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
     if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
     if (tab === 'strategies') loadStrategies();
@@ -1158,6 +1161,8 @@
     document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
     const mtTabEl = document.getElementById('tab-manual-trade');
     if (mtTabEl) mtTabEl.classList.toggle('hidden', validTab !== 'manual-trade');
+    const trTabEl = document.getElementById('tab-trigger-radar');
+    if (trTabEl) trTabEl.classList.toggle('hidden', validTab !== 'trigger-radar');
     document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
     document.getElementById('tab-backtest').classList.toggle('hidden', validTab !== 'backtest');
     document.getElementById('tab-strategies').classList.toggle('hidden', validTab !== 'strategies');
@@ -1168,6 +1173,7 @@
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
     if (validTab !== 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onLeave();
+    if (validTab !== 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarLeave === 'function') window.ManualTradeUI.onRadarLeave();
     if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
     if (validTab !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
 

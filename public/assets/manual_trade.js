@@ -2577,9 +2577,19 @@
       }
     }
 
-    const poiTriggers = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const allPoiTriggers = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const actSymUpper = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+    const poiTriggers = actSymUpper
+      ? allPoiTriggers.filter((tr) => String(tr.symbol || '').toUpperCase() === actSymUpper)
+      : allPoiTriggers;
     const poiWrap = document.getElementById('mt-poi-triggers-wrap');
+    const poiTitle = document.getElementById('mt-poi-triggers-title');
     const poiEl = document.getElementById('mt-poi-triggers-list');
+    if (poiTitle) {
+      poiTitle.textContent = actSymUpper
+        ? `⚡ Armed Auto-MSS POI Triggers · ${actSymUpper} (${poiTriggers.length})`
+        : `⚡ Armed Auto-MSS POI Triggers (${poiTriggers.length})`;
+    }
     if (poiWrap && poiEl) {
       poiWrap.classList.toggle('hidden', !poiTriggers.length);
       if (poiTriggers.length) {
@@ -2713,7 +2723,144 @@
     renderDailyDrawdownPanel();
   }
 
+  function renderTriggerRadar() {
+    const esc = S().esc || ((x) => String(x ?? ''));
+    const snap = ui.snapshot || {};
+    const sum = snap.desk_summary || {};
+    const allTriggers = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const openPos = Array.isArray(sum.open_positions) ? sum.open_positions : [];
+
+    // Update sidebar + mobile sheet live badge count
+    ['nav-trigger-radar-cnt', 'sheet-trigger-radar-cnt'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = String(allTriggers.length);
+      el.classList.toggle('hidden', allTriggers.length === 0);
+    });
+
+    const grid = document.getElementById('tr-radar-grid');
+    if (!grid) return;
+
+    const bySym = new Map();
+    const ensureSym = (sym) => {
+      const k = String(sym || '').toUpperCase();
+      if (!k) return null;
+      if (!bySym.has(k)) bySym.set(k, { symbol: sym, triggers: [], positions: [] });
+      return bySym.get(k);
+    };
+    allTriggers.forEach((tr) => {
+      const g = ensureSym(tr.symbol);
+      if (g) g.triggers.push(tr);
+    });
+    openPos.forEach((p) => {
+      const g = ensureSym(p.symbol);
+      if (g) g.positions.push(p);
+    });
+
+    const armedCnt = allTriggers.filter((t) => String(t.status || '').toUpperCase() === 'ARMED').length;
+    const touchedCnt = allTriggers.filter((t) => String(t.status || '').toUpperCase() === 'TOUCHED').length;
+    const fiboCnt = allTriggers.filter((t) => String(t.status || '').toUpperCase() === 'WAIT_FIBO').length;
+
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    setT('tr-kpi-assets', bySym.size);
+    setT('tr-kpi-armed', armedCnt);
+    setT('tr-kpi-touched', touchedCnt);
+    setT('tr-kpi-fibo', fiboCnt);
+    setT('tr-kpi-open', openPos.length);
+    const updEl = document.getElementById('tr-radar-updated');
+    if (updEl) updEl.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+
+    const groups = Array.from(bySym.values()).sort((a, b) => a.symbol.localeCompare(b.symbol));
+    if (!groups.length) {
+      grid.innerHTML = `
+        <div class="bg-white rounded-lg border border-slate-200 p-8 text-center space-y-2">
+          <div class="text-sm font-extrabold text-slate-700">No Active POI / MSS Triggers or Open Positions</div>
+          <div class="text-xs text-slate-400 font-mono">Arm a POI or MSS Trigger on any asset in Manual Trade to observe it here live.</div>
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = groups.map((g) => {
+      const posBadges = g.positions.map((p) => {
+        const pnl = Number(p.floating_pnl || 0);
+        const cls = pnl >= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700';
+        return `<span class="px-1.5 py-0.5 rounded border ${cls} font-mono text-[10px] font-extrabold">${esc(p.direction)} ${esc(p.lot)}L · ${fmtSignedUsd(pnl)}</span>`;
+      }).join('');
+
+      const rowsHtml = g.triggers.length
+        ? `
+          <div class="overflow-x-auto">
+            <table class="mt-table font-mono">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Type</th>
+                  <th>Side</th>
+                  <th>Level / 50% Fibo</th>
+                  <th>EST SL</th>
+                  <th>TF</th>
+                  <th>R:R</th>
+                  <th>Status</th>
+                  <th>Note</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${g.triggers.map((tr) => {
+                  const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+                  const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+                  const st = String(tr.status || '').toUpperCase();
+                  const isTouched = st === 'TOUCHED';
+                  const isWaitFibo = st === 'WAIT_FIBO';
+                  const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
+                  const stCls = isWaitFibo
+                    ? 'bg-violet-600 text-white'
+                    : isTouched
+                      ? 'bg-indigo-100 text-indigo-800'
+                      : isDirect
+                        ? 'bg-violet-100 text-violet-800'
+                        : 'bg-amber-100 text-amber-800';
+                  const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
+                  const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
+                  return `
+                    <tr>
+                      <td class="text-slate-500">#${esc(tr.id)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span></td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
+                      <td class="font-bold text-slate-900">${esc(fmtPxClean(lvlPx))}</td>
+                      <td class="font-bold text-rose-600">${esc(slTxt)}</td>
+                      <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)}</td>
+                      <td>1:${esc(tr.rr_ratio)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stCls}">${stLbl}</span></td>
+                      <td class="text-[10px] text-slate-500 max-w-[260px] truncate" title="${esc(tr.note || '')}">${esc(tr.note || '—')}</td>
+                      <td class="text-right">
+                        <button type="button" data-tr-disarm="${Number(tr.id)}" class="mt-touch-btn px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">Disarm</button>
+                      </td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`
+        : `<div class="px-3 py-2 text-[11px] text-slate-400 font-mono">No pending POI / MSS triggers (active position running).</div>`;
+
+      return `
+        <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50/90 border-b border-slate-200">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="font-mono text-xs sm:text-sm font-extrabold text-slate-900">${esc(g.symbol)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-200/80 font-mono text-[10px] font-bold text-slate-700">${g.triggers.length} trigger${g.triggers.length === 1 ? '' : 's'}</span>
+              ${posBadges}
+            </div>
+            <button type="button" data-tr-open-sym="${esc(g.symbol)}" class="mt-touch-btn px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0">Open Chart →</button>
+          </div>
+          ${rowsHtml}
+        </section>`;
+    }).join('');
+  }
+
   function renderAll() {
+    renderTriggerRadar();
+    if (!ui.open) return;
     renderTopStrip();
     renderWatchlistAndMode();
     renderTfTabs();
@@ -3921,6 +4068,48 @@
     };
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 180));
+
+    // Trigger Radar navigation & actions
+    const openRadarBtn = document.getElementById('btn-mt-open-radar');
+    if (openRadarBtn) {
+      openRadarBtn.addEventListener('click', () => {
+        const navBtn = document.querySelector('[data-tab="trigger-radar"]');
+        if (navBtn) navBtn.click();
+      });
+    }
+    const radarGoDesk = document.getElementById('btn-tr-radar-go-desk');
+    if (radarGoDesk) {
+      radarGoDesk.addEventListener('click', () => {
+        const navBtn = document.querySelector('[data-tab="manual-trade"]');
+        if (navBtn) navBtn.click();
+      });
+    }
+    const radarRefresh = document.getElementById('btn-tr-radar-refresh');
+    if (radarRefresh) {
+      radarRefresh.addEventListener('click', () => fetchSnapshot());
+    }
+    const radarTab = document.getElementById('tab-trigger-radar');
+    if (radarTab) {
+      radarTab.addEventListener('click', async (e) => {
+        const disarmBtn = e.target.closest('[data-tr-disarm]');
+        if (disarmBtn) {
+          const tid = Number(disarmBtn.dataset.trDisarm || 0);
+          if (tid > 0) {
+            await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid });
+          }
+          return;
+        }
+        const openSymBtn = e.target.closest('[data-tr-open-sym]');
+        if (openSymBtn) {
+          const sym = String(openSymBtn.dataset.trOpenSym || '').trim();
+          const navBtn = document.querySelector('[data-tab="manual-trade"]');
+          if (navBtn) navBtn.click();
+          if (sym && String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase() !== sym.toUpperCase()) {
+            await triggerActiveSwitch(sym, (ui.snapshot && ui.snapshot.active_mode) || 'intraday', true);
+          }
+        }
+      });
+    }
   }
 
   window.ManualTradeUI = {
@@ -3937,8 +4126,17 @@
       setTapMode(null);
       if (ui.fullscreen) setFullscreen(false);
     },
+    onRadarOpen() {
+      ui.radarOpen = true;
+      bindEvents();
+      renderTriggerRadar();
+      fetchSnapshot();
+    },
+    onRadarLeave() {
+      ui.radarOpen = false;
+    },
     onTick() {
-      if (ui.open && !ui.drag) fetchSnapshot();
+      if ((ui.open || ui.radarOpen) && !ui.drag) fetchSnapshot();
     },
     _debugState: () => ui,
   };

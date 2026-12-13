@@ -353,7 +353,10 @@
   </section>
 
   <section id="mt-poi-triggers-wrap" class="hidden bg-white rounded-lg border border-slate-200 px-2.5 py-2">
-    <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-1.5">⚡ Armed Auto-MSS POI Triggers</div>
+    <div class="flex items-center justify-between gap-2 mb-1.5">
+      <div id="mt-poi-triggers-title" class="text-[10px] font-bold uppercase tracking-wider text-amber-600">⚡ Armed Auto-MSS POI Triggers</div>
+      <button type="button" id="btn-mt-open-radar" class="text-[10px] font-bold text-violet-700 hover:text-violet-900 hover:underline shrink-0">All Assets Radar →</button>
+    </div>
     <div id="mt-poi-triggers-list"></div>
   </section>
 

@@ -6,6 +6,7 @@ $routeToTab = [
     'vps-overview'    => 'noc',
     'noc'             => 'noc',
     'manual-trade'    => 'manual-trade',
+    'trigger-radar'   => 'trigger-radar',
     'algo-clients'    => 'algo-clients',
     'backtest'        => 'backtest',
     'strategies'      => 'strategies',
@@ -28,6 +29,7 @@ $activeTab = $routeToTab[$rawPage] ?? 'noc';
 $tabTitles = [
     'noc'             => 'VPS Overview',
     'manual-trade'    => 'Manual Trade',
+    'trigger-radar'   => 'Trigger Radar',
     'algo-clients'    => 'Algo Clients',
     'backtest'        => 'Backtest Engine',
     'strategies'      => 'Strategies (Blueprints)',
@@ -100,6 +102,13 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
           <button type="button" class="tw-nav-item<?= $navCls('manual-trade') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-trade">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
             <span>Manual Trade</span>
+          </button>
+          <button type="button" class="tw-nav-item<?= $navCls('trigger-radar') ?> w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="trigger-radar">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a3 3 0 100-6 3 3 0 000 6zm0 0v9m-7.5-9a7.5 7.5 0 1115 0" /></svg>
+              <span class="truncate">Trigger Radar</span>
+            </span>
+            <span id="nav-trigger-radar-cnt" class="hidden px-1.5 py-0.5 rounded-full bg-violet-600 text-white font-mono text-[10px] font-extrabold leading-none">0</span>
           </button>
           <button type="button" class="tw-nav-item<?= $navCls('algo-clients') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
@@ -240,6 +249,13 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
         <button id="btn-close-mobile-sheet" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2 py-1 rounded-lg bg-slate-100">Close</button>
       </div>
       <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" class="tw-sheet-item<?= $navCls('trigger-radar') ?> flex items-center justify-between gap-2 p-3 rounded-xl bg-violet-50 border border-violet-200/80 text-xs font-bold text-violet-800 text-left" data-tab="trigger-radar">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-violet-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a3 3 0 100-6 3 3 0 000 6zm0 0v9m-7.5-9a7.5 7.5 0 1115 0" /></svg>
+            <span>Trigger Radar</span>
+          </span>
+          <span id="sheet-trigger-radar-cnt" class="hidden px-1.5 py-0.5 rounded-full bg-violet-600 text-white font-mono text-[10px] font-extrabold leading-none">0</span>
+        </button>
         <button type="button" class="tw-sheet-item<?= $navCls('strategies') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="strategies">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3" /></svg>
           <span>Strategies</span>
@@ -295,6 +311,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       <!-- Modular Page Views (Each Page Lives in public/pages/*.php) -->
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <?php require __DIR__ . '/pages/manual-trade.php'; ?>
+      <?php require __DIR__ . '/pages/trigger-radar.php'; ?>
       <?php require __DIR__ . '/pages/algo-clients.php'; ?>
       <?php require __DIR__ . '/pages/backtest.php'; ?>
       <?php require __DIR__ . '/pages/risk-models.php'; ?>
@@ -368,10 +385,10 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=40"></script>
+  <script src="/assets/app.js?v=41"></script>
   <script src="/assets/backtest.js?v=39"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>
-  <script src="/assets/manual_trade.js?v=35"></script>
+  <script src="/assets/manual_trade.js?v=36"></script>
   <script src="/assets/algo_clients.js?v=42"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>
