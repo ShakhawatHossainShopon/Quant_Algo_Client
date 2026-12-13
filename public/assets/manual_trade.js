@@ -3885,6 +3885,33 @@
     const rStep5 = document.getElementById('btn-mt-replay-step5');
     if (rStep5) rStep5.addEventListener('click', () => runReplayStep(5));
 
+    const rCsv = document.getElementById('btn-mt-replay-csv');
+    if (rCsv) {
+      rCsv.addEventListener('click', () => {
+        const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+        const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+        if (!trades.length) {
+          S().showToast('No closed backtest trades to export yet', true);
+          return;
+        }
+        const cols = ['deal_ticket', 'symbol', 'direction', 'lot', 'entry_price', 'exit_price', 'sl_price', 'tp_price', 'pnl', 'risk_tier', 'risk_amount', 'balance_after', 'opened_at', 'closed_at'];
+        const rows = [cols.join(',')].concat(
+          trades.map((t) => cols.map((c) => `"${String(t[c] ?? '').replace(/"/g, '""')}"`).join(','))
+        );
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const sym = (ui.snapshot && ui.snapshot.active_symbol) || 'REPLAY';
+        a.href = url;
+        a.download = `backtest_${sym}_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        S().showToast(`Exported ${trades.length} backtest trades to CSV`);
+      });
+    }
+
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 180));
   }
