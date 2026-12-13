@@ -1200,28 +1200,44 @@
       const tr = snap.trade || opts;
       const digits = Number(snap.digits || 2);
       const candles = snap.candles || [];
+      const tfSec = Number(snap.timeframe_seconds || 300);
+
+      // Update header levels with any SL/TP recovered from MT5 by PC backend
+      const lv2 = [];
+      if (tr.lot) lv2.push(`Lot ${tr.lot}`);
+      if (tr.entry_price) lv2.push(`Entry ${tr.entry_price}`);
+      if (tr.sl_price) lv2.push(`SL ${tr.sl_price}`);
+      if (tr.tp_price) lv2.push(`TP ${tr.tp_price}`);
+      if (tr.close_price) lv2.push(`Exit ${tr.close_price}`);
+      el.querySelector('#ltc-snap-levels').textContent = lv2.join(' · ') || '—';
+
+      const effOpenU = Number(tr.open_time_unix || (candles[0] ? candles[0].time : 0));
+      const effCloseU = Number(tr.close_time_unix || (candles[candles.length - 1] ? candles[candles.length - 1].time : effOpenU));
+      const effSl = tr.sl_price || (Number(tr.pnl || 0) < 0 && tr.close_price ? tr.close_price : null);
+      const effTp = tr.tp_price || (Number(tr.pnl || 0) >= 0 && tr.close_price ? tr.close_price : null);
+
       const openPos = tr.status === 'OPEN' ? [{
         ticket: tr.ticket,
         direction: tr.side,
         entry_price: tr.entry_price,
-        sl: tr.sl_price,
-        tp: tr.tp_price,
-        open_time_unix: tr.open_time_unix,
+        sl: effSl,
+        tp: effTp,
+        open_time_unix: effOpenU,
         floating_pnl: tr.pnl,
       }] : [];
-      const histTr = tr.status !== 'OPEN' ? [{
+      const histTr = (tr.status !== 'OPEN' && tr.entry_price && (effSl || effTp)) ? [{
         deal_ticket: tr.ticket,
         direction: tr.side,
         entry_price: tr.entry_price,
         exit_price: tr.close_price,
-        sl: tr.sl_price,
-        tp: tr.tp_price,
-        open_time_unix: tr.open_time_unix,
-        closed_at_unix: tr.close_time_unix,
+        sl_price: effSl || tr.entry_price,
+        tp_price: effTp || tr.entry_price,
+        opened_at: effOpenU ? new Date(effOpenU * 1000).toISOString() : tr.open_time,
+        closed_at: effCloseU ? new Date(effCloseU * 1000).toISOString() : tr.close_time,
         pnl: tr.pnl,
       }] : [];
 
-      const posList = buildPositionsList(candles, Number(snap.timeframe_seconds || 300), openPos, histTr, true);
+      const posList = buildPositionsList(candles, tfSec, openPos, histTr, true);
       updateChartPane(h, {
         candles,
         series: [],
@@ -1232,19 +1248,57 @@
         isPrimary: true,
         hideTradeMarkers: false,
       });
-      if (tr.entry_price) {
-        h.candles.createPriceLine({ price: Number(tr.entry_price), color: '#2563EB', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' });
+
+      // Price lines & exact Entry / Exit bar markers on h.candleSeries
+      if (h.candleSeries) {
+        if (tr.entry_price) {
+          h.candleSeries.createPriceLine({ price: Number(tr.entry_price), color: '#2563EB', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' });
+        }
+        if (effSl) {
+          h.candleSeries.createPriceLine({ price: Number(effSl), color: '#E11D48', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'SL' });
+        }
+        if (effTp) {
+          h.candleSeries.createPriceLine({ price: Number(effTp), color: '#059669', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP' });
+        }
+        if (tr.close_price) {
+          const isWin = Number(tr.pnl || 0) >= 0;
+          h.candleSeries.createPriceLine({ price: Number(tr.close_price), color: isWin ? '#059669' : '#E11D48', lineWidth: 2, lineStyle: 3, axisLabelVisible: true, title: isWin ? 'WIN EXIT' : 'SL/EXIT' });
+        }
+        const markers = [];
+        const isBuySide = String(tr.side || 'BUY').toUpperCase() === 'BUY';
+        if (effOpenU && candles.length) {
+          const oIdx = Math.max(0, Math.min(candles.length - 1, timeToLogicalIdx(candles, effOpenU, tfSec)));
+          markers.push({
+            time: candles[oIdx].time,
+            position: isBuySide ? 'belowBar' : 'aboveBar',
+            color: '#2563EB',
+            shape: isBuySide ? 'arrowUp' : 'arrowDown',
+            text: `EN ${tr.entry_price || ''}`,
+          });
+        }
+        if (tr.status !== 'OPEN' && effCloseU && candles.length) {
+          const cIdx = Math.max(0, Math.min(candles.length - 1, timeToLogicalIdx(candles, effCloseU, tfSec)));
+          const isWin = Number(tr.pnl || 0) >= 0;
+          markers.push({
+            time: candles[cIdx].time,
+            position: isBuySide ? 'aboveBar' : 'belowBar',
+            color: isWin ? '#059669' : '#E11D48',
+            shape: 'circle',
+            text: `${isWin ? 'WIN' : 'LOSS'} ${Number(tr.pnl || 0) >= 0 ? '+' : '-'}$${Math.abs(Number(tr.pnl || 0)).toFixed(2)}`,
+          });
+        }
+        if (markers.length) {
+          markers.sort((a, b) => a.time - b.time);
+          h.candleSeries.setMarkers(markers);
+        }
       }
-      if (tr.sl_price) {
-        h.candles.createPriceLine({ price: Number(tr.sl_price), color: '#E11D48', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'SL' });
+      if (candles.length && effOpenU) {
+        const i1 = Math.max(0, timeToLogicalIdx(candles, effOpenU, tfSec) - 20);
+        const i2 = Math.min(candles.length + 3, Math.max(i1 + 25, timeToLogicalIdx(candles, effCloseU, tfSec) + 12));
+        h.chart.timeScale().setVisibleLogicalRange({ from: i1, to: i2 });
+      } else {
+        h.chart.timeScale().fitContent();
       }
-      if (tr.tp_price) {
-        h.candles.createPriceLine({ price: Number(tr.tp_price), color: '#059669', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP' });
-      }
-      if (tr.close_price) {
-        h.candles.createPriceLine({ price: Number(tr.close_price), color: '#7C3AED', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'EXIT' });
-      }
-      h.chart.timeScale().fitContent();
       h.requestRepaint();
     } catch (err) {
       if (mySeq !== snapModalState.reqSeq) return;
