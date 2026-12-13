@@ -24,6 +24,7 @@
     splitMtf: (function () { try { return localStorage.getItem('quant_mt_split_v1') === '1'; } catch (_) { return false; } })(),
     drawerOpen: false,
     layersOpen: false,
+    mobileDockOpen: true,
     trailDrawerOpen: false,
     selectedTicket: null,
     activeNCandle: null,  // 1 | 2 | 3 | 5 | 10 | null
@@ -826,7 +827,7 @@
       return;
     }
 
-    if (armedList.length > 0) {
+    if (armedList.length > 0 && window.innerWidth >= 1024 && !ui.fullscreen) {
       const tr = armedList[0];
       const st = String(tr.status || '').toUpperCase();
       const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
@@ -1817,6 +1818,7 @@
 
     const btn = document.getElementById('btn-mt-fullscreen');
     if (btn) btn.textContent = ui.fullscreen ? '✕ Exit' : '⛶ Full';
+    renderPoiBar();
 
     // Resize chart cleanly & repaint primitive boxes
     const resizeAll = () => {
@@ -3007,6 +3009,35 @@
         if (ui.fullscreen) setFullscreen(true);
       });
     }
+
+    // Mobile Bottom Execution Dock toggle (maximizes mobile chart space for analysis; PC unaffected)
+    const syncMobileDockToggle = () => {
+      const dock = document.getElementById('mt-ea-sl-panel');
+      if (dock) dock.classList.toggle('mt-mobile-dock-hidden', !ui.mobileDockOpen);
+      ['btn-mt-fs-dock-toggle', 'btn-mt-mobile-dock-toggle'].forEach((id) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.setAttribute('aria-expanded', String(ui.mobileDockOpen));
+        b.textContent = ui.mobileDockOpen ? '▾ Tools' : '▴ Tools';
+      });
+    };
+    ['btn-mt-fs-dock-toggle', 'btn-mt-mobile-dock-toggle'].forEach((id) => {
+      const b = document.getElementById(id);
+      if (b) {
+        b.addEventListener('click', () => {
+          ui.mobileDockOpen = !ui.mobileDockOpen;
+          syncMobileDockToggle();
+          if (ui.fullscreen) setFullscreen(true);
+          else if (ui.primaryHandle && ui.primaryHandle.container) {
+            const cw = ui.primaryHandle.container.clientWidth;
+            const ch = ui.primaryHandle.container.clientHeight;
+            if (cw > 50 && ch > 50) ui.primaryHandle.chart.applyOptions({ width: cw, height: ch });
+            ui.primaryHandle.requestRepaint();
+          }
+        });
+      }
+    });
+    syncMobileDockToggle();
 
     // Collapsible Advanced Drawer toggle (⚙)
     document.getElementById('btn-mt-toggle-drawer').addEventListener('click', () => {

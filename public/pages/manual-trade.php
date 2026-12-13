@@ -52,7 +52,10 @@
         <span id="mt-fs-mode" class="px-1 py-0.5 rounded bg-indigo-600 text-[9px] font-bold uppercase shrink-0">INTRADAY</span>
         <span id="mt-fs-quote" class="text-[10px] text-slate-300 truncate">Bid — · Ask —</span>
       </div>
-      <button type="button" id="btn-mt-exit-fullscreen" class="mt-touch-btn h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white shrink-0">✕ Exit</button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btn-mt-fs-dock-toggle" aria-expanded="true" class="mt-mobile-only-btn mt-touch-btn h-6 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 shrink-0" title="Show/Hide Bottom Trade &amp; Layer Controls">▾ Tools</button>
+        <button type="button" id="btn-mt-exit-fullscreen" class="mt-touch-btn h-6 px-2 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white shrink-0">✕ Exit</button>
+      </div>
     </div>
 
     <!-- Fullscreen Collapsible Asset & Mode Drawer (0px on Mobile unless toggled open; compact 28px bar) -->
@@ -76,6 +79,7 @@
       </div>
 
       <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btn-mt-mobile-dock-toggle" aria-expanded="true" class="mt-mobile-only-btn mt-touch-btn h-6 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700" title="Show/Hide Trade &amp; Layer Controls">▾ Tools</button>
         <button type="button" id="btn-mt-toggle-split" class="mt-desktop-only-btn mt-touch-btn h-6 px-2 items-center gap-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700" title="Toggle Optional Desktop Multi-Timeframe Side Rail">⊞ Split</button>
         <button type="button" id="btn-mt-fullscreen" class="mt-hide-in-fs mt-touch-btn h-6 px-2 rounded bg-slate-900 hover:bg-slate-800 text-[10px] font-bold text-white" title="Open Focused Fullscreen Trade Execution Mode">⛶ Full</button>
       </div>
@@ -168,16 +172,16 @@
 
       <!-- Row 3: PRIMARY EXECUTION BAR + ALWAYS-VISIBLE QUICK LAYER TOGGLES (Inline on Desktop, 22px 4-pill bar on Mobile!) -->
       <div id="mt-ea-primary-strip" class="flex flex-wrap lg:flex-nowrap items-center gap-1">
-        <button type="button" id="btn-mt-side-buy" class="mt-touch-btn mt-raw-btn border border-blue-600 bg-blue-600 text-white shrink-0">
+        <button type="button" id="btn-mt-side-buy" class="mt-touch-btn mt-raw-btn px-1.5 sm:px-2 border border-blue-600 bg-blue-600 text-white shrink-0">
           <span>BUY</span>
           <span id="mt-btn-ask-px" class="hidden sm:inline text-[10px] font-mono opacity-95">—</span>
         </button>
-        <button type="button" id="btn-mt-side-sell" class="mt-touch-btn mt-raw-btn border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 shrink-0">
+        <button type="button" id="btn-mt-side-sell" class="mt-touch-btn mt-raw-btn px-1.5 sm:px-2 border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 shrink-0">
           <span>SELL</span>
           <span id="mt-btn-bid-px" class="hidden sm:inline text-[10px] font-mono opacity-80">—</span>
         </button>
 
-        <button type="button" id="btn-mt-execute" disabled class="flex-1 min-w-[78px] mt-touch-btn mt-raw-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate">
+        <button type="button" id="btn-mt-execute" disabled class="flex-1 min-w-[60px] mt-touch-btn mt-raw-btn text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate">
           OPEN BUY
         </button>
 

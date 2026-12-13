@@ -2099,6 +2099,9 @@ body.mt-fullscreen-open {
   #mt-ea-primary-strip > #mt-quick-layers {
     order: 2;
   }
+  #mt-ea-sl-panel.mt-mobile-dock-hidden {
+    display: none !important;
+  }
 }
 
 
