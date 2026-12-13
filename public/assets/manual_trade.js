@@ -3820,6 +3820,13 @@
           const digits = getDigits();
           const qEl = document.getElementById('mt-chart-quote');
           if (qEl) qEl.textContent = fmtNum(lastB.close, digits);
+          if (ui.snapshot && ui.snapshot.symbol_spec) {
+            const sp = Number(ui.snapshot.symbol_spec.spread || 0);
+            ui.snapshot.symbol_spec.bid = Number(lastB.close);
+            ui.snapshot.symbol_spec.ask = Number((Number(lastB.close) + sp).toFixed(digits));
+          }
+          renderWatchlistAndMode();
+          recalcOrderPreview();
         }
       }
       try {
