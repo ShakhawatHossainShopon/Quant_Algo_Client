@@ -247,6 +247,7 @@
                       const boxH = Math.max(4, Math.abs(yLo - yHi));
                       const boxW = Math.max(6, x2 - x1);
                       ctx.save();
+                    if (z.is_tapped) ctx.globalAlpha = 0.25;
                       ctx.fillStyle = z.kzBg || 'rgba(99, 102, 241, 0.06)';
                       ctx.fillRect(x1, top, boxW, boxH);
                       ctx.strokeStyle = z.kzBorder || 'rgba(99, 102, 241, 0.40)';
@@ -273,6 +274,7 @@
                     const isTemp = Boolean(z.is_temp || String(z.label || '').startsWith('t-'));
 
                     ctx.save();
+                    if (z.is_tapped) ctx.globalAlpha = 0.25;
                     if (isMss || isLiq || isStruct) {
                       const y = (yHi + yLo) * 0.5;
                       if (isIdm || isSweep) {
@@ -381,6 +383,7 @@
                       const fg = (z.label.endsWith('HH') || z.label.endsWith('HL')) ? '#047857' : '#be123c';
                       const yPt = isHi ? yHi : yLo;
                       ctx.save();
+                    if (z.is_tapped) ctx.globalAlpha = 0.25;
                       ctx.beginPath();
                       ctx.arc(x1, yPt, 2.5, 0, Math.PI * 2);
                       ctx.fillStyle = fg;
@@ -396,6 +399,7 @@
                       const cx = Math.max(24, Math.min(w - 24, (visLeft + visRight) * 0.5));
                       const topY = Math.min(yHi, yLo) + 9;
                       ctx.save();
+                    if (z.is_tapped) ctx.globalAlpha = 0.25;
                       drawCleanLabel(ctx, z.label, cx, topY, z.kzFg || '#4338ca');
                       ctx.restore();
                       return;
@@ -417,6 +421,7 @@
                     const y = (yHi + yLo) * 0.5;
                     const cx = Math.max(12, Math.min(w - 12, (visLeft + visRight) * 0.5));
                     ctx.save();
+                    if (z.is_tapped) ctx.globalAlpha = 0.25;
                     if (isIdm || isSweep) {
                       drawCleanLabel(ctx, z.label, cx, y, '#b45309');
                     } else if (isLqLabel) {
@@ -784,7 +789,7 @@
       zones.push({
         idx1, idx2, low: Number(p.low), high: Number(p.high), kind,
         label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal,
-        is_mss_zone: !!p.is_mss_zone, is_poi_mss: !!p.is_poi_mss,
+        is_mss_zone: !!p.is_mss_zone, is_poi_mss: !!p.is_poi_mss, is_tapped: !!p.is_tapped,
         mitigated: !isEvent && !isFvg && hasEnded,
       });
     });
