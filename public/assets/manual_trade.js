@@ -666,6 +666,104 @@
     ui.poiLines = { draft: null, armed: [] };
   }
 
+  function formatTriggerStatus(tr) {
+    const st = String((tr && tr.status) || '').toUpperCase();
+    const isDirect = String((tr && tr.trigger_mode) || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+    if (st === 'WAIT_FIBO') {
+      return { label: 'Waiting 50% Retrace', solidCls: 'bg-violet-600 text-white', softCls: 'bg-violet-100 text-violet-800' };
+    }
+    if (st === 'TOUCHED') {
+      return { label: 'Touched · Waiting MSS', solidCls: 'bg-indigo-600 text-white', softCls: 'bg-indigo-100 text-indigo-800' };
+    }
+    if (st === 'ARMED') {
+      return isDirect
+        ? { label: 'Waiting for MSS Break', solidCls: 'bg-violet-600 text-white', softCls: 'bg-violet-100 text-violet-800' }
+        : { label: 'Waiting for Touch', solidCls: 'bg-amber-500 text-white', softCls: 'bg-amber-100 text-amber-800' };
+    }
+    if (st === 'FILLED') {
+      return { label: 'Filled · Open', solidCls: 'bg-emerald-600 text-white', softCls: 'bg-emerald-100 text-emerald-800' };
+    }
+    if (st === 'COMPLETED') {
+      return { label: 'Completed', solidCls: 'bg-emerald-600 text-white', softCls: 'bg-emerald-100 text-emerald-800' };
+    }
+    if (st === 'DEAD_ZONE') {
+      return { label: 'Dead Zone Hit', solidCls: 'bg-orange-600 text-white', softCls: 'bg-orange-100 text-orange-800' };
+    }
+    if (st === 'INVALIDATED') {
+      return { label: 'Invalidated (SL Hit)', solidCls: 'bg-rose-600 text-white', softCls: 'bg-rose-100 text-rose-800' };
+    }
+    if (st === 'CANCELLED') {
+      return { label: 'Disarmed', solidCls: 'bg-slate-500 text-white', softCls: 'bg-slate-100 text-slate-700' };
+    }
+    if (st === 'OVERRIDDEN') {
+      return { label: 'Superseded', solidCls: 'bg-slate-500 text-white', softCls: 'bg-slate-100 text-slate-600' };
+    }
+    if (st === 'FAILED') {
+      return { label: 'Failed', solidCls: 'bg-rose-600 text-white', softCls: 'bg-rose-100 text-rose-800' };
+    }
+    return { label: st || 'Unknown', solidCls: 'bg-slate-500 text-white', softCls: 'bg-slate-100 text-slate-700' };
+  }
+
+  async function toggleTriggerDeadZone(tid) {
+    const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+    const allTr = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const tr = allTr.find((t) => Number(t.id) === Number(tid));
+    if (!tr) return;
+
+    const existingDz = Number(tr.dead_zone_price || 0);
+    if (existingDz > 0) {
+      await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: 0 });
+      updatePoiPriceLines();
+      renderPoiBar();
+      return;
+    }
+
+    const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+    const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+    const sameSym = String(tr.symbol || '').toUpperCase() === actSym;
+    const spec = sameSym ? ((ui.snapshot && ui.snapshot.symbol_spec) || {}) : {};
+    const digits = sameSym ? getDigits() : (() => {
+      const s = String(tr.poi_price || '');
+      const idx = s.indexOf('.');
+      return idx >= 0 ? Math.min(6, Math.max(2, s.length - idx - 1)) : 2;
+    })();
+    const poiPx = Number(tr.poi_price || 0);
+    const slPx = Number(tr.sl_price || 0);
+    const curBid = sameSym ? Number(spec.bid || 0) : 0;
+    const curAsk = sameSym ? Number(spec.ask || 0) : 0;
+
+    let anchor = poiPx;
+    if (isBuy) {
+      if (slPx > 0) anchor = Math.min(anchor, slPx);
+      if (curBid > 0) anchor = Math.min(anchor, curBid);
+    } else {
+      if (slPx > 0) anchor = Math.max(anchor, slPx);
+      if (curAsk > 0) anchor = Math.max(anchor, curAsk);
+    }
+
+    let offset = Math.max(anchor * 0.002, Math.pow(10, -digits) * 20);
+    if (sameSym) {
+      const pane = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes[ui.activeTf]) || {};
+      const bars = Array.isArray(pane.bars) ? pane.bars : [];
+      if (bars.length >= 10) {
+        const recent = bars.slice(-30);
+        const hiMax = Math.max(...recent.map((b) => Number(b.high || 0)));
+        const loMin = Math.min(...recent.map((b) => Number(b.low || Infinity)));
+        if (Number.isFinite(hiMax) && Number.isFinite(loMin) && hiMax > loMin) {
+          offset = Math.max((hiMax - loMin) * 0.2, Math.pow(10, -digits) * 10);
+        }
+      }
+    }
+
+    const dzPx = roundPx(isBuy ? Math.max(Math.pow(10, -digits), anchor - offset) : (anchor + offset), digits);
+    const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: dzPx });
+    if (res && res.ok) {
+      S().showToast(`Dead Zone set @ ${fmtNum(dzPx, digits)} — drag line on chart to adjust`);
+      updatePoiPriceLines();
+      renderPoiBar();
+    }
+  }
+
   function syncSidePoiLines(h, role) {
     if (!h || !h.candleSeries) return;
     if (Array.isArray(h._sidePoiLines)) {
@@ -695,6 +793,17 @@
               : `POI ${tr.direction}`,
       });
       h._sidePoiLines.push(ln);
+      if (Number(tr.dead_zone_price) > 0) {
+        const dzLn = h.candleSeries.createPriceLine({
+          price: Number(tr.dead_zone_price),
+          color: '#c2410c',
+          lineWidth: 2,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: `DEAD ZONE #${tr.id}`,
+        });
+        h._sidePoiLines.push(dzLn);
+      }
       if (isWaitFibo && Number(tr.sl_price) > 0) {
         const slPx = Number(tr.sl_price);
         const slLn = h.candleSeries.createPriceLine({
@@ -755,6 +864,18 @@
               : `⇅ ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
       });
       ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
+      if (Number(tr.dead_zone_price) > 0) {
+        const dzPx = Number(tr.dead_zone_price);
+        const dzLine = cs.createPriceLine({
+          price: dzPx,
+          color: '#c2410c',
+          lineWidth: 2,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: `⇅ DEAD ZONE ${tr.direction} (#${tr.id})`,
+        });
+        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: dzPx, line: dzLine, isDeadZone: true });
+      }
       if (isWaitFibo && Number(tr.sl_price) > 0) {
         const slPx = Number(tr.sl_price);
         const fibo50 = Number(tr.fibo_50 || 0);
@@ -782,7 +903,8 @@
           axisLabelVisible: true,
           title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
         });
-        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: slPx, line: estSlLine, isPreviewSl: true, tpLine: estTpLine, rr });
+        const extLvl = Number((isBuyTr ? tr.fibo_high : tr.fibo_low) || tr.mss_level || 0);
+        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: slPx, line: estSlLine, isPreviewSl: true, fiboLine: line, mssLvl: extLvl, tpLine: estTpLine, rr });
       }
     });
 
@@ -872,9 +994,11 @@
       bar.className = (isDirect || isTouched || isWaitFibo)
         ? 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-violet-300 bg-violet-50 text-[10px] font-mono'
         : 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-amber-300 bg-amber-50/90 text-[10px] font-mono';
-      const badgeTxt = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'POI TOUCHED' : 'ARMED POI'));
+      const stMeta = formatTriggerStatus(tr);
+      const badgeTxt = stMeta.label;
+      const hasDz = Number(tr.dead_zone_price) > 0;
       const descTxt = isWaitFibo
-        ? esc(tr.note || `MSS Broken · Waiting 50% Fibo @ ${fmtNum(tr.fibo_50, digits)}`)
+        ? esc(tr.note || `MSS Broken · Waiting 50% Retrace @ ${fmtNum(tr.fibo_50, digits)}`)
         : isDirect
           ? `Drag line · Watch <strong>${tr.mss_timeframe} close break</strong> → 50% Fibo (1:${tr.rr_ratio})`
           : isTouched
@@ -885,13 +1009,17 @@
         : '';
       bar.innerHTML = `
         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white'}">${badgeTxt}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.solidCls}">${badgeTxt}</span>
           ${extraBadge}
           <span class="px-1 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${tr.direction}</span>
           <span class="font-extrabold text-slate-900">@ ${fmtNum(isWaitFibo && tr.fibo_50 ? tr.fibo_50 : tr.poi_price, digits)}</span>
+          ${hasDz ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-bold text-[9px]">DZ ${fmtNum(tr.dead_zone_price, digits)}</span>` : ''}
           <span class="text-slate-600 truncate">${descTxt}</span>
         </div>
-        <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] shrink-0">✕ Disarm</button>`;
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-mt-dead-zone="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} font-bold text-[10px]">${hasDz ? '✕ Dead Zone' : 'Dead Zone'}</button>
+          <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">✕ Disarm</button>
+        </div>`;
       bar.classList.remove('hidden');
       return;
     }
@@ -911,6 +1039,10 @@
     (ui.poiLines.armed || []).forEach((it) => {
       if (!it || !it.line || !(Number(it.price) > 0)) return;
       if (it.isPreviewTp) return;
+      if (it.isDeadZone) {
+        targets.push({ mode: 'poi_dead_zone', field: 'dead zone', triggerId: it.id, price: Number(it.price), line: it.line });
+        return;
+      }
       if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
         targets.push({
           mode: 'poi_wait_sl',
@@ -918,6 +1050,8 @@
           triggerId: it.id,
           direction: String((it.trigger && it.trigger.direction) || 'BUY').toUpperCase(),
           fibo50: Number((it.trigger && it.trigger.fibo_50) || 0),
+          mssLvl: Number(it.mssLvl || (it.trigger && it.trigger.mss_level) || 0),
+          fiboLine: it.fiboLine || null,
           rr: Number(it.rr || (it.trigger && it.trigger.rr_ratio) || 2.0),
           tpLine: it.tpLine || null,
           price: Number(it.price),
@@ -1066,11 +1200,20 @@
         }
         return;
       }
+      if (t.mode === 'poi_dead_zone') {
+        const px = roundPx(d.currentPrice, getDigits());
+        const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, dead_zone_price: px });
+        if (!res || !res.ok) {
+          updatePoiPriceLines();
+        }
+        return;
+      }
       if (t.mode === 'poi_wait_sl') {
         const px = roundPx(d.currentPrice, getDigits());
         const isBuy = t.direction === 'BUY';
-        if (t.fibo50 > 0 && ((isBuy && px >= t.fibo50) || (!isBuy && px <= t.fibo50))) {
-          S().showToast(`EST SL must be ${isBuy ? 'below' : 'above'} 50% Fibo (${t.fibo50})`, true);
+        const refLvl = t.mssLvl > 0 ? t.mssLvl : t.fibo50;
+        if (refLvl > 0 && ((isBuy && px >= refLvl) || (!isBuy && px <= refLvl))) {
+          S().showToast(`EST SL must be ${isBuy ? 'below HH' : 'above LL'} (${refLvl})`, true);
           updatePoiPriceLines();
           return;
         }
@@ -1168,7 +1311,16 @@
       ui.drag.moved = true;
 
       const t = ui.drag.target;
-      setDragPill(`Dragging ${t.mode === 'pre' ? '' : (t.mode === 'poi_draft' || t.mode === 'poi_armed' ? 'POI ' : '#' + t.ticket + ' ')}${t.field.toUpperCase()}: ${fmtNum(px, digits)}`);
+      const dragTag = t.mode === 'pre'
+        ? ''
+        : (t.mode === 'poi_draft' || t.mode === 'poi_armed'
+            ? 'POI '
+            : t.mode === 'poi_dead_zone'
+              ? `#${t.triggerId} `
+              : t.mode === 'poi_wait_sl'
+                ? `#${t.triggerId} EST `
+                : '#' + t.ticket + ' ');
+      setDragPill(`Dragging ${dragTag}${t.field.toUpperCase()}: ${fmtNum(px, digits)}`);
 
       if (t.mode === 'poi_draft') {
         if (ui.poiDraft) {
@@ -1178,16 +1330,22 @@
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
         }
-      } else if (t.mode === 'poi_armed' || t.mode === 'poi_wait_sl') {
+      } else if (t.mode === 'poi_armed' || t.mode === 'poi_wait_sl' || t.mode === 'poi_dead_zone') {
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
         }
-        if (t.mode === 'poi_wait_sl' && t.tpLine && t.fibo50 > 0) {
+        if (t.mode === 'poi_wait_sl' && (t.mssLvl > 0 || t.fibo50 > 0)) {
           const isBuyD = t.direction === 'BUY';
-          const slDistD = isBuyD ? (t.fibo50 - px) : (px - t.fibo50);
+          const newFibo50 = t.mssLvl > 0 ? roundPx((t.mssLvl + px) * 0.5, digits) : t.fibo50;
+          const slDistD = isBuyD ? (newFibo50 - px) : (px - newFibo50);
           if (slDistD > 0) {
-            const newTp = roundPx(isBuyD ? (t.fibo50 + slDistD * (t.rr || 2.0)) : (t.fibo50 - slDistD * (t.rr || 2.0)), digits);
-            try { t.tpLine.applyOptions({ price: newTp }); } catch (_) {}
+            if (t.fiboLine && t.mssLvl > 0) {
+              try { t.fiboLine.applyOptions({ price: newFibo50 }); } catch (_) {}
+            }
+            if (t.tpLine) {
+              const newTp = roundPx(isBuyD ? (newFibo50 + slDistD * (t.rr || 2.0)) : (newFibo50 - slDistD * (t.rr || 2.0)), digits);
+              try { t.tpLine.applyOptions({ price: newTp }); } catch (_) {}
+            }
           }
         }
       } else if (t.mode === 'pre') {
@@ -1323,8 +1481,8 @@
     const lastOpen = Number(pane.candles[pane.candles.length - 1].time || 0);
     if (!Number.isFinite(lastOpen) || lastOpen <= 0) return '--:--';
     const nowSec = Math.floor(Date.now() / 1000);
-    let rem = (lastOpen + tfSec) - nowSec;
-    if (rem < 0) rem = ((rem % tfSec) + tfSec) % tfSec;
+    // Always modulo into [0, tfSec - 1] so broker-vs-browser clock drift NEVER shows > 01:00 on M1!
+    const rem = (((lastOpen + tfSec - nowSec) % tfSec) + tfSec) % tfSec;
     if (rem >= 86400) {
       const d = Math.floor(rem / 86400);
       const h = String(Math.floor((rem % 86400) / 3600)).padStart(2, '0');
@@ -2643,26 +2801,29 @@
           const isBuy = String(tr.direction).toUpperCase() === 'BUY';
           const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
           const st = String(tr.status).toUpperCase();
-          const isTouched = st === 'TOUCHED';
           const isWaitFibo = st === 'WAIT_FIBO';
-          const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
+          const stMeta = formatTriggerStatus(tr);
           const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
           const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '';
+          const hasDz = Number(tr.dead_zone_price) > 0;
           return `
             <div class="rounded-lg border ${isDirect || isWaitFibo ? 'border-violet-200 bg-violet-50/40' : 'border-amber-200 bg-amber-50/40'} p-2 space-y-1.5 font-mono text-[11px]">
               <div class="flex items-center justify-between gap-1.5">
                 <div class="flex items-center gap-1.5 flex-wrap min-w-0">
                   <span class="text-[10px] text-slate-400">#${esc(tr.id)}</span>
                   <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
-                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-600 text-white' : 'bg-amber-500 text-white'}">${stLbl}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.solidCls}">${esc(stMeta.label)}</span>
                 </div>
-                <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-[10px] font-extrabold text-rose-700 shrink-0">✕ Disarm</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-7 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white' : 'border-orange-300 bg-orange-50 active:bg-orange-100 text-orange-800'} text-[10px] font-extrabold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
+                  <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-[10px] font-extrabold text-rose-700">✕ Disarm</button>
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1.5 text-[10px]">
                 <div><span class="text-slate-400 block text-[9px]">${isWaitFibo ? '50% FIBO' : (isDirect ? 'MSS LEVEL' : 'POI LEVEL')}</span><strong class="text-slate-900 text-[11px]">${esc(fmtPxClean(lvlPx))}</strong></div>
-                <div><span class="text-slate-400 block text-[9px]">${slTxt ? 'EST SL' : 'TF / R:R'}</span><strong class="${slTxt ? 'text-rose-600' : 'text-indigo-700'} text-[11px]">${slTxt ? esc(slTxt) : `${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}`}</strong></div>
+                <div><span class="text-slate-400 block text-[9px]">${slTxt ? 'EST SL' : (hasDz ? 'DEAD ZONE' : 'TF / R:R')}</span><strong class="${slTxt ? 'text-rose-600' : (hasDz ? 'text-orange-700' : 'text-indigo-700')} text-[11px]">${slTxt ? esc(slTxt) : (hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : `${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}`)}</strong></div>
               </div>
-              ${slTxt ? `<div class="text-[10px] text-slate-500 flex items-center justify-between"><span>${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</span><span class="truncate ml-2">${esc(tr.note || '')}</span></div>` : ''}
+              ${(slTxt || hasDz) ? `<div class="text-[10px] text-slate-500 flex items-center justify-between gap-2"><span>${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}${hasDz && slTxt ? ` · <strong class="text-orange-700">DZ ${esc(fmtPxClean(tr.dead_zone_price))}</strong>` : ''}</span><span class="truncate">${esc(tr.note || '')}</span></div>` : ''}
             </div>`;
         }).join('');
         poiEl.innerHTML = `
@@ -2674,7 +2835,8 @@
                   <th>ID</th>
                   <th>Symbol</th>
                   <th>Side</th>
-                  <th>POI Price</th>
+                  <th>Level / 50% Fibo</th>
+                  <th>Dead Zone</th>
                   <th>MSS TF</th>
                   <th>R:R</th>
                   <th>Status</th>
@@ -2686,21 +2848,23 @@
                   const isBuy = String(tr.direction).toUpperCase() === 'BUY';
                   const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
                   const st = String(tr.status).toUpperCase();
-                  const isTouched = st === 'TOUCHED';
                   const isWaitFibo = st === 'WAIT_FIBO';
-                  const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
+                  const stMeta = formatTriggerStatus(tr);
+                  const hasDz = Number(tr.dead_zone_price) > 0;
                   return `
                     <tr>
                       <td class="text-slate-500">#${esc(tr.id)}</td>
                       <td class="font-bold text-slate-900">${esc(tr.symbol)}</td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
                       <td class="font-bold ${isDirect || isWaitFibo ? 'text-violet-800' : 'text-amber-800'}">${esc(fmtPxClean(isWaitFibo && tr.fibo_50 ? tr.fibo_50 : tr.poi_price))}</td>
+                      <td class="font-bold ${hasDz ? 'text-orange-700' : 'text-slate-400'}">${hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : '—'}</td>
                       <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)} ${isDirect ? 'Break' : 'MSS'} → 50% Fibo</td>
                       <td>1:${esc(tr.rr_ratio)}</td>
-                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${(isDirect || isTouched || isWaitFibo) ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800'}" title="${esc(tr.note || '')}">${stLbl}</span></td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.softCls}" title="${esc(tr.note || '')}">${esc(stMeta.label)}</span></td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
                           <button type="button" data-mt-view-sym="${esc(tr.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
+                          <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} text-[10px] font-bold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
                           <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Disarm</button>
                         </div>
                       </td>
@@ -2850,124 +3014,197 @@
           <div class="text-sm font-extrabold text-slate-700">No Active POI / MSS Triggers or Open Positions</div>
           <div class="text-xs text-slate-400 font-mono">Arm a POI or MSS Trigger on any asset in Manual Trade to observe it here live.</div>
         </div>`;
-      return;
+    } else {
+      grid.innerHTML = groups.map((g) => {
+        const posBadges = g.positions.map((p) => {
+          const pnl = Number(p.floating_pnl || 0);
+          const cls = pnl >= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700';
+          return `<span class="px-1.5 py-0.5 rounded border ${cls} font-mono text-[10px] font-extrabold">${esc(p.direction)} ${esc(p.lot)}L · ${fmtSignedUsd(pnl)}</span>`;
+        }).join('');
+
+        const mobileCardsHtml = g.triggers.length
+          ? `<div class="mt-mobile-cards-only p-2 space-y-2">${g.triggers.map((tr) => {
+              const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+              const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+              const st = String(tr.status || '').toUpperCase();
+              const isWaitFibo = st === 'WAIT_FIBO';
+              const stMeta = formatTriggerStatus(tr);
+              const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
+              const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
+              const hasDz = Number(tr.dead_zone_price) > 0;
+              return `
+                <div class="rounded-lg border ${isDirect || isWaitFibo ? 'border-violet-200 bg-violet-50/35' : 'border-amber-200 bg-amber-50/35'} p-2.5 space-y-2 font-mono text-[11px]">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <span class="text-[10px] text-slate-400">#${esc(tr.id)}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.solidCls}">${esc(stMeta.label)}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-tr-dead-zone="${Number(tr.id)}" class="mt-touch-btn h-7 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white' : 'border-orange-300 bg-orange-50 active:bg-orange-100 text-orange-800'} font-extrabold text-[10px]">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
+                      <button type="button" data-tr-disarm="${Number(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-rose-700 font-extrabold text-[10px]">Disarm</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1.5 text-[10px]">
+                    <div><span class="text-slate-400 block text-[9px]">${isWaitFibo ? '50% FIBO' : 'LEVEL'}</span><strong class="text-slate-900">${esc(fmtPxClean(lvlPx))}</strong></div>
+                    <div><span class="text-slate-400 block text-[9px]">${hasDz ? 'DEAD ZONE' : 'EST SL'}</span><strong class="${hasDz ? 'text-orange-700' : 'text-rose-600'}">${hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : esc(slTxt)}</strong></div>
+                    <div><span class="text-slate-400 block text-[9px]">TF / R:R</span><strong class="text-indigo-700">${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</strong></div>
+                  </div>
+                  ${tr.note ? `<div class="text-[10px] text-slate-500 leading-snug">${esc(tr.note)}</div>` : ''}
+                </div>`;
+            }).join('')}</div>`
+          : '';
+
+        const rowsHtml = g.triggers.length
+          ? `
+            ${mobileCardsHtml}
+            <div class="mt-desktop-table-only overflow-x-auto">
+              <table class="mt-table font-mono">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Type</th>
+                    <th>Side</th>
+                    <th>Level / 50% Fibo</th>
+                    <th>EST SL</th>
+                    <th>Dead Zone</th>
+                    <th>TF</th>
+                    <th>R:R</th>
+                    <th>Status</th>
+                    <th>Note</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${g.triggers.map((tr) => {
+                    const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+                    const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+                    const st = String(tr.status || '').toUpperCase();
+                    const isWaitFibo = st === 'WAIT_FIBO';
+                    const stMeta = formatTriggerStatus(tr);
+                    const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
+                    const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
+                    const hasDz = Number(tr.dead_zone_price) > 0;
+                    return `
+                      <tr>
+                        <td class="text-slate-500">#${esc(tr.id)}</td>
+                        <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span></td>
+                        <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
+                        <td class="font-bold text-slate-900">${esc(fmtPxClean(lvlPx))}</td>
+                        <td class="font-bold text-rose-600">${esc(slTxt)}</td>
+                        <td class="font-bold ${hasDz ? 'text-orange-700' : 'text-slate-400'}">${hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : '—'}</td>
+                        <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)}</td>
+                        <td>1:${esc(tr.rr_ratio)}</td>
+                        <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.softCls}">${esc(stMeta.label)}</span></td>
+                        <td class="text-[10px] text-slate-500 max-w-[240px] truncate" title="${esc(tr.note || '')}">${esc(tr.note || '—')}</td>
+                        <td class="text-right">
+                          <div class="inline-flex items-center gap-1">
+                            <button type="button" data-tr-dead-zone="${Number(tr.id)}" class="mt-touch-btn px-2 py-0.5 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} font-bold text-[10px]">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
+                            <button type="button" data-tr-disarm="${Number(tr.id)}" class="mt-touch-btn px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">Disarm</button>
+                          </div>
+                        </td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>`
+          : `<div class="px-3 py-2 text-[11px] text-slate-400 font-mono">No pending POI / MSS triggers (active position running).</div>`;
+
+        return `
+          <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50/90 border-b border-slate-200">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="font-mono text-xs sm:text-sm font-extrabold text-slate-900">${esc(g.symbol)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-200/80 font-mono text-[10px] font-bold text-slate-700">${g.triggers.length} trigger${g.triggers.length === 1 ? '' : 's'}</span>
+                ${posBadges}
+              </div>
+              <button type="button" data-tr-open-sym="${esc(g.symbol)}" class="mt-touch-btn px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0">Open Chart →</button>
+            </div>
+            ${rowsHtml}
+          </section>`;
+      }).join('');
     }
 
-    grid.innerHTML = groups.map((g) => {
-      const posBadges = g.positions.map((p) => {
-        const pnl = Number(p.floating_pnl || 0);
-        const cls = pnl >= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700';
-        return `<span class="px-1.5 py-0.5 rounded border ${cls} font-mono text-[10px] font-extrabold">${esc(p.direction)} ${esc(p.lot)}L · ${fmtSignedUsd(pnl)}</span>`;
-      }).join('');
-
-      const mobileCardsHtml = g.triggers.length
-        ? `<div class="mt-mobile-cards-only p-2 space-y-2">${g.triggers.map((tr) => {
-            const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
-            const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
-            const st = String(tr.status || '').toUpperCase();
-            const isTouched = st === 'TOUCHED';
-            const isWaitFibo = st === 'WAIT_FIBO';
-            const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
-            const stCls = isWaitFibo
-              ? 'bg-violet-600 text-white'
-              : isTouched
-                ? 'bg-indigo-100 text-indigo-800'
-                : isDirect
-                  ? 'bg-violet-100 text-violet-800'
-                  : 'bg-amber-100 text-amber-800';
-            const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
-            const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
-            return `
-              <div class="rounded-lg border ${isDirect || isWaitFibo ? 'border-violet-200 bg-violet-50/35' : 'border-amber-200 bg-amber-50/35'} p-2.5 space-y-2 font-mono text-[11px]">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span class="text-[10px] text-slate-400">#${esc(tr.id)}</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stCls}">${stLbl}</span>
-                  </div>
-                  <button type="button" data-tr-disarm="${Number(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-rose-700 font-extrabold text-[10px] shrink-0">Disarm</button>
+    // 24-Hour Trigger History Memory (responsive mobile cards + PC table)
+    const histWrap = document.getElementById('tr-radar-history');
+    const histCntEl = document.getElementById('tr-history-count');
+    const recentHist = Array.isArray(sum.recent_mss_triggers) ? sum.recent_mss_triggers : [];
+    if (histCntEl) histCntEl.textContent = String(recentHist.length);
+    if (histWrap) {
+      if (!recentHist.length) {
+        histWrap.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 font-mono">No trigger history in the last 24 hours.</div>`;
+      } else {
+        const histCards = recentHist.map((tr) => {
+          const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+          const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+          const stMeta = formatTriggerStatus(tr);
+          const lvlPx = tr.entry_price || tr.fibo_50 || tr.poi_price;
+          const dzTxt = Number(tr.dead_zone_price) > 0 ? fmtPxClean(tr.dead_zone_price) : '—';
+          return `
+            <div class="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 space-y-1.5 font-mono text-[11px] text-left">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span class="text-[10px] text-slate-400">#${esc(tr.id)}</span>
+                  <span class="font-extrabold text-slate-900">${esc(tr.symbol)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS' : 'POI'}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
                 </div>
-                <div class="grid grid-cols-3 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1.5 text-[10px]">
-                  <div><span class="text-slate-400 block text-[9px]">${isWaitFibo ? '50% FIBO' : 'LEVEL'}</span><strong class="text-slate-900">${esc(fmtPxClean(lvlPx))}</strong></div>
-                  <div><span class="text-slate-400 block text-[9px]">EST SL</span><strong class="text-rose-600">${esc(slTxt)}</strong></div>
-                  <div><span class="text-slate-400 block text-[9px]">TF / R:R</span><strong class="text-indigo-700">${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</strong></div>
-                </div>
-                ${tr.note ? `<div class="text-[10px] text-slate-500 leading-snug">${esc(tr.note)}</div>` : ''}
-              </div>`;
-          }).join('')}</div>`
-        : '';
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold shrink-0 ${stMeta.softCls}">${esc(stMeta.label)}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1 text-[10px]">
+                <div><span class="text-slate-400 block text-[9px]">LEVEL</span><strong class="text-slate-900">${esc(fmtPxClean(lvlPx))}</strong></div>
+                <div><span class="text-slate-400 block text-[9px]">SL / DZ</span><strong class="text-slate-700">${tr.sl_price ? esc(fmtPxClean(tr.sl_price)) : esc(dzTxt)}</strong></div>
+                <div><span class="text-slate-400 block text-[9px]">TIME (BDT)</span><strong class="text-slate-600">${esc(fmtBdtShort(tr.updated_at || tr.created_at))}</strong></div>
+              </div>
+              ${tr.note ? `<div class="text-[10px] text-slate-500 leading-snug">${esc(tr.note)}</div>` : ''}
+            </div>`;
+        }).join('');
 
-      const rowsHtml = g.triggers.length
-        ? `
-          ${mobileCardsHtml}
+        histWrap.innerHTML = `
+          <div class="mt-mobile-cards-only p-2 space-y-2">${histCards}</div>
           <div class="mt-desktop-table-only overflow-x-auto">
-            <table class="mt-table font-mono">
+            <table class="mt-table font-mono text-left">
               <thead>
                 <tr>
                   <th>ID</th>
+                  <th>Updated (BDT)</th>
+                  <th>Symbol</th>
                   <th>Type</th>
                   <th>Side</th>
-                  <th>Level / 50% Fibo</th>
-                  <th>EST SL</th>
-                  <th>TF</th>
-                  <th>R:R</th>
+                  <th>POI / Entry</th>
+                  <th>SL</th>
+                  <th>Dead Zone</th>
                   <th>Status</th>
                   <th>Note</th>
-                  <th class="text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
-                ${g.triggers.map((tr) => {
+                ${recentHist.map((tr) => {
                   const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
                   const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
-                  const st = String(tr.status || '').toUpperCase();
-                  const isTouched = st === 'TOUCHED';
-                  const isWaitFibo = st === 'WAIT_FIBO';
-                  const stLbl = isWaitFibo ? 'WAIT 50% FIBO' : (isDirect ? 'MSS TRIGGER' : (isTouched ? 'TOUCHED · WAIT MSS' : 'ARMED POI'));
-                  const stCls = isWaitFibo
-                    ? 'bg-violet-600 text-white'
-                    : isTouched
-                      ? 'bg-indigo-100 text-indigo-800'
-                      : isDirect
-                        ? 'bg-violet-100 text-violet-800'
-                        : 'bg-amber-100 text-amber-800';
-                  const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
-                  const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
+                  const stMeta = formatTriggerStatus(tr);
+                  const lvlPx = tr.entry_price || tr.fibo_50 || tr.poi_price;
+                  const dzTxt = Number(tr.dead_zone_price) > 0 ? fmtPxClean(tr.dead_zone_price) : '—';
                   return `
                     <tr>
                       <td class="text-slate-500">#${esc(tr.id)}</td>
+                      <td class="text-slate-500">${esc(fmtBdtShort(tr.updated_at || tr.created_at))}</td>
+                      <td class="font-bold text-slate-900">${esc(tr.symbol)}</td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span></td>
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
                       <td class="font-bold text-slate-900">${esc(fmtPxClean(lvlPx))}</td>
-                      <td class="font-bold text-rose-600">${esc(slTxt)}</td>
-                      <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)}</td>
-                      <td>1:${esc(tr.rr_ratio)}</td>
-                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stCls}">${stLbl}</span></td>
+                      <td class="text-rose-600">${tr.sl_price ? esc(fmtPxClean(tr.sl_price)) : '—'}</td>
+                      <td class="text-orange-700">${esc(dzTxt)}</td>
+                      <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.softCls}">${esc(stMeta.label)}</span></td>
                       <td class="text-[10px] text-slate-500 max-w-[260px] truncate" title="${esc(tr.note || '')}">${esc(tr.note || '—')}</td>
-                      <td class="text-right">
-                        <button type="button" data-tr-disarm="${Number(tr.id)}" class="mt-touch-btn px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">Disarm</button>
-                      </td>
                     </tr>`;
                 }).join('')}
               </tbody>
             </table>
-          </div>`
-        : `<div class="px-3 py-2 text-[11px] text-slate-400 font-mono">No pending POI / MSS triggers (active position running).</div>`;
-
-      return `
-        <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50/90 border-b border-slate-200">
-            <div class="flex flex-wrap items-center gap-2 min-w-0">
-              <span class="font-mono text-xs sm:text-sm font-extrabold text-slate-900">${esc(g.symbol)}</span>
-              <span class="px-1.5 py-0.5 rounded bg-slate-200/80 font-mono text-[10px] font-bold text-slate-700">${g.triggers.length} trigger${g.triggers.length === 1 ? '' : 's'}</span>
-              ${posBadges}
-            </div>
-            <button type="button" data-tr-open-sym="${esc(g.symbol)}" class="mt-touch-btn px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shrink-0">Open Chart →</button>
-          </div>
-          ${rowsHtml}
-        </section>`;
-    }).join('');
+          </div>`;
+      }
+    }
   }
 
   function renderAll() {
@@ -3715,6 +3952,15 @@
           }
           return;
         }
+        const dzBtn = e.target.closest('[data-mt-dead-zone]');
+        if (dzBtn) {
+          const tid = Number(dzBtn.dataset.mtDeadZone || 0);
+          if (tid > 0) {
+            await toggleTriggerDeadZone(tid);
+            if (ui.fullscreen) setFullscreen(true);
+          }
+          return;
+        }
         const cancelBtn = e.target.closest('[data-mt-cancel-poi]');
         if (cancelBtn) {
           const tid = Number(cancelBtn.dataset.mtCancelPoi || 0);
@@ -3946,6 +4192,14 @@
             ui.primaryHandle.requestRepaint();
           }
           if (sym) S().showToast(`Viewing ${sym}${tk > 0 ? ' · #' + tk : ''}`);
+        }
+        return;
+      }
+      const dzPoi = e.target.closest('[data-mt-dead-zone]');
+      if (dzPoi && !e.target.closest('#mt-poi-bar')) {
+        const tid = Number(dzPoi.dataset.mtDeadZone || 0);
+        if (tid > 0) {
+          await toggleTriggerDeadZone(tid);
         }
         return;
       }
@@ -4203,6 +4457,14 @@
     const radarTab = document.getElementById('tab-trigger-radar');
     if (radarTab) {
       radarTab.addEventListener('click', async (e) => {
+        const dzBtn = e.target.closest('[data-tr-dead-zone]');
+        if (dzBtn) {
+          const tid = Number(dzBtn.dataset.trDeadZone || 0);
+          if (tid > 0) {
+            await toggleTriggerDeadZone(tid);
+          }
+          return;
+        }
         const disarmBtn = e.target.closest('[data-tr-disarm]');
         if (disarmBtn) {
           const tid = Number(disarmBtn.dataset.trDisarm || 0);
