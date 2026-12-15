@@ -26,7 +26,7 @@ class CapitalController
         return round(max(0.0, (float)($client['allocated_capital'] ?? 0.0)), 2);
     }
 
-    private function readMt5BalanceAndEquity(): array
+    private function readMt5AccountDetails(): array
     {
         $snap = $this->db->getSnapshot();
         $mc = !empty($snap['mt5_connection_json']) ? json_decode((string)$snap['mt5_connection_json'], true) : [];
@@ -52,20 +52,33 @@ class CapitalController
             $mt5Equity = round((float)$acc['equity'], 2);
         }
 
+        $mt5Margin = isset($acc['margin']) && is_numeric($acc['margin']) ? round((float)$acc['margin'], 2) : 0.0;
+        $mt5MarginFree = isset($acc['margin_free']) && is_numeric($acc['margin_free'])
+            ? round((float)$acc['margin_free'], 2)
+            : round(max(0.0, $mt5Equity - $mt5Margin), 2);
+
         $accountMode = (string)$this->db->getSetting('mt5_account_mode', '');
         if ($accountMode === '' || strtoupper($accountMode) === 'UNKNOWN') {
             $accountMode = strtoupper((string)($mc['account_mode'] ?? $acc['trade_mode'] ?? 'UNKNOWN'));
         }
 
-        return [$mt5Balance, $mt5Equity, $accountMode];
+        return [
+            'balance' => $mt5Balance,
+            'equity' => $mt5Equity,
+            'margin' => $mt5Margin,
+            'margin_free' => $mt5MarginFree,
+            'mode' => $accountMode,
+        ];
     }
 
     public function overview(): void
     {
-        [$mt5Balance, $mt5Equity, $accountMode] = $this->readMt5BalanceAndEquity();
+        $mt5 = $this->readMt5AccountDetails();
+        $mt5Balance = $mt5['balance'];
+        $mt5Equity = $mt5['equity'];
         $deptBudgets = $this->db->getDepartmentBudgets();
 
-        // Algo Clients Aggregation
+        // Algo Clients Aggregation + Equity Points
         $clients = $this->db->listAlgoClients();
         $algoAllocated = 0.0;
         $algoUsedValuation = 0.0;
@@ -75,6 +88,8 @@ class CapitalController
         $algoTotalTrades = 0;
         $algoWins = 0;
         $algoBreakdown = [];
+        $algoEquityPoints = [];
+        $rawTradeEvents = [];
 
         foreach ($clients as $c) {
             $status = strtoupper((string)($c['status'] ?? 'STOPPED'));
@@ -102,6 +117,27 @@ class CapitalController
             $algoNetPnl += $netPnl;
             $algoTotalTrades += $trades;
             $algoWins += $wins;
+
+            $eqCurve = is_array($tel['equity_curve'] ?? null) ? $tel['equity_curve'] : [];
+            foreach ($eqCurve as $pt) {
+                if (is_array($pt)) {
+                    $algoEquityPoints[] = $pt;
+                }
+            }
+            $recentAlgoTrades = is_array($tel['recent_trades'] ?? null) ? $tel['recent_trades'] : [];
+            foreach ($recentAlgoTrades as $rt) {
+                if (!is_array($rt)) {
+                    continue;
+                }
+                $ts = strtotime((string)($rt['closed_at'] ?? $rt['time'] ?? ''));
+                if ($ts !== false && isset($rt['pnl'])) {
+                    $rawTradeEvents[] = [
+                        'ts' => $ts,
+                        'pnl' => (float)$rt['pnl'],
+                        'source' => 'ALGO',
+                    ];
+                }
+            }
 
             $algoBreakdown[] = [
                 'id' => (int)($c['id'] ?? 0),
@@ -138,8 +174,20 @@ class CapitalController
         $manualTotalTrades = count($mTrades);
         $manualWins = 0;
         foreach ($mTrades as $t) {
-            if (is_array($t) && isset($t['pnl']) && (float)$t['pnl'] > 0) {
+            if (!is_array($t)) {
+                continue;
+            }
+            $p = (float)($t['pnl'] ?? 0.0);
+            if ($p > 0) {
                 $manualWins++;
+            }
+            $ts = strtotime((string)($t['closed_at'] ?? ''));
+            if ($ts !== false) {
+                $rawTradeEvents[] = [
+                    'ts' => $ts,
+                    'pnl' => $p,
+                    'source' => 'MANUAL',
+                ];
             }
         }
         $manualWinRate = $manualTotalTrades > 0 ? round(($manualWins / $manualTotalTrades) * 100.0, 1) : 0.0;
@@ -161,23 +209,65 @@ class CapitalController
         $algoRealizedPnl = round($algoRealizedPnl, 2);
         $algoFloatingPnl = round($algoFloatingPnl, 2);
         $algoNetPnl = round($algoNetPnl, 2);
-        $combinedTradingPnl = round($algoNetPnl + $manualNet, 2);
+        $combinedNetPnl = round($algoNetPnl + $manualNet, 2);
 
-        // Payouts & Deposits Ledger
+        // Payouts, Deposits & Reinvest Ledger
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
         $entries = $this->db->listCapitalLedger(50);
         $totalDeposited = (float)$ledgerTotals['total_deposited'];
         $totalPayouts = (float)$ledgerTotals['total_payouts'];
+        $totalReinvested = (float)$ledgerTotals['total_reinvested'];
         $netPrincipal = (float)$ledgerTotals['net_principal'];
         $hasLedgerActivity = ((int)$ledgerTotals['entry_count']) > 0;
-        $trueGrowth = $hasLedgerActivity
+        $trueGrowth = ($hasLedgerActivity && $totalDeposited > 0)
             ? round($mt5Equity + $totalPayouts - $totalDeposited, 2)
-            : $combinedTradingPnl;
+            : $combinedNetPnl;
+
+        $baseCapital = $totalDeposited > 0 ? $totalDeposited : max(1.0, $totalBudgeted, $mt5Balance);
+        $combinedReturnPct = $baseCapital > 0 ? round(($combinedNetPnl / $baseCapital) * 100.0, 2) : 0.0;
+        $trueGrowthPct = $baseCapital > 0 ? round(($trueGrowth / $baseCapital) * 100.0, 2) : 0.0;
+        $combinedTrades = $algoTotalTrades + $manualTotalTrades;
+        $combinedWins = $algoWins + $manualWins;
+        $combinedWinRate = $combinedTrades > 0 ? round(($combinedWins / $combinedTrades) * 100.0, 1) : 0.0;
+
+        // Build chronological growth_series from closed trades + ledger entries
+        $growthSeries = [];
+        usort($rawTradeEvents, static fn($a, $b) => $a['ts'] <=> $b['ts']);
+        $cumPnl = 0.0;
+        $seenTimes = [];
+        foreach ($rawTradeEvents as $ev) {
+            $cumPnl += (float)$ev['pnl'];
+            $t = (int)$ev['ts'];
+            while (isset($seenTimes[$t])) {
+                $t++;
+            }
+            $seenTimes[$t] = true;
+            $growthSeries[] = [
+                'time' => $t,
+                'value' => round($cumPnl, 2),
+                'label' => $ev['source'],
+            ];
+        }
+        if (empty($growthSeries)) {
+            $nowT = time();
+            $growthSeries[] = ['time' => $nowT - 3600, 'value' => 0.0, 'label' => 'START'];
+            $growthSeries[] = ['time' => $nowT, 'value' => round($combinedNetPnl, 2), 'label' => 'LIVE'];
+        } else {
+            $lastT = $growthSeries[count($growthSeries) - 1]['time'];
+            $nowT = max($lastT + 1, time());
+            $growthSeries[] = [
+                'time' => $nowT,
+                'value' => round($combinedNetPnl, 2),
+                'label' => 'LIVE',
+            ];
+        }
 
         json_response(true, [
             'mt5_balance_usd' => $mt5Balance,
             'mt5_equity_usd' => $mt5Equity,
-            'account_mode' => $accountMode,
+            'mt5_margin' => $mt5['margin'],
+            'mt5_margin_free' => $mt5['margin_free'],
+            'account_mode' => $mt5['mode'],
             'budgets' => [
                 'algo' => $algoBudget,
                 'manual' => $manualBudget,
@@ -197,7 +287,9 @@ class CapitalController
                 'total_trades' => $algoTotalTrades,
                 'wins' => $algoWins,
                 'win_rate_pct' => $algoTotalTrades > 0 ? round(($algoWins / $algoTotalTrades) * 100.0, 1) : 0.0,
+                'return_pct' => $algoBudget > 0 ? round(($algoNetPnl / $algoBudget) * 100.0, 2) : 0.0,
                 'clients_breakdown' => $algoBreakdown,
+                'equity_points' => $algoEquityPoints,
             ],
             'manual' => [
                 'budget' => $manualBudget,
@@ -209,20 +301,33 @@ class CapitalController
                 'total_trades' => $manualTotalTrades,
                 'wins' => $manualWins,
                 'win_rate_pct' => $manualWinRate,
+                'return_pct' => $manualBudget > 0 ? round(($manualNet / $manualBudget) * 100.0, 2) : 0.0,
                 'current_tier' => $manualTier,
+                'recent_trades' => array_slice($mTrades, 0, 20),
             ],
             'investment' => [
                 'budget' => $invBudget,
-                'status' => 'COMING_NEXT',
+                'used' => 0.0,
+                'remaining' => $invBudget,
             ],
             'hedge' => [
                 'budget' => $hedgeBudget,
-                'status' => 'COMING_NEXT',
+                'used' => 0.0,
+                'remaining' => $hedgeBudget,
             ],
-            'combined_trading_pnl' => $combinedTradingPnl,
+            'analytics' => [
+                'combined_net_pnl' => $combinedNetPnl,
+                'combined_return_pct' => $combinedReturnPct,
+                'combined_trades' => $combinedTrades,
+                'combined_win_rate_pct' => $combinedWinRate,
+                'true_account_growth_usd' => $trueGrowth,
+                'true_growth_pct' => $trueGrowthPct,
+                'growth_series' => $growthSeries,
+            ],
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
                 'total_payouts' => $totalPayouts,
+                'total_reinvested' => $totalReinvested,
                 'net_principal' => $netPrincipal,
                 'true_account_growth_usd' => $trueGrowth,
                 'has_ledger_entries' => $hasLedgerActivity,
@@ -234,7 +339,8 @@ class CapitalController
 
     public function saveBudgets(array $body): void
     {
-        [$mt5Balance] = $this->readMt5BalanceAndEquity();
+        $mt5 = $this->readMt5AccountDetails();
+        $mt5Balance = $mt5['balance'];
 
         $algo = isset($body['algo']) && is_numeric($body['algo']) ? round((float)$body['algo'], 2) : null;
         $manual = isset($body['manual']) && is_numeric($body['manual']) ? round((float)$body['manual'], 2) : null;
@@ -245,7 +351,6 @@ class CapitalController
             json_response(false, null, 'All department budgets must be valid non-negative numbers', 400);
         }
 
-        // Compute current active Algo valuation (cannot shrink Algo budget below currently used valuation)
         $algoUsed = 0.0;
         foreach ($this->db->listAlgoClients() as $c) {
             if (strtoupper((string)($c['status'] ?? 'STOPPED')) !== 'STOPPED') {
@@ -280,7 +385,6 @@ class CapitalController
         ];
         $this->db->saveDepartmentBudgets($newBudgets);
 
-        // Sync Manual Desk allocated_capital if Manual budget changed and > 0
         $manualSnap = $this->db->getManualDeskSnapshot();
         $curManualAlloc = (float)($manualSnap['desk_summary']['allocated_capital'] ?? 0.0);
         $manualSyncCmd = null;
@@ -299,14 +403,10 @@ class CapitalController
     public function addLedgerEntry(array $body): void
     {
         $entryType = strtoupper(trim((string)($body['entry_type'] ?? '')));
-        if (!in_array($entryType, ['PAYOUT', 'DEPOSIT'], true)) {
-            json_response(false, null, 'entry_type must be PAYOUT or DEPOSIT', 400);
+        if (!in_array($entryType, ['PAYOUT', 'DEPOSIT', 'REINVEST', 'PROFIT_SPLIT'], true)) {
+            json_response(false, null, 'entry_type must be PAYOUT, DEPOSIT, REINVEST, or PROFIT_SPLIT', 400);
         }
 
-        if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
-            json_response(false, null, 'amount_usd must be a positive number', 400);
-        }
-        $amountUsd = round((float)$body['amount_usd'], 2);
         $method = trim((string)($body['method'] ?? ''));
         $note = trim((string)($body['note'] ?? ''));
         $recordedAt = trim((string)($body['recorded_at'] ?? ''));
@@ -320,8 +420,84 @@ class CapitalController
             $recordedAt = gmdate('c', $ts);
         }
 
-        $entry = $this->db->addCapitalLedgerEntry($entryType, $amountUsd, $method, $note, $recordedAt);
-        json_response(true, ['entry' => $entry], "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded');
+        $payoutAmount = 0.0;
+        $reinvestAmount = 0.0;
+        $targetDept = strtolower(trim((string)($body['reinvest_target'] ?? $body['target_department'] ?? '')));
+        $allowedTargets = ['algo', 'manual', 'investment', 'hedge'];
+
+        if ($entryType === 'PROFIT_SPLIT') {
+            $totalProfit = isset($body['total_profit']) && is_numeric($body['total_profit'])
+                ? round((float)$body['total_profit'], 2)
+                : (isset($body['amount_usd']) && is_numeric($body['amount_usd']) ? round((float)$body['amount_usd'], 2) : 0.0);
+            if ($totalProfit <= 0) {
+                json_response(false, null, 'total_profit must be a positive number', 400);
+            }
+            $payoutPct = isset($body['payout_pct']) && is_numeric($body['payout_pct'])
+                ? max(0.0, min(100.0, (float)$body['payout_pct']))
+                : 50.0;
+            $payoutAmount = round($totalProfit * ($payoutPct / 100.0), 2);
+            $reinvestAmount = round(max(0.0, $totalProfit - $payoutAmount), 2);
+            $amountUsd = $totalProfit;
+            if ($reinvestAmount > 0 && !in_array($targetDept, $allowedTargets, true)) {
+                json_response(false, null, 'reinvest_target must be algo, manual, investment, or hedge', 400);
+            }
+        } elseif ($entryType === 'REINVEST') {
+            if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
+                json_response(false, null, 'amount_usd must be a positive number', 400);
+            }
+            $amountUsd = round((float)$body['amount_usd'], 2);
+            $reinvestAmount = $amountUsd;
+            if (!in_array($targetDept, $allowedTargets, true)) {
+                json_response(false, null, 'reinvest_target must be algo, manual, investment, or hedge', 400);
+            }
+        } else {
+            if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
+                json_response(false, null, 'amount_usd must be a positive number', 400);
+            }
+            $amountUsd = round((float)$body['amount_usd'], 2);
+            if ($entryType === 'PAYOUT') {
+                $payoutAmount = $amountUsd;
+            }
+        }
+
+        // Auto-apply reinvest_amount to target department budget (validating <= MT5 Balance)
+        $updatedBudgets = null;
+        if ($reinvestAmount > 0 && in_array($targetDept, $allowedTargets, true)) {
+            $mt5 = $this->readMt5AccountDetails();
+            $mt5Balance = $mt5['balance'];
+            $budgets = $this->db->getDepartmentBudgets();
+            $budgets[$targetDept] = round((float)$budgets[$targetDept] + $reinvestAmount, 2);
+            $newTotal = round($budgets['algo'] + $budgets['manual'] + $budgets['investment'] + $budgets['hedge'], 2);
+            if ($mt5Balance > 0 && $newTotal > ($mt5Balance + 0.01)) {
+                json_response(
+                    false,
+                    ['new_total_budgeted' => $newTotal, 'mt5_balance_usd' => $mt5Balance],
+                    "Reinvest of $" . number_format($reinvestAmount, 2) . " to {$targetDept} would push total budgets ($" . number_format($newTotal, 2) . ") above Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
+                    400
+                );
+            }
+            $this->db->saveDepartmentBudgets($budgets);
+            $updatedBudgets = $budgets;
+            if ($targetDept === 'manual') {
+                $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $budgets['manual']]);
+            }
+        }
+
+        $entry = $this->db->addCapitalLedgerEntry(
+            $entryType,
+            $amountUsd,
+            $method,
+            $note,
+            $recordedAt,
+            $payoutAmount,
+            $reinvestAmount,
+            $targetDept
+        );
+
+        json_response(true, [
+            'entry' => $entry,
+            'budgets' => $updatedBudgets,
+        ], "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded');
     }
 
     public function deleteLedgerEntry(int $id): void

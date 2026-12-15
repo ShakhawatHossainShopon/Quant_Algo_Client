@@ -319,6 +319,9 @@ class Database
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 entry_type TEXT NOT NULL,
                 amount_usd REAL NOT NULL,
+                payout_amount REAL NOT NULL DEFAULT 0,
+                reinvest_amount REAL NOT NULL DEFAULT 0,
+                target_department TEXT NOT NULL DEFAULT '',
                 method TEXT NOT NULL DEFAULT '',
                 note TEXT NOT NULL DEFAULT '',
                 recorded_at TEXT NOT NULL,
@@ -326,6 +329,21 @@ class Database
             );
             CREATE INDEX IF NOT EXISTS idx_capital_ledger_recorded ON capital_ledger(recorded_at DESC, id DESC);
         ");
+
+        // Safe idempotent column migration for capital_ledger
+        $clCols = [];
+        foreach ($this->pdo->query("PRAGMA table_info(capital_ledger)")->fetchAll() as $col) {
+            $clCols[$col['name']] = true;
+        }
+        foreach ([
+            'payout_amount' => 'REAL NOT NULL DEFAULT 0',
+            'reinvest_amount' => 'REAL NOT NULL DEFAULT 0',
+            'target_department' => "TEXT NOT NULL DEFAULT ''",
+        ] as $colName => $colDef) {
+            if (!isset($clCols[$colName])) {
+                $this->pdo->exec("ALTER TABLE capital_ledger ADD COLUMN {$colName} {$colDef}");
+            }
+        }
 
         // Safe idempotent column migration for existing vps.sqlite files
         $cols = [];
@@ -2502,13 +2520,20 @@ class Database
         return array_map(fn($r) => $this->formatManualCommandRow($r), $rows);
     }
 
-    // ---------- Capital Ledger (Deposits & Payouts) ----------
+    // ---------- Capital Ledger (Deposits, Payouts, Reinvest & Profit Split) ----------
     private function formatCapitalLedgerRow(array $r): array
     {
+        $et = strtoupper((string)($r['entry_type'] ?? 'PAYOUT'));
+        $amt = round((float)($r['amount_usd'] ?? 0.0), 2);
+        $payAmt = isset($r['payout_amount']) ? round((float)$r['payout_amount'], 2) : ($et === 'PAYOUT' ? $amt : 0.0);
+        $reinvAmt = isset($r['reinvest_amount']) ? round((float)$r['reinvest_amount'], 2) : ($et === 'REINVEST' ? $amt : 0.0);
         return [
             'id' => (int)($r['id'] ?? 0),
-            'entry_type' => strtoupper((string)($r['entry_type'] ?? 'PAYOUT')),
-            'amount_usd' => round((float)($r['amount_usd'] ?? 0.0), 2),
+            'entry_type' => $et,
+            'amount_usd' => $amt,
+            'payout_amount' => $payAmt,
+            'reinvest_amount' => $reinvAmt,
+            'target_department' => strtolower((string)($r['target_department'] ?? '')),
             'method' => (string)($r['method'] ?? ''),
             'note' => (string)($r['note'] ?? ''),
             'recorded_at' => (string)($r['recorded_at'] ?? ''),
@@ -2544,42 +2569,32 @@ class Database
     {
         $deposited = 0.0;
         $payouts = 0.0;
+        $reinvested = 0.0;
         $count = 0;
 
-        if ($this->isSqlite()) {
-            $rows = $this->pdo->query("
-                SELECT UPPER(entry_type) AS et, SUM(amount_usd) AS total_amt, COUNT(*) AS cnt
-                FROM capital_ledger
-                GROUP BY UPPER(entry_type)
-            ")->fetchAll();
-            foreach ($rows as $r) {
-                $et = strtoupper((string)($r['et'] ?? ''));
-                $amt = (float)($r['total_amt'] ?? 0.0);
-                $count += (int)($r['cnt'] ?? 0);
-                if ($et === 'DEPOSIT') {
-                    $deposited += $amt;
-                } elseif ($et === 'PAYOUT') {
-                    $payouts += $amt;
-                }
-            }
-        } else {
-            $data = $this->loadJson();
-            $rows = is_array($data['capital_ledger'] ?? null) ? $data['capital_ledger'] : [];
-            foreach ($rows as $r) {
-                $et = strtoupper((string)($r['entry_type'] ?? ''));
-                $amt = (float)($r['amount_usd'] ?? 0.0);
-                $count++;
-                if ($et === 'DEPOSIT') {
-                    $deposited += $amt;
-                } elseif ($et === 'PAYOUT') {
-                    $payouts += $amt;
-                }
+        $rows = $this->listCapitalLedger(200);
+        foreach ($rows as $r) {
+            $et = strtoupper((string)($r['entry_type'] ?? ''));
+            $amt = (float)($r['amount_usd'] ?? 0.0);
+            $payAmt = (float)($r['payout_amount'] ?? 0.0);
+            $reinvAmt = (float)($r['reinvest_amount'] ?? 0.0);
+            $count++;
+            if ($et === 'DEPOSIT') {
+                $deposited += $amt;
+            } elseif ($et === 'PAYOUT') {
+                $payouts += ($payAmt > 0 ? $payAmt : $amt);
+            } elseif ($et === 'REINVEST') {
+                $reinvested += ($reinvAmt > 0 ? $reinvAmt : $amt);
+            } elseif ($et === 'PROFIT_SPLIT') {
+                $payouts += $payAmt;
+                $reinvested += $reinvAmt;
             }
         }
 
         return [
             'total_deposited' => round($deposited, 2),
             'total_payouts' => round($payouts, 2),
+            'total_reinvested' => round($reinvested, 2),
             'net_principal' => round($deposited - $payouts, 2),
             'entry_count' => $count,
         ];
@@ -2590,10 +2605,23 @@ class Database
         float $amountUsd,
         string $method = '',
         string $note = '',
-        ?string $recordedAt = null
+        ?string $recordedAt = null,
+        float $payoutAmount = 0.0,
+        float $reinvestAmount = 0.0,
+        string $targetDepartment = ''
     ): array {
-        $et = strtoupper(trim($entryType)) === 'DEPOSIT' ? 'DEPOSIT' : 'PAYOUT';
+        $etRaw = strtoupper(trim($entryType));
+        $et = in_array($etRaw, ['PAYOUT', 'DEPOSIT', 'REINVEST', 'PROFIT_SPLIT'], true) ? $etRaw : 'PAYOUT';
         $amt = round($amountUsd, 2);
+        $payAmt = round(max(0.0, $payoutAmount), 2);
+        $reinvAmt = round(max(0.0, $reinvestAmount), 2);
+        if ($et === 'PAYOUT' && $payAmt <= 0) {
+            $payAmt = $amt;
+        }
+        if ($et === 'REINVEST' && $reinvAmt <= 0) {
+            $reinvAmt = $amt;
+        }
+        $targetClean = strtolower(trim($targetDepartment));
         $nowIso = gmdate('c');
         $recIso = ($recordedAt !== null && trim($recordedAt) !== '') ? trim($recordedAt) : $nowIso;
         $methodClean = substr(trim($method), 0, 80);
@@ -2601,12 +2629,15 @@ class Database
 
         if ($this->isSqlite()) {
             $stmt = $this->pdo->prepare("
-                INSERT INTO capital_ledger (entry_type, amount_usd, method, note, recorded_at, created_at)
-                VALUES (:et, :amt, :m, :n, :rec, :ca)
+                INSERT INTO capital_ledger (entry_type, amount_usd, payout_amount, reinvest_amount, target_department, method, note, recorded_at, created_at)
+                VALUES (:et, :amt, :pay, :reinv, :td, :m, :n, :rec, :ca)
             ");
             $stmt->execute([
                 ':et' => $et,
                 ':amt' => $amt,
+                ':pay' => $payAmt,
+                ':reinv' => $reinvAmt,
+                ':td' => $targetClean,
                 ':m' => $methodClean,
                 ':n' => $noteClean,
                 ':rec' => $recIso,
@@ -2617,6 +2648,9 @@ class Database
                 'id' => $id,
                 'entry_type' => $et,
                 'amount_usd' => $amt,
+                'payout_amount' => $payAmt,
+                'reinvest_amount' => $reinvAmt,
+                'target_department' => $targetClean,
                 'method' => $methodClean,
                 'note' => $noteClean,
                 'recorded_at' => $recIso,
@@ -2634,6 +2668,9 @@ class Database
             'id' => $nextId,
             'entry_type' => $et,
             'amount_usd' => $amt,
+            'payout_amount' => $payAmt,
+            'reinvest_amount' => $reinvAmt,
+            'target_department' => $targetClean,
             'method' => $methodClean,
             'note' => $noteClean,
             'recorded_at' => $recIso,

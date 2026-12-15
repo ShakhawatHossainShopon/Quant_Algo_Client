@@ -2,20 +2,25 @@
 declare(strict_types=1);
 
 $routeToTab = [
-    ''                  => 'noc',
-    'capital-analytics' => 'capital-analytics',
-    'vps-overview'      => 'noc',
-    'noc'               => 'noc',
-    'manual-trade'      => 'manual-trade',
-    'trigger-radar'     => 'trigger-radar',
-    'algo-clients'      => 'algo-clients',
-    'backtest'          => 'backtest',
-    'strategies'        => 'strategies',
-    'market-analysis'   => 'market-analysis',
-    'risk-models'       => 'risk-models',
-    'daily-drawdown'    => 'daily-drawdown',
-    'console'           => 'console',
-    'admins'            => 'admins',
+    ''                      => 'noc',
+    'capital-allocation'    => 'capital-allocation',
+    'capital-profit-payout' => 'capital-profit-payout',
+    'capital-account'       => 'capital-account',
+    'capital-analytics'     => 'capital-analytics',
+    'investment-home'       => 'investment-home',
+    'hedge-home'            => 'hedge-home',
+    'vps-overview'          => 'noc',
+    'noc'                   => 'noc',
+    'manual-trade'          => 'manual-trade',
+    'trigger-radar'         => 'trigger-radar',
+    'algo-clients'          => 'algo-clients',
+    'backtest'              => 'backtest',
+    'strategies'            => 'strategies',
+    'market-analysis'       => 'market-analysis',
+    'risk-models'           => 'risk-models',
+    'daily-drawdown'        => 'daily-drawdown',
+    'console'               => 'console',
+    'admins'                => 'admins',
 ];
 
 $rawPage = strtolower(trim((string)($_GET['page'] ?? ''), '/ '));
@@ -28,37 +33,49 @@ if ($rawPage === '' && isset($_SERVER['REQUEST_URI'])) {
 $activeTab = $routeToTab[$rawPage] ?? 'noc';
 
 $tabTitles = [
-    'capital-analytics' => 'Capital Allocation & Analytics',
-    'noc'               => 'VPS Overview',
-    'manual-trade'      => 'Manual Trade',
-    'trigger-radar'     => 'Trigger Radar',
-    'algo-clients'      => 'Algo Clients',
-    'backtest'          => 'Backtest Engine',
-    'strategies'        => 'Strategies (Blueprints)',
-    'market-analysis'   => 'Market Analysis (Indicators)',
-    'risk-models'       => 'Risk Models (Blueprints)',
-    'daily-drawdown'    => 'Daily Drawdown (Blueprints)',
-    'console'           => 'Live Backend Console',
-    'admins'            => 'Admin Access Control',
+    'capital-allocation'    => 'Capital Allocation',
+    'capital-profit-payout' => 'Profit, Payout & Reinvest',
+    'capital-account'       => 'Account & Balance Health',
+    'capital-analytics'     => 'Account Analytics',
+    'investment-home'       => 'Investment Portfolio',
+    'hedge-home'            => 'Hedge Trading Desk',
+    'noc'                   => 'VPS Overview',
+    'manual-trade'          => 'Manual Trade',
+    'trigger-radar'         => 'Trigger Radar',
+    'algo-clients'          => 'Algo Clients',
+    'backtest'              => 'Backtest Engine',
+    'strategies'            => 'Strategies (Blueprints)',
+    'market-analysis'       => 'Market Analysis (Indicators)',
+    'risk-models'           => 'Risk Models (Blueprints)',
+    'daily-drawdown'        => 'Daily Drawdown (Blueprints)',
+    'console'               => 'Live Backend Console',
+    'admins'                => 'Admin Access Control',
 ];
 $tabToWorkspace = [
-    'capital-analytics' => 'capital',
-    'algo-clients'      => 'algo',
-    'backtest'          => 'algo',
-    'strategies'        => 'algo',
-    'market-analysis'   => 'algo',
-    'risk-models'       => 'algo',
-    'daily-drawdown'    => 'algo',
-    'manual-trade'      => 'manual',
-    'trigger-radar'     => 'manual',
-    'noc'               => 'vps',
-    'console'           => 'vps',
-    'admins'            => 'vps',
+    'capital-allocation'    => 'capital',
+    'capital-profit-payout' => 'capital',
+    'capital-account'       => 'capital',
+    'capital-analytics'     => 'capital',
+    'algo-clients'          => 'algo',
+    'backtest'              => 'algo',
+    'strategies'            => 'algo',
+    'market-analysis'       => 'algo',
+    'risk-models'           => 'algo',
+    'daily-drawdown'        => 'algo',
+    'manual-trade'          => 'manual',
+    'trigger-radar'         => 'manual',
+    'investment-home'       => 'invest',
+    'hedge-home'            => 'hedge',
+    'noc'                   => 'vps',
+    'console'               => 'vps',
+    'admins'                => 'vps',
 ];
 $workspaceLabels = [
     'capital' => 'Capital',
     'algo'    => 'Algo',
     'manual'  => 'Manual',
+    'invest'  => 'Invest',
+    'hedge'   => 'Hedge',
     'vps'     => 'VPS',
 ];
 $activeWorkspace = $tabToWorkspace[$activeTab] ?? 'vps';
@@ -110,13 +127,15 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       </div>
     </div>
 
-    <!-- Workspace ("World") Switcher -->
+    <!-- 6-Workspace ("World") Switcher -->
     <div class="px-3 pt-3 pb-2.5 border-b border-slate-100">
       <div class="px-1 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</div>
-      <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70" role="tablist" aria-label="Workspaces">
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70" role="tablist" aria-label="Workspaces">
         <button type="button" data-workspace="capital" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('capital') ?>">Capital</button>
         <button type="button" data-workspace="algo" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('algo') ?>">Algo</button>
         <button type="button" data-workspace="manual" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('manual') ?>">Manual</button>
+        <button type="button" data-workspace="invest" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('invest') ?>">Invest</button>
+        <button type="button" data-workspace="hedge" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('hedge') ?>">Hedge</button>
         <button type="button" data-workspace="vps" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('vps') ?>">VPS</button>
       </div>
     </div>
@@ -124,11 +143,43 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
     <!-- Grouped Navigation (Filtered Cleanly by Active Workspace) -->
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
       <div data-nav-group="treasury">
-        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Treasury &amp; Capital</div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Capital &amp; Treasury</div>
         <div class="space-y-1">
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-allocation') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-allocation">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            <span>Capital Allocation</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-profit-payout') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-profit-payout">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span>Profit, Payout &amp; Reinvest</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-account') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-account">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
+            <span>Account &amp; Balance Health</span>
+          </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-analytics">
-            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" /></svg>
-            <span>Capital &amp; Payouts</span>
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
+            <span>Account Analytics</span>
+          </button>
+        </div>
+      </div>
+
+      <div data-nav-group="investment">
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Investment Desk</div>
+        <div class="space-y-1">
+          <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-home') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-home">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
+            <span>Investment Home</span>
+          </button>
+        </div>
+      </div>
+
+      <div data-nav-group="hedge">
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Hedge Desk</div>
+        <div class="space-y-1">
+          <button type="button" data-workspaces="hedge" class="tw-nav-item<?= $navCls('hedge-home') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="hedge-home">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+            <span>Hedge Home</span>
           </button>
         </div>
       </div>
@@ -238,24 +289,61 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <span>Sign Out</span>
       </button>
     </div>
-    <!-- Mobile Compact 4-Workspace Switcher -->
-    <div class="px-3 pb-2">
-      <div class="grid grid-cols-4 gap-1 p-0.5 rounded-xl bg-slate-100 border border-slate-200/70" role="tablist" aria-label="Mobile Workspaces">
-        <button type="button" data-workspace="capital" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('capital') ?>">Capital</button>
-        <button type="button" data-workspace="algo" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('algo') ?>">Algo</button>
-        <button type="button" data-workspace="manual" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('manual') ?>">Manual</button>
-        <button type="button" data-workspace="vps" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('vps') ?>">VPS</button>
+    <!-- Mobile Compact 6-Workspace Switcher -->
+    <div class="px-2.5 pb-2">
+      <div class="grid grid-cols-6 gap-0.5 p-0.5 rounded-xl bg-slate-100 border border-slate-200/70" role="tablist" aria-label="Mobile Workspaces">
+        <button type="button" data-workspace="capital" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('capital') ?>">Capital</button>
+        <button type="button" data-workspace="algo" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('algo') ?>">Algo</button>
+        <button type="button" data-workspace="manual" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('manual') ?>">Manual</button>
+        <button type="button" data-workspace="invest" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('invest') ?>">Invest</button>
+        <button type="button" data-workspace="hedge" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('hedge') ?>">Hedge</button>
+        <button type="button" data-workspace="vps" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('vps') ?>">VPS</button>
       </div>
     </div>
   </header>
 
   <!-- Native App-Style Mobile Bottom Navigation (< 1024px, Dynamically Filtered by Active Workspace) -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
+    <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-allocation') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-allocation">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75" /></svg>
+      </span>
+      <span>Allocate</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-profit-payout') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-profit-payout">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+      </span>
+      <span>Payouts</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-account') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-account">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
+      </span>
+      <span>Account</span>
+    </button>
+
     <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-analytics') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-analytics">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
       </span>
-      <span>Capital &amp; Payouts</span>
+      <span>Analytics</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="invest" class="tw-bnav-item<?= $navCls('investment-home') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="investment-home">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75z" /></svg>
+      </span>
+      <span>Investment</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="hedge" class="tw-bnav-item<?= $navCls('hedge-home') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="hedge-home">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+      </span>
+      <span>Hedge</span>
     </button>
 
     <button type="button" data-bnav-workspaces="vps" class="tw-bnav-item<?= $navCls('noc') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="noc">
@@ -394,7 +482,12 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       </section>
 
       <!-- Modular Page Views (Each Page Lives in public/pages/*.php) -->
+      <?php require __DIR__ . '/pages/capital-allocation.php'; ?>
+      <?php require __DIR__ . '/pages/capital-profit-payout.php'; ?>
+      <?php require __DIR__ . '/pages/capital-account.php'; ?>
       <?php require __DIR__ . '/pages/capital-analytics.php'; ?>
+      <?php require __DIR__ . '/pages/investment-home.php'; ?>
+      <?php require __DIR__ . '/pages/hedge-home.php'; ?>
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <!-- Read-Only Manual Department Budget Strip (shown above Manual Trade without modifying manual-trade.php) -->
       <div id="manual-budget-strip" class="<?= ($activeTab === 'manual-trade' ? '' : 'hidden ') ?>mb-3 rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 shadow-xs">
@@ -486,8 +579,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=43"></script>
-  <script src="/assets/capital_analytics.js?v=2"></script>
+  <script src="/assets/app.js?v=44"></script>
+  <script src="/assets/capital_analytics.js?v=3"></script>
   <script src="/assets/backtest.js?v=39"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>
   <script src="/assets/manual_trade.js?v=40"></script>

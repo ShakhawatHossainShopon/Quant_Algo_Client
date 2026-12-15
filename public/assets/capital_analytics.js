@@ -3,10 +3,13 @@
 
   const ui = {
     open: false,
+    activeTab: '',
     data: null,
     pollTimer: null,
     manualPollTimer: null,
     eventsBound: false,
+    chart: null,
+    chartSeries: null,
   };
 
   function S() {
@@ -71,7 +74,7 @@
       const res = await S().api('/capital/overview');
       if (res && res.data) {
         ui.data = res.data;
-        renderOverview(res.data);
+        renderAll(res.data);
       }
     } catch (err) {
       if (!silent && S().showToast) S().showToast(err.message || 'Failed to load capital overview', true);
@@ -98,12 +101,25 @@
     }
   }
 
-  function renderOverview(d) {
+  function updateProfitSplitPreview() {
+    const tot = parseFloat((document.getElementById('pp-total-profit') || {}).value) || 0;
+    const pctRaw = parseFloat((document.getElementById('pp-payout-pct') || {}).value);
+    const pct = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, pctRaw)) : 50;
+    const payout = Math.round(tot * (pct / 100) * 100) / 100;
+    const reinv = Math.round(Math.max(0, tot - payout) * 100) / 100;
+    setText('pp-preview-payout', fmtUsd(payout));
+    setText('pp-preview-reinvest', fmtUsd(reinv));
+  }
+
+  function renderAll(d) {
     if (!d) return;
 
     const mt5Bal = Number(d.mt5_balance_usd || 0);
     const mt5Eq = Number(d.mt5_equity_usd || 0);
+    const mt5Margin = Number(d.mt5_margin || 0);
+    const mt5MarginFree = Number(d.mt5_margin_free ?? Math.max(0, mt5Eq - mt5Margin));
     const mode = String(d.account_mode || 'UNKNOWN').toUpperCase();
+
     const b = d.budgets || {};
     const algoBudget = Number(b.algo || 0);
     const manualBudget = Number(b.manual || 0);
@@ -114,59 +130,52 @@
 
     const algo = d.algo || {};
     const algoUsed = Number(algo.used_valuation || 0);
-    const algoAlloc = Number(algo.allocated_capital || 0);
     const algoRem = Number(algo.remaining ?? Math.max(0, algoBudget - algoUsed));
     const algoNet = Number(algo.net_pnl || 0);
     const algoReal = Number(algo.realized_pnl || 0);
     const algoFlt = Number(algo.floating_pnl || 0);
 
     const manual = d.manual || {};
-    const manualAlloc = Number(manual.allocated_capital || 0);
     const manualEq = Number(manual.valuation_equity || 0);
     const manualNet = Number(manual.net_pnl || 0);
     const manualReal = Number(manual.realized_pnl || 0);
     const manualFlt = Number(manual.floating_pnl || 0);
 
-    const combinedPnl = Number(d.combined_trading_pnl ?? (algoNet + manualNet));
+    const inv = d.investment || { budget: invBudget, used: 0, remaining: invBudget };
+    const hedge = d.hedge || { budget: hedgeBudget, used: 0, remaining: hedgeBudget };
+
+    const an = d.analytics || {};
+    const combinedPnl = Number(an.combined_net_pnl ?? (algoNet + manualNet));
+    const combinedRetPct = Number(an.combined_return_pct || 0);
+    const combinedTrades = Number(an.combined_trades || 0);
+    const combinedWr = Number(an.combined_win_rate_pct || 0);
+
     const ls = d.ledger_summary || {};
     const totalDep = Number(ls.total_deposited || 0);
     const totalPay = Number(ls.total_payouts || 0);
+    const totalReinv = Number(ls.total_reinvested || 0);
     const netPrin = Number(ls.net_principal || 0);
-    const trueGrowth = Number(ls.true_account_growth_usd || 0);
+    const trueGrowth = Number(an.true_account_growth_usd ?? ls.true_account_growth_usd ?? 0);
+    const trueGrowthPct = Number(an.true_growth_pct || 0);
 
-    // Header
-    const modePill = document.getElementById('cap-account-mode-pill');
-    if (modePill) {
-      modePill.textContent = `MT5 · ${mode}`;
-      modePill.className = mode === 'REAL'
+    // Shared Header Pills across Capital pages
+    document.querySelectorAll('[data-cap-mode-pill]').forEach((pill) => {
+      pill.textContent = `MT5 · ${mode}`;
+      pill.className = mode === 'REAL'
         ? 'px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold uppercase text-emerald-700'
         : 'px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 font-mono text-[10px] font-bold uppercase text-indigo-700';
-    }
-    setText('cap-last-updated', `Updated ${new Date().toLocaleTimeString()}`);
+    });
+    const updTxt = `Updated ${new Date().toLocaleTimeString()}`;
+    document.querySelectorAll('[data-cap-updated]').forEach((el) => { el.textContent = updTxt; });
 
-    // KPI Cards
-    setText('cap-kpi-balance', fmtUsd(mt5Bal));
-    setText('cap-kpi-equity', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
-
+    // ---------- 1) Capital Allocation Page ----------
     const utilPct = mt5Bal > 0 ? Math.min(100, (totalBudgeted / mt5Bal) * 100) : 0;
-    setText('cap-kpi-budgeted', fmtUsd(totalBudgeted));
-    setText('cap-kpi-free-pool', `Unbudgeted Free: ${fmtUsd(freePool)} · ${utilPct.toFixed(1)}%`);
+    setText('ca-kpi-balance', fmtUsd(mt5Bal));
+    setText('ca-kpi-equity', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
+    setText('ca-kpi-budgeted', fmtUsd(totalBudgeted));
+    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of MT5 Balance`);
+    setText('ca-kpi-free', fmtUsd(freePool));
 
-    setText('cap-kpi-payouts', fmtUsd(totalPay));
-    setText('cap-kpi-principal', `Dep: ${fmtUsd(totalDep)} · Net: ${fmtUsd(netPrin)}`);
-
-    const pnlEl = document.getElementById('cap-kpi-pnl');
-    if (pnlEl) {
-      pnlEl.textContent = fmtSignedUsd(combinedPnl);
-      pnlEl.className = `mt-1 text-xl font-extrabold font-mono tabular-nums ${pnlTextCls(combinedPnl)}`;
-    }
-    const grEl = document.getElementById('cap-kpi-growth');
-    if (grEl) {
-      grEl.textContent = `True Growth: ${fmtSignedUsd(trueGrowth)}`;
-      grEl.className = `mt-1 text-xs font-mono font-semibold tabular-nums ${pnlTextCls(trueGrowth)}`;
-    }
-
-    // Master Budget Bar
     const denom = Math.max(mt5Bal, totalBudgeted, 1);
     const algoBarPct = Math.max(0, Math.min(100, (algoBudget / denom) * 100));
     const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (manualBudget / denom) * 100));
@@ -186,7 +195,6 @@
     if (bMan) bMan.style.width = `${manBarPct.toFixed(2)}%`;
     if (bFut) bFut.style.width = `${futBarPct.toFixed(2)}%`;
 
-    // Master Department Budget Inputs (skip overwriting while user is typing)
     const setInp = (id, val) => {
       const el = document.getElementById(id);
       if (el && document.activeElement !== el) el.value = String(val);
@@ -197,7 +205,6 @@
     setInp('cap-budget-hedge', hedgeBudget);
     updateBudgetLivePreview();
 
-    // Dept Mini Progress Bars
     const algoUsedPct = algoBudget > 0 ? Math.min(100, (algoUsed / algoBudget) * 100) : 0;
     setText('cap-dept-algo-pct', `${algoUsedPct.toFixed(1)}% used`);
     setText('cap-dept-algo-sub', `Used: ${fmtUsd(algoUsed)} · Rem: ${fmtUsd(algoRem)}`);
@@ -216,63 +223,143 @@
       dManBar.className = `h-full transition-all duration-300 ${barToneCls(manUsedPct, 'bg-emerald-600')}`;
     }
 
+    setText('cap-dept-inv-sub', `Used: ${fmtUsd(inv.used || 0)} · Rem: ${fmtUsd(inv.remaining ?? invBudget)}`);
     const dInvBar = document.getElementById('cap-dept-inv-bar');
     if (dInvBar) dInvBar.style.width = mt5Bal > 0 ? `${Math.min(100, (invBudget / mt5Bal) * 100).toFixed(1)}%` : '0%';
+    setText('cap-dept-hedge-sub', `Used: ${fmtUsd(hedge.used || 0)} · Rem: ${fmtUsd(hedge.remaining ?? hedgeBudget)}`);
     const dHedgeBar = document.getElementById('cap-dept-hedge-bar');
     if (dHedgeBar) dHedgeBar.style.width = mt5Bal > 0 ? `${Math.min(100, (hedgeBudget / mt5Bal) * 100).toFixed(1)}%` : '0%';
 
-    // Department Performance Cards
-    const clients = Array.isArray(algo.clients_breakdown) ? algo.clients_breakdown : [];
-    const activeClients = clients.filter((c) => String(c.status || '').toUpperCase() !== 'STOPPED');
-    setText('cap-algo-count-pill', `${activeClients.length} Active / ${clients.length} Total`);
-    setText('cap-algo-usage-lbl', `Used: ${fmtUsd(algoUsed)} / Budget: ${fmtUsd(algoBudget)}`);
-    setText('cap-algo-rem-lbl', `${fmtUsd(algoRem)} Remaining`);
-    const uAlgoBar = document.getElementById('cap-algo-usage-bar');
-    if (uAlgoBar) {
-      uAlgoBar.style.width = `${algoUsedPct.toFixed(1)}%`;
-      uAlgoBar.className = `h-full transition-all duration-300 ${barToneCls(algoUsedPct, 'bg-indigo-600')}`;
-    }
-    setText('cap-algo-val', fmtUsd(algoUsed));
-    setText('cap-algo-alloc', `Start: ${fmtUsd(algoAlloc)}`);
-    const algoNetEl = document.getElementById('cap-algo-net');
-    if (algoNetEl) {
-      algoNetEl.textContent = fmtSignedUsd(algoNet);
-      algoNetEl.className = `font-extrabold mt-0.5 ${pnlTextCls(algoNet)}`;
-    }
-    setText('cap-algo-pnl-split', `Real: ${fmtSignedUsd(algoReal)} · Flt: ${fmtSignedUsd(algoFlt)}`);
-    const algoStatsEl = document.getElementById('cap-algo-stats');
-    if (algoStatsEl) {
-      algoStatsEl.innerHTML = `<span>Trades: ${esc(algo.total_trades || 0)} (${esc(algo.wins || 0)} Wins)</span><span>Win Rate: ${esc(Number(algo.win_rate_pct || 0).toFixed(1))}%</span>`;
-    }
+    renderAlgoBreakdown(Array.isArray(algo.clients_breakdown) ? algo.clients_breakdown : []);
 
-    setText('cap-manual-tier-pill', `Tier: ${manual.current_tier || '—'}`);
-    setText('cap-manual-usage-lbl', `Desk Eq: ${fmtUsd(manualEq)} / Budget: ${fmtUsd(manualBudget)}`);
-    setText('cap-manual-alloc-lbl', `Allocated: ${fmtUsd(manualAlloc)}`);
-    const uManBar = document.getElementById('cap-manual-usage-bar');
-    if (uManBar) {
-      uManBar.style.width = `${manUsedPct.toFixed(1)}%`;
-      uManBar.className = `h-full transition-all duration-300 ${barToneCls(manUsedPct, 'bg-emerald-600')}`;
-    }
-    setText('cap-manual-val', fmtUsd(manualEq));
-    setText('cap-manual-alloc', `Budget: ${fmtUsd(manualBudget)}`);
-    const manNetEl = document.getElementById('cap-manual-net');
-    if (manNetEl) {
-      manNetEl.textContent = fmtSignedUsd(manualNet);
-      manNetEl.className = `font-extrabold mt-0.5 ${pnlTextCls(manualNet)}`;
-    }
-    setText('cap-manual-pnl-split', `Real: ${fmtSignedUsd(manualReal)} · Flt: ${fmtSignedUsd(manualFlt)}`);
-    const manStatsEl = document.getElementById('cap-manual-stats');
-    if (manStatsEl) {
-      manStatsEl.innerHTML = `<span>Trades: ${esc(manual.total_trades || 0)} (${esc(manual.wins || 0)} Wins)</span><span>Win Rate: ${esc(Number(manual.win_rate_pct || 0).toFixed(1))}%</span>`;
-    }
-
-    // Read-only Algo Clients Breakdown
-    renderAlgoBreakdown(clients);
-
-    // Ledger Entries
+    // ---------- 2) Profit, Payout & Reinvest Page ----------
+    setText('pp-kpi-payouts', fmtUsd(totalPay));
+    setText('pp-kpi-reinvested', fmtUsd(totalReinv));
+    setText('pp-kpi-deposited', fmtUsd(totalDep));
+    setText('pp-kpi-principal', fmtUsd(netPrin));
     const entries = Array.isArray(d.entries) ? d.entries : [];
     setText('cap-ledger-count-pill', `${ls.entry_count || entries.length} Entr${(ls.entry_count || entries.length) === 1 ? 'y' : 'ies'}`);
     renderLedgerList(entries);
+
+    // ---------- 3) Account & Balance Health Page ----------
+    setText('acc-mt5-balance', fmtUsd(mt5Bal));
+    setText('acc-mt5-equity', fmtUsd(mt5Eq));
+    setText('acc-mt5-floating', `Floating: ${fmtSignedUsd(mt5Eq - mt5Bal)}`);
+    setText('acc-mt5-margin', fmtUsd(mt5Margin));
+    setText('acc-margin-pct', `${(mt5Eq > 0 ? (mt5Margin / mt5Eq) * 100 : 0).toFixed(1)}% of Equity`);
+    setText('acc-mt5-margin-free', fmtUsd(mt5MarginFree));
+
+    setText('acc-rec-dep', fmtUsd(totalDep));
+    setText('acc-rec-pay', fmtUsd(totalPay));
+    setText('acc-rec-prin', fmtUsd(netPrin));
+    const accGr = document.getElementById('acc-rec-growth');
+    if (accGr) {
+      accGr.textContent = fmtSignedUsd(trueGrowth);
+      accGr.className = pnlTextCls(trueGrowth);
+    }
+    setText('acc-exp-reserve', fmtUsd(freePool));
+    setText('acc-exp-algo', `${fmtUsd(algoUsed)} / ${fmtUsd(algoBudget)}`);
+    setText('acc-exp-manual', `${fmtUsd(manualEq)} / ${fmtUsd(manualBudget)}`);
+    setText('acc-exp-future', fmtUsd(invBudget + hedgeBudget));
+
+    // ---------- 4) Account Analytics Page ----------
+    const anPnl = document.getElementById('an-kpi-pnl');
+    if (anPnl) {
+      anPnl.textContent = fmtSignedUsd(combinedPnl);
+      anPnl.className = `mt-1 text-xl font-extrabold font-mono tabular-nums ${pnlTextCls(combinedPnl)}`;
+    }
+    setText('an-kpi-ret', `Return: ${combinedRetPct >= 0 ? '+' : ''}${combinedRetPct.toFixed(2)}%`);
+    const anGr = document.getElementById('an-kpi-growth');
+    if (anGr) {
+      anGr.textContent = fmtSignedUsd(trueGrowth);
+      anGr.className = `mt-1 text-xl font-extrabold font-mono tabular-nums ${pnlTextCls(trueGrowth)}`;
+    }
+    setText('an-kpi-growth-pct', `Growth: ${trueGrowthPct >= 0 ? '+' : ''}${trueGrowthPct.toFixed(2)}%`);
+    setText('an-kpi-trades', String(combinedTrades));
+    setText('an-kpi-wr', `Win Rate: ${combinedWr.toFixed(1)}%`);
+    setText('an-kpi-bal', fmtUsd(mt5Bal));
+    setText('an-kpi-eq', `Equity: ${fmtUsd(mt5Eq)}`);
+
+    setText('an-algo-ret-pill', `${Number(algo.return_pct || 0) >= 0 ? '+' : ''}${Number(algo.return_pct || 0).toFixed(2)}%`);
+    const anAlgoNet = document.getElementById('an-algo-net');
+    if (anAlgoNet) {
+      anAlgoNet.textContent = fmtSignedUsd(algoNet);
+      anAlgoNet.className = `font-extrabold mt-0.5 ${pnlTextCls(algoNet)}`;
+    }
+    setText('an-algo-split', `Real: ${fmtSignedUsd(algoReal)} · Flt: ${fmtSignedUsd(algoFlt)}`);
+    setText('an-algo-wr', `${Number(algo.win_rate_pct || 0).toFixed(1)}%`);
+    setText('an-algo-trades', `${algo.total_trades || 0} Trades (${algo.wins || 0} Wins)`);
+
+    setText('an-manual-ret-pill', `${Number(manual.return_pct || 0) >= 0 ? '+' : ''}${Number(manual.return_pct || 0).toFixed(2)}%`);
+    const anManNet = document.getElementById('an-manual-net');
+    if (anManNet) {
+      anManNet.textContent = fmtSignedUsd(manualNet);
+      anManNet.className = `font-extrabold mt-0.5 ${pnlTextCls(manualNet)}`;
+    }
+    setText('an-manual-split', `Real: ${fmtSignedUsd(manualReal)} · Flt: ${fmtSignedUsd(manualFlt)}`);
+    setText('an-manual-wr', `${Number(manual.win_rate_pct || 0).toFixed(1)}%`);
+    setText('an-manual-trades', `${manual.total_trades || 0} Trades (${manual.wins || 0} Wins)`);
+
+    if (ui.activeTab === 'capital-analytics') {
+      renderGrowthChart(Array.isArray(an.growth_series) ? an.growth_series : []);
+    }
+
+    // ---------- 5) Boilerplate Workspaces (Investment & Hedge Budget Bars) ----------
+    const invUsed = Number(inv.used || 0);
+    const invPct = invBudget > 0 ? Math.min(100, (invUsed / invBudget) * 100) : 0;
+    setText('inv-budget-summary', `${fmtUsd(invUsed)} Used / ${fmtUsd(invBudget)} Allocated`);
+    setText('inv-budget-remaining', `${fmtUsd(inv.remaining ?? invBudget)} Remaining`);
+    const invBar = document.getElementById('inv-budget-bar');
+    if (invBar) invBar.style.width = `${invPct.toFixed(1)}%`;
+
+    const hUsed = Number(hedge.used || 0);
+    const hPct = hedgeBudget > 0 ? Math.min(100, (hUsed / hedgeBudget) * 100) : 0;
+    setText('hedge-budget-summary', `${fmtUsd(hUsed)} Used / ${fmtUsd(hedgeBudget)} Allocated`);
+    setText('hedge-budget-remaining', `${fmtUsd(hedge.remaining ?? hedgeBudget)} Remaining`);
+    const hBar = document.getElementById('hedge-budget-bar');
+    if (hBar) hBar.style.width = `${hPct.toFixed(1)}%`;
+  }
+
+  function renderGrowthChart(seriesPts) {
+    const container = document.getElementById('cap-growth-chart');
+    if (!container || typeof window.LightweightCharts === 'undefined') return;
+    setText('an-chart-points-pill', `${seriesPts.length} pts`);
+
+    if (!ui.chart) {
+      ui.chart = window.LightweightCharts.createChart(container, {
+        width: container.clientWidth || 640,
+        height: container.clientHeight || 280,
+        layout: {
+          background: { type: 'solid', color: '#ffffff' },
+          textColor: '#475569',
+          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+        },
+        grid: {
+          vertLines: { color: '#f1f5f9' },
+          horzLines: { color: '#f1f5f9' },
+        },
+        rightPriceScale: { borderColor: '#e2e8f0' },
+        timeScale: { borderColor: '#e2e8f0', timeVisible: true, secondsVisible: false },
+      });
+      ui.chartSeries = ui.chart.addAreaSeries({
+        lineColor: '#4f46e5',
+        topColor: 'rgba(79, 70, 229, 0.22)',
+        bottomColor: 'rgba(79, 70, 229, 0.02)',
+        lineWidth: 2,
+      });
+    } else if (container.clientWidth > 100) {
+      ui.chart.applyOptions({ width: container.clientWidth, height: container.clientHeight || 280 });
+    }
+
+    const cleanPts = seriesPts
+      .filter((p) => p && Number.isFinite(Number(p.time)) && Number.isFinite(Number(p.value)))
+      .map((p) => ({ time: Number(p.time), value: Number(p.value) }))
+      .sort((a, b) => a.time - b.time);
+
+    if (cleanPts.length && ui.chartSeries) {
+      ui.chartSeries.setData(cleanPts);
+      ui.chart.timeScale().fitContent();
+    }
   }
 
   function renderAlgoBreakdown(clients) {
@@ -343,13 +430,28 @@
     const wrap = document.getElementById('cap-ledger-list');
     if (!wrap) return;
     if (!entries.length) {
-      wrap.innerHTML = `<div class="rounded-lg border border-slate-200/80 bg-slate-50 py-5 px-3 text-center text-xs text-slate-400 font-mono">No payouts or deposits recorded yet. Use the form above to record your first entry.</div>`;
+      wrap.innerHTML = `<div class="rounded-lg border border-slate-200/80 bg-slate-50 py-5 px-3 text-center text-xs text-slate-400 font-mono">No payouts, deposits, or profit distributions recorded yet.</div>`;
       return;
     }
 
-    const typeBadge = (et) => String(et || '').toUpperCase() === 'DEPOSIT'
-      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-      : 'bg-amber-50 border-amber-200 text-amber-800';
+    const typeBadge = (et) => {
+      const u = String(et || '').toUpperCase();
+      if (u === 'DEPOSIT') return 'bg-emerald-50 border-emerald-200 text-emerald-700';
+      if (u === 'PROFIT_SPLIT') return 'bg-indigo-50 border-indigo-200 text-indigo-700';
+      if (u === 'REINVEST') return 'bg-violet-50 border-violet-200 text-violet-700';
+      return 'bg-amber-50 border-amber-200 text-amber-800';
+    };
+
+    const detailTxt = (e) => {
+      const et = String(e.entry_type || '').toUpperCase();
+      if (et === 'PROFIT_SPLIT') {
+        return `Payout ${fmtUsd(e.payout_amount)} · Reinvest ${fmtUsd(e.reinvest_amount)} → ${e.target_department || '—'}`;
+      }
+      if (et === 'REINVEST') {
+        return `→ ${e.target_department || '—'}`;
+      }
+      return e.method || '—';
+    };
 
     const mobileCards = entries.map((e) => {
       const isDep = String(e.entry_type).toUpperCase() === 'DEPOSIT';
@@ -358,12 +460,12 @@
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(e.entry_type)}">${esc(e.entry_type)}</span>
-              <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : 'text-amber-800'}">${isDep ? '+' : '-'}${esc(fmtUsd(e.amount_usd))}</strong>
+              <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : 'text-slate-900'}">${esc(fmtUsd(e.amount_usd))}</strong>
             </div>
             <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
           </div>
           <div class="flex items-center justify-between text-[11px] font-mono text-slate-500">
-            <span>${esc(e.method || '—')}</span>
+            <span>${esc(detailTxt(e))}</span>
             <span>${esc(fmtDateBdt(e.recorded_at))}</span>
           </div>
           ${e.note ? `<div class="text-[11px] text-slate-600 leading-snug">${esc(e.note)}</div>` : ''}
@@ -377,9 +479,9 @@
           <td class="text-slate-500 font-mono">#${esc(e.id)}</td>
           <td class="font-mono text-slate-600">${esc(fmtDateBdt(e.recorded_at))}</td>
           <td><span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(e.entry_type)}">${esc(e.entry_type)}</span></td>
-          <td class="font-mono font-extrabold ${isDep ? 'text-emerald-700' : 'text-amber-800'}">${isDep ? '+' : '-'}${esc(fmtUsd(e.amount_usd))}</td>
-          <td class="text-slate-700">${esc(e.method || '—')}</td>
-          <td class="text-slate-600 max-w-[280px] truncate" title="${esc(e.note || '')}">${esc(e.note || '—')}</td>
+          <td class="font-mono font-extrabold ${isDep ? 'text-emerald-700' : 'text-slate-900'}">${esc(fmtUsd(e.amount_usd))}</td>
+          <td class="text-slate-700 font-mono text-[11px]">${esc(detailTxt(e))}</td>
+          <td class="text-slate-600 max-w-[260px] truncate" title="${esc(e.note || '')}">${esc(e.note || '—')}</td>
           <td class="text-right">
             <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
           </td>
@@ -396,7 +498,7 @@
               <th>Date (BDT)</th>
               <th>Type</th>
               <th>Amount</th>
-              <th>Method</th>
+              <th>Details / Split</th>
               <th>Note</th>
               <th class="text-right">Action</th>
             </tr>
@@ -406,7 +508,6 @@
       </div>`;
   }
 
-  // ---------- Read-Only Manual Budget Strip (rendered outside manual-trade.php / manual_trade.js) ----------
   async function loadManualBudgetStrip() {
     const strip = document.getElementById('manual-budget-strip');
     if (!strip || !S().api) return;
@@ -441,17 +542,15 @@
       dateInput.value = todayIsoDate();
     }
 
-    const refreshBtn = document.getElementById('btn-cap-refresh');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => loadOverview(false));
-    }
+    document.querySelectorAll('[data-cap-refresh]').forEach((btn) => {
+      btn.addEventListener('click', () => loadOverview(false));
+    });
 
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', updateBudgetLivePreview);
     });
 
-    // Save Master Department Budgets (POST /capital/budgets)
     const budgetForm = document.getElementById('form-cap-budgets');
     if (budgetForm) {
       budgetForm.addEventListener('submit', async (e) => {
@@ -482,7 +581,71 @@
       });
     }
 
-    // Record Payout / Deposit entry
+    // Profit Distribution Presets & Live Split Preview
+    document.querySelectorAll('[data-split-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pct = btn.dataset.splitPreset;
+        const pctEl = document.getElementById('pp-payout-pct');
+        if (pctEl) pctEl.value = String(pct);
+        document.querySelectorAll('.pp-preset-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'pp-preset-btn px-2 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs border border-slate-200/80 transition'
+            : 'pp-preset-btn px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        });
+        updateProfitSplitPreview();
+      });
+    });
+    ['pp-total-profit', 'pp-payout-pct'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', updateProfitSplitPreview);
+    });
+
+    const splitForm = document.getElementById('form-cap-profit-split');
+    if (splitForm) {
+      splitForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-pp-split-submit');
+        const tot = parseFloat((document.getElementById('pp-total-profit') || {}).value);
+        const pct = parseFloat((document.getElementById('pp-payout-pct') || {}).value);
+        const target = (document.getElementById('pp-reinvest-target') || {}).value || 'algo';
+        const method = ((document.getElementById('pp-method') || {}).value || '').trim();
+        const note = ((document.getElementById('pp-note') || {}).value || '').trim();
+
+        if (!Number.isFinite(tot) || tot <= 0) {
+          S().showToast('Enter a positive total profit amount', true);
+          return;
+        }
+        const entryType = pct <= 0 ? 'REINVEST' : (pct >= 100 ? 'PAYOUT' : 'PROFIT_SPLIT');
+        if (btn) btn.disabled = true;
+        try {
+          const res = await S().api('/capital/ledger', {
+            method: 'POST',
+            body: {
+              entry_type: entryType,
+              amount_usd: Number(tot.toFixed(2)),
+              total_profit: Number(tot.toFixed(2)),
+              payout_pct: Number.isFinite(pct) ? pct : 50,
+              reinvest_target: target,
+              method,
+              note,
+            },
+          });
+          const tpEl = document.getElementById('pp-total-profit');
+          const npEl = document.getElementById('pp-note');
+          if (tpEl) tpEl.value = '';
+          if (npEl) npEl.value = '';
+          updateProfitSplitPreview();
+          S().showToast((res && res.message) || 'Profit distribution recorded');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed to distribute profit', true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
+
     const ledgerForm = document.getElementById('form-cap-ledger');
     if (ledgerForm) {
       ledgerForm.addEventListener('submit', async (e) => {
@@ -523,7 +686,6 @@
       });
     }
 
-    // Delete Payout / Deposit entry
     const ledgerList = document.getElementById('cap-ledger-list');
     if (ledgerList) {
       ledgerList.addEventListener('click', async (e) => {
@@ -545,8 +707,9 @@
   }
 
   window.CapitalAnalyticsUI = {
-    onOpen() {
+    onOpen(tabName) {
       ui.open = true;
+      ui.activeTab = tabName || ui.activeTab || 'capital-allocation';
       bindEvents();
       loadOverview(false);
       clearInterval(ui.pollTimer);

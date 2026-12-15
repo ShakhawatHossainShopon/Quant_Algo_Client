@@ -1105,8 +1105,8 @@
   const WORKSPACES = {
     capital: {
       label: 'Capital',
-      primaryTab: 'capital-analytics',
-      tabs: ['capital-analytics'],
+      primaryTab: 'capital-allocation',
+      tabs: ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics'],
       sheetTabs: [],
     },
     algo: {
@@ -1121,6 +1121,18 @@
       tabs: ['manual-trade', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
       sheetTabs: ['trigger-radar', 'risk-models', 'daily-drawdown'],
     },
+    invest: {
+      label: 'Invest',
+      primaryTab: 'investment-home',
+      tabs: ['investment-home'],
+      sheetTabs: [],
+    },
+    hedge: {
+      label: 'Hedge',
+      primaryTab: 'hedge-home',
+      tabs: ['hedge-home'],
+      sheetTabs: [],
+    },
     vps: {
       label: 'VPS',
       primaryTab: 'noc',
@@ -1130,7 +1142,12 @@
   };
 
   const TAB_URL_MAP = {
+    'capital-allocation': '/capital-allocation',
+    'capital-profit-payout': '/capital-profit-payout',
+    'capital-account': '/capital-account',
     'capital-analytics': '/capital-analytics',
+    'investment-home': '/investment-home',
+    'hedge-home': '/hedge-home',
     'noc': '/',
     'manual-trade': '/manual-trade',
     'trigger-radar': '/trigger-radar',
@@ -1144,7 +1161,12 @@
     'admins': '/admins',
   };
   const TAB_TITLE_MAP = {
-    'capital-analytics': 'Capital Allocation & Analytics',
+    'capital-allocation': 'Capital Allocation',
+    'capital-profit-payout': 'Profit, Payout & Reinvest',
+    'capital-account': 'Account & Balance Health',
+    'capital-analytics': 'Account Analytics',
+    'investment-home': 'Investment Portfolio',
+    'hedge-home': 'Hedge Trading Desk',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
     'trigger-radar': 'Trigger Radar',
@@ -1157,6 +1179,14 @@
     'console': 'Live Backend Console',
     'admins': 'Admin Access Control',
   };
+  const CAPITAL_LIKE_TABS = new Set([
+    'capital-allocation',
+    'capital-profit-payout',
+    'capital-account',
+    'capital-analytics',
+    'investment-home',
+    'hedge-home',
+  ]);
 
   function resolveWorkspaceForTab(tabName, preferredWs) {
     if (preferredWs && WORKSPACES[preferredWs] && WORKSPACES[preferredWs].tabs.includes(tabName)) {
@@ -1236,7 +1266,9 @@
   }
 
   function loadTabData(tab) {
-    if (tab === 'capital-analytics' && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onOpen === 'function') window.CapitalAnalyticsUI.onOpen();
+    if (CAPITAL_LIKE_TABS.has(tab) && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onOpen === 'function') {
+      window.CapitalAnalyticsUI.onOpen(tab);
+    }
     if (tab === 'manual-trade') {
       if (window.ManualTradeUI) window.ManualTradeUI.onOpen();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualOpen === 'function') window.CapitalAnalyticsUI.onManualOpen();
@@ -1274,8 +1306,10 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
-    const capTabEl = document.getElementById('tab-capital-analytics');
-    if (capTabEl) capTabEl.classList.toggle('hidden', validTab !== 'capital-analytics');
+    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'hedge-home'].forEach((id) => {
+      const el = document.getElementById(`tab-${id}`);
+      if (el) el.classList.toggle('hidden', validTab !== id);
+    });
     const manStripEl = document.getElementById('manual-budget-strip');
     if (manStripEl) manStripEl.classList.toggle('hidden', validTab !== 'manual-trade');
     document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
@@ -1292,7 +1326,7 @@
     document.getElementById('tab-daily-drawdown').classList.toggle('hidden', validTab !== 'daily-drawdown');
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
-    if (validTab !== 'capital-analytics' && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
+    if (!CAPITAL_LIKE_TABS.has(validTab) && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
     if (validTab !== 'manual-trade') {
       if (window.ManualTradeUI) window.ManualTradeUI.onLeave();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualLeave === 'function') window.CapitalAnalyticsUI.onManualLeave();
