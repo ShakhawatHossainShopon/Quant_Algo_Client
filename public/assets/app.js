@@ -1162,7 +1162,7 @@
   };
   const TAB_TITLE_MAP = {
     'capital-allocation': 'Capital Allocation',
-    'capital-profit-payout': 'Profit, Payout & Reinvest',
+    'capital-profit-payout': 'Profit & Payouts',
     'capital-account': 'Account & Balance Health',
     'capital-analytics': 'Account Analytics',
     'investment-home': 'Investment Portfolio',

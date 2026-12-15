@@ -2576,25 +2576,17 @@ class Database
         foreach ($rows as $r) {
             $et = strtoupper((string)($r['entry_type'] ?? ''));
             $amt = (float)($r['amount_usd'] ?? 0.0);
-            $payAmt = (float)($r['payout_amount'] ?? 0.0);
-            $reinvAmt = (float)($r['reinvest_amount'] ?? 0.0);
             $count++;
             if ($et === 'DEPOSIT') {
                 $deposited += $amt;
             } elseif ($et === 'PAYOUT') {
-                $payouts += ($payAmt > 0 ? $payAmt : $amt);
-            } elseif ($et === 'REINVEST') {
-                $reinvested += ($reinvAmt > 0 ? $reinvAmt : $amt);
-            } elseif ($et === 'PROFIT_SPLIT') {
-                $payouts += $payAmt;
-                $reinvested += $reinvAmt;
+                $payouts += $amt;
             }
         }
 
         return [
             'total_deposited' => round($deposited, 2),
             'total_payouts' => round($payouts, 2),
-            'total_reinvested' => round($reinvested, 2),
             'net_principal' => round($deposited - $payouts, 2),
             'entry_count' => $count,
         ];

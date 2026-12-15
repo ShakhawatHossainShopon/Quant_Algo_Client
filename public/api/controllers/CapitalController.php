@@ -211,12 +211,11 @@ class CapitalController
         $algoNetPnl = round($algoNetPnl, 2);
         $combinedNetPnl = round($algoNetPnl + $manualNet, 2);
 
-        // Payouts, Deposits & Reinvest Ledger
+        // Payouts & Deposits Ledger
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
         $entries = $this->db->listCapitalLedger(50);
         $totalDeposited = (float)$ledgerTotals['total_deposited'];
         $totalPayouts = (float)$ledgerTotals['total_payouts'];
-        $totalReinvested = (float)$ledgerTotals['total_reinvested'];
         $netPrincipal = (float)$ledgerTotals['net_principal'];
         $hasLedgerActivity = ((int)$ledgerTotals['entry_count']) > 0;
         $trueGrowth = ($hasLedgerActivity && $totalDeposited > 0)
@@ -327,7 +326,6 @@ class CapitalController
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
                 'total_payouts' => $totalPayouts,
-                'total_reinvested' => $totalReinvested,
                 'net_principal' => $netPrincipal,
                 'true_account_growth_usd' => $trueGrowth,
                 'has_ledger_entries' => $hasLedgerActivity,
@@ -403,10 +401,14 @@ class CapitalController
     public function addLedgerEntry(array $body): void
     {
         $entryType = strtoupper(trim((string)($body['entry_type'] ?? '')));
-        if (!in_array($entryType, ['PAYOUT', 'DEPOSIT', 'REINVEST', 'PROFIT_SPLIT'], true)) {
-            json_response(false, null, 'entry_type must be PAYOUT, DEPOSIT, REINVEST, or PROFIT_SPLIT', 400);
+        if (!in_array($entryType, ['PAYOUT', 'DEPOSIT'], true)) {
+            json_response(false, null, 'entry_type must be PAYOUT or DEPOSIT', 400);
         }
 
+        if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
+            json_response(false, null, 'amount_usd must be a positive number', 400);
+        }
+        $amountUsd = round((float)$body['amount_usd'], 2);
         $method = trim((string)($body['method'] ?? ''));
         $note = trim((string)($body['note'] ?? ''));
         $recordedAt = trim((string)($body['recorded_at'] ?? ''));
@@ -420,84 +422,8 @@ class CapitalController
             $recordedAt = gmdate('c', $ts);
         }
 
-        $payoutAmount = 0.0;
-        $reinvestAmount = 0.0;
-        $targetDept = strtolower(trim((string)($body['reinvest_target'] ?? $body['target_department'] ?? '')));
-        $allowedTargets = ['algo', 'manual', 'investment', 'hedge'];
-
-        if ($entryType === 'PROFIT_SPLIT') {
-            $totalProfit = isset($body['total_profit']) && is_numeric($body['total_profit'])
-                ? round((float)$body['total_profit'], 2)
-                : (isset($body['amount_usd']) && is_numeric($body['amount_usd']) ? round((float)$body['amount_usd'], 2) : 0.0);
-            if ($totalProfit <= 0) {
-                json_response(false, null, 'total_profit must be a positive number', 400);
-            }
-            $payoutPct = isset($body['payout_pct']) && is_numeric($body['payout_pct'])
-                ? max(0.0, min(100.0, (float)$body['payout_pct']))
-                : 50.0;
-            $payoutAmount = round($totalProfit * ($payoutPct / 100.0), 2);
-            $reinvestAmount = round(max(0.0, $totalProfit - $payoutAmount), 2);
-            $amountUsd = $totalProfit;
-            if ($reinvestAmount > 0 && !in_array($targetDept, $allowedTargets, true)) {
-                json_response(false, null, 'reinvest_target must be algo, manual, investment, or hedge', 400);
-            }
-        } elseif ($entryType === 'REINVEST') {
-            if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
-                json_response(false, null, 'amount_usd must be a positive number', 400);
-            }
-            $amountUsd = round((float)$body['amount_usd'], 2);
-            $reinvestAmount = $amountUsd;
-            if (!in_array($targetDept, $allowedTargets, true)) {
-                json_response(false, null, 'reinvest_target must be algo, manual, investment, or hedge', 400);
-            }
-        } else {
-            if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
-                json_response(false, null, 'amount_usd must be a positive number', 400);
-            }
-            $amountUsd = round((float)$body['amount_usd'], 2);
-            if ($entryType === 'PAYOUT') {
-                $payoutAmount = $amountUsd;
-            }
-        }
-
-        // Auto-apply reinvest_amount to target department budget (validating <= MT5 Balance)
-        $updatedBudgets = null;
-        if ($reinvestAmount > 0 && in_array($targetDept, $allowedTargets, true)) {
-            $mt5 = $this->readMt5AccountDetails();
-            $mt5Balance = $mt5['balance'];
-            $budgets = $this->db->getDepartmentBudgets();
-            $budgets[$targetDept] = round((float)$budgets[$targetDept] + $reinvestAmount, 2);
-            $newTotal = round($budgets['algo'] + $budgets['manual'] + $budgets['investment'] + $budgets['hedge'], 2);
-            if ($mt5Balance > 0 && $newTotal > ($mt5Balance + 0.01)) {
-                json_response(
-                    false,
-                    ['new_total_budgeted' => $newTotal, 'mt5_balance_usd' => $mt5Balance],
-                    "Reinvest of $" . number_format($reinvestAmount, 2) . " to {$targetDept} would push total budgets ($" . number_format($newTotal, 2) . ") above Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
-                    400
-                );
-            }
-            $this->db->saveDepartmentBudgets($budgets);
-            $updatedBudgets = $budgets;
-            if ($targetDept === 'manual') {
-                $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $budgets['manual']]);
-            }
-        }
-
-        $entry = $this->db->addCapitalLedgerEntry(
-            $entryType,
-            $amountUsd,
-            $method,
-            $note,
-            $recordedAt,
-            $payoutAmount,
-            $reinvestAmount,
-            $targetDept
-        );
-
-        json_response(true, [
-            'entry' => $entry,
-            'budgets' => $updatedBudgets,
-        ], "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded');
+        $entry = $this->db->addCapitalLedgerEntry($entryType, $amountUsd, $method, $note, $recordedAt);
+        json_response(true, ['entry' => $entry], "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded');
     }
 
     public function deleteLedgerEntry(int $id): void

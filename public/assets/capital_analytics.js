@@ -101,16 +101,6 @@
     }
   }
 
-  function updateProfitSplitPreview() {
-    const tot = parseFloat((document.getElementById('pp-total-profit') || {}).value) || 0;
-    const pctRaw = parseFloat((document.getElementById('pp-payout-pct') || {}).value);
-    const pct = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, pctRaw)) : 50;
-    const payout = Math.round(tot * (pct / 100) * 100) / 100;
-    const reinv = Math.round(Math.max(0, tot - payout) * 100) / 100;
-    setText('pp-preview-payout', fmtUsd(payout));
-    setText('pp-preview-reinvest', fmtUsd(reinv));
-  }
-
   function renderAll(d) {
     if (!d) return;
 
@@ -153,7 +143,6 @@
     const ls = d.ledger_summary || {};
     const totalDep = Number(ls.total_deposited || 0);
     const totalPay = Number(ls.total_payouts || 0);
-    const totalReinv = Number(ls.total_reinvested || 0);
     const netPrin = Number(ls.net_principal || 0);
     const trueGrowth = Number(an.true_account_growth_usd ?? ls.true_account_growth_usd ?? 0);
     const trueGrowthPct = Number(an.true_growth_pct || 0);
@@ -232,9 +221,8 @@
 
     renderAlgoBreakdown(Array.isArray(algo.clients_breakdown) ? algo.clients_breakdown : []);
 
-    // ---------- 2) Profit, Payout & Reinvest Page ----------
+    // ---------- 2) Profit & Payouts Page ----------
     setText('pp-kpi-payouts', fmtUsd(totalPay));
-    setText('pp-kpi-reinvested', fmtUsd(totalReinv));
     setText('pp-kpi-deposited', fmtUsd(totalDep));
     setText('pp-kpi-principal', fmtUsd(netPrin));
     const entries = Array.isArray(d.entries) ? d.entries : [];
@@ -434,24 +422,9 @@
       return;
     }
 
-    const typeBadge = (et) => {
-      const u = String(et || '').toUpperCase();
-      if (u === 'DEPOSIT') return 'bg-emerald-50 border-emerald-200 text-emerald-700';
-      if (u === 'PROFIT_SPLIT') return 'bg-indigo-50 border-indigo-200 text-indigo-700';
-      if (u === 'REINVEST') return 'bg-violet-50 border-violet-200 text-violet-700';
-      return 'bg-amber-50 border-amber-200 text-amber-800';
-    };
-
-    const detailTxt = (e) => {
-      const et = String(e.entry_type || '').toUpperCase();
-      if (et === 'PROFIT_SPLIT') {
-        return `Payout ${fmtUsd(e.payout_amount)} · Reinvest ${fmtUsd(e.reinvest_amount)} → ${e.target_department || '—'}`;
-      }
-      if (et === 'REINVEST') {
-        return `→ ${e.target_department || '—'}`;
-      }
-      return e.method || '—';
-    };
+    const typeBadge = (et) => String(et || '').toUpperCase() === 'DEPOSIT'
+      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+      : 'bg-amber-50 border-amber-200 text-amber-800';
 
     const mobileCards = entries.map((e) => {
       const isDep = String(e.entry_type).toUpperCase() === 'DEPOSIT';
@@ -460,12 +433,12 @@
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(e.entry_type)}">${esc(e.entry_type)}</span>
-              <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : 'text-slate-900'}">${esc(fmtUsd(e.amount_usd))}</strong>
+              <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : 'text-amber-800'}">${isDep ? '+' : '-'}${esc(fmtUsd(e.amount_usd))}</strong>
             </div>
             <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
           </div>
           <div class="flex items-center justify-between text-[11px] font-mono text-slate-500">
-            <span>${esc(detailTxt(e))}</span>
+            <span>${esc(e.method || '—')}</span>
             <span>${esc(fmtDateBdt(e.recorded_at))}</span>
           </div>
           ${e.note ? `<div class="text-[11px] text-slate-600 leading-snug">${esc(e.note)}</div>` : ''}
@@ -479,8 +452,8 @@
           <td class="text-slate-500 font-mono">#${esc(e.id)}</td>
           <td class="font-mono text-slate-600">${esc(fmtDateBdt(e.recorded_at))}</td>
           <td><span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(e.entry_type)}">${esc(e.entry_type)}</span></td>
-          <td class="font-mono font-extrabold ${isDep ? 'text-emerald-700' : 'text-slate-900'}">${esc(fmtUsd(e.amount_usd))}</td>
-          <td class="text-slate-700 font-mono text-[11px]">${esc(detailTxt(e))}</td>
+          <td class="font-mono font-extrabold ${isDep ? 'text-emerald-700' : 'text-amber-800'}">${isDep ? '+' : '-'}${esc(fmtUsd(e.amount_usd))}</td>
+          <td class="text-slate-700">${esc(e.method || '—')}</td>
           <td class="text-slate-600 max-w-[260px] truncate" title="${esc(e.note || '')}">${esc(e.note || '—')}</td>
           <td class="text-right">
             <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
@@ -498,7 +471,7 @@
               <th>Date (BDT)</th>
               <th>Type</th>
               <th>Amount</th>
-              <th>Details / Split</th>
+              <th>Method</th>
               <th>Note</th>
               <th class="text-right">Action</th>
             </tr>
@@ -575,71 +548,6 @@
           await loadOverview(true);
         } catch (err) {
           S().showToast(err.message || 'Failed to save department budgets', true);
-        } finally {
-          if (btn) btn.disabled = false;
-        }
-      });
-    }
-
-    // Profit Distribution Presets & Live Split Preview
-    document.querySelectorAll('[data-split-preset]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pct = btn.dataset.splitPreset;
-        const pctEl = document.getElementById('pp-payout-pct');
-        if (pctEl) pctEl.value = String(pct);
-        document.querySelectorAll('.pp-preset-btn').forEach((b) => {
-          const active = b === btn;
-          b.className = active
-            ? 'pp-preset-btn px-2 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs border border-slate-200/80 transition'
-            : 'pp-preset-btn px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
-        });
-        updateProfitSplitPreview();
-      });
-    });
-    ['pp-total-profit', 'pp-payout-pct'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('input', updateProfitSplitPreview);
-    });
-
-    const splitForm = document.getElementById('form-cap-profit-split');
-    if (splitForm) {
-      splitForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('btn-pp-split-submit');
-        const tot = parseFloat((document.getElementById('pp-total-profit') || {}).value);
-        const pct = parseFloat((document.getElementById('pp-payout-pct') || {}).value);
-        const target = (document.getElementById('pp-reinvest-target') || {}).value || 'algo';
-        const method = ((document.getElementById('pp-method') || {}).value || '').trim();
-        const note = ((document.getElementById('pp-note') || {}).value || '').trim();
-
-        if (!Number.isFinite(tot) || tot <= 0) {
-          S().showToast('Enter a positive total profit amount', true);
-          return;
-        }
-        const entryType = pct <= 0 ? 'REINVEST' : (pct >= 100 ? 'PAYOUT' : 'PROFIT_SPLIT');
-        if (btn) btn.disabled = true;
-        try {
-          const res = await S().api('/capital/ledger', {
-            method: 'POST',
-            body: {
-              entry_type: entryType,
-              amount_usd: Number(tot.toFixed(2)),
-              total_profit: Number(tot.toFixed(2)),
-              payout_pct: Number.isFinite(pct) ? pct : 50,
-              reinvest_target: target,
-              method,
-              note,
-            },
-          });
-          const tpEl = document.getElementById('pp-total-profit');
-          const npEl = document.getElementById('pp-note');
-          if (tpEl) tpEl.value = '';
-          if (npEl) npEl.value = '';
-          updateProfitSplitPreview();
-          S().showToast((res && res.message) || 'Profit distribution recorded');
-          await loadOverview(true);
-        } catch (err) {
-          S().showToast(err.message || 'Failed to distribute profit', true);
         } finally {
           if (btn) btn.disabled = false;
         }
