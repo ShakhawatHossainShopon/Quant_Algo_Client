@@ -117,8 +117,18 @@ class InvestmentController
         $allocs = is_array($body['allocations'] ?? null) ? $body['allocations'] : [];
         $whatIf = is_array($body['what_if_allocations'] ?? null) ? $body['what_if_allocations'] : null;
 
+        $tier = strtoupper(trim((string)($body['tier'] ?? 'LONG_TERM')));
         $snap = $this->db->getInvestmentSnapshot();
-        $analysisAssets = is_array($snap['last_analysis']['assets'] ?? null) ? $snap['last_analysis']['assets'] : [];
+        if ($tier === 'MID_TERM') {
+            $analysisAssets = is_array($snap['mid_term_analysis']['assets'] ?? null) ? $snap['mid_term_analysis']['assets'] : [];
+        } elseif ($tier === 'SHORT_TERM') {
+            $analysisAssets = is_array($snap['short_term_analysis']['assets'] ?? null) ? $snap['short_term_analysis']['assets'] : [];
+        } else {
+            $analysisAssets = is_array($snap['last_analysis']['assets'] ?? null) ? $snap['last_analysis']['assets'] : [];
+        }
+        if (empty($analysisAssets) && is_array($snap['last_analysis']['assets'] ?? null)) {
+            $analysisAssets = $snap['last_analysis']['assets'];
+        }
         $bySym = [];
         foreach ($analysisAssets as $a) {
             if (is_array($a) && !empty($a['symbol'])) {

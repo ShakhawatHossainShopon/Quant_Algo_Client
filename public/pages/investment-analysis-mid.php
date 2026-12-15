@@ -4,23 +4,50 @@
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Mid-Term Quant + ML Analysis &amp; Simulator (W1/D1)</h2>
-        <p class="text-xs text-slate-500 mt-0.5">45d/90d Momentum, Mean-Reversion Valuation, Sector Rotation ML &amp; 1M–2Y 5-Case Simulator</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Mid-Term Strategy: Macro Cycle &amp; Sector Rotation (W1/D1)</h2>
+          <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">3M – 1Y Horizon</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-0.5">Ranks Clusters (#1 Leader to Laggard) by 45d/90d Rotation Strength + 90d Fair-Value Z-Score + ML Rotation Prob % (No GOLD)</p>
       </div>
       <button type="button" data-tier-scan="MID_TERM" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition">Run Mid-Term Scan</button>
     </div>
   </section>
 
+  <!-- Per-Asset Mid-Term Intelligence Grid -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Per-Asset Mid-Term Intelligence Grid (W1/D1)</h3>
+      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Per-Asset Sector Rotation &amp; Value Grid (W1/D1)</h3>
       <span id="an-mt-count-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">0 Assets</span>
     </div>
     <div id="an-mt-asset-grid" class="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-slate-400 font-mono">
-      Click "Run Mid-Term Scan" to analyze your active Asset List.
+      Click "Run Mid-Term Scan" to rank clusters and analyze W1/D1 assets.
     </div>
   </section>
 
+  <!-- Interactive Mid-Term Top-5 Basket Builder + Donut -->
+  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+      <div>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Mid-Term Top-5 Sector Rotation Builder</h3>
+        <p id="an-mt-sug-summary" class="text-[11px] text-slate-500 mt-0.5">Load W1/D1 Top-5 Sector Rotation Basket or customize weights (20% Dry Powder)</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btn-mt-load-top5" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700">Load Top-5 Suggestion</button>
+        <button type="button" id="btn-mt-save-basket" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save to Mid-Term Basket</button>
+      </div>
+    </div>
+    <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+      <div class="lg:col-span-4 flex flex-col items-center justify-center">
+        <div id="mt-basket-donut" class="w-44 h-44"></div>
+      </div>
+      <div id="mt-builder-rows" class="lg:col-span-8 space-y-2 text-xs font-mono text-slate-500">
+        Loading Mid-Term Top-5 suggestion…
+      </div>
+    </div>
+  </section>
+
+  <!-- Multi-Horizon Mid-Term Simulator -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>

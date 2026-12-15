@@ -121,14 +121,18 @@
           body: { action, payload },
         });
         if (S().showToast) S().showToast(toastMsg || (res && res.message) || `Queued ${action}`);
-        await new Promise((r) => setTimeout(r, 900));
+        await new Promise((r) => setTimeout(r, 1500));
         await loadSnapshot(true);
+        if (action.includes('analyze') || action === 'refresh_watcher' || action === 'seed_core_assets') {
+          setTimeout(() => loadSnapshot(true), 2500);
+          setTimeout(() => loadSnapshot(true), 5000);
+        }
         return res;
       } catch (err) {
         if (S().showToast) S().showToast(err.message || `Command ${action} failed`, true);
         return null;
       }
-    }, 'Processing…');
+    }, action.includes('analyze') ? 'Scanning…' : 'Processing…');
   }
 
   function renderAll() {
@@ -467,23 +471,25 @@
       </div>`).join('') + `<div class="text-[11px] text-slate-500 pt-1">Dry Powder Reserve: <strong>${dryPct.toFixed(1)}%</strong></div>`;
   }
 
-  async function runSimulation() {
+  async function runSimulation(triggerBtn = null) {
     if (!S().api) return;
-    const cap = parseFloat((document.getElementById('inv-sim-capital') || {}).value) || 1000;
-    const allocs = ui.builderAllocations.length
-      ? ui.builderAllocations
-      : [{ symbol: 'XAUUSD', weight_pct: 40 }, { symbol: 'US500', weight_pct: 40 }];
-    try {
-      const res = await S().api('/investment/simulate', {
-        method: 'POST',
-        body: { horizon: ui.simHorizon, initial_capital: cap, allocations: allocs },
-      });
-      if (res && res.data) {
-        renderSimulation(res.data);
+    return withBtnLoader(triggerBtn, async () => {
+      const cap = parseFloat((document.getElementById('inv-sim-capital') || {}).value) || 1000;
+      const allocs = ui.builderAllocations.length
+        ? ui.builderAllocations
+        : [{ symbol: 'US500', weight_pct: 40 }, { symbol: 'GBPNZD', weight_pct: 40 }];
+      try {
+        const res = await S().api('/investment/simulate', {
+          method: 'POST',
+          body: { tier: 'LONG_TERM', horizon: ui.simHorizon, initial_capital: cap, allocations: allocs },
+        });
+        if (res && res.data) {
+          renderSimulation(res.data);
+        }
+      } catch (err) {
+        if (S().showToast) S().showToast(err.message || 'Simulation failed', true);
       }
-    } catch (err) {
-      if (S().showToast) S().showToast(err.message || 'Simulation failed', true);
-    }
+    }, 'Simulating…');
   }
 
   function renderSimulation(sim) {
@@ -734,7 +740,111 @@
   }
 
   // ---------- Phase 2 (Mid-Term), Phase 3 (Short-Term) & Unified Analytics ----------
-  const extraState = { mtBasketId: null, stBasketId: null, mtHorizon: '6M', stHorizon: '1M', mtChart: null, stChart: null };
+  const extraState = {
+    mtBasketId: null,
+    stBasketId: null,
+    mtHorizon: '6M',
+    stHorizon: '1M',
+    mtChart: null,
+    stChart: null,
+    mtAllocs: [],
+    stAllocs: [],
+  };
+
+  function renderTierBuilder(prefix) {
+    const allocs = prefix === 'mt' ? extraState.mtAllocs : extraState.stAllocs;
+    const wrap = document.getElementById(`${prefix}-builder-rows`);
+    const donutId = `${prefix}-basket-donut`;
+    if (!wrap) return;
+    if (!allocs.length) {
+      wrap.innerHTML = `<div class="py-3 text-center text-slate-400">Run Scan or click "Load Top-5 Suggestion".</div>`;
+      renderSvgDonut(donutId, [{ value: 100, color: '#e2e8f0' }], '0%');
+      return;
+    }
+    const colors = ['#4f46e5', '#059669', '#f59e0b', '#0ea5e9', '#ec4899'];
+    const tot = allocs.reduce((acc, a) => acc + Math.max(0, Number(a.weight_pct || 0)), 0);
+    const dry = Math.max(0, 100 - tot);
+    const slices = allocs.map((a, i) => ({ value: Number(a.weight_pct || 0), color: colors[i % colors.length] }));
+    if (dry > 0) slices.push({ value: dry, color: '#e2e8f0' });
+    renderSvgDonut(donutId, slices, `${tot.toFixed(0)}% Inv`);
+
+    wrap.innerHTML = allocs.map((a, i) => `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/50">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-sm" style="background:${colors[i % colors.length]}"></span>
+          <strong class="text-slate-900">${esc(a.symbol)}</strong>
+          <span class="text-[10px] text-slate-500">${esc(a.direction || '')}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="number" step="1" min="1" max="35" data-extra-wt="${prefix}:${i}" value="${esc(a.weight_pct)}" class="w-16 px-2 py-1 rounded border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+          <span class="text-slate-500">%</span>
+          <button type="button" data-extra-del="${prefix}:${i}" class="text-rose-600 font-bold text-xs px-1">✕</button>
+        </div>
+      </div>`).join('') + `<div class="text-[11px] text-slate-500 pt-1">Dry Powder Reserve: <strong>${dry.toFixed(1)}%</strong></div>`;
+  }
+
+  function renderTierAnalysisGrid(analysisObj, prefix) {
+    const assets = (analysisObj && analysisObj.assets) || [];
+    setText(`an-${prefix}-count-pill`, `${assets.length} Assets`);
+    const grid = document.getElementById(`an-${prefix}-asset-grid`);
+    if (grid) {
+      grid.innerHTML = assets.length
+        ? assets.map((a) => {
+          const scoreCls = Number(a.score) >= 60 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200';
+          const dirCls = a.direction === 'BUY' ? 'text-emerald-700' : (a.direction === 'SELL' ? 'text-rose-700' : 'text-slate-600');
+          const reasons = Array.isArray(a.reasons) ? a.reasons.slice(0, 2).join(' · ') : '';
+          if (prefix === 'mt') {
+            return `
+              <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <strong class="text-slate-900">${esc(a.symbol)}</strong>
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">Cluster #${esc(a.cluster_rank || '-')} ${esc(a.cluster || '')}</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded border font-bold text-[11px] ${scoreCls}">${Number(a.score || 0).toFixed(1)} · <span class="${dirCls}">${esc(a.direction)}</span></span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                  <div><span class="text-slate-400 block">CYCLE / 90D VAL Z</span><strong class="text-slate-800">${esc(a.pullback_zone)} (Z=${Number(a.val_zscore_90d || 0).toFixed(2)})</strong></div>
+                  <div><span class="text-slate-400 block">45D / 90D MOM</span><strong class="text-slate-800">${Number(a.momentum_45d_pct || 0).toFixed(1)}% / ${Number(a.momentum_90d_pct || 0).toFixed(1)}%</strong></div>
+                  <div><span class="text-slate-400 block">ML ROTATION PROB</span><strong class="text-indigo-700">${Number(a.sector_rotation_prob_pct || a.trending_prob_pct || 50).toFixed(0)}% · Cycle Risk ${Number(a.cycle_drawdown_risk_score || a.tail_risk_score || 50).toFixed(0)}</strong></div>
+                  <div><span class="text-slate-400 block">3M-1Y SWAP</span><strong class="${Number(a.swap_annual_est_pct) >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${Number(a.swap_annual_est_pct || 0).toFixed(2)}% / yr</strong></div>
+                </div>
+                <div class="text-[10px] text-slate-500 border-t border-slate-100 pt-1.5">${esc(reasons)}</div>
+              </div>`;
+          }
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <strong class="text-slate-900">${esc(a.symbol)}</strong>
+                  <span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">H4 RSI ${esc(a.h4_rsi14 ?? '-')}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded border font-bold text-[11px] ${scoreCls}">${Number(a.score || 0).toFixed(1)} · <span class="${dirCls}">${esc(a.direction)}</span></span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <div><span class="text-slate-400 block">SWING SIGNAL</span><strong class="text-slate-800">${esc(a.swing_signal || a.pullback_zone)}</strong></div>
+                <div><span class="text-slate-400 block">SWING SL / TP (R:R)</span><strong class="text-slate-800">${esc(a.swing_sl_pct ?? 1.5)}% / ${esc(a.swing_tp_pct ?? 3.2)}% (1:${esc(a.swing_rr ?? 2.1)})</strong></div>
+                <div><span class="text-slate-400 block">10D / 25D RS</span><strong class="text-slate-800">${Number(a.momentum_10d_pct || 0).toFixed(1)}% / ${Number(a.momentum_25d_pct || 0).toFixed(1)}%</strong></div>
+                <div><span class="text-slate-400 block">ML SWING / CHOP</span><strong class="text-indigo-700">${Number(a.swing_continuation_prob_pct || a.trending_prob_pct || 50).toFixed(0)}% · Chop ${Number(a.choppy_trap_risk_score || a.tail_risk_score || 50).toFixed(0)}</strong></div>
+              </div>
+              <div class="text-[10px] text-slate-500 border-t border-slate-100 pt-1.5">${esc(reasons)}</div>
+            </div>`;
+        }).join('')
+        : 'Click Scan to analyze your active Asset List.';
+    }
+
+    const sug = (analysisObj && analysisObj.top5_suggestion) || {};
+    if (sug.summary) setText(`an-${prefix}-sug-summary`, sug.summary);
+    const listKey = prefix === 'mt' ? 'mtAllocs' : 'stAllocs';
+    if (!extraState[listKey].length && Array.isArray(sug.picked) && sug.picked.length) {
+      extraState[listKey] = sug.picked.map((p) => ({
+        symbol: p.symbol,
+        direction: p.direction,
+        weight_pct: Number(p.suggested_weight_pct || 16),
+      }));
+    }
+    renderTierBuilder(prefix);
+  }
 
   function renderTierDesk(snap, tierKey, prefix) {
     const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
@@ -824,25 +934,6 @@
     }
   }
 
-  function renderTierAnalysisGrid(analysisObj, prefix) {
-    const assets = (analysisObj && analysisObj.assets) || [];
-    setText(`an-${prefix}-count-pill`, `${assets.length} Assets`);
-    const grid = document.getElementById(`an-${prefix}-asset-grid`);
-    if (!grid) return;
-    grid.innerHTML = assets.length
-      ? assets.map((a) => `
-        <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <strong class="text-slate-900">${esc(a.symbol)}</strong>
-            <span class="px-1.5 py-0.5 rounded font-bold ${Number(a.score) >= 60 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${Number(a.score || 0).toFixed(1)} · ${esc(a.direction)}</span>
-          </div>
-          <div class="text-[11px] text-slate-600">${esc(a.macro_trend)} · ${esc(a.pullback_zone)}</div>
-          <div class="text-[11px] text-slate-500">ML: ${Number(a.trending_prob_pct || 50).toFixed(0)}% · Risk: ${Number(a.tail_risk_score || 50).toFixed(0)} · Swap: ${Number(a.swap_annual_est_pct || 0).toFixed(1)}%</div>
-        </div>
-      `).join('')
-      : 'Click Scan to analyze your active Asset List.';
-  }
-
   function renderUnifiedAnalytics(snap) {
     const an = snap.analytics || {};
     const comb = an.combined || {};
@@ -898,39 +989,64 @@
   }
 
   async function runTierSim(prefix, tierKey, triggerBtn = null) {
+    if (!S().api) return;
     return withBtnLoader(triggerBtn, async () => {
-      const horizon = prefix === 'mt' ? extraState.mtHorizon : extraState.stHorizon;
-      const cap = parseFloat((document.getElementById(`${prefix}-sim-capital`) || {}).value) || 500;
-      const r = await S().api('/investment/simulate', {
-        method: 'POST',
-        body: JSON.stringify({ tier: tierKey, horizon, initial_capital: cap, allocations: (ui.builderAllocations || []).slice(0, 5) }),
-      });
-      const d = r && r.data;
-      if (!d || !d.scenarios) return;
-      const cEl = document.getElementById(`${prefix}-sim-cards`);
-      if (cEl) {
-        cEl.innerHTML = Object.values(d.scenarios).map((sc) => `
-          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
-            <div class="font-bold text-slate-900">${esc(sc.label)}</div>
-            <div>P50: <strong>${fmtUsd(sc.end_p50)}</strong> (${sc.return_p50_pct}%)</div>
-            <div class="text-[10px] text-slate-500">P10 ${fmtUsd(sc.end_p10)} · P90 ${fmtUsd(sc.end_p90)} · DD ${sc.max_drawdown_pct}%</div>
-          </div>
-        `).join('');
-      }
-      const chEl = document.getElementById(`${prefix}-sim-chart`);
-      if (chEl && window.LightweightCharts && d.scenarios.base && Array.isArray(d.scenarios.base.curve)) {
-        const k = prefix === 'mt' ? 'mtChart' : 'stChart';
-        if (extraState[k]) { extraState[k].remove(); extraState[k] = null; }
-        extraState[k] = window.LightweightCharts.createChart(chEl, {
-          width: chEl.clientWidth || 600,
-          height: 270,
-          layout: { background: { color: '#ffffff' }, textColor: '#334155' },
-          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      try {
+        const horizon = prefix === 'mt' ? extraState.mtHorizon : extraState.stHorizon;
+        const cap = parseFloat((document.getElementById(`${prefix}-sim-capital`) || {}).value) || 500;
+        const list = prefix === 'mt' ? extraState.mtAllocs : extraState.stAllocs;
+        const allocs = list.length ? list : [{ symbol: 'US500', weight_pct: 40 }, { symbol: 'GBPNZD', weight_pct: 40 }];
+        const r = await S().api('/investment/simulate', {
+          method: 'POST',
+          body: { tier: tierKey, horizon, initial_capital: cap, allocations: allocs.slice(0, 5) },
         });
-        const ser = extraState[k].addLineSeries({ color: '#4f46e5', lineWidth: 2 });
-        const baseT = Math.floor(Date.now() / 1000);
-        ser.setData(d.scenarios.base.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
-        extraState[k].timeScale().fitContent();
+        const d = r && r.data;
+        if (!d || !d.scenarios) return;
+        const order = [
+          { key: 'base', label: 'Base', color: '#4f46e5' },
+          { key: 'bull', label: 'Bull', color: '#059669' },
+          { key: 'crash_blip', label: 'Crash Blip', color: '#dc2626' },
+          { key: 'choppy', label: 'Choppy', color: '#d97706' },
+          { key: 'what_if_compare', label: 'What-If', color: '#0ea5e9' },
+        ];
+        const cEl = document.getElementById(`${prefix}-sim-cards`);
+        if (cEl) {
+          cEl.innerHTML = order.map((o) => {
+            const sc = d.scenarios[o.key];
+            if (!sc) return '';
+            return `
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
+                <div class="flex items-center gap-1.5 font-bold text-slate-900">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background:${o.color}"></span>
+                  <span>${esc(o.label)}</span>
+                </div>
+                <div>P50: <strong>${fmtUsd(sc.end_p50)}</strong> (${sc.return_p50_pct >= 0 ? '+' : ''}${sc.return_p50_pct}%)</div>
+                <div class="text-[10px] text-slate-500">P10 ${fmtUsd(sc.end_p10)} · P90 ${fmtUsd(sc.end_p90)}</div>
+                <div class="text-[10px] text-rose-600">Max DD ${sc.max_drawdown_pct}% · Swap ${fmtUsd(sc.cumulative_swap_usd)}</div>
+              </div>`;
+          }).join('');
+        }
+        const chEl = document.getElementById(`${prefix}-sim-chart`);
+        if (chEl && chEl.offsetParent !== null && window.LightweightCharts) {
+          const k = prefix === 'mt' ? 'mtChart' : 'stChart';
+          if (extraState[k]) { extraState[k].remove(); extraState[k] = null; }
+          extraState[k] = window.LightweightCharts.createChart(chEl, {
+            width: chEl.clientWidth || 640,
+            height: 270,
+            layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace' },
+            grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+          });
+          const baseT = Math.floor(Date.now() / 1000);
+          order.forEach((o) => {
+            const sc = d.scenarios[o.key];
+            if (!sc || !Array.isArray(sc.curve)) return;
+            const ser = extraState[k].addLineSeries({ color: o.color, lineWidth: 2, title: o.label });
+            ser.setData(sc.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
+          });
+          extraState[k].timeScale().fitContent();
+        }
+      } catch (err) {
+        if (S().showToast) S().showToast(err.message || 'Tier simulation failed', true);
       }
     }, 'Simulating…');
   }
@@ -967,18 +1083,69 @@
           }, null, fOpen.querySelector('[type="submit"]'));
         });
       }
+      const loadTopBtn = document.getElementById(`btn-${prefix}-load-top5`);
+      if (loadTopBtn) {
+        loadTopBtn.addEventListener('click', () => {
+          const snap = ui.snapshot || {};
+          const an = prefix === 'mt' ? (snap.mid_term_analysis || {}) : (snap.short_term_analysis || {});
+          const picked = (an.top5_suggestion && an.top5_suggestion.picked) || [];
+          extraState[prefix === 'mt' ? 'mtAllocs' : 'stAllocs'] = picked.map((p) => ({
+            symbol: p.symbol,
+            direction: p.direction,
+            weight_pct: Number(p.suggested_weight_pct || 16),
+          }));
+          renderTierBuilder(prefix);
+          runTierSim(prefix, tierKey, loadTopBtn);
+        });
+      }
+      const saveBskBtn = document.getElementById(`btn-${prefix}-save-basket`);
+      if (saveBskBtn) {
+        saveBskBtn.addEventListener('click', () => {
+          const list = prefix === 'mt' ? extraState.mtAllocs : extraState.stAllocs;
+          const label = prefix === 'mt' ? 'Mid-Term Cycle' : 'Short-Term Swing';
+          const name = window.prompt(`Basket Name (${label}):`, `${label} Top-5`);
+          if (!name) return;
+          const budget = parseFloat(window.prompt('Allocate Budget ($):', '100') || '0');
+          if (!(budget >= 0)) return;
+          sendCmd('create_basket', { name, allocated_budget_usd: budget, tier: tierKey, target_allocations: list }, null, saveBskBtn);
+        });
+      }
       const simBtn = document.getElementById(`btn-${prefix}-run-sim`);
       if (simBtn) simBtn.addEventListener('click', () => runTierSim(prefix, tierKey, simBtn));
       document.querySelectorAll(`[data-${prefix}-sim-h]`).forEach((btn) => {
         btn.addEventListener('click', () => {
           if (prefix === 'mt') extraState.mtHorizon = btn.dataset.mtSimH || '6M';
           else extraState.stHorizon = btn.dataset.stSimH || '1M';
+          document.querySelectorAll(`.${prefix}-sim-btn`).forEach((b) => {
+            b.className = b === btn
+              ? `${prefix}-sim-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-xs`
+              : `${prefix}-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600`;
+          });
           runTierSim(prefix, tierKey, btn);
         });
       });
     });
 
+    document.addEventListener('input', (e) => {
+      const wt = e.target.closest('[data-extra-wt]');
+      if (!wt) return;
+      const [p, i] = wt.dataset.extraWt.split(':');
+      const list = p === 'mt' ? extraState.mtAllocs : extraState.stAllocs;
+      if (list[Number(i)]) {
+        list[Number(i)].weight_pct = parseFloat(wt.value) || 0;
+        renderTierBuilder(p);
+      }
+    });
+
     document.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-extra-del]');
+      if (del) {
+        const [p, i] = del.dataset.extraDel.split(':');
+        const list = p === 'mt' ? extraState.mtAllocs : extraState.stAllocs;
+        list.splice(Number(i), 1);
+        renderTierBuilder(p);
+        return;
+      }
       const sel = e.target.closest('[data-extra-sel]');
       if (sel) {
         const [p, id] = sel.dataset.extraSel.split(':');
@@ -1003,10 +1170,12 @@
       ui.open = true;
       ui.activeTab = tabName || ui.activeTab || 'investment-home';
       bindEvents();
-      loadSnapshot(false).then(() => {
-        if (ui.activeTab === 'investment-analysis-long') runSimulation();
-        else if (ui.activeTab === 'investment-analysis-mid') runTierSim('mt', 'MID_TERM');
-        else if (ui.activeTab === 'investment-analysis-short') runTierSim('st', 'SHORT_TERM');
+      loadSnapshot(true).then(() => {
+        setTimeout(() => {
+          if (ui.activeTab === 'investment-analysis-long') runSimulation();
+          else if (ui.activeTab === 'investment-analysis-mid') runTierSim('mt', 'MID_TERM');
+          else if (ui.activeTab === 'investment-analysis-short') runTierSim('st', 'SHORT_TERM');
+        }, 80);
       });
       clearInterval(ui.pollTimer);
       ui.pollTimer = setInterval(() => {

@@ -12,8 +12,8 @@
         <p class="text-xs text-slate-600 mt-1">হেজ ট্রেডিং দিয়ে কীভাবে মার্কেট কোন দিকে যাবে তা অনুমান না করেই নিয়মিত প্রফিট করা যায় — সহজ বাংলা গাইড।</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('hedge-home')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Hedge Home &rarr;</button>
-        <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('hedge-strategies')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700">Strategies &rarr;</button>
+        <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('hedge-home')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Hedge Home &rarr;</button>
+        <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('hedge-strategies')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700">Strategies &rarr;</button>
       </div>
     </div>
   </section>

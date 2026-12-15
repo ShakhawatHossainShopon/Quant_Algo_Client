@@ -15,9 +15,9 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('investment-home')" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition">1. Investment Home &rarr;</button>
-        <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('investment-analysis-long')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">2. Analysis &amp; Sim &rarr;</button>
-        <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('investment-long-term')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">3. Long-Term Portfolio &rarr;</button>
+        <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('investment-home')" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition">1. Investment Home &rarr;</button>
+        <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('investment-analysis-long')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">2. Analysis &amp; Sim &rarr;</button>
+        <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('investment-long-term')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">3. Long-Term Portfolio &rarr;</button>
       </div>
     </div>
 
@@ -76,7 +76,7 @@
         <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-700">Page 1 · /investment-home</span>
         <h3 class="text-sm font-extrabold text-slate-900">১. Investment Home — মূল ড্যাশবোর্ড, বাজেট ও অ্যাসেট লিস্ট</h3>
       </div>
-      <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('investment-home')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">পেজে যান &rarr;</button>
+      <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('investment-home')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">পেজে যান &rarr;</button>
     </div>
 
     <div class="p-4 space-y-3 text-xs text-slate-700">
@@ -126,7 +126,7 @@
         <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-700">Page 2 · /investment-analysis-long</span>
         <h3 class="text-sm font-extrabold text-slate-900">২. Long-Term Analysis &amp; Simulator — AI/ML বিশ্লেষণ ও ভবিষ্যৎ সিমুলেটর</h3>
       </div>
-      <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('investment-analysis-long')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">পেজে যান &rarr;</button>
+      <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('investment-analysis-long')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">পেজে যান &rarr;</button>
     </div>
 
     <div class="p-4 space-y-3 text-xs text-slate-700">
@@ -186,7 +186,7 @@
         <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-700">Page 3 · /investment-long-term</span>
         <h3 class="text-sm font-extrabold text-slate-900">৩. Long-Term Portfolio — বাস্কেট, লাইভ ট্রেড, হেজ বাকেট ও AI Watcher</h3>
       </div>
-      <button type="button" onclick="window.__quantShell && window.__quantShell.switchToTab('investment-long-term')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">পেজে যান &rarr;</button>
+      <button type="button" onclick="window.QuantShared && window.QuantShared.switchToTab('investment-long-term')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">পেজে যান &rarr;</button>
     </div>
 
     <div class="p-4 space-y-3 text-xs text-slate-700">

@@ -13,24 +13,19 @@
     bound: false,
   };
 
-  const S = () => window.__quantShell || {};
-  const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const fmtUsd = (n) => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  async function apiGet(path) {
-    return S().api ? S().api(path) : fetch('/api' + path).then((r) => r.json());
-  }
-
-  async function apiPost(path, body) {
-    if (S().api) return S().api(path, { method: 'POST', body: JSON.stringify(body || {}) });
-    return fetch('/api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
-  }
-
-  function toast(msg, type = 'info') {
-    if (S().showToast) S().showToast(msg, type);
-  }
+  const S = () => window.QuantShared || {};
+  const esc = (v) => (S().esc ? S().esc(v) : String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+  const fmtUsd = (n) => {
+    const x = Number(n) || 0;
+    const sign = x < 0 ? '-' : '';
+    return `${sign}$${Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
 
   const SPINNER_SVG = '<svg class="inline-block w-3.5 h-3.5 mr-1 animate-spin align-text-bottom" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
+
+  function toast(msg, isError = false) {
+    if (S().showToast) S().showToast(msg, !!isError);
+  }
 
   async function withBtnLoader(btnOrNull, fn, label = 'Working…') {
     const btn = (btnOrNull && btnOrNull.tagName) ? btnOrNull : (document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
@@ -51,23 +46,37 @@
     }
   }
 
+  async function apiGet(path) {
+    if (!S().api) throw new Error('App API client not ready');
+    return S().api(path);
+  }
+
+  async function apiPost(path, bodyObj) {
+    if (!S().api) throw new Error('App API client not ready');
+    return S().api(path, { method: 'POST', body: bodyObj || {} });
+  }
+
   async function sendCmd(action, payload = {}, btnEl = null) {
     return withBtnLoader(btnEl, async () => {
       try {
         const r = await apiPost('/hedge/command', { action, payload });
         if (r && r.success) {
-          toast(r.message || `Queued ${action}`, 'success');
-          await new Promise((res) => setTimeout(res, 900));
+          toast(r.message || `Queued ${action}`, false);
+          await new Promise((res) => setTimeout(res, 1500));
           await loadSnapshot(true);
+          if (action === 'scan_strategies' || action === 'refresh_watcher') {
+            setTimeout(() => loadSnapshot(true), 2500);
+            setTimeout(() => loadSnapshot(true), 5000);
+          }
         } else {
-          toast((r && r.message) || `Failed ${action}`, 'error');
+          toast((r && r.message) || `Failed ${action}`, true);
         }
         return r;
       } catch (e) {
-        toast(e.message || 'Hedge command error', 'error');
+        toast(e.message || 'Hedge command error', true);
         return null;
       }
-    }, 'Processing…');
+    }, action === 'scan_strategies' ? 'Scanning…' : 'Processing…');
   }
 
   function renderHome() {
@@ -116,7 +125,7 @@
             </div>
           </div>
         `).join('')
-        : '<div class="col-span-full text-center py-4 text-slate-400">No Hedge Units created yet.</div>';
+        : '<div class="col-span-full text-center py-4 text-slate-400">No Hedge Units created yet. Set Hedge Budget in Capital Allocation and create your first unit above.</div>';
     }
 
     const pos = snap.positions || [];
@@ -169,6 +178,32 @@
     }
   }
 
+  function renderZChart(pairItem) {
+    if (!pairItem || !Array.isArray(pairItem.spread_curve) || !pairItem.spread_curve.length || !window.LightweightCharts) return;
+    const zEl = document.getElementById('hdg-z-chart');
+    const titleEl = document.getElementById('hdg-z-chart-title');
+    if (titleEl) titleEl.textContent = `Live Spread Z-Score: ${pairItem.pair} (Z=${pairItem.z_score} · r=${pairItem.correlation} · β=${pairItem.beta_ratio})`;
+    if (!zEl || zEl.offsetParent === null) return;
+    if (ui.zChart) { ui.zChart.remove(); ui.zChart = null; }
+    ui.zChart = window.LightweightCharts.createChart(zEl, {
+      width: zEl.clientWidth || 500,
+      height: 240,
+      layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace' },
+      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+    });
+    const baseT = Math.floor(Date.now() / 1000) - pairItem.spread_curve.length * 86400;
+    const times = pairItem.spread_curve.map((_, i) => baseT + i * 86400);
+    const zLine = ui.zChart.addLineSeries({ color: '#4f46e5', lineWidth: 2, title: 'Z-Score' });
+    zLine.setData(pairItem.spread_curve.map((pt, i) => ({ time: times[i], value: Number(pt.z || 0) })));
+    const p2 = ui.zChart.addLineSeries({ color: '#dc2626', lineWidth: 1, lineStyle: 2, title: '+2σ' });
+    p2.setData(times.map((t) => ({ time: t, value: 2.0 })));
+    const z0 = ui.zChart.addLineSeries({ color: '#059669', lineWidth: 1, lineStyle: 2, title: 'TP 0' });
+    z0.setData(times.map((t) => ({ time: t, value: 0.0 })));
+    const m2 = ui.zChart.addLineSeries({ color: '#dc2626', lineWidth: 1, lineStyle: 2, title: '-2σ' });
+    m2.setData(times.map((t) => ({ time: t, value: -2.0 })));
+    ui.zChart.timeScale().fitContent();
+  }
+
   function renderStrategies() {
     const scan = (ui.snapshot && ui.snapshot.last_scan) || {};
     const wrap = document.getElementById('hdg-scan-results');
@@ -177,58 +212,57 @@
     const volR = scan.volatility_range_hedge || [];
     const tail = scan.tail_risk_shield || [];
 
-    if (stat.length && stat[0].spread_curve && window.LightweightCharts) {
-      const zEl = document.getElementById('hdg-z-chart');
-      const titleEl = document.getElementById('hdg-z-chart-title');
-      if (titleEl) titleEl.textContent = `Live Pair Spread Z-Score: ${stat[0].pair} (Z=${stat[0].z_score})`;
-      if (zEl) {
-        if (ui.zChart) { ui.zChart.remove(); ui.zChart = null; }
-        ui.zChart = window.LightweightCharts.createChart(zEl, {
-          width: zEl.clientWidth || 450,
-          height: 240,
-          layout: { background: { color: '#ffffff' }, textColor: '#334155' },
-          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
-        });
-        const s = ui.zChart.addLineSeries({ color: '#4f46e5', lineWidth: 2 });
-        const baseT = Math.floor(Date.now() / 1000) - stat[0].spread_curve.length * 86400;
-        s.setData(stat[0].spread_curve.map((pt, i) => ({ time: baseT + i * 86400, value: Number(pt.z || 0) })));
-        ui.zChart.timeScale().fitContent();
-      }
-    }
+    if (stat.length) renderZChart(stat[0]);
 
     if (!wrap) return;
     const cards = [];
-    stat.slice(0, 4).forEach((x) => {
+    stat.forEach((x, idx) => {
+      const badgeCls = x.signal === 'ENTRY_READY' ? 'bg-emerald-600 text-white' : (x.signal === 'WATCH_ZONE' ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700');
       cards.push(`
-        <div class="rounded-xl border border-indigo-200 bg-indigo-50/30 p-3 space-y-1.5">
-          <div class="flex items-center justify-between"><strong class="text-slate-900">Stat-Arb · ${esc(x.pair)}</strong><span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px]">Z=${x.z_score}</span></div>
-          <div class="text-[11px] text-slate-600">r=${x.correlation} · Beta=${x.beta_ratio} · Half-Life=${x.half_life_days}d · MR Score=${x.mean_reversion_score}</div>
+        <div class="rounded-xl border border-indigo-200 bg-indigo-50/30 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-slate-900">1. Stat-Arb · ${esc(x.pair)}</strong>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${esc(x.signal)} · Z=${x.z_score}</span>
+          </div>
+          <div class="text-[11px] text-slate-600">Corr r=${x.correlation} · OLS β=${x.beta_ratio} · Half-Life=${x.half_life_days}d · MR Score=${x.mean_reversion_score}</div>
           <div class="text-[11px] text-slate-800">${esc(x.plan)}</div>
+          <div class="flex gap-1.5 pt-1">
+            <button type="button" data-hdg-plot-z="${idx}" class="px-2 py-1 rounded border border-indigo-200 bg-white text-indigo-700 text-[11px] font-semibold">Plot Z-Curve</button>
+            <button type="button" data-hdg-deploy='${esc(JSON.stringify({ leg_a: x.leg_a, leg_a_dir: x.leg_a_dir, leg_b: x.leg_b, leg_b_dir: x.leg_b_dir, beta: x.beta_ratio }))}' class="px-2 py-1 rounded bg-indigo-600 text-white text-[11px] font-semibold">Deploy to Unit &rarr;</button>
+          </div>
         </div>
       `);
     });
-    carry.slice(0, 3).forEach((x) => {
+    carry.forEach((x) => {
       cards.push(`
         <div class="rounded-xl border border-emerald-200 bg-emerald-50/30 p-3 space-y-1.5">
-          <div class="flex items-center justify-between"><strong class="text-slate-900">Carry Arb · ${esc(x.pair)}</strong><span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">$${x.net_swap_daily_usd}/d</span></div>
-          <div class="text-[11px] text-slate-600">Eff=${x.efficiency_pct}% · Est APR=${x.est_carry_apr_pct}%</div>
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-slate-900">2. Carry Arb · ${esc(x.pair)}</strong>
+            <span class="px-1.5 py-0.5 rounded ${x.positive_carry ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'} text-[10px] font-bold">$${x.net_swap_daily_usd}/day</span>
+          </div>
+          <div class="text-[11px] text-slate-600">Hedge Eff=${x.efficiency_pct}% · Est Carry APR=${x.est_carry_apr_pct}% · β=${x.beta_ratio}</div>
+          <div class="text-[11px] text-slate-800">${esc(x.plan)}</div>
+          <div class="pt-1">
+            <button type="button" data-hdg-deploy='${esc(JSON.stringify({ leg_a: x.leg_a, leg_a_dir: x.leg_a_dir, leg_b: x.leg_b, leg_b_dir: x.leg_b_dir, beta: x.beta_ratio }))}' class="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold">Deploy Carry Pair &rarr;</button>
+          </div>
+        </div>
+      `);
+    });
+    volR.slice(0, 4).forEach((x) => {
+      cards.push(`
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+          <div class="flex items-center justify-between"><strong class="text-slate-900">3. Range Hedge · ${esc(x.symbol)}</strong><span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">Pos ${x.range_pos_pct}%</span></div>
+          <div class="text-[11px] text-slate-600">Range [${x.range_low} – ${x.range_high}] · Counter Trigger @ ${x.counter_hedge_trigger}</div>
           <div class="text-[11px] text-slate-800">${esc(x.plan)}</div>
         </div>
       `);
     });
-    volR.slice(0, 2).forEach((x) => {
-      cards.push(`
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
-          <div class="flex items-center justify-between"><strong class="text-slate-900">Range Hedge · ${esc(x.symbol)}</strong><span class="text-[10px] text-slate-500">Pos ${x.range_pos_pct}%</span></div>
-          <div class="text-[11px] text-slate-700">${esc(x.plan)}</div>
-        </div>
-      `);
-    });
-    tail.slice(0, 2).forEach((x) => {
+    tail.forEach((x) => {
       cards.push(`
         <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-1">
-          <div class="flex items-center justify-between"><strong class="text-slate-900">Tail Shield · ${esc(x.shield_symbol)}</strong><span class="text-[10px] font-bold text-amber-800">${esc(x.stress_level)}</span></div>
-          <div class="text-[11px] text-slate-700">${esc(x.plan)}</div>
+          <div class="flex items-center justify-between"><strong class="text-slate-900">4. Tail Shield · ${esc(x.shield_symbol)}</strong><span class="px-1.5 py-0.5 rounded bg-amber-100 text-[10px] font-bold text-amber-900">${esc(x.stress_level)} (${x.vol_expansion_ratio}x)</span></div>
+          <div class="text-[11px] text-slate-600">Suggested Protective Lot: ${x.suggested_hedge_lots_per_1k}L / $1,000 exposure</div>
+          <div class="text-[11px] text-slate-800">${esc(x.plan)}</div>
         </div>
       `);
     });
@@ -270,7 +304,7 @@
 
     const eqEl = document.getElementById('hdg-equity-chart');
     const curve = a.equity_curve || [];
-    if (eqEl && window.LightweightCharts) {
+    if (eqEl && eqEl.offsetParent !== null && window.LightweightCharts) {
       if (ui.eqChart) { ui.eqChart.remove(); ui.eqChart = null; }
       ui.eqChart = window.LightweightCharts.createChart(eqEl, {
         width: eqEl.clientWidth || 450,
@@ -298,29 +332,37 @@
 
   async function runHedgeSim(btnEl = null) {
     return withBtnLoader(btnEl, async () => {
-      const strategy = (document.getElementById('hdg-sim-strategy') || {}).value || 'stat_arb_pair';
-      const horizon = (document.getElementById('hdg-sim-horizon') || {}).value || '3M';
-      const capital_usd = parseFloat((document.getElementById('hdg-sim-cap') || {}).value) || 500;
-      const r = await apiPost('/hedge/simulate', { strategy, horizon, capital_usd });
-      const d = r && r.data;
-      if (!d) return;
-      const sumEl = document.getElementById('hdg-sim-summary');
-      if (sumEl) {
-        sumEl.textContent = `${d.horizon} (${d.strategy}): P10 ${fmtUsd(d.end_p10)} · P50 ${fmtUsd(d.end_p50)} (${d.expected_return_pct >= 0 ? '+' : ''}${d.expected_return_pct}%) · P90 ${fmtUsd(d.end_p90)} · Max DD ${d.max_spread_drawdown_pct}%`;
-      }
-      const chEl = document.getElementById('hdg-sim-chart');
-      if (chEl && window.LightweightCharts && Array.isArray(d.curve)) {
-        if (ui.simChart) { ui.simChart.remove(); ui.simChart = null; }
-        ui.simChart = window.LightweightCharts.createChart(chEl, {
-          width: chEl.clientWidth || 450,
-          height: 190,
-          layout: { background: { color: '#ffffff' }, textColor: '#334155' },
-          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
-        });
-        const s50 = ui.simChart.addLineSeries({ color: '#4f46e5', lineWidth: 2 });
-        const baseT = Math.floor(Date.now() / 1000);
-        s50.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
-        ui.simChart.timeScale().fitContent();
+      try {
+        const strategy = (document.getElementById('hdg-sim-strategy') || {}).value || 'stat_arb_pair';
+        const horizon = (document.getElementById('hdg-sim-horizon') || {}).value || '3M';
+        const capital_usd = parseFloat((document.getElementById('hdg-sim-cap') || {}).value) || 500;
+        const r = await apiPost('/hedge/simulate', { strategy, horizon, capital_usd });
+        const d = r && r.data;
+        if (!d) return;
+        const sumEl = document.getElementById('hdg-sim-summary');
+        if (sumEl) {
+          sumEl.innerHTML = `<strong>${esc(d.horizon)} (${esc(d.strategy)})</strong>: P10 <strong>${fmtUsd(d.end_p10)}</strong> · Median P50 <strong class="text-indigo-700">${fmtUsd(d.end_p50)} (${d.expected_return_pct >= 0 ? '+' : ''}${d.expected_return_pct}%)</strong> · P90 <strong class="text-emerald-700">${fmtUsd(d.end_p90)}</strong> · Max Spread DD <strong class="text-rose-700">${d.max_spread_drawdown_pct}%</strong>`;
+        }
+        const chEl = document.getElementById('hdg-sim-chart');
+        if (chEl && chEl.offsetParent !== null && window.LightweightCharts && Array.isArray(d.curve)) {
+          if (ui.simChart) { ui.simChart.remove(); ui.simChart = null; }
+          ui.simChart = window.LightweightCharts.createChart(chEl, {
+            width: chEl.clientWidth || 450,
+            height: 200,
+            layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace' },
+            grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+          });
+          const baseT = Math.floor(Date.now() / 1000);
+          const s90 = ui.simChart.addLineSeries({ color: '#059669', lineWidth: 1, lineStyle: 2, title: 'P90' });
+          const s50 = ui.simChart.addLineSeries({ color: '#4f46e5', lineWidth: 2, title: 'P50' });
+          const s10 = ui.simChart.addLineSeries({ color: '#dc2626', lineWidth: 1, lineStyle: 2, title: 'P10' });
+          s90.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p90) })));
+          s50.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
+          s10.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p10) })));
+          ui.simChart.timeScale().fitContent();
+        }
+      } catch (e) {
+        toast(e.message || 'Hedge simulation failed', true);
       }
     }, 'Simulating…');
   }
@@ -336,7 +378,7 @@
           renderAnalytics();
         }
       } catch (e) {
-        if (!silent) toast(e.message || 'Failed loading hedge snapshot', 'error');
+        if (!silent) toast(e.message || 'Failed loading hedge snapshot', true);
       }
     };
     return silent ? run() : withBtnLoader(btnEl, run, 'Syncing…');
@@ -353,6 +395,10 @@
     if (sBtn) sBtn.addEventListener('click', () => sendCmd('scan_strategies', {}, sBtn));
     const simBtn = document.getElementById('btn-hdg-sim');
     if (simBtn) simBtn.addEventListener('click', () => runHedgeSim(simBtn));
+    const simStrat = document.getElementById('hdg-sim-strategy');
+    if (simStrat) simStrat.addEventListener('change', () => runHedgeSim());
+    const simH = document.getElementById('hdg-sim-horizon');
+    if (simH) simH.addEventListener('change', () => runHedgeSim());
 
     const uForm = document.getElementById('form-hdg-create-unit');
     if (uForm) {
@@ -362,7 +408,7 @@
           name: document.getElementById('hdg-unit-name').value.trim(),
           strategy: document.getElementById('hdg-unit-strategy').value,
           allocated_budget_usd: parseFloat(document.getElementById('hdg-unit-budget').value) || 0,
-        });
+        }, uForm.querySelector('[type="submit"]'));
       });
     }
 
@@ -380,7 +426,7 @@
           leg_b_vol: parseFloat(document.getElementById('hdg-open-b-vol').value) || 0.01,
           beta_ratio: parseFloat(document.getElementById('hdg-open-beta').value) || 1.0,
           allocated_usd: parseFloat(document.getElementById('hdg-open-alloc').value) || 50,
-        });
+        }, pForm.querySelector('[type="submit"]'));
       });
     }
 
@@ -388,19 +434,50 @@
     if (tabHome) {
       tabHome.addEventListener('click', (e) => {
         const del = e.target.closest('[data-hdg-del-unit]');
-        if (del) { sendCmd('delete_hedge_unit', { unit_id: Number(del.dataset.hdgDelUnit) }); return; }
+        if (del) { sendCmd('delete_hedge_unit', { unit_id: Number(del.dataset.hdgDelUnit) }, del); return; }
         const tp = e.target.closest('[data-hdg-tp-leg]');
         if (tp) {
           const [pid, leg] = tp.dataset.hdgTpLeg.split(':');
-          sendCmd('take_profit_leg', { position_id: Number(pid), leg });
+          sendCmd('take_profit_leg', { position_id: Number(pid), leg }, tp);
           return;
         }
         const cl = e.target.closest('[data-hdg-close-pair]');
-        if (cl) sendCmd('close_hedge_pair', { position_id: Number(cl.dataset.hdgClosePair) });
+        if (cl) sendCmd('close_hedge_pair', { position_id: Number(cl.dataset.hdgClosePair) }, cl);
       });
       tabHome.addEventListener('change', (e) => {
         const chk = e.target.closest('[data-hdg-auto-tp]');
         if (chk) sendCmd('toggle_unit_auto_tp', { unit_id: Number(chk.dataset.hdgAutoTp), auto_tp_z0: chk.checked });
+      });
+    }
+
+    const tabStrat = document.getElementById('tab-hedge-strategies');
+    if (tabStrat) {
+      tabStrat.addEventListener('click', (e) => {
+        const plotBtn = e.target.closest('[data-hdg-plot-z]');
+        if (plotBtn) {
+          const idx = Number(plotBtn.dataset.hdgPlotZ);
+          const stat = (ui.snapshot && ui.snapshot.last_scan && ui.snapshot.last_scan.stat_arb_pair) || [];
+          if (stat[idx]) renderZChart(stat[idx]);
+          return;
+        }
+        const depBtn = e.target.closest('[data-hdg-deploy]');
+        if (depBtn) {
+          try {
+            const cfg = JSON.parse(depBtn.dataset.hdgDeploy);
+            const aSym = document.getElementById('hdg-open-a-sym');
+            const aDir = document.getElementById('hdg-open-a-dir');
+            const bSym = document.getElementById('hdg-open-b-sym');
+            const bDir = document.getElementById('hdg-open-b-dir');
+            const beta = document.getElementById('hdg-open-beta');
+            if (aSym) aSym.value = cfg.leg_a || '';
+            if (aDir) aDir.value = cfg.leg_a_dir || 'SELL';
+            if (bSym) bSym.value = cfg.leg_b || '';
+            if (bDir) bDir.value = cfg.leg_b_dir || 'BUY';
+            if (beta) beta.value = Number(cfg.beta || 1).toFixed(2);
+            toast(`Loaded ${cfg.leg_a}/${cfg.leg_b} into Guided Hedge Entry`, false);
+            if (S().switchToTab) S().switchToTab('hedge-home');
+          } catch (_) {}
+        }
       });
     }
   }
@@ -410,8 +487,12 @@
       ui.open = true;
       ui.activeTab = tabName || 'hedge-home';
       bindEvents();
-      loadSnapshot(false).then(() => {
-        if (ui.activeTab === 'hedge-strategies') runHedgeSim();
+      loadSnapshot(true).then(() => {
+        if (ui.activeTab === 'hedge-strategies') {
+          setTimeout(() => { renderStrategies(); runHedgeSim(); }, 80);
+        } else if (ui.activeTab === 'hedge-analytics') {
+          setTimeout(() => renderAnalytics(), 80);
+        }
       });
       clearInterval(ui.pollTimer);
       ui.pollTimer = setInterval(() => {
