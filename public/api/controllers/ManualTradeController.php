@@ -81,6 +81,7 @@ class ManualTradeController
         $vpsStatus = ($lastHb > 0 && ($now - $lastHb) <= OFFLINE_THRESHOLD_SECONDS) ? $rawStatus : 'OFFLINE';
 
         $deskSnap = $this->db->getManualDeskSnapshot();
+        $budgets = $this->db->getDepartmentBudgets();
 
         json_response(true, [
             'snapshot' => $deskSnap,
@@ -95,6 +96,7 @@ class ManualTradeController
             'recent_commands' => $this->db->listRecentManualCommands(15),
             'live_balance_usd' => $this->getLiveBalanceUsd(),
             'active_algo_valuation' => $this->computeActiveAlgoValuation(),
+            'manual_budget' => round((float)($budgets['manual'] ?? 0.0), 2),
         ], 'Manual trade desk snapshot retrieved');
     }
 
@@ -231,6 +233,8 @@ class ManualTradeController
             $payload['symbol'] = $sym;
             $payload['ticket'] = (int)($payload['ticket'] ?? 0);
         } elseif ($action === 'CONFIGURE_DESK') {
+            $fromCapitalHub = !empty($payload['from_capital_hub']);
+            unset($payload['from_capital_hub']);
             $reqAlloc = null;
             if (isset($payload['allocated_capital']) && is_numeric($payload['allocated_capital'])) {
                 $reqAlloc = round((float)$payload['allocated_capital'], 2);
@@ -240,6 +244,11 @@ class ManualTradeController
             if ($reqAlloc !== null) {
                 if ($reqAlloc <= 0) {
                     json_response(false, null, 'allocated_capital must be > 0', 400);
+                }
+                $budgets = $this->db->getDepartmentBudgets();
+                $manualCap = round((float)($budgets['manual'] ?? 0.0), 2);
+                if (!$fromCapitalHub && $reqAlloc > ($manualCap + 0.01)) {
+                    json_response(false, ['manual_budget' => $manualCap], 'Manual Desk budget is controlled from Capital Allocation.', 400);
                 }
                 $liveBal = $this->getLiveBalanceUsd();
                 $algoVal = $this->computeActiveAlgoValuation();

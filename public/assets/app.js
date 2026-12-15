@@ -1237,7 +1237,10 @@
 
   function loadTabData(tab) {
     if (tab === 'capital-analytics' && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onOpen === 'function') window.CapitalAnalyticsUI.onOpen();
-    if (tab === 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onOpen();
+    if (tab === 'manual-trade') {
+      if (window.ManualTradeUI) window.ManualTradeUI.onOpen();
+      if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualOpen === 'function') window.CapitalAnalyticsUI.onManualOpen();
+    }
     if (tab === 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarOpen === 'function') window.ManualTradeUI.onRadarOpen();
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
     if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
@@ -1273,6 +1276,8 @@
 
     const capTabEl = document.getElementById('tab-capital-analytics');
     if (capTabEl) capTabEl.classList.toggle('hidden', validTab !== 'capital-analytics');
+    const manStripEl = document.getElementById('manual-budget-strip');
+    if (manStripEl) manStripEl.classList.toggle('hidden', validTab !== 'manual-trade');
     document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
     const mtTabEl = document.getElementById('tab-manual-trade');
     if (mtTabEl) mtTabEl.classList.toggle('hidden', validTab !== 'manual-trade');
@@ -1288,7 +1293,10 @@
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
     if (validTab !== 'capital-analytics' && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
-    if (validTab !== 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onLeave();
+    if (validTab !== 'manual-trade') {
+      if (window.ManualTradeUI) window.ManualTradeUI.onLeave();
+      if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualLeave === 'function') window.CapitalAnalyticsUI.onManualLeave();
+    }
     if (validTab !== 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarLeave === 'function') window.ManualTradeUI.onRadarLeave();
     if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
     if (validTab !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
@@ -1335,6 +1343,10 @@
 
   // Clicking "Use in Backtest ->" or "Use in New Algo Client ->" on any Read-Only Blueprint
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-go-capital]')) {
+      setWorkspace('capital', { autoNavigate: true });
+      return;
+    }
     const bpBtn = e.target.closest('[data-use-blueprint]');
     if (bpBtn) {
       switchToTab('backtest');

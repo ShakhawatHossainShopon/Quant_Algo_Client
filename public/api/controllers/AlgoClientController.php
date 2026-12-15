@@ -92,14 +92,21 @@ class AlgoClientController
         $clients = $this->db->listAlgoClients();
         $totals = $this->computeActiveCapitalTotals($clients);
         $totalValuation = $totals['total_allocated_valuation'];
+        $algoValuation = $totals['algo_allocated_valuation'];
         $totalStarting = $totals['total_starting_allocated'];
         $liveBal = $this->getLiveBalanceUsd();
         $remainingUnallocated = ($liveBal !== null) ? round(max(0.0, $liveBal - $totalValuation), 2) : null;
+        $budgets = $this->db->getDepartmentBudgets();
+        $algoBudget = round((float)($budgets['algo'] ?? 0.0), 2);
+        $algoBudgetRemaining = round(max(0.0, $algoBudget - $algoValuation), 2);
         $mode = $this->db->getSetting('mt5_account_mode', 'UNKNOWN');
 
         json_response(true, [
             'clients' => $clients,
             'active_symbols' => $totals['active_symbols'],
+            'algo_budget' => $algoBudget,
+            'algo_budget_used' => $algoValuation,
+            'algo_budget_remaining' => $algoBudgetRemaining,
             'total_allocated_valuation' => $totalValuation,
             'total_starting_allocated' => $totalStarting,
             'total_allocated' => $totalValuation,
@@ -122,8 +129,14 @@ class AlgoClientController
         $totals = $this->computeActiveCapitalTotals();
         $liveBal = $this->getLiveBalanceUsd();
         $remUnalloc = ($liveBal !== null) ? round(max(0.0, $liveBal - $totals['total_allocated_valuation']), 2) : null;
+        $budgets = $this->db->getDepartmentBudgets();
+        $algoBudget = round((float)($budgets['algo'] ?? 0.0), 2);
+        $algoUsed = $totals['algo_allocated_valuation'];
         json_response(true, [
             'client' => $client,
+            'algo_budget' => $algoBudget,
+            'algo_budget_used' => $algoUsed,
+            'algo_budget_remaining' => round(max(0.0, $algoBudget - $algoUsed), 2),
             'total_allocated_valuation' => $totals['total_allocated_valuation'],
             'total_starting_allocated' => $totals['total_starting_allocated'],
             'total_allocated' => $totals['total_allocated_valuation'],
@@ -179,10 +192,25 @@ class AlgoClientController
             json_response(false, null, 'Invalid Risk Model bounds: require 0 <= floor < allocated_capital < profit_target', 400);
         }
 
-        // HARD GUARD 2 (Step 15.1): new_allocated_capital <= remaining_unallocated (live_balance - sum(active current_valuation))
+        // HARD GUARD 2 (2-Level Department Budget + Live MT5 Balance)
         $liveBal = $this->getLiveBalanceUsd();
         $totals = $this->computeActiveCapitalTotals();
         $existingValuation = $totals['total_allocated_valuation'];
+        $algoUsed = $totals['algo_allocated_valuation'];
+        $budgets = $this->db->getDepartmentBudgets();
+        $algoCap = round((float)($budgets['algo'] ?? 0.0), 2);
+        if (($algoUsed + $allocated) > ($algoCap + 0.01)) {
+            json_response(
+                false,
+                [
+                    'algo_budget' => $algoCap,
+                    'algo_budget_used' => $algoUsed,
+                    'algo_budget_remaining' => round(max(0.0, $algoCap - $algoUsed), 2),
+                ],
+                "Exceeds Algo Department Budget ($" . number_format($algoCap, 2) . "). Increase Algo Budget in Capital Allocation.",
+                400
+            );
+        }
         if ($liveBal !== null) {
             $rem = round(max(0.0, $liveBal - $existingValuation), 2);
             if ($allocated > ($rem + 0.01)) {
@@ -253,6 +281,16 @@ class AlgoClientController
             $liveBal = $this->getLiveBalanceUsd();
             $otherTotals = $this->computeActiveCapitalTotals(null, $id);
             $thisVal = $this->getClientCurrentValuation($client);
+            $budgets = $this->db->getDepartmentBudgets();
+            $algoCap = round((float)($budgets['algo'] ?? 0.0), 2);
+            if (($otherTotals['algo_allocated_valuation'] + $thisVal) > ($algoCap + 0.01)) {
+                json_response(
+                    false,
+                    null,
+                    "Exceeds Algo Department Budget ($" . number_format($algoCap, 2) . "). Increase Algo Budget in Capital Allocation.",
+                    400
+                );
+            }
             if ($liveBal !== null && ($otherTotals['total_allocated_valuation'] + $thisVal) > ($liveBal + 0.01)) {
                 json_response(false, null, 'Cannot resume: total active equity would exceed Live MT5 Balance', 400);
             }
@@ -300,7 +338,18 @@ class AlgoClientController
         if (strtoupper($client['status']) !== 'STOPPED') {
             $liveBal = $this->getLiveBalanceUsd();
             $allTotals = $this->computeActiveCapitalTotals();
+            $otherTotals = $this->computeActiveCapitalTotals(null, $id);
             $thisVal = $this->getClientCurrentValuation($client);
+            $budgets = $this->db->getDepartmentBudgets();
+            $algoCap = round((float)($budgets['algo'] ?? 0.0), 2);
+            if (($otherTotals['algo_allocated_valuation'] + $allocated) > ($algoCap + 0.01)) {
+                json_response(
+                    false,
+                    null,
+                    "Exceeds Algo Department Budget ($" . number_format($algoCap, 2) . "). Increase Algo Budget in Capital Allocation.",
+                    400
+                );
+            }
             if ($liveBal !== null) {
                 $remUnalloc = round(max(0.0, $liveBal - $allTotals['total_allocated_valuation']), 2);
                 $maxAllowed = round($remUnalloc + $thisVal, 2);

@@ -216,42 +216,44 @@
     modePill.textContent = mm.text;
     modePill.className = `pill ${mm.cls}`;
 
-    const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
-    const val = Number(ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
-    const start = Number(ac.totalStartingAllocated ?? val);
-    const rem = ac.unallocatedUsd !== null && ac.unallocatedUsd !== undefined
-      ? Number(ac.unallocatedUsd)
-      : (bal !== null ? Math.round(Math.max(0, bal - val) * 100) / 100 : null);
-    const pct = bal && bal > 0 ? Math.min(100, (val / bal) * 100) : 0;
+    const algoBudget = ac.algoBudget !== undefined && ac.algoBudget !== null ? Number(ac.algoBudget) : null;
+    const used = Number(ac.algoBudgetUsed ?? ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
+    const rem = ac.algoBudgetRemaining !== undefined && ac.algoBudgetRemaining !== null
+      ? Number(ac.algoBudgetRemaining)
+      : (algoBudget !== null ? Math.round(Math.max(0, algoBudget - used) * 100) / 100 : null);
+    const pct = algoBudget && algoBudget > 0 ? Math.min(100, (used / algoBudget) * 100) : 0;
 
     document.getElementById('ac-alloc-summary').textContent =
-      `Active Algo Equity: ${fmtMoney(val)} (Start ${fmtMoney(start)}) / Live MT5 Balance: ${bal !== null ? fmtMoney(bal) : '—'} (${pct.toFixed(1)}%)`;
+      `Algo Budget: ${fmtMoney(used)} / ${algoBudget !== null ? fmtMoney(algoBudget) : '—'} (${pct.toFixed(1)}%)`;
     document.getElementById('ac-unalloc-summary').textContent =
-      `Remaining Unallocated: ${rem !== null ? fmtMoney(rem) : '—'}`;
+      `${rem !== null ? fmtMoney(rem) : '—'} Remaining`;
     const bar = document.getElementById('ac-alloc-meter');
     bar.style.width = `${pct.toFixed(1)}%`;
-    bar.className = `meter-fill ${pct >= 95 ? 'meter-rose' : pct >= 75 ? 'meter-amber' : 'meter-indigo'}`;
+    bar.className = `meter-fill ${pct >= 95 ? 'meter-rose' : pct > 80 ? 'meter-amber' : 'meter-emerald'}`;
   }
 
   function updateAllocBadge() {
     const fmtMoney = shared().fmtMoney;
     const cap = parseFloat(document.getElementById('ac-rm-capital').value) || 0;
-    const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
-    const val = Number(ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
-    const availBefore = ac.unallocatedUsd !== null && ac.unallocatedUsd !== undefined
-      ? Number(ac.unallocatedUsd)
-      : (bal !== null ? Math.round(Math.max(0, bal - val) * 100) / 100 : null);
+    const algoBudget = ac.algoBudget !== undefined && ac.algoBudget !== null ? Number(ac.algoBudget) : null;
+    const used = Number(ac.algoBudgetUsed ?? 0);
+    const availBefore = ac.algoBudgetRemaining !== undefined && ac.algoBudgetRemaining !== null
+      ? Number(ac.algoBudgetRemaining)
+      : (algoBudget !== null ? Math.round(Math.max(0, algoBudget - used) * 100) / 100 : null);
     const badge = document.getElementById('ac-alloc-pct-badge');
-    if (bal && bal > 0 && availBefore !== null) {
-      const pct = ((cap / bal) * 100).toFixed(1);
+    if (algoBudget !== null && algoBudget > 0 && availBefore !== null) {
+      const pct = ((cap / algoBudget) * 100).toFixed(1);
       const remAfter = Math.round((availBefore - cap) * 100) / 100;
       if (remAfter < 0) {
-        badge.textContent = `${pct}% of MT5 Balance (Exceeds by ${fmtMoney(Math.abs(remAfter))})`;
+        badge.textContent = `${pct}% of Algo Budget (Exceeds by ${fmtMoney(Math.abs(remAfter))})`;
         badge.className = 'pill pill-rose';
       } else {
-        badge.textContent = `${pct}% of MT5 Balance (Remaining: ${fmtMoney(remAfter)})`;
-        badge.className = remAfter === 0 ? 'pill pill-amber' : 'pill pill-indigo';
+        badge.textContent = `${pct}% of Algo Budget (${fmtMoney(remAfter)} Remaining)`;
+        badge.className = remAfter === 0 ? 'pill pill-amber' : 'pill pill-emerald';
       }
+    } else if (algoBudget === 0) {
+      badge.textContent = 'Algo Budget is $0 — Increase in Capital';
+      badge.className = 'pill pill-rose';
     } else {
       badge.textContent = `Allocated: ${fmtMoney(cap)}`;
       badge.className = 'pill pill-indigo';
@@ -1485,6 +1487,9 @@
       if (res.success && res.data) {
         ac.clients = res.data.clients || [];
         ac.activeSymbols = res.data.active_symbols || [];
+        ac.algoBudget = res.data.algo_budget ?? null;
+        ac.algoBudgetUsed = Number(res.data.algo_budget_used ?? 0);
+        ac.algoBudgetRemaining = res.data.algo_budget_remaining ?? null;
         ac.totalAllocatedValuation = Number(res.data.total_allocated_valuation ?? res.data.total_allocated ?? 0);
         ac.totalStartingAllocated = Number(res.data.total_starting_allocated ?? ac.totalAllocatedValuation);
         ac.totalAllocated = ac.totalAllocatedValuation;
@@ -1514,6 +1519,9 @@
         const res = await shared().api(`/algo-clients/${clientId}`);
         if (res.success && res.data && res.data.client) {
           ac.liveBalanceUsd = res.data.live_balance_usd;
+          if (res.data.algo_budget !== undefined) ac.algoBudget = res.data.algo_budget;
+          if (res.data.algo_budget_used !== undefined) ac.algoBudgetUsed = Number(res.data.algo_budget_used);
+          if (res.data.algo_budget_remaining !== undefined) ac.algoBudgetRemaining = res.data.algo_budget_remaining;
           if (res.data.total_allocated_valuation !== undefined) {
             ac.totalAllocatedValuation = Number(res.data.total_allocated_valuation);
             ac.totalAllocated = ac.totalAllocatedValuation;

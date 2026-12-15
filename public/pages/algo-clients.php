@@ -38,14 +38,17 @@
       </div>
     </div>
 
-    <!-- Live MT5 Capital Allocation Progress Bar -->
+    <!-- Algo Department Budget Progress Bar -->
     <div class="mt-4 pt-3.5 border-t border-slate-100">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs">
-        <span id="ac-alloc-summary" class="font-medium text-slate-600 font-mono">Allocated Capital: — / Live MT5 Balance: —</span>
-        <strong id="ac-unalloc-summary" class="font-bold text-slate-900 font-mono">Remaining Unallocated: —</strong>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="ac-alloc-summary" class="font-medium text-slate-700 font-mono">Algo Budget: — / —</span>
+        <div class="flex items-center gap-2.5">
+          <strong id="ac-unalloc-summary" class="font-bold text-slate-900 font-mono">Remaining: —</strong>
+          <button type="button" data-go-capital class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Manage in Capital &rarr;</button>
+        </div>
       </div>
       <div class="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-        <div id="ac-alloc-meter" class="meter-fill meter-indigo h-full rounded-full transition-all duration-300" style="width:0%"></div>
+        <div id="ac-alloc-meter" class="meter-fill meter-emerald h-full rounded-full transition-all duration-300" style="width:0%"></div>
       </div>
     </div>
   </section>

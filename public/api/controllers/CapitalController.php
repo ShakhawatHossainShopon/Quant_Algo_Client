@@ -26,7 +26,7 @@ class CapitalController
         return round(max(0.0, (float)($client['allocated_capital'] ?? 0.0)), 2);
     }
 
-    public function overview(): void
+    private function readMt5BalanceAndEquity(): array
     {
         $snap = $this->db->getSnapshot();
         $mc = !empty($snap['mt5_connection_json']) ? json_decode((string)$snap['mt5_connection_json'], true) : [];
@@ -57,10 +57,18 @@ class CapitalController
             $accountMode = strtoupper((string)($mc['account_mode'] ?? $acc['trade_mode'] ?? 'UNKNOWN'));
         }
 
+        return [$mt5Balance, $mt5Equity, $accountMode];
+    }
+
+    public function overview(): void
+    {
+        [$mt5Balance, $mt5Equity, $accountMode] = $this->readMt5BalanceAndEquity();
+        $deptBudgets = $this->db->getDepartmentBudgets();
+
         // Algo Clients Aggregation
         $clients = $this->db->listAlgoClients();
         $algoAllocated = 0.0;
-        $algoValuation = 0.0;
+        $algoUsedValuation = 0.0;
         $algoRealizedPnl = 0.0;
         $algoFloatingPnl = 0.0;
         $algoNetPnl = 0.0;
@@ -87,16 +95,13 @@ class CapitalController
 
             if ($isActive) {
                 $algoAllocated += $alloc;
-                $algoValuation += $val;
+                $algoUsedValuation += $val;
             }
             $algoRealizedPnl += $realPnl;
             $algoFloatingPnl += $fltPnl;
             $algoNetPnl += $netPnl;
             $algoTotalTrades += $trades;
             $algoWins += $wins;
-
-            $cfg = is_array($c['config'] ?? null) ? $c['config'] : [];
-            $riskCfg = is_array($cfg['risk_config'] ?? null) ? $cfg['risk_config'] : [];
 
             $algoBreakdown[] = [
                 'id' => (int)($c['id'] ?? 0),
@@ -112,19 +117,16 @@ class CapitalController
                 'total_trades' => $trades,
                 'wins' => $wins,
                 'win_rate_pct' => $wr,
-                'risk_config' => $riskCfg,
             ];
         }
 
         // Manual Trade Desk Aggregation
         $manualSnap = $this->db->getManualDeskSnapshot();
         $mSum = is_array($manualSnap['desk_summary'] ?? null) ? $manualSnap['desk_summary'] : [];
-        $mCfg = is_array($manualSnap['config'] ?? null) ? $manualSnap['config'] : [];
         $manualAllocated = isset($mSum['allocated_capital']) && is_numeric($mSum['allocated_capital'])
             ? round(max(0.0, (float)$mSum['allocated_capital']), 2) : 0.0;
         $manualValEq = isset($mSum['valuation_equity']) && is_numeric($mSum['valuation_equity'])
             ? round(max(0.0, (float)$mSum['valuation_equity']), 2) : $manualAllocated;
-        $manualValuation = round(max($manualAllocated, $manualValEq), 2);
         $manualRealized = isset($mSum['realized_pnl']) && is_numeric($mSum['realized_pnl'])
             ? round((float)$mSum['realized_pnl'], 2) : 0.0;
         $manualFloating = isset($mSum['floating_pnl']) && is_numeric($mSum['floating_pnl'])
@@ -145,14 +147,20 @@ class CapitalController
             $manualWinRate = round((float)$mSum['daily_safeguard']['win_rate_pct'], 1);
         }
 
-        // Pool & Conservation-of-Money Totals
+        // Budgets Summary
+        $algoBudget = round((float)($deptBudgets['algo'] ?? 0.0), 2);
+        $manualBudget = round((float)($deptBudgets['manual'] ?? 0.0), 2);
+        $invBudget = round((float)($deptBudgets['investment'] ?? 0.0), 2);
+        $hedgeBudget = round((float)($deptBudgets['hedge'] ?? 0.0), 2);
+        $totalBudgeted = round($algoBudget + $manualBudget + $invBudget + $hedgeBudget, 2);
+        $unbudgetedFreePool = round(max(0.0, $mt5Balance - $totalBudgeted), 2);
+
         $algoAllocated = round($algoAllocated, 2);
-        $algoValuation = round($algoValuation, 2);
+        $algoUsedValuation = round($algoUsedValuation, 2);
+        $algoRemaining = round(max(0.0, $algoBudget - $algoUsedValuation), 2);
         $algoRealizedPnl = round($algoRealizedPnl, 2);
         $algoFloatingPnl = round($algoFloatingPnl, 2);
         $algoNetPnl = round($algoNetPnl, 2);
-        $totalAllocatedValuation = round($algoValuation + $manualValuation, 2);
-        $availableToAllocate = round(max(0.0, $mt5Balance - $totalAllocatedValuation), 2);
         $combinedTradingPnl = round($algoNetPnl + $manualNet, 2);
 
         // Payouts & Deposits Ledger
@@ -170,29 +178,48 @@ class CapitalController
             'mt5_balance_usd' => $mt5Balance,
             'mt5_equity_usd' => $mt5Equity,
             'account_mode' => $accountMode,
-            'algo_allocated' => $algoAllocated,
-            'algo_valuation' => $algoValuation,
-            'algo_net_pnl' => $algoNetPnl,
-            'algo_realized_pnl' => $algoRealizedPnl,
-            'algo_floating_pnl' => $algoFloatingPnl,
-            'algo_total_trades' => $algoTotalTrades,
-            'algo_wins' => $algoWins,
-            'algo_win_rate_pct' => $algoTotalTrades > 0 ? round(($algoWins / $algoTotalTrades) * 100.0, 1) : 0.0,
-            'algo_clients_breakdown' => $algoBreakdown,
-            'manual_allocated' => $manualAllocated,
-            'manual_valuation' => $manualValuation,
-            'manual_equity' => $manualValEq,
-            'manual_net_pnl' => $manualNet,
-            'manual_realized_pnl' => $manualRealized,
-            'manual_floating_pnl' => $manualFloating,
-            'manual_total_trades' => $manualTotalTrades,
-            'manual_wins' => $manualWins,
-            'manual_win_rate_pct' => $manualWinRate,
-            'manual_current_tier' => $manualTier,
-            'manual_risk_config' => is_array($mCfg['risk_config'] ?? null) ? $mCfg['risk_config'] : [],
+            'budgets' => [
+                'algo' => $algoBudget,
+                'manual' => $manualBudget,
+                'investment' => $invBudget,
+                'hedge' => $hedgeBudget,
+                'total_budgeted' => $totalBudgeted,
+                'unbudgeted_free_pool' => $unbudgetedFreePool,
+            ],
+            'algo' => [
+                'budget' => $algoBudget,
+                'used_valuation' => $algoUsedValuation,
+                'allocated_capital' => $algoAllocated,
+                'remaining' => $algoRemaining,
+                'net_pnl' => $algoNetPnl,
+                'realized_pnl' => $algoRealizedPnl,
+                'floating_pnl' => $algoFloatingPnl,
+                'total_trades' => $algoTotalTrades,
+                'wins' => $algoWins,
+                'win_rate_pct' => $algoTotalTrades > 0 ? round(($algoWins / $algoTotalTrades) * 100.0, 1) : 0.0,
+                'clients_breakdown' => $algoBreakdown,
+            ],
+            'manual' => [
+                'budget' => $manualBudget,
+                'allocated_capital' => $manualAllocated,
+                'valuation_equity' => $manualValEq,
+                'net_pnl' => $manualNet,
+                'realized_pnl' => $manualRealized,
+                'floating_pnl' => $manualFloating,
+                'total_trades' => $manualTotalTrades,
+                'wins' => $manualWins,
+                'win_rate_pct' => $manualWinRate,
+                'current_tier' => $manualTier,
+            ],
+            'investment' => [
+                'budget' => $invBudget,
+                'status' => 'COMING_NEXT',
+            ],
+            'hedge' => [
+                'budget' => $hedgeBudget,
+                'status' => 'COMING_NEXT',
+            ],
             'combined_trading_pnl' => $combinedTradingPnl,
-            'total_allocated_valuation' => $totalAllocatedValuation,
-            'available_to_allocate' => $availableToAllocate,
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
                 'total_payouts' => $totalPayouts,
@@ -203,6 +230,70 @@ class CapitalController
             ],
             'entries' => $entries,
         ], 'Capital overview retrieved');
+    }
+
+    public function saveBudgets(array $body): void
+    {
+        [$mt5Balance] = $this->readMt5BalanceAndEquity();
+
+        $algo = isset($body['algo']) && is_numeric($body['algo']) ? round((float)$body['algo'], 2) : null;
+        $manual = isset($body['manual']) && is_numeric($body['manual']) ? round((float)$body['manual'], 2) : null;
+        $investment = isset($body['investment']) && is_numeric($body['investment']) ? round((float)$body['investment'], 2) : 0.0;
+        $hedge = isset($body['hedge']) && is_numeric($body['hedge']) ? round((float)$body['hedge'], 2) : 0.0;
+
+        if ($algo === null || $manual === null || $algo < 0 || $manual < 0 || $investment < 0 || $hedge < 0) {
+            json_response(false, null, 'All department budgets must be valid non-negative numbers', 400);
+        }
+
+        // Compute current active Algo valuation (cannot shrink Algo budget below currently used valuation)
+        $algoUsed = 0.0;
+        foreach ($this->db->listAlgoClients() as $c) {
+            if (strtoupper((string)($c['status'] ?? 'STOPPED')) !== 'STOPPED') {
+                $algoUsed += $this->extractClientValuation($c);
+            }
+        }
+        $algoUsed = round($algoUsed, 2);
+        if (($algo + 0.01) < $algoUsed) {
+            json_response(
+                false,
+                ['algo_used_valuation' => $algoUsed],
+                "Algo Budget ($" . number_format($algo, 2) . ") cannot be lower than active Algo valuation ($" . number_format($algoUsed, 2) . ")",
+                400
+            );
+        }
+
+        $totalBudgeted = round($algo + $manual + $investment + $hedge, 2);
+        if ($mt5Balance > 0 && $totalBudgeted > ($mt5Balance + 0.01)) {
+            json_response(
+                false,
+                ['total_budgeted' => $totalBudgeted, 'mt5_balance_usd' => $mt5Balance],
+                "Total Department Budgets ($" . number_format($totalBudgeted, 2) . ") exceed Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
+                400
+            );
+        }
+
+        $newBudgets = [
+            'algo' => $algo,
+            'manual' => $manual,
+            'investment' => $investment,
+            'hedge' => $hedge,
+        ];
+        $this->db->saveDepartmentBudgets($newBudgets);
+
+        // Sync Manual Desk allocated_capital if Manual budget changed and > 0
+        $manualSnap = $this->db->getManualDeskSnapshot();
+        $curManualAlloc = (float)($manualSnap['desk_summary']['allocated_capital'] ?? 0.0);
+        $manualSyncCmd = null;
+        if ($manual > 0 && abs($manual - $curManualAlloc) > 0.01) {
+            $manualSyncCmd = $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $manual]);
+        }
+
+        json_response(true, [
+            'budgets' => $newBudgets,
+            'total_budgeted' => $totalBudgeted,
+            'unbudgeted_free_pool' => round(max(0.0, $mt5Balance - $totalBudgeted), 2),
+            'manual_sync_command' => $manualSyncCmd,
+        ], 'Department budgets saved');
     }
 
     public function addLedgerEntry(array $body): void

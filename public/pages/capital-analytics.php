@@ -23,9 +23,9 @@
       </div>
 
       <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allocated vs Available Pool</div>
-        <div id="cap-kpi-allocated" class="mt-1 text-xl font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
-        <div id="cap-kpi-available" class="mt-1 text-xs font-mono text-emerald-700 font-semibold tabular-nums">Available: $0.00</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Department Budgets vs Free Pool</div>
+        <div id="cap-kpi-budgeted" class="mt-1 text-xl font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
+        <div id="cap-kpi-free-pool" class="mt-1 text-xs font-mono text-emerald-700 font-semibold tabular-nums">Unbudgeted Free: $0.00</div>
       </div>
 
       <div class="p-4">
@@ -35,61 +35,146 @@
       </div>
 
       <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Trading PnL &amp; True Growth</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Combined PnL &amp; True Growth</div>
         <div id="cap-kpi-pnl" class="mt-1 text-xl font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
         <div id="cap-kpi-growth" class="mt-1 text-xs font-mono text-slate-500 tabular-nums">True Growth: $0.00</div>
       </div>
     </div>
   </section>
 
-  <!-- Desk Performance Breakdown & Allocation Bar -->
+  <!-- Master Department Budget Allocator (ONLY place allowed to set Department Budgets) -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Desk Allocation &amp; Performance Breakdown</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Live Conservation-of-Money capital split across active desks</p>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Master Department Budget Allocator</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Set top-level capital ceilings for each trading department (enforced inside Algo &amp; Manual workspaces)</p>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500">
-          Investment <span class="px-1 py-0.2 rounded bg-white text-[9px] font-bold uppercase text-slate-400 border border-slate-200">Coming Next</span>
-        </span>
-        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500">
-          Hedge Trading <span class="px-1 py-0.2 rounded bg-white text-[9px] font-bold uppercase text-slate-400 border border-slate-200">Coming Next</span>
-        </span>
-      </div>
+      <span id="cap-master-util-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0% Budgeted</span>
     </div>
 
-    <div class="p-4 space-y-4">
-      <!-- Allocation Bar -->
+    <form id="form-cap-budgets" class="p-4 space-y-4">
+      <!-- Total Budgeted / MT5 Balance Bar -->
       <div class="space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
           <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span>Algo: <strong id="cap-bar-algo-lbl">$0.00 (0%)</strong></span>
-            <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Manual: <strong id="cap-bar-manual-lbl">$0.00 (0%)</strong></span>
-            <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200 border border-slate-300"></span>Reserve: <strong id="cap-bar-avail-lbl">$0.00 (0%)</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span>Algo: <strong id="cap-bar-algo-lbl">$0.00</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Manual: <strong id="cap-bar-manual-lbl">$0.00</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Inv/Hedge: <strong id="cap-bar-future-lbl">$0.00</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200 border border-slate-300"></span>Unbudgeted: <strong id="cap-bar-avail-lbl">$0.00</strong></span>
           </div>
-          <span id="cap-bar-util-pct" class="text-slate-500 font-bold">0% Utilized</span>
+          <span id="cap-bar-total-lbl" class="text-slate-700 font-bold">$0.00 / $0.00</span>
         </div>
         <div class="w-full h-3 rounded-full bg-slate-100 border border-slate-200/80 overflow-hidden flex">
           <div id="cap-bar-algo" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
           <div id="cap-bar-manual" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+          <div id="cap-bar-future" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
 
-      <!-- Algo vs Manual Comparison Cards -->
+      <!-- 4 Department Budget Inputs + Progress Bars -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Algo Budget -->
+        <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/30 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-900">Algo Budget</span>
+            <span id="cap-dept-algo-pct" class="font-mono text-[10px] font-bold text-indigo-700">0% used</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+            <input id="cap-budget-algo" type="number" step="0.01" min="0" required class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+            <div id="cap-dept-algo-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="cap-dept-algo-sub" class="text-[10px] font-mono text-slate-500">Used: $0.00 · Rem: $0.00</div>
+        </div>
+
+        <!-- Manual Budget -->
+        <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-900">Manual Budget</span>
+            <span id="cap-dept-manual-pct" class="font-mono text-[10px] font-bold text-emerald-700">0%</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+            <input id="cap-budget-manual" type="number" step="0.01" min="0" required class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+            <div id="cap-dept-manual-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="cap-dept-manual-sub" class="text-[10px] font-mono text-slate-500">Desk Eq: $0.00 · Tier: —</div>
+        </div>
+
+        <!-- Investment Budget (Coming Next) -->
+        <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700">Investment</span>
+            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold uppercase text-slate-400">Coming Next</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+            <input id="cap-budget-investment" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+            <div id="cap-dept-inv-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div class="text-[10px] font-mono text-slate-400">Reserve pre-allocation</div>
+        </div>
+
+        <!-- Hedge Budget (Coming Next) -->
+        <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-700">Hedge Trading</span>
+            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold uppercase text-slate-400">Coming Next</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+            <input id="cap-budget-hedge" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+            <div id="cap-dept-hedge-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div class="text-[10px] font-mono text-slate-400">Reserve pre-allocation</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <span id="cap-budget-live-check" class="text-[11px] font-mono text-slate-500">Total must be &le; Live MT5 Balance</span>
+        <button type="submit" id="btn-cap-save-budgets" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">Save Department Budgets</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Per-Department Allocation & Performance Breakdown -->
+  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-100">
+      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Department Performance &amp; Algo Client Breakdown</h3>
+      <p class="text-[11px] text-slate-500 mt-0.5">Read-only utilization and PnL tracking across Algo &amp; Manual desks</p>
+    </div>
+
+    <div class="p-4 space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <!-- Algo Desk Card -->
+        <!-- Algo Desk Summary + Usage Bar -->
         <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">Algo Clients Desk</h4>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">Algo Clients Department</h4>
             </div>
             <span id="cap-algo-count-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0 Clients</span>
           </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span id="cap-algo-usage-lbl" class="text-slate-600">Used: $0.00 / Budget: $0.00</span>
+              <strong id="cap-algo-rem-lbl" class="text-indigo-700">$0.00 Remaining</strong>
+            </div>
+            <div class="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden">
+              <div id="cap-algo-usage-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
           <div class="grid grid-cols-2 gap-2.5 font-mono text-xs">
             <div class="rounded-lg bg-white border border-slate-200/80 p-2.5">
-              <div class="text-[10px] text-slate-400 font-sans font-semibold uppercase">Allocated / Valuation</div>
+              <div class="text-[10px] text-slate-400 font-sans font-semibold uppercase">Used Valuation</div>
               <div id="cap-algo-val" class="font-extrabold text-slate-900 mt-0.5">$0.00</div>
               <div id="cap-algo-alloc" class="text-[10px] text-slate-500">Start: $0.00</div>
             </div>
@@ -105,20 +190,29 @@
           </div>
         </div>
 
-        <!-- Manual Desk Card -->
+        <!-- Manual Desk Summary -->
         <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">Manual Trade Desk</h4>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">Manual Trade Department</h4>
             </div>
             <span id="cap-manual-tier-pill" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">Tier: —</span>
           </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span id="cap-manual-usage-lbl" class="text-slate-600">Desk Eq: $0.00 / Budget: $0.00</span>
+              <strong id="cap-manual-alloc-lbl" class="text-emerald-700">Allocated: $0.00</strong>
+            </div>
+            <div class="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden">
+              <div id="cap-manual-usage-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
           <div class="grid grid-cols-2 gap-2.5 font-mono text-xs">
             <div class="rounded-lg bg-white border border-slate-200/80 p-2.5">
-              <div class="text-[10px] text-slate-400 font-sans font-semibold uppercase">Allocated / Valuation</div>
+              <div class="text-[10px] text-slate-400 font-sans font-semibold uppercase">Desk Valuation Equity</div>
               <div id="cap-manual-val" class="font-extrabold text-slate-900 mt-0.5">$0.00</div>
-              <div id="cap-manual-alloc" class="text-[10px] text-slate-500">Start: $0.00</div>
+              <div id="cap-manual-alloc" class="text-[10px] text-slate-500">Budget: $0.00</div>
             </div>
             <div class="rounded-lg bg-white border border-slate-200/80 p-2.5">
               <div class="text-[10px] text-slate-400 font-sans font-semibold uppercase">Net PnL</div>
@@ -132,35 +226,10 @@
           </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- Central Capital Control Panel -->
-  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Central Capital Control Panel</h3>
-      <p class="text-[11px] text-slate-500 mt-0.5">Adjust Manual Desk and individual Algo Client capital budgets using live Conservation-of-Money guards</p>
-    </div>
-
-    <div class="p-4 space-y-4">
-      <!-- Manual Desk Allocation Form -->
-      <form id="form-cap-manual-alloc" class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-xs font-extrabold text-slate-900">Manual Trade Desk Budget</div>
-          <div id="cap-manual-ctrl-sub" class="text-[11px] font-mono text-slate-600 mt-0.5">Current Allocated: $0.00 · Max Available: $0.00</div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <div class="relative">
-            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
-            <input id="cap-manual-alloc-input" type="number" step="any" min="1" required class="w-32 pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="200.00" />
-          </div>
-          <button type="submit" id="btn-cap-manual-save" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Update Manual</button>
-        </div>
-      </form>
-
-      <!-- Individual Algo Clients Allocation List -->
+      <!-- Read-Only Algo Clients Breakdown Table -->
       <div>
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Individual Algo Client Budgets</div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Algo Clients Allocation Breakdown (Manage per-client budgets inside Algo workspace)</div>
         <div id="cap-algo-control-list" class="text-xs text-slate-400 font-mono py-3 text-center">
           Loading algo clients…
         </div>
@@ -179,7 +248,6 @@
     </div>
 
     <div class="p-4 space-y-4">
-      <!-- Record New Entry Form -->
       <form id="form-cap-ledger" class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
         <label class="lg:col-span-2 block">
           <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Type</span>
@@ -209,7 +277,6 @@
         </div>
       </form>
 
-      <!-- Responsive Entries Container -->
       <div id="cap-ledger-list" class="text-xs text-slate-400 font-mono py-4 text-center">
         No payouts or deposits recorded yet.
       </div>

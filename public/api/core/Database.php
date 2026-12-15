@@ -2665,4 +2665,59 @@ class Database
         $this->saveJson($data);
         return true;
     }
+
+    // ---------- 2-Level Department Budgets (Algo, Manual, Investment, Hedge) ----------
+    public function getDepartmentBudgets(): array
+    {
+        $raw = $this->getSetting('department_budgets_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        if (is_array($decoded) && array_key_exists('algo', $decoded) && array_key_exists('manual', $decoded)) {
+            return [
+                'algo' => round(max(0.0, (float)($decoded['algo'] ?? 0.0)), 2),
+                'manual' => round(max(0.0, (float)($decoded['manual'] ?? 0.0)), 2),
+                'investment' => round(max(0.0, (float)($decoded['investment'] ?? 0.0)), 2),
+                'hedge' => round(max(0.0, (float)($decoded['hedge'] ?? 0.0)), 2),
+            ];
+        }
+
+        // First-time initialization from current active Algo valuation + Manual Desk allocated_capital
+        $algoSum = 0.0;
+        foreach ($this->listAlgoClients() as $c) {
+            if (strtoupper((string)($c['status'] ?? 'STOPPED')) === 'STOPPED') {
+                continue;
+            }
+            $tel = is_array($c['telemetry'] ?? null) ? $c['telemetry'] : [];
+            if (isset($tel['cycle_balance']) && is_numeric($tel['cycle_balance'])) {
+                $algoSum += max(0.0, (float)$tel['cycle_balance']);
+            } elseif (isset($tel['current_balance']) && is_numeric($tel['current_balance'])) {
+                $algoSum += max(0.0, (float)$tel['current_balance']);
+            } else {
+                $algoSum += max(0.0, (float)($c['allocated_capital'] ?? 0.0));
+            }
+        }
+        $manualSnap = $this->getManualDeskSnapshot();
+        $mSum = is_array($manualSnap['desk_summary'] ?? null) ? $manualSnap['desk_summary'] : [];
+        $manualInit = isset($mSum['allocated_capital']) && is_numeric($mSum['allocated_capital'])
+            ? max(0.0, (float)$mSum['allocated_capital']) : 0.0;
+
+        $defaults = [
+            'algo' => round($algoSum, 2),
+            'manual' => round($manualInit, 2),
+            'investment' => 0.0,
+            'hedge' => 0.0,
+        ];
+        $this->saveDepartmentBudgets($defaults);
+        return $defaults;
+    }
+
+    public function saveDepartmentBudgets(array $budgets): void
+    {
+        $clean = [
+            'algo' => round(max(0.0, (float)($budgets['algo'] ?? 0.0)), 2),
+            'manual' => round(max(0.0, (float)($budgets['manual'] ?? 0.0)), 2),
+            'investment' => round(max(0.0, (float)($budgets['investment'] ?? 0.0)), 2),
+            'hedge' => round(max(0.0, (float)($budgets['hedge'] ?? 0.0)), 2),
+        ];
+        $this->setSetting('department_budgets_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
+    }
 }

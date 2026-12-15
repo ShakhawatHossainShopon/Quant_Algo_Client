@@ -273,6 +273,9 @@ try {
         case 'GET /capital/overview':
             require_admin($db, $body);
             $capitalCtrl->overview();
+        case 'POST /capital/budgets':
+            require_admin($db, $body);
+            $capitalCtrl->saveBudgets($body);
         case 'POST /capital/ledger':
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);
