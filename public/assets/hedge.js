@@ -30,20 +30,44 @@
     if (S().showToast) S().showToast(msg, type);
   }
 
-  async function sendCmd(action, payload = {}) {
+  const SPINNER_SVG = '<svg class="inline-block w-3.5 h-3.5 mr-1 animate-spin align-text-bottom" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
+
+  async function withBtnLoader(btnOrNull, fn, label = 'Working…') {
+    const btn = (btnOrNull && btnOrNull.tagName) ? btnOrNull : (document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
+    if (!btn || btn.dataset.loading === '1') return fn();
+    const origHtml = btn.innerHTML;
+    const origDisabled = btn.disabled;
+    btn.dataset.loading = '1';
+    btn.disabled = true;
+    btn.classList.add('opacity-70', 'cursor-wait');
+    btn.innerHTML = `${SPINNER_SVG}<span>${esc(label)}</span>`;
     try {
-      const r = await apiPost('/hedge/command', { action, payload });
-      if (r && r.success) {
-        toast(r.message || `Queued ${action}`, 'success');
-        setTimeout(() => loadSnapshot(true), 1200);
-      } else {
-        toast((r && r.message) || `Failed ${action}`, 'error');
-      }
-      return r;
-    } catch (e) {
-      toast(e.message || 'Hedge command error', 'error');
-      return null;
+      return await fn();
+    } finally {
+      btn.disabled = origDisabled;
+      btn.classList.remove('opacity-70', 'cursor-wait');
+      btn.innerHTML = origHtml;
+      delete btn.dataset.loading;
     }
+  }
+
+  async function sendCmd(action, payload = {}, btnEl = null) {
+    return withBtnLoader(btnEl, async () => {
+      try {
+        const r = await apiPost('/hedge/command', { action, payload });
+        if (r && r.success) {
+          toast(r.message || `Queued ${action}`, 'success');
+          await new Promise((res) => setTimeout(res, 900));
+          await loadSnapshot(true);
+        } else {
+          toast((r && r.message) || `Failed ${action}`, 'error');
+        }
+        return r;
+      } catch (e) {
+        toast(e.message || 'Hedge command error', 'error');
+        return null;
+      }
+    }, 'Processing…');
   }
 
   function renderHome() {
@@ -272,58 +296,63 @@
     }
   }
 
-  async function runHedgeSim() {
-    const strategy = (document.getElementById('hdg-sim-strategy') || {}).value || 'stat_arb_pair';
-    const horizon = (document.getElementById('hdg-sim-horizon') || {}).value || '3M';
-    const capital_usd = parseFloat((document.getElementById('hdg-sim-cap') || {}).value) || 500;
-    const r = await apiPost('/hedge/simulate', { strategy, horizon, capital_usd });
-    const d = r && r.data;
-    if (!d) return;
-    const sumEl = document.getElementById('hdg-sim-summary');
-    if (sumEl) {
-      sumEl.textContent = `${d.horizon} (${d.strategy}): P10 ${fmtUsd(d.end_p10)} · P50 ${fmtUsd(d.end_p50)} (${d.expected_return_pct >= 0 ? '+' : ''}${d.expected_return_pct}%) · P90 ${fmtUsd(d.end_p90)} · Max DD ${d.max_spread_drawdown_pct}%`;
-    }
-    const chEl = document.getElementById('hdg-sim-chart');
-    if (chEl && window.LightweightCharts && Array.isArray(d.curve)) {
-      if (ui.simChart) { ui.simChart.remove(); ui.simChart = null; }
-      ui.simChart = window.LightweightCharts.createChart(chEl, {
-        width: chEl.clientWidth || 450,
-        height: 190,
-        layout: { background: { color: '#ffffff' }, textColor: '#334155' },
-        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
-      });
-      const s50 = ui.simChart.addLineSeries({ color: '#4f46e5', lineWidth: 2 });
-      const baseT = Math.floor(Date.now() / 1000);
-      s50.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
-      ui.simChart.timeScale().fitContent();
-    }
+  async function runHedgeSim(btnEl = null) {
+    return withBtnLoader(btnEl, async () => {
+      const strategy = (document.getElementById('hdg-sim-strategy') || {}).value || 'stat_arb_pair';
+      const horizon = (document.getElementById('hdg-sim-horizon') || {}).value || '3M';
+      const capital_usd = parseFloat((document.getElementById('hdg-sim-cap') || {}).value) || 500;
+      const r = await apiPost('/hedge/simulate', { strategy, horizon, capital_usd });
+      const d = r && r.data;
+      if (!d) return;
+      const sumEl = document.getElementById('hdg-sim-summary');
+      if (sumEl) {
+        sumEl.textContent = `${d.horizon} (${d.strategy}): P10 ${fmtUsd(d.end_p10)} · P50 ${fmtUsd(d.end_p50)} (${d.expected_return_pct >= 0 ? '+' : ''}${d.expected_return_pct}%) · P90 ${fmtUsd(d.end_p90)} · Max DD ${d.max_spread_drawdown_pct}%`;
+      }
+      const chEl = document.getElementById('hdg-sim-chart');
+      if (chEl && window.LightweightCharts && Array.isArray(d.curve)) {
+        if (ui.simChart) { ui.simChart.remove(); ui.simChart = null; }
+        ui.simChart = window.LightweightCharts.createChart(chEl, {
+          width: chEl.clientWidth || 450,
+          height: 190,
+          layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+        });
+        const s50 = ui.simChart.addLineSeries({ color: '#4f46e5', lineWidth: 2 });
+        const baseT = Math.floor(Date.now() / 1000);
+        s50.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
+        ui.simChart.timeScale().fitContent();
+      }
+    }, 'Simulating…');
   }
 
-  async function loadSnapshot(silent = false) {
-    try {
-      const r = await apiGet('/hedge/snapshot');
-      if (r && r.success && r.data) {
-        ui.snapshot = r.data.snapshot || {};
-        renderHome();
-        renderStrategies();
-        renderAnalytics();
+  async function loadSnapshot(silent = false, btnEl = null) {
+    const run = async () => {
+      try {
+        const r = await apiGet('/hedge/snapshot');
+        if (r && r.success && r.data) {
+          ui.snapshot = r.data.snapshot || {};
+          renderHome();
+          renderStrategies();
+          renderAnalytics();
+        }
+      } catch (e) {
+        if (!silent) toast(e.message || 'Failed loading hedge snapshot', 'error');
       }
-    } catch (e) {
-      if (!silent) toast(e.message || 'Failed loading hedge snapshot', 'error');
-    }
+    };
+    return silent ? run() : withBtnLoader(btnEl, run, 'Syncing…');
   }
 
   function bindEvents() {
     if (ui.bound) return;
     ui.bound = true;
 
-    document.querySelectorAll('[data-hdg-refresh]').forEach((b) => b.addEventListener('click', () => loadSnapshot(false)));
+    document.querySelectorAll('[data-hdg-refresh]').forEach((b) => b.addEventListener('click', () => loadSnapshot(false, b)));
     const wBtn = document.getElementById('btn-hdg-refresh-watcher');
-    if (wBtn) wBtn.addEventListener('click', () => sendCmd('refresh_watcher', {}));
+    if (wBtn) wBtn.addEventListener('click', () => sendCmd('refresh_watcher', {}, wBtn));
     const sBtn = document.getElementById('btn-hdg-scan');
-    if (sBtn) sBtn.addEventListener('click', () => sendCmd('scan_strategies', {}));
+    if (sBtn) sBtn.addEventListener('click', () => sendCmd('scan_strategies', {}, sBtn));
     const simBtn = document.getElementById('btn-hdg-sim');
-    if (simBtn) simBtn.addEventListener('click', runHedgeSim);
+    if (simBtn) simBtn.addEventListener('click', () => runHedgeSim(simBtn));
 
     const uForm = document.getElementById('form-hdg-create-unit');
     if (uForm) {

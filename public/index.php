@@ -690,8 +690,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=48"></script>
   <script src="/assets/capital_analytics.js?v=4"></script>
-  <script src="/assets/investment.js?v=2"></script>
-  <script src="/assets/hedge.js?v=1"></script>
+  <script src="/assets/investment.js?v=3"></script>
+  <script src="/assets/hedge.js?v=2"></script>
   <script src="/assets/backtest.js?v=39"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>
   <script src="/assets/manual_trade.js?v=40"></script>

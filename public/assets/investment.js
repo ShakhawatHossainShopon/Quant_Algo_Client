@@ -69,32 +69,66 @@
       </svg>`;
   }
 
-  async function loadSnapshot(silent = false) {
-    if (!S().api) return;
+  const SPINNER_SVG = '<svg class="inline-block w-3.5 h-3.5 mr-1 animate-spin align-text-bottom" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
+
+  function resolveTriggerBtn(explicitBtn) {
+    if (explicitBtn && explicitBtn.tagName) return explicitBtn;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'BUTTON' || (ae.tagName === 'INPUT' && ae.type === 'submit'))) return ae;
+    return null;
+  }
+
+  async function withBtnLoader(btnOrNull, fn, label = 'Working…') {
+    const btn = resolveTriggerBtn(btnOrNull);
+    if (!btn || btn.dataset.loading === '1') return fn();
+    const origHtml = btn.innerHTML;
+    const origDisabled = btn.disabled;
+    btn.dataset.loading = '1';
+    btn.disabled = true;
+    btn.classList.add('opacity-70', 'cursor-wait');
+    btn.innerHTML = `${SPINNER_SVG}<span>${esc(label)}</span>`;
     try {
-      const res = await S().api('/investment/snapshot');
-      if (res && res.data) {
-        ui.snapshot = res.data.snapshot || {};
-        renderAll();
-      }
-    } catch (err) {
-      if (!silent && S().showToast) S().showToast(err.message || 'Failed loading investment snapshot', true);
+      return await fn();
+    } finally {
+      btn.disabled = origDisabled;
+      btn.classList.remove('opacity-70', 'cursor-wait');
+      btn.innerHTML = origHtml;
+      delete btn.dataset.loading;
     }
   }
 
-  async function sendCmd(action, payload = {}, toastMsg = null) {
-    try {
-      const res = await S().api('/investment/command', {
-        method: 'POST',
-        body: { action, payload },
-      });
-      if (S().showToast) S().showToast(toastMsg || (res && res.message) || `Queued ${action}`);
-      setTimeout(() => loadSnapshot(true), 1200);
-      return res;
-    } catch (err) {
-      if (S().showToast) S().showToast(err.message || `Command ${action} failed`, true);
-      return null;
-    }
+  async function loadSnapshot(silent = false, triggerBtn = null) {
+    if (!S().api) return;
+    const run = async () => {
+      try {
+        const res = await S().api('/investment/snapshot');
+        if (res && res.data) {
+          ui.snapshot = res.data.snapshot || {};
+          renderAll();
+        }
+      } catch (err) {
+        if (!silent && S().showToast) S().showToast(err.message || 'Failed loading investment snapshot', true);
+      }
+    };
+    return silent ? run() : withBtnLoader(triggerBtn, run, 'Syncing…');
+  }
+
+  async function sendCmd(action, payload = {}, toastMsg = null, triggerBtn = null) {
+    return withBtnLoader(triggerBtn, async () => {
+      try {
+        const res = await S().api('/investment/command', {
+          method: 'POST',
+          body: { action, payload },
+        });
+        if (S().showToast) S().showToast(toastMsg || (res && res.message) || `Queued ${action}`);
+        await new Promise((r) => setTimeout(r, 900));
+        await loadSnapshot(true);
+        return res;
+      } catch (err) {
+        if (S().showToast) S().showToast(err.message || `Command ${action} failed`, true);
+        return null;
+      }
+    }, 'Processing…');
   }
 
   function renderAll() {
@@ -863,45 +897,47 @@
     renderUnifiedAnalytics(snap);
   }
 
-  async function runTierSim(prefix, tierKey) {
-    const horizon = prefix === 'mt' ? extraState.mtHorizon : extraState.stHorizon;
-    const cap = parseFloat((document.getElementById(`${prefix}-sim-capital`) || {}).value) || 500;
-    const r = await S().api('/investment/simulate', {
-      method: 'POST',
-      body: JSON.stringify({ tier: tierKey, horizon, initial_capital: cap, allocations: (ui.builderAllocations || []).slice(0, 5) }),
-    });
-    const d = r && r.data;
-    if (!d || !d.scenarios) return;
-    const cEl = document.getElementById(`${prefix}-sim-cards`);
-    if (cEl) {
-      cEl.innerHTML = Object.values(d.scenarios).map((sc) => `
-        <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
-          <div class="font-bold text-slate-900">${esc(sc.label)}</div>
-          <div>P50: <strong>${fmtUsd(sc.end_p50)}</strong> (${sc.return_p50_pct}%)</div>
-          <div class="text-[10px] text-slate-500">P10 ${fmtUsd(sc.end_p10)} · P90 ${fmtUsd(sc.end_p90)} · DD ${sc.max_drawdown_pct}%</div>
-        </div>
-      `).join('');
-    }
-    const chEl = document.getElementById(`${prefix}-sim-chart`);
-    if (chEl && window.LightweightCharts && d.scenarios.base && Array.isArray(d.scenarios.base.curve)) {
-      const k = prefix === 'mt' ? 'mtChart' : 'stChart';
-      if (extraState[k]) { extraState[k].remove(); extraState[k] = null; }
-      extraState[k] = window.LightweightCharts.createChart(chEl, {
-        width: chEl.clientWidth || 600,
-        height: 270,
-        layout: { background: { color: '#ffffff' }, textColor: '#334155' },
-        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+  async function runTierSim(prefix, tierKey, triggerBtn = null) {
+    return withBtnLoader(triggerBtn, async () => {
+      const horizon = prefix === 'mt' ? extraState.mtHorizon : extraState.stHorizon;
+      const cap = parseFloat((document.getElementById(`${prefix}-sim-capital`) || {}).value) || 500;
+      const r = await S().api('/investment/simulate', {
+        method: 'POST',
+        body: JSON.stringify({ tier: tierKey, horizon, initial_capital: cap, allocations: (ui.builderAllocations || []).slice(0, 5) }),
       });
-      const ser = extraState[k].addLineSeries({ color: '#4f46e5', lineWidth: 2 });
-      const baseT = Math.floor(Date.now() / 1000);
-      ser.setData(d.scenarios.base.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
-      extraState[k].timeScale().fitContent();
-    }
+      const d = r && r.data;
+      if (!d || !d.scenarios) return;
+      const cEl = document.getElementById(`${prefix}-sim-cards`);
+      if (cEl) {
+        cEl.innerHTML = Object.values(d.scenarios).map((sc) => `
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
+            <div class="font-bold text-slate-900">${esc(sc.label)}</div>
+            <div>P50: <strong>${fmtUsd(sc.end_p50)}</strong> (${sc.return_p50_pct}%)</div>
+            <div class="text-[10px] text-slate-500">P10 ${fmtUsd(sc.end_p10)} · P90 ${fmtUsd(sc.end_p90)} · DD ${sc.max_drawdown_pct}%</div>
+          </div>
+        `).join('');
+      }
+      const chEl = document.getElementById(`${prefix}-sim-chart`);
+      if (chEl && window.LightweightCharts && d.scenarios.base && Array.isArray(d.scenarios.base.curve)) {
+        const k = prefix === 'mt' ? 'mtChart' : 'stChart';
+        if (extraState[k]) { extraState[k].remove(); extraState[k] = null; }
+        extraState[k] = window.LightweightCharts.createChart(chEl, {
+          width: chEl.clientWidth || 600,
+          height: 270,
+          layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+        });
+        const ser = extraState[k].addLineSeries({ color: '#4f46e5', lineWidth: 2 });
+        const baseT = Math.floor(Date.now() / 1000);
+        ser.setData(d.scenarios.base.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
+        extraState[k].timeScale().fitContent();
+      }
+    }, 'Simulating…');
   }
 
   function bindPhase23Events() {
     document.querySelectorAll('[data-tier-scan]').forEach((b) => {
-      b.addEventListener('click', () => queueCommand('analyze_tier', { tier: b.dataset.tierScan }));
+      b.addEventListener('click', () => sendCmd('analyze_tier', { tier: b.dataset.tierScan }, null, b));
     });
     ['mt', 'st'].forEach((prefix) => {
       const tierKey = prefix === 'mt' ? 'MID_TERM' : 'SHORT_TERM';
@@ -909,11 +945,11 @@
       if (fCreate) {
         fCreate.addEventListener('submit', (e) => {
           e.preventDefault();
-          queueCommand('create_basket', {
+          sendCmd('create_basket', {
             name: document.getElementById(`${prefix}-new-basket-name`).value.trim(),
             allocated_budget_usd: parseFloat(document.getElementById(`${prefix}-new-basket-budget`).value) || 0,
             tier: tierKey,
-          });
+          }, null, fCreate.querySelector('[type="submit"]'));
         });
       }
       const fOpen = document.getElementById(`form-${prefix}-open-pos`);
@@ -921,23 +957,23 @@
         fOpen.addEventListener('submit', (e) => {
           e.preventDefault();
           const stateKey = prefix === 'mt' ? 'mtBasketId' : 'stBasketId';
-          queueCommand('open_basket_position', {
+          sendCmd('open_basket_position', {
             basket_id: Number(extraState[stateKey] || 0),
             symbol: document.getElementById(`${prefix}-open-symbol`).value,
             direction: document.getElementById(`${prefix}-open-dir`).value,
             volume: parseFloat(document.getElementById(`${prefix}-open-vol`).value) || 0.01,
             allocated_usd: parseFloat(document.getElementById(`${prefix}-open-alloc`).value) || 20,
             target_weight_pct: parseFloat(document.getElementById(`${prefix}-open-weight`).value) || 16,
-          });
+          }, null, fOpen.querySelector('[type="submit"]'));
         });
       }
       const simBtn = document.getElementById(`btn-${prefix}-run-sim`);
-      if (simBtn) simBtn.addEventListener('click', () => runTierSim(prefix, tierKey));
+      if (simBtn) simBtn.addEventListener('click', () => runTierSim(prefix, tierKey, simBtn));
       document.querySelectorAll(`[data-${prefix}-sim-h]`).forEach((btn) => {
         btn.addEventListener('click', () => {
           if (prefix === 'mt') extraState.mtHorizon = btn.dataset.mtSimH || '6M';
           else extraState.stHorizon = btn.dataset.stSimH || '1M';
-          runTierSim(prefix, tierKey);
+          runTierSim(prefix, tierKey, btn);
         });
       });
     });
@@ -952,12 +988,12 @@
       const cmdBtn = e.target.closest('[data-inv-cmd]');
       if (cmdBtn) {
         const [act, pid] = cmdBtn.dataset.invCmd.split(':');
-        queueCommand(act, { position_id: Number(pid) });
+        sendCmd(act, { position_id: Number(pid) }, null, cmdBtn);
       }
       const hdgBtn = e.target.closest('[data-inv-hdg]');
       if (hdgBtn) {
         const [act, hid] = hdgBtn.dataset.invHdg.split(':');
-        queueCommand(act, { hedge_id: Number(hid) });
+        sendCmd(act, { hedge_id: Number(hid) }, null, hdgBtn);
       }
     });
   }
