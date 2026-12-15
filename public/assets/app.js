@@ -1124,13 +1124,13 @@
     invest: {
       label: 'Invest',
       primaryTab: 'investment-home',
-      tabs: ['investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-manual'],
+      tabs: ['investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-manual'],
       sheetTabs: [],
     },
     hedge: {
       label: 'Hedge',
       primaryTab: 'hedge-home',
-      tabs: ['hedge-home'],
+      tabs: ['hedge-home', 'hedge-strategies', 'hedge-analytics', 'hedge-manual'],
       sheetTabs: [],
     },
     vps: {
@@ -1149,8 +1149,16 @@
     'investment-home': '/investment-home',
     'investment-long-term': '/investment-long-term',
     'investment-analysis-long': '/investment-analysis-long',
+    'investment-mid-term': '/investment-mid-term',
+    'investment-analysis-mid': '/investment-analysis-mid',
+    'investment-short-term': '/investment-short-term',
+    'investment-analysis-short': '/investment-analysis-short',
+    'investment-analytics': '/investment-analytics',
     'investment-manual': '/investment-manual',
     'hedge-home': '/hedge-home',
+    'hedge-strategies': '/hedge-strategies',
+    'hedge-analytics': '/hedge-analytics',
+    'hedge-manual': '/hedge-manual',
     'noc': '/',
     'manual-trade': '/manual-trade',
     'trigger-radar': '/trigger-radar',
@@ -1171,8 +1179,16 @@
     'investment-home': 'Investment Home',
     'investment-long-term': 'Long-Term Portfolio',
     'investment-analysis-long': 'Long-Term Analysis & Simulator',
+    'investment-mid-term': 'Mid-Term Portfolio',
+    'investment-analysis-mid': 'Mid-Term Analysis & Simulator',
+    'investment-short-term': 'Short-Term Portfolio',
+    'investment-analysis-short': 'Short-Term Analysis & Simulator',
+    'investment-analytics': 'Investment Analytics',
     'investment-manual': 'Investment Manual (Bangla)',
     'hedge-home': 'Hedge Trading Desk',
+    'hedge-strategies': 'Hedge Strategies & Simulator',
+    'hedge-analytics': 'Hedge Analytics',
+    'hedge-manual': 'Hedge Manual (Bangla)',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
     'trigger-radar': 'Trigger Radar',
@@ -1190,13 +1206,23 @@
     'capital-profit-payout',
     'capital-account',
     'capital-analytics',
-    'hedge-home',
   ]);
   const INVEST_TABS = new Set([
     'investment-home',
     'investment-long-term',
     'investment-analysis-long',
+    'investment-mid-term',
+    'investment-analysis-mid',
+    'investment-short-term',
+    'investment-analysis-short',
+    'investment-analytics',
     'investment-manual',
+  ]);
+  const HEDGE_TABS = new Set([
+    'hedge-home',
+    'hedge-strategies',
+    'hedge-analytics',
+    'hedge-manual',
   ]);
 
   function resolveWorkspaceForTab(tabName, preferredWs) {
@@ -1283,6 +1309,9 @@
     if (INVEST_TABS.has(tab) && window.InvestmentUI && typeof window.InvestmentUI.onOpen === 'function') {
       window.InvestmentUI.onOpen(tab);
     }
+    if (HEDGE_TABS.has(tab) && window.HedgeUI && typeof window.HedgeUI.onOpen === 'function') {
+      window.HedgeUI.onOpen(tab);
+    }
     if (tab === 'manual-trade') {
       if (window.ManualTradeUI) window.ManualTradeUI.onOpen();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualOpen === 'function') window.CapitalAnalyticsUI.onManualOpen();
@@ -1320,7 +1349,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
-    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-manual', 'hedge-home'].forEach((id) => {
+    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-manual', 'hedge-home', 'hedge-strategies', 'hedge-analytics', 'hedge-manual'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });
@@ -1342,6 +1371,7 @@
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
     if (!CAPITAL_LIKE_TABS.has(validTab) && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
     if (!INVEST_TABS.has(validTab) && window.InvestmentUI && typeof window.InvestmentUI.onLeave === 'function') window.InvestmentUI.onLeave();
+    if (!HEDGE_TABS.has(validTab) && window.HedgeUI && typeof window.HedgeUI.onLeave === 'function') window.HedgeUI.onLeave();
     if (validTab !== 'manual-trade') {
       if (window.ManualTradeUI) window.ManualTradeUI.onLeave();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualLeave === 'function') window.CapitalAnalyticsUI.onManualLeave();

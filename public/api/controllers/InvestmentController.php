@@ -14,6 +14,8 @@ class InvestmentController
         'create_basket',
         'delete_basket',
         'analyze_long_term',
+        'analyze_tier',
+        'run_analysis',
         'open_basket_position',
         'trim_position',
         'add_position',
@@ -84,12 +86,28 @@ class InvestmentController
         json_response(true, ['command' => $cmd], "Queued investment command #{$cmd['id']} ({$action})");
     }
 
+    public function analytics(): void
+    {
+        $invSnap = $this->db->getInvestmentSnapshot();
+        $analytics = is_array($invSnap['analytics'] ?? null) ? $invSnap['analytics'] : [];
+        json_response(true, [
+            'analytics' => $analytics,
+            'tier_stats' => $invSnap['tier_stats'] ?? [],
+            'briefings' => $invSnap['briefings'] ?? [],
+            'updated_at' => $invSnap['updated_at'] ?? null,
+        ], 'Investment analytics retrieved');
+    }
+
     public function simulate(array $body): void
     {
         $horizon = strtoupper(trim((string)($body['horizon'] ?? '1Y')));
         $horizonDays = match ($horizon) {
+            '1W' => 5,
+            '2W' => 10,
             '1M' => 21,
+            '2M' => 42,
             '3M' => 63,
+            '6M' => 126,
             '1Y' => 252,
             '2Y' => 504,
             '5Y' => 1260,

@@ -27,7 +27,9 @@
       <ul class="list-disc pl-5 space-y-1">
         <li><strong>কোনো অটো ট্রেডিং নেই (No Auto-Trading):</strong> এই সিস্টেম নিজে থেকে আপনার কোনো ট্রেড ওপেন, ক্লোজ বা রিব্যালেন্স করবে না। Quant + ML আপনাকে শুধু বিশ্লেষণ, স্কোর, সিমুলেশন এবং সতর্কতা (Alert) দেখাবে — <strong>প্রতিটি চূড়ান্ত সিদ্ধান্ত আপনি নিজে নেবেন।</strong></li>
         <li><strong>বাজেটের মূল উৎস Capital Allocation:</strong> Investment-এর মোট বাজেট সেট করতে হয় <code>Capital &rarr; Capital Allocation</code> পেজ থেকে। Investment পেজের ভেতরে বাজেট শুধু দেখা যায় (Read-Only)।</li>
-        <li><strong>Phase 1 শুধুমাত্র Long-Term (MN1/W1):</strong> এখন শুধুমাত্র <strong>Long-Term Portfolio</strong> চালু আছে। Medium-Range এবং Short-Term ভবিষ্যতের Phase 2 ও Phase 3-এর জন্য বাজেট স্লট হিসেবে রাখা হয়েছে।</li>
+        <li><strong>সব ৩টি Tier এখন লাইভ (Information Automation):</strong> <strong>Long-Term (50% · MN1/W1)</strong>, <strong>Mid-Term (30% · W1/D1)</strong> এবং <strong>Short-Term (20% · D1/H4)</strong> — সবগুলোর Quant+ML স্ক্যান ও ব্রিফিং VPS-এ স্বয়ংক্রিয়ভাবে আপডেট হয়, তবে ট্রেড শুধু আপনার ক্লিকেই ওপেন হয়।</li>
+        <li><strong>GOLD (XAUUSD / XAU) সম্পূর্ণ নিষিদ্ধ:</strong> ইনভেস্টমেন্ট এবং হেজিং — কোনোটিতেই GOLD ব্যবহার করা যাবে না (সিস্টেম থেকে সম্পূর্ণ রিমুভ করা হয়েছে)।</li>
+        <li><strong>Investment Analytics (/investment-analytics):</strong> ৩টি Tier ও সব বাস্কেটের সম্মিলিত ROI, Utilization, Swap ও Hedge Recovery এক পেজে দেখা যায়।</li>
       </ul>
     </div>
   </section>

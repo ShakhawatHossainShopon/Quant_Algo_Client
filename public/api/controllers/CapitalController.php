@@ -390,6 +390,7 @@ class CapitalController
             $manualSyncCmd = $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $manual]);
         }
         $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $investment]);
+        $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $hedge]);
 
         json_response(true, [
             'budgets' => $newBudgets,

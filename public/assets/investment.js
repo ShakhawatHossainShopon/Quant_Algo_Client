@@ -138,6 +138,7 @@
 
     renderLongTermBaskets(snap);
     renderAnalysisAndBuilder(snap);
+    renderPhase23AndAnalytics(snap);
   }
 
   function updateTierPreview() {
@@ -694,6 +695,271 @@
 
     const simBtn = document.getElementById('btn-inv-run-sim');
     if (simBtn) simBtn.addEventListener('click', runSimulation);
+
+    bindPhase23Events();
+  }
+
+  // ---------- Phase 2 (Mid-Term), Phase 3 (Short-Term) & Unified Analytics ----------
+  const extraState = { mtBasketId: null, stBasketId: null, mtHorizon: '6M', stHorizon: '1M', mtChart: null, stChart: null };
+
+  function renderTierDesk(snap, tierKey, prefix) {
+    const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
+    const budget = Number(tStats.budget_usd || 0);
+    const alloc = Number(tStats.allocated_usd || 0);
+    const rem = Math.max(0, budget - alloc);
+    const pct = budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0;
+    const label = tierKey === 'MID_TERM' ? 'Mid-Term' : 'Short-Term';
+    setText(`${prefix}-tier-budget-summary`, `${label} Allocated: ${fmtUsd(alloc)} / ${fmtUsd(budget)}`);
+    setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(rem)} Remaining`);
+    const bar = document.getElementById(`${prefix}-tier-budget-bar`);
+    if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+
+    const brief = (snap.briefings && snap.briefings[tierKey]) || {};
+    const bEl = document.getElementById(`${prefix}-briefing-body`);
+    if (bEl) {
+      if (brief.generated_at) {
+        const opps = (brief.top_opportunities || []).join(' · ') || 'No setups >= 60 yet';
+        bEl.textContent = `Health ${brief.health_score || 50}/100 · ${brief.playbook || ''} · Top: ${opps}`;
+      } else {
+        bEl.textContent = `Click "Refresh Info Briefing" to generate ${label} Quant+ML briefing.`;
+      }
+    }
+
+    const symSel = document.getElementById(`${prefix}-open-symbol`);
+    if (symSel) {
+      const assets = (snap.assets || []).filter((a) => !String(a.base_symbol || '').toUpperCase().includes('XAU') && !String(a.base_symbol || '').toUpperCase().includes('GOLD'));
+      const cur = symSel.value;
+      symSel.innerHTML = assets.map((a) => `<option value="${esc(a.base_symbol)}">${esc(a.base_symbol)}</option>`).join('');
+      if (cur && assets.some((a) => a.base_symbol === cur)) symSel.value = cur;
+    }
+
+    const baskets = (snap.baskets || []).filter((b) => String(b.tier || 'LONG_TERM') === tierKey);
+    const stateKey = prefix === 'mt' ? 'mtBasketId' : 'stBasketId';
+    if (!baskets.some((b) => Number(b.id) === Number(extraState[stateKey]))) {
+      extraState[stateKey] = baskets.length ? Number(baskets[0].id) : null;
+    }
+    const strip = document.getElementById(`${prefix}-baskets-strip`);
+    if (strip) {
+      strip.innerHTML = baskets.length
+        ? baskets.map((b) => {
+          const active = Number(b.id) === Number(extraState[stateKey]);
+          return `<button type="button" data-extra-sel="${prefix}:${b.id}" class="px-3 py-1.5 rounded-lg border text-xs font-semibold ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">${esc(b.name)} (${fmtUsd(b.allocated_budget_usd)})</button>`;
+        }).join('')
+        : `No ${label} baskets created yet.`;
+    }
+
+    const selId = extraState[stateKey];
+    const pos = (snap.positions || []).filter((p) => Number(p.basket_id) === Number(selId));
+    setText(`${prefix}-active-basket-title`, `Active Basket Slots (${pos.length} / 5)`);
+    setText(`${prefix}-slots-pill`, `${pos.length} / 5 Slots`);
+    const slotsEl = document.getElementById(`${prefix}-active-slots`);
+    if (slotsEl) {
+      slotsEl.innerHTML = pos.length
+        ? pos.map((p) => {
+          const pnl = Number(p.floating_pnl_usd || 0);
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-3 text-left flex flex-wrap items-center justify-between gap-2">
+              <div><strong class="text-slate-900">${esc(p.symbol)}</strong> · ${esc(p.direction)} ${p.volume}L · Alloc ${fmtUsd(p.allocated_usd)}</div>
+              <div class="flex items-center gap-2">
+                <strong class="${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(pnl)}</strong>
+                <button type="button" data-inv-cmd="hedge_lock_position:${p.id}" class="px-2 py-1 rounded bg-amber-100 text-amber-900 text-[11px] font-semibold">Hedge Lock</button>
+                <button type="button" data-inv-cmd="close_position:${p.id}" class="px-2 py-1 rounded bg-rose-600 text-white text-[11px] font-semibold">Close</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+        : `Select or create a ${label} basket to manage its 5 active slots.`;
+    }
+
+    const tierBids = new Set(baskets.map((b) => Number(b.id)));
+    const hdgs = (snap.hedges || []).filter((h) => tierBids.has(Number(h.basket_id)));
+    setText(`${prefix}-hedge-count-pill`, `${hdgs.length} Locked`);
+    const hEl = document.getElementById(`${prefix}-hedges-list`);
+    if (hEl) {
+      hEl.innerHTML = hdgs.length
+        ? hdgs.map((h) => `
+          <div class="rounded-lg border border-amber-200 bg-amber-50/40 p-2.5 flex items-center justify-between text-left mb-2">
+            <div><strong>${esc(h.symbol)}</strong> (${esc(h.original_direction)} / ${esc(h.hedge_direction)} ${h.volume}L) · Locked ${fmtUsd(h.locked_loss_usd)}</div>
+            <div class="flex gap-1.5">
+              <button type="button" data-inv-hdg="unlock_hedge:${h.id}" class="px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-semibold">Unlock</button>
+              <button type="button" data-inv-hdg="offset_close_hedge:${h.id}" class="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold">Offset Close</button>
+            </div>
+          </div>
+        `).join('')
+        : `No hedged / locked positions in ${label} bucket.`;
+    }
+  }
+
+  function renderTierAnalysisGrid(analysisObj, prefix) {
+    const assets = (analysisObj && analysisObj.assets) || [];
+    setText(`an-${prefix}-count-pill`, `${assets.length} Assets`);
+    const grid = document.getElementById(`an-${prefix}-asset-grid`);
+    if (!grid) return;
+    grid.innerHTML = assets.length
+      ? assets.map((a) => `
+        <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <strong class="text-slate-900">${esc(a.symbol)}</strong>
+            <span class="px-1.5 py-0.5 rounded font-bold ${Number(a.score) >= 60 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${Number(a.score || 0).toFixed(1)} · ${esc(a.direction)}</span>
+          </div>
+          <div class="text-[11px] text-slate-600">${esc(a.macro_trend)} · ${esc(a.pullback_zone)}</div>
+          <div class="text-[11px] text-slate-500">ML: ${Number(a.trending_prob_pct || 50).toFixed(0)}% · Risk: ${Number(a.tail_risk_score || 50).toFixed(0)} · Swap: ${Number(a.swap_annual_est_pct || 0).toFixed(1)}%</div>
+        </div>
+      `).join('')
+      : 'Click Scan to analyze your active Asset List.';
+  }
+
+  function renderUnifiedAnalytics(snap) {
+    const an = snap.analytics || {};
+    const comb = an.combined || {};
+    const kEl = document.getElementById('inv-analytics-kpis');
+    if (kEl) {
+      const items = [
+        ['Total Investment Budget', fmtUsd(comb.budget_usd || 0), `${comb.utilization_pct || 0}% Allocated`],
+        ['Combined Floating PnL', fmtUsd(comb.floating_pnl_usd || 0), `ROI: ${comb.roi_pct || 0}% · Swap: ${fmtUsd(comb.swap_usd || 0)}`],
+        ['Active Slots / Hedges', `${comb.active_positions || 0} / ${comb.locked_hedges || 0}`, `Locked Loss: ${fmtUsd(comb.locked_hedge_loss_usd || 0)}`],
+        ['Hedge Recovery', `${comb.recovery_pct ?? 100}%`, `Max DD: ${comb.max_drawdown_pct || 0}%`],
+      ];
+      kEl.innerHTML = items.map(([t, v, s]) => `
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase text-slate-500">${esc(t)}</div>
+          <div class="text-base font-extrabold font-mono text-slate-900">${esc(v)}</div>
+          <div class="text-[11px] font-mono text-slate-500">${esc(s)}</div>
+        </div>
+      `).join('');
+    }
+    const tbEl = document.getElementById('inv-analytics-tier-bars');
+    if (tbEl && an.tiers) {
+      tbEl.innerHTML = Object.entries(an.tiers).map(([tk, tv]) => `
+        <div class="space-y-1">
+          <div class="flex justify-between"><strong>${esc(tk)}</strong><span>${fmtUsd(tv.allocated_usd)} / ${fmtUsd(tv.budget_usd)} (${tv.utilization_pct}%) · ROI ${tv.roi_pct}%</span></div>
+          <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.min(100, Number(tv.utilization_pct || 0))}%"></div></div>
+        </div>
+      `).join('');
+    }
+    const recEl = document.getElementById('inv-analytics-recovery');
+    if (recEl) {
+      recEl.innerHTML = `
+        <div class="flex justify-between"><span>Active Profit vs Locked Hedge Loss</span><strong>${comb.recovery_pct ?? 100}% Covered</strong></div>
+        <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-600" style="width:${Math.min(100, Number(comb.recovery_pct ?? 100))}%"></div></div>
+      `;
+    }
+    const lbEl = document.getElementById('inv-analytics-leaderboard');
+    const lb = an.leaderboard || [];
+    if (lbEl) {
+      lbEl.innerHTML = lb.length
+        ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 text-slate-500"><th class="py-1.5">Basket</th><th>Tier</th><th>Allocated</th><th>Slots</th><th>PnL</th><th>ROI</th></tr></thead><tbody>${
+          lb.map((r) => `<tr class="border-b border-slate-100"><td class="py-1.5 font-bold">${esc(r.name)}</td><td>${esc(r.tier)}</td><td>${fmtUsd(r.allocated_usd)}</td><td>${r.slots_used}/5</td><td class="${Number(r.floating_pnl_usd) >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(r.floating_pnl_usd)}</td><td>${r.roi_pct}%</td></tr>`).join('')
+        }</tbody></table>`
+        : 'No baskets created across Long-Term, Mid-Term, or Short-Term yet.';
+    }
+  }
+
+  function renderPhase23AndAnalytics(snap) {
+    renderTierDesk(snap, 'MID_TERM', 'mt');
+    renderTierDesk(snap, 'SHORT_TERM', 'st');
+    renderTierAnalysisGrid(snap.mid_term_analysis || {}, 'mt');
+    renderTierAnalysisGrid(snap.short_term_analysis || {}, 'st');
+    renderUnifiedAnalytics(snap);
+  }
+
+  async function runTierSim(prefix, tierKey) {
+    const horizon = prefix === 'mt' ? extraState.mtHorizon : extraState.stHorizon;
+    const cap = parseFloat((document.getElementById(`${prefix}-sim-capital`) || {}).value) || 500;
+    const r = await S().api('/investment/simulate', {
+      method: 'POST',
+      body: JSON.stringify({ tier: tierKey, horizon, initial_capital: cap, allocations: (ui.builderAllocations || []).slice(0, 5) }),
+    });
+    const d = r && r.data;
+    if (!d || !d.scenarios) return;
+    const cEl = document.getElementById(`${prefix}-sim-cards`);
+    if (cEl) {
+      cEl.innerHTML = Object.values(d.scenarios).map((sc) => `
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
+          <div class="font-bold text-slate-900">${esc(sc.label)}</div>
+          <div>P50: <strong>${fmtUsd(sc.end_p50)}</strong> (${sc.return_p50_pct}%)</div>
+          <div class="text-[10px] text-slate-500">P10 ${fmtUsd(sc.end_p10)} · P90 ${fmtUsd(sc.end_p90)} · DD ${sc.max_drawdown_pct}%</div>
+        </div>
+      `).join('');
+    }
+    const chEl = document.getElementById(`${prefix}-sim-chart`);
+    if (chEl && window.LightweightCharts && d.scenarios.base && Array.isArray(d.scenarios.base.curve)) {
+      const k = prefix === 'mt' ? 'mtChart' : 'stChart';
+      if (extraState[k]) { extraState[k].remove(); extraState[k] = null; }
+      extraState[k] = window.LightweightCharts.createChart(chEl, {
+        width: chEl.clientWidth || 600,
+        height: 270,
+        layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      });
+      const ser = extraState[k].addLineSeries({ color: '#4f46e5', lineWidth: 2 });
+      const baseT = Math.floor(Date.now() / 1000);
+      ser.setData(d.scenarios.base.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
+      extraState[k].timeScale().fitContent();
+    }
+  }
+
+  function bindPhase23Events() {
+    document.querySelectorAll('[data-tier-scan]').forEach((b) => {
+      b.addEventListener('click', () => queueCommand('analyze_tier', { tier: b.dataset.tierScan }));
+    });
+    ['mt', 'st'].forEach((prefix) => {
+      const tierKey = prefix === 'mt' ? 'MID_TERM' : 'SHORT_TERM';
+      const fCreate = document.getElementById(`form-${prefix}-create-basket`);
+      if (fCreate) {
+        fCreate.addEventListener('submit', (e) => {
+          e.preventDefault();
+          queueCommand('create_basket', {
+            name: document.getElementById(`${prefix}-new-basket-name`).value.trim(),
+            allocated_budget_usd: parseFloat(document.getElementById(`${prefix}-new-basket-budget`).value) || 0,
+            tier: tierKey,
+          });
+        });
+      }
+      const fOpen = document.getElementById(`form-${prefix}-open-pos`);
+      if (fOpen) {
+        fOpen.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const stateKey = prefix === 'mt' ? 'mtBasketId' : 'stBasketId';
+          queueCommand('open_basket_position', {
+            basket_id: Number(extraState[stateKey] || 0),
+            symbol: document.getElementById(`${prefix}-open-symbol`).value,
+            direction: document.getElementById(`${prefix}-open-dir`).value,
+            volume: parseFloat(document.getElementById(`${prefix}-open-vol`).value) || 0.01,
+            allocated_usd: parseFloat(document.getElementById(`${prefix}-open-alloc`).value) || 20,
+            target_weight_pct: parseFloat(document.getElementById(`${prefix}-open-weight`).value) || 16,
+          });
+        });
+      }
+      const simBtn = document.getElementById(`btn-${prefix}-run-sim`);
+      if (simBtn) simBtn.addEventListener('click', () => runTierSim(prefix, tierKey));
+      document.querySelectorAll(`[data-${prefix}-sim-h]`).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (prefix === 'mt') extraState.mtHorizon = btn.dataset.mtSimH || '6M';
+          else extraState.stHorizon = btn.dataset.stSimH || '1M';
+          runTierSim(prefix, tierKey);
+        });
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      const sel = e.target.closest('[data-extra-sel]');
+      if (sel) {
+        const [p, id] = sel.dataset.extraSel.split(':');
+        extraState[p === 'mt' ? 'mtBasketId' : 'stBasketId'] = Number(id);
+        renderPhase23AndAnalytics(ui.snapshot || {});
+      }
+      const cmdBtn = e.target.closest('[data-inv-cmd]');
+      if (cmdBtn) {
+        const [act, pid] = cmdBtn.dataset.invCmd.split(':');
+        queueCommand(act, { position_id: Number(pid) });
+      }
+      const hdgBtn = e.target.closest('[data-inv-hdg]');
+      if (hdgBtn) {
+        const [act, hid] = hdgBtn.dataset.invHdg.split(':');
+        queueCommand(act, { hedge_id: Number(hid) });
+      }
+    });
   }
 
   window.InvestmentUI = {
@@ -702,9 +968,9 @@
       ui.activeTab = tabName || ui.activeTab || 'investment-home';
       bindEvents();
       loadSnapshot(false).then(() => {
-        if (ui.activeTab === 'investment-analysis-long') {
-          runSimulation();
-        }
+        if (ui.activeTab === 'investment-analysis-long') runSimulation();
+        else if (ui.activeTab === 'investment-analysis-mid') runTierSim('mt', 'MID_TERM');
+        else if (ui.activeTab === 'investment-analysis-short') runTierSim('st', 'SHORT_TERM');
       });
       clearInterval(ui.pollTimer);
       ui.pollTimer = setInterval(() => {

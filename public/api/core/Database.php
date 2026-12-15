@@ -340,6 +340,18 @@ class Database
                 completed_at TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_investment_commands_status ON investment_commands(status, id);
+
+            CREATE TABLE IF NOT EXISTS hedge_commands (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                payload_json TEXT,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                message TEXT,
+                result_json TEXT,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_hedge_commands_status ON hedge_commands(status, id);
         ");
 
         // Safe idempotent column migration for capital_ledger
@@ -463,9 +475,10 @@ class Database
                 'algo_commands' => [],
                 'manual_commands' => [],
                 'investment_commands' => [],
+                'hedge_commands' => [],
                 'capital_ledger' => [],
                 'settings' => [],
-                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0, 'investment_commands' => 0, 'capital_ledger' => 0],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0, 'investment_commands' => 0, 'hedge_commands' => 0, 'capital_ledger' => 0],
             ];
             $this->saveJson($data);
         }
@@ -2921,5 +2934,147 @@ class Database
             $rows = array_slice(array_reverse($data['investment_commands'] ?? []), 0, $limit);
         }
         return array_map(fn($r) => $this->formatInvestmentCommandRow($r), $rows);
+    }
+
+    // =====================================================================
+    // HEDGE TRADING SNAPSHOT & COMMAND QUEUE
+    // =====================================================================
+
+    public function saveHedgeSnapshot(array $snapshot): void
+    {
+        $this->setSetting('hedge_live_json', json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    public function getHedgeSnapshot(): array
+    {
+        $raw = $this->getSetting('hedge_live_json');
+        if ($raw) {
+            $d = json_decode($raw, true);
+            if (is_array($d)) {
+                return $d;
+            }
+        }
+        return [
+            'magic_number' => 840001,
+            'hedge_budget_usd' => 0.0,
+            'allocated_usd' => 0.0,
+            'remaining_usd' => 0.0,
+            'units' => [],
+            'positions' => [],
+            'closed_trades' => [],
+            'alerts' => [],
+            'last_scan' => [],
+            'analytics' => [],
+            'updated_at' => null,
+        ];
+    }
+
+    private function formatHedgeCommandRow(array $r): array
+    {
+        return $this->formatInvestmentCommandRow($r);
+    }
+
+    public function enqueueHedgeCommand(string $action, array $payload = []): array
+    {
+        $nowIso = gmdate('c');
+        $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO hedge_commands (action, payload_json, status, created_at)
+                VALUES (:act, :p, 'PENDING', :ca)
+            ");
+            $stmt->execute([':act' => $action, ':p' => $payloadJson, ':ca' => $nowIso]);
+            $id = (int)$this->pdo->lastInsertId();
+            $row = $this->pdo->query("SELECT * FROM hedge_commands WHERE id = $id")->fetch();
+            return $this->formatHedgeCommandRow($row ?: ['id' => $id, 'action' => $action, 'payload_json' => $payloadJson, 'status' => 'PENDING', 'created_at' => $nowIso]);
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data['hedge_commands']) || !is_array($data['hedge_commands'])) {
+            $data['hedge_commands'] = [];
+        }
+        $nextId = (int)($data['seq']['hedge_commands'] ?? 0) + 1;
+        $data['seq']['hedge_commands'] = $nextId;
+        $row = [
+            'id' => $nextId,
+            'action' => $action,
+            'payload_json' => $payloadJson,
+            'status' => 'PENDING',
+            'message' => null,
+            'result_json' => null,
+            'created_at' => $nowIso,
+            'completed_at' => null,
+        ];
+        $data['hedge_commands'][] = $row;
+        $this->saveJson($data);
+        return $this->formatHedgeCommandRow($row);
+    }
+
+    public function getPendingHedgeCommands(int $limit = 15): array
+    {
+        $limit = min(max(1, $limit), 50);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM hedge_commands WHERE status = 'PENDING' ORDER BY id ASC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $rows = array_slice(
+                array_values(array_filter($data['hedge_commands'] ?? [], fn($c) => ($c['status'] ?? '') === 'PENDING')),
+                0,
+                $limit
+            );
+        }
+        return array_map(fn($r) => $this->formatHedgeCommandRow($r), $rows);
+    }
+
+    public function ackHedgeCommand(int $commandId, string $status, string $message = '', $result = null): bool
+    {
+        $nowIso = gmdate('c');
+        $resJson = $result !== null ? json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+        $normStatus = in_array(strtoupper($status), ['DONE', 'FAILED'], true) ? strtoupper($status) : 'DONE';
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE hedge_commands
+                SET status = :st, message = :msg, result_json = :res, completed_at = :ca
+                WHERE id = :id
+            ");
+            $stmt->execute([':st' => $normStatus, ':msg' => $message, ':res' => $resJson, ':ca' => $nowIso, ':id' => $commandId]);
+            $this->pdo->exec("DELETE FROM hedge_commands WHERE status != 'PENDING' AND id NOT IN (SELECT id FROM hedge_commands ORDER BY id DESC LIMIT 50)");
+            return $stmt->rowCount() > 0;
+        }
+
+        $data = $this->loadJson();
+        $found = false;
+        foreach ($data['hedge_commands'] as &$c) {
+            if ((int)$c['id'] === $commandId) {
+                $c['status'] = $normStatus;
+                $c['message'] = $message;
+                $c['result_json'] = $resJson;
+                $c['completed_at'] = $nowIso;
+                $found = true;
+                break;
+            }
+        }
+        $this->saveJson($data);
+        return $found;
+    }
+
+    public function listRecentHedgeCommands(int $limit = 15): array
+    {
+        $limit = min(max(1, $limit), 50);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM hedge_commands ORDER BY id DESC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $rows = array_slice(array_reverse($data['hedge_commands'] ?? []), 0, $limit);
+        }
+        return array_map(fn($r) => $this->formatHedgeCommandRow($r), $rows);
     }
 }

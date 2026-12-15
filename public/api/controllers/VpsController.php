@@ -231,6 +231,9 @@ class VpsController
         if (isset($body['investment_live']) && is_array($body['investment_live'])) {
             $this->db->saveInvestmentSnapshot($body['investment_live']);
         }
+        if (isset($body['hedge_live']) && is_array($body['hedge_live'])) {
+            $this->db->saveHedgeSnapshot($body['hedge_live']);
+        }
         if (isset($body['backend_logs']) && is_array($body['backend_logs'])) {
             $bl = $body['backend_logs'];
             $entries = isset($bl['entries']) && is_array($bl['entries']) ? array_slice($bl['entries'], -120) : [];
@@ -249,6 +252,7 @@ class VpsController
         $pendingAlgoCommands = $this->db->getPendingAlgoCommands(10);
         $pendingManualCommands = $this->db->getPendingManualCommands(15);
         $pendingInvestmentCommands = $this->db->getPendingInvestmentCommands(15);
+        $pendingHedgeCommands = $this->db->getPendingHedgeCommands(15);
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
@@ -260,6 +264,7 @@ class VpsController
             'pending_algo_commands' => $pendingAlgoCommands,
             'pending_manual_commands' => $pendingManualCommands,
             'pending_investment_commands' => $pendingInvestmentCommands,
+            'pending_hedge_commands' => $pendingHedgeCommands,
         ], 'Snapshot synced');
     }
 

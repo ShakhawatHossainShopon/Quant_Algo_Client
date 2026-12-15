@@ -1,0 +1,398 @@
+/* Standalone Hedge Trading Desk JS (`hedge.js`) — Magic #840001 */
+(function () {
+  'use strict';
+
+  const ui = {
+    open: false,
+    activeTab: 'hedge-home',
+    pollTimer: null,
+    snapshot: null,
+    zChart: null,
+    simChart: null,
+    eqChart: null,
+    bound: false,
+  };
+
+  const S = () => window.__quantShell || {};
+  const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fmtUsd = (n) => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  async function apiGet(path) {
+    return S().api ? S().api(path) : fetch('/api' + path).then((r) => r.json());
+  }
+
+  async function apiPost(path, body) {
+    if (S().api) return S().api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+    return fetch('/api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  }
+
+  function toast(msg, type = 'info') {
+    if (S().showToast) S().showToast(msg, type);
+  }
+
+  async function sendCmd(action, payload = {}) {
+    try {
+      const r = await apiPost('/hedge/command', { action, payload });
+      if (r && r.success) {
+        toast(r.message || `Queued ${action}`, 'success');
+        setTimeout(() => loadSnapshot(true), 1200);
+      } else {
+        toast((r && r.message) || `Failed ${action}`, 'error');
+      }
+      return r;
+    } catch (e) {
+      toast(e.message || 'Hedge command error', 'error');
+      return null;
+    }
+  }
+
+  function renderHome() {
+    const snap = ui.snapshot || {};
+    const hb = Number(snap.hedge_budget_usd || 0);
+    const alloc = Number(snap.allocated_usd || 0);
+    const rem = Math.max(0, hb - alloc);
+    const pct = hb > 0 ? Math.min(100, (alloc / hb) * 100) : 0;
+
+    const sumEl = document.getElementById('hdg-budget-summary');
+    const remEl = document.getElementById('hdg-budget-remaining');
+    const barEl = document.getElementById('hdg-budget-bar');
+    const updEl = document.getElementById('hdg-last-updated');
+    if (sumEl) sumEl.textContent = `Hedge Units Allocated: ${fmtUsd(alloc)} / ${fmtUsd(hb)} Hedge Budget`;
+    if (remEl) remEl.textContent = `${fmtUsd(rem)} Remaining`;
+    if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+    if (updEl) updEl.textContent = snap.updated_at ? `Synced ${String(snap.updated_at).slice(11, 19)} UTC` : 'Synced';
+
+    const units = snap.units || [];
+    const uList = document.getElementById('hdg-units-list');
+    const uSel = document.getElementById('hdg-open-unit');
+    if (uSel) {
+      const prev = uSel.value;
+      uSel.innerHTML = units.length
+        ? units.map((u) => `<option value="${u.id}">${esc(u.name)} (${fmtUsd(u.allocated_budget_usd)})</option>`).join('')
+        : '<option value="">Create a Hedge Unit first</option>';
+      if (prev && units.some((u) => String(u.id) === prev)) uSel.value = prev;
+    }
+    if (uList) {
+      uList.innerHTML = units.length
+        ? units.map((u) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-slate-900 truncate">${esc(u.name)}</strong>
+              <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700">${esc(u.strategy)}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-600">
+              <span>Budget: <strong class="text-slate-900">${fmtUsd(u.allocated_budget_usd)}</strong></span>
+              <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" data-hdg-auto-tp="${u.id}" ${u.auto_tp_z0 ? 'checked' : ''} />
+                <span>Auto TP Z=0</span>
+              </label>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" data-hdg-del-unit="${u.id}" class="text-[11px] text-rose-600 hover:underline">Delete Unit</button>
+            </div>
+          </div>
+        `).join('')
+        : '<div class="col-span-full text-center py-4 text-slate-400">No Hedge Units created yet.</div>';
+    }
+
+    const pos = snap.positions || [];
+    const cntEl = document.getElementById('hdg-active-count');
+    const pList = document.getElementById('hdg-positions-list');
+    if (cntEl) cntEl.textContent = `${pos.length} Active`;
+    if (pList) {
+      pList.innerHTML = pos.length
+        ? pos.map((p) => {
+          const pnl = Number(p.net_pnl_usd || 0);
+          const pnlCls = pnl >= 0 ? 'text-emerald-700' : 'text-rose-700';
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-3 text-left space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <strong class="text-slate-900">${esc(p.pair_name)}</strong>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">${esc(p.strategy)}</span>
+                  <span class="text-[11px] text-slate-500">Beta ${Number(p.beta_ratio || 1).toFixed(2)}</span>
+                </div>
+                <strong class="${pnlCls}">${pnl >= 0 ? '+' : ''}${fmtUsd(pnl)} (Swap ${fmtUsd(p.net_swap_usd)})</strong>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+                <div>Leg A: <strong>${esc(p.leg_a_dir)} ${esc(p.leg_a_symbol)}</strong> (${p.leg_a_vol}L) · ${fmtUsd(p.leg_a_pnl_usd)}</div>
+                <div>Leg B: <strong>${esc(p.leg_b_dir || '-')} ${esc(p.leg_b_symbol || '-')}</strong> (${p.leg_b_vol || 0}L) · ${fmtUsd(p.leg_b_pnl_usd)}</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button type="button" data-hdg-tp-leg="${p.id}:A" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">TP Leg A</button>
+                ${p.leg_b_ticket ? `<button type="button" data-hdg-tp-leg="${p.id}:B" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">TP Leg B</button>` : ''}
+                <button type="button" data-hdg-close-pair="${p.id}" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">Close Pair</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+        : '<div class="py-4 text-slate-400">No active hedge pairs open.</div>';
+    }
+
+    const alerts = snap.alerts || [];
+    const alCnt = document.getElementById('hdg-alerts-count');
+    const alList = document.getElementById('hdg-alerts-list');
+    if (alCnt) alCnt.textContent = `${alerts.length} Alerts`;
+    if (alList) {
+      alList.innerHTML = alerts.length
+        ? alerts.map((a) => `
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-left">
+            <div class="font-bold text-slate-900">${esc(a.title)}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">${esc(a.detail)}</div>
+          </div>
+        `).join('')
+        : '<div class="py-2 text-slate-400">No active hedge alerts.</div>';
+    }
+  }
+
+  function renderStrategies() {
+    const scan = (ui.snapshot && ui.snapshot.last_scan) || {};
+    const wrap = document.getElementById('hdg-scan-results');
+    const stat = scan.stat_arb_pair || [];
+    const carry = scan.positive_carry_hedge || [];
+    const volR = scan.volatility_range_hedge || [];
+    const tail = scan.tail_risk_shield || [];
+
+    if (stat.length && stat[0].spread_curve && window.LightweightCharts) {
+      const zEl = document.getElementById('hdg-z-chart');
+      const titleEl = document.getElementById('hdg-z-chart-title');
+      if (titleEl) titleEl.textContent = `Live Pair Spread Z-Score: ${stat[0].pair} (Z=${stat[0].z_score})`;
+      if (zEl) {
+        if (ui.zChart) { ui.zChart.remove(); ui.zChart = null; }
+        ui.zChart = window.LightweightCharts.createChart(zEl, {
+          width: zEl.clientWidth || 450,
+          height: 240,
+          layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+        });
+        const s = ui.zChart.addLineSeries({ color: '#4f46e5', lineWidth: 2 });
+        const baseT = Math.floor(Date.now() / 1000) - stat[0].spread_curve.length * 86400;
+        s.setData(stat[0].spread_curve.map((pt, i) => ({ time: baseT + i * 86400, value: Number(pt.z || 0) })));
+        ui.zChart.timeScale().fitContent();
+      }
+    }
+
+    if (!wrap) return;
+    const cards = [];
+    stat.slice(0, 4).forEach((x) => {
+      cards.push(`
+        <div class="rounded-xl border border-indigo-200 bg-indigo-50/30 p-3 space-y-1.5">
+          <div class="flex items-center justify-between"><strong class="text-slate-900">Stat-Arb · ${esc(x.pair)}</strong><span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px]">Z=${x.z_score}</span></div>
+          <div class="text-[11px] text-slate-600">r=${x.correlation} · Beta=${x.beta_ratio} · Half-Life=${x.half_life_days}d · MR Score=${x.mean_reversion_score}</div>
+          <div class="text-[11px] text-slate-800">${esc(x.plan)}</div>
+        </div>
+      `);
+    });
+    carry.slice(0, 3).forEach((x) => {
+      cards.push(`
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/30 p-3 space-y-1.5">
+          <div class="flex items-center justify-between"><strong class="text-slate-900">Carry Arb · ${esc(x.pair)}</strong><span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">$${x.net_swap_daily_usd}/d</span></div>
+          <div class="text-[11px] text-slate-600">Eff=${x.efficiency_pct}% · Est APR=${x.est_carry_apr_pct}%</div>
+          <div class="text-[11px] text-slate-800">${esc(x.plan)}</div>
+        </div>
+      `);
+    });
+    volR.slice(0, 2).forEach((x) => {
+      cards.push(`
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+          <div class="flex items-center justify-between"><strong class="text-slate-900">Range Hedge · ${esc(x.symbol)}</strong><span class="text-[10px] text-slate-500">Pos ${x.range_pos_pct}%</span></div>
+          <div class="text-[11px] text-slate-700">${esc(x.plan)}</div>
+        </div>
+      `);
+    });
+    tail.slice(0, 2).forEach((x) => {
+      cards.push(`
+        <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-1">
+          <div class="flex items-center justify-between"><strong class="text-slate-900">Tail Shield · ${esc(x.shield_symbol)}</strong><span class="text-[10px] font-bold text-amber-800">${esc(x.stress_level)}</span></div>
+          <div class="text-[11px] text-slate-700">${esc(x.plan)}</div>
+        </div>
+      `);
+    });
+    wrap.innerHTML = cards.length ? cards.join('') : '<div class="col-span-full text-center py-4 text-slate-400">Click "Scan All 4 Strategies" to load live opportunities.</div>';
+  }
+
+  function renderAnalytics() {
+    const a = (ui.snapshot && ui.snapshot.analytics) || {};
+    const kpiEl = document.getElementById('hdg-analytics-kpis');
+    if (kpiEl) {
+      const kpis = [
+        ['Net Hedge PnL', fmtUsd(a.net_pnl_usd || 0), `Realized ${fmtUsd(a.realized_pnl_usd || 0)} · Float ${fmtUsd(a.floating_pnl_usd || 0)}`],
+        ['Win Rate / PF', `${a.win_rate_pct || 0}% / ${a.profit_factor || 0}`, `${a.total_closed || 0} Closed · ${a.active_pairs || 0} Active`],
+        ['Net Swap Yield', fmtUsd(a.net_swap_usd || 0), `Avg Z Captured: ${a.avg_z_captured || 0}`],
+        ['Budget Utilization', fmtUsd(a.allocated_usd || 0), `of ${fmtUsd(a.hedge_budget_usd || 0)} Hedge Budget`],
+      ];
+      kpiEl.innerHTML = kpis.map(([t, v, sub]) => `
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase text-slate-500">${esc(t)}</div>
+          <div class="text-base font-extrabold font-mono text-slate-900">${esc(v)}</div>
+          <div class="text-[11px] font-mono text-slate-500">${esc(sub)}</div>
+        </div>
+      `).join('');
+    }
+
+    const sbEl = document.getElementById('hdg-strategy-bars');
+    if (sbEl) {
+      const sb = a.strategy_breakdown || {};
+      sbEl.innerHTML = Object.entries(sb).map(([k, val]) => {
+        const num = Number(val || 0);
+        return `
+          <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+            <span class="text-slate-700 font-semibold">${esc(k)}</span>
+            <strong class="${num >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${num >= 0 ? '+' : ''}${fmtUsd(num)}</strong>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const eqEl = document.getElementById('hdg-equity-chart');
+    const curve = a.equity_curve || [];
+    if (eqEl && window.LightweightCharts) {
+      if (ui.eqChart) { ui.eqChart.remove(); ui.eqChart = null; }
+      ui.eqChart = window.LightweightCharts.createChart(eqEl, {
+        width: eqEl.clientWidth || 450,
+        height: 220,
+        layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      });
+      const ser = ui.eqChart.addAreaSeries({ lineColor: '#4f46e5', topColor: 'rgba(79,70,229,0.2)', bottomColor: 'rgba(79,70,229,0.01)' });
+      const baseT = Math.floor(Date.now() / 1000) - Math.max(1, curve.length) * 86400;
+      const pts = curve.length ? curve.map((c, i) => ({ time: baseT + i * 86400, value: Number(c.equity_pnl || 0) })) : [{ time: baseT, value: 0 }];
+      ser.setData(pts);
+      ui.eqChart.timeScale().fitContent();
+    }
+
+    const ledEl = document.getElementById('hdg-closed-ledger');
+    const closed = (ui.snapshot && ui.snapshot.closed_trades) || [];
+    if (ledEl) {
+      ledEl.innerHTML = closed.length
+        ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 text-slate-500"><th class="py-1.5">Pair</th><th>Strategy</th><th>PnL</th><th>Swap</th><th>Closed</th></tr></thead><tbody>${
+          closed.map((c) => `<tr class="border-b border-slate-100"><td class="py-1.5 font-bold">${esc(c.pair_name)}</td><td>${esc(c.strategy)}</td><td class="${Number(c.realized_pnl_usd) >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(c.realized_pnl_usd)}</td><td>${fmtUsd(c.swap_net_usd)}</td><td>${esc(String(c.closed_at || '').slice(0, 16))}</td></tr>`).join('')
+        }</tbody></table>`
+        : 'No closed hedge trades recorded yet.';
+    }
+  }
+
+  async function runHedgeSim() {
+    const strategy = (document.getElementById('hdg-sim-strategy') || {}).value || 'stat_arb_pair';
+    const horizon = (document.getElementById('hdg-sim-horizon') || {}).value || '3M';
+    const capital_usd = parseFloat((document.getElementById('hdg-sim-cap') || {}).value) || 500;
+    const r = await apiPost('/hedge/simulate', { strategy, horizon, capital_usd });
+    const d = r && r.data;
+    if (!d) return;
+    const sumEl = document.getElementById('hdg-sim-summary');
+    if (sumEl) {
+      sumEl.textContent = `${d.horizon} (${d.strategy}): P10 ${fmtUsd(d.end_p10)} · P50 ${fmtUsd(d.end_p50)} (${d.expected_return_pct >= 0 ? '+' : ''}${d.expected_return_pct}%) · P90 ${fmtUsd(d.end_p90)} · Max DD ${d.max_spread_drawdown_pct}%`;
+    }
+    const chEl = document.getElementById('hdg-sim-chart');
+    if (chEl && window.LightweightCharts && Array.isArray(d.curve)) {
+      if (ui.simChart) { ui.simChart.remove(); ui.simChart = null; }
+      ui.simChart = window.LightweightCharts.createChart(chEl, {
+        width: chEl.clientWidth || 450,
+        height: 190,
+        layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      });
+      const s50 = ui.simChart.addLineSeries({ color: '#4f46e5', lineWidth: 2 });
+      const baseT = Math.floor(Date.now() / 1000);
+      s50.setData(d.curve.map((pt) => ({ time: baseT + Number(pt.day) * 86400, value: Number(pt.p50) })));
+      ui.simChart.timeScale().fitContent();
+    }
+  }
+
+  async function loadSnapshot(silent = false) {
+    try {
+      const r = await apiGet('/hedge/snapshot');
+      if (r && r.success && r.data) {
+        ui.snapshot = r.data.snapshot || {};
+        renderHome();
+        renderStrategies();
+        renderAnalytics();
+      }
+    } catch (e) {
+      if (!silent) toast(e.message || 'Failed loading hedge snapshot', 'error');
+    }
+  }
+
+  function bindEvents() {
+    if (ui.bound) return;
+    ui.bound = true;
+
+    document.querySelectorAll('[data-hdg-refresh]').forEach((b) => b.addEventListener('click', () => loadSnapshot(false)));
+    const wBtn = document.getElementById('btn-hdg-refresh-watcher');
+    if (wBtn) wBtn.addEventListener('click', () => sendCmd('refresh_watcher', {}));
+    const sBtn = document.getElementById('btn-hdg-scan');
+    if (sBtn) sBtn.addEventListener('click', () => sendCmd('scan_strategies', {}));
+    const simBtn = document.getElementById('btn-hdg-sim');
+    if (simBtn) simBtn.addEventListener('click', runHedgeSim);
+
+    const uForm = document.getElementById('form-hdg-create-unit');
+    if (uForm) {
+      uForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        sendCmd('create_hedge_unit', {
+          name: document.getElementById('hdg-unit-name').value.trim(),
+          strategy: document.getElementById('hdg-unit-strategy').value,
+          allocated_budget_usd: parseFloat(document.getElementById('hdg-unit-budget').value) || 0,
+        });
+      });
+    }
+
+    const pForm = document.getElementById('form-hdg-open-pair');
+    if (pForm) {
+      pForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        sendCmd('open_hedge_pair', {
+          unit_id: Number(document.getElementById('hdg-open-unit').value || 0),
+          leg_a_symbol: document.getElementById('hdg-open-a-sym').value.trim().toUpperCase(),
+          leg_a_dir: document.getElementById('hdg-open-a-dir').value,
+          leg_a_vol: parseFloat(document.getElementById('hdg-open-a-vol').value) || 0.01,
+          leg_b_symbol: document.getElementById('hdg-open-b-sym').value.trim().toUpperCase(),
+          leg_b_dir: document.getElementById('hdg-open-b-dir').value,
+          leg_b_vol: parseFloat(document.getElementById('hdg-open-b-vol').value) || 0.01,
+          beta_ratio: parseFloat(document.getElementById('hdg-open-beta').value) || 1.0,
+          allocated_usd: parseFloat(document.getElementById('hdg-open-alloc').value) || 50,
+        });
+      });
+    }
+
+    const tabHome = document.getElementById('tab-hedge-home');
+    if (tabHome) {
+      tabHome.addEventListener('click', (e) => {
+        const del = e.target.closest('[data-hdg-del-unit]');
+        if (del) { sendCmd('delete_hedge_unit', { unit_id: Number(del.dataset.hdgDelUnit) }); return; }
+        const tp = e.target.closest('[data-hdg-tp-leg]');
+        if (tp) {
+          const [pid, leg] = tp.dataset.hdgTpLeg.split(':');
+          sendCmd('take_profit_leg', { position_id: Number(pid), leg });
+          return;
+        }
+        const cl = e.target.closest('[data-hdg-close-pair]');
+        if (cl) sendCmd('close_hedge_pair', { position_id: Number(cl.dataset.hdgClosePair) });
+      });
+      tabHome.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-hdg-auto-tp]');
+        if (chk) sendCmd('toggle_unit_auto_tp', { unit_id: Number(chk.dataset.hdgAutoTp), auto_tp_z0: chk.checked });
+      });
+    }
+  }
+
+  window.HedgeUI = {
+    onOpen(tabName) {
+      ui.open = true;
+      ui.activeTab = tabName || 'hedge-home';
+      bindEvents();
+      loadSnapshot(false).then(() => {
+        if (ui.activeTab === 'hedge-strategies') runHedgeSim();
+      });
+      clearInterval(ui.pollTimer);
+      ui.pollTimer = setInterval(() => {
+        if (ui.open) loadSnapshot(true);
+      }, 6000);
+    },
+    onLeave() {
+      ui.open = false;
+      clearInterval(ui.pollTimer);
+      ui.pollTimer = null;
+    },
+  };
+})();

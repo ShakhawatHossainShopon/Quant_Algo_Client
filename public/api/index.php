@@ -27,6 +27,7 @@ require_once __DIR__ . '/controllers/AlgoClientController.php';
 require_once __DIR__ . '/controllers/ManualTradeController.php';
 require_once __DIR__ . '/controllers/CapitalController.php';
 require_once __DIR__ . '/controllers/InvestmentController.php';
+require_once __DIR__ . '/controllers/HedgeController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -112,6 +113,7 @@ try {
     $manualCtrl = new ManualTradeController($db);
     $capitalCtrl = new CapitalController($db);
     $invCtrl = new InvestmentController($db);
+    $hedgeCtrl = new HedgeController($db);
 
     if (preg_match('#^/capital/ledger/(\d+)$#', $path, $m)) {
         $entryId = (int)$m[1];
@@ -282,10 +284,13 @@ try {
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);
 
-        // Portfolio Investment routes (Phase 1 Long-Term)
+        // Portfolio Investment routes (Phase 1, 2, 3 & Analytics)
         case 'GET /investment/snapshot':
             require_admin($db, $body);
             $invCtrl->snapshot();
+        case 'GET /investment/analytics':
+            require_admin($db, $body);
+            $invCtrl->analytics();
         case 'GET /investment/pending':
             $invCtrl->pendingCommands(get_header_ci('X-VPS-Key'));
         case 'POST /investment/command':
@@ -296,6 +301,24 @@ try {
             $invCtrl->simulate($body);
         case 'POST /investment/command-ack':
             $invCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
+
+        // Standalone Hedge Trading routes (Magic #840001)
+        case 'GET /hedge/snapshot':
+            require_admin($db, $body);
+            $hedgeCtrl->snapshot();
+        case 'GET /hedge/analytics':
+            require_admin($db, $body);
+            $hedgeCtrl->analytics();
+        case 'GET /hedge/pending':
+            $hedgeCtrl->pendingCommands(get_header_ci('X-VPS-Key'));
+        case 'POST /hedge/command':
+            require_admin($db, $body);
+            $hedgeCtrl->enqueueCommand($body);
+        case 'POST /hedge/simulate':
+            require_admin($db, $body);
+            $hedgeCtrl->simulate($body);
+        case 'POST /hedge/command-ack':
+            $hedgeCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
 
         // Admin CRUD routes
         case 'GET /admin/list':
