@@ -120,19 +120,37 @@
           method: 'POST',
           body: { action, payload },
         });
-        if (S().showToast) S().showToast(toastMsg || (res && res.message) || `Queued ${action}`);
-        await new Promise((r) => setTimeout(r, 1500));
-        await loadSnapshot(true);
-        if (action.includes('analyze') || action === 'refresh_watcher' || action === 'seed_core_assets') {
-          setTimeout(() => loadSnapshot(true), 2500);
-          setTimeout(() => loadSnapshot(true), 5000);
+        const cmdId = res && res.data && res.data.command ? Number(res.data.command.id) : 0;
+        let finalCmd = null;
+        for (let i = 0; i < 10; i++) {
+          await new Promise((r) => setTimeout(r, 700));
+          const snapRes = await S().api('/investment/snapshot');
+          if (snapRes && snapRes.data) {
+            ui.snapshot = snapRes.data.snapshot || {};
+            renderAll();
+            const rec = snapRes.data.recent_commands || [];
+            const hit = cmdId ? rec.find((c) => Number(c.id) === cmdId) : null;
+            if (hit && hit.status && hit.status !== 'PENDING') {
+              finalCmd = hit;
+              break;
+            }
+          }
+        }
+        if (S().showToast) {
+          if (finalCmd && finalCmd.status === 'FAILED') {
+            S().showToast(finalCmd.message || `${action} failed on VPS`, true);
+          } else if (finalCmd && finalCmd.status === 'DONE') {
+            S().showToast(finalCmd.message || toastMsg || `${action} completed`);
+          } else {
+            S().showToast(toastMsg || (res && res.message) || `Queued ${action}`);
+          }
         }
         return res;
       } catch (err) {
         if (S().showToast) S().showToast(err.message || `Command ${action} failed`, true);
         return null;
       }
-    }, action.includes('analyze') ? 'Scanning…' : 'Processing…');
+    }, action.includes('analyze') ? 'Scanning…' : 'Executing…');
   }
 
   function renderAll() {
@@ -630,18 +648,15 @@
     if (openPosForm) {
       openPosForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!ui.selectedBasketId) {
-          if (S().showToast) S().showToast('Create or select a Long-Term basket first', true);
-          return;
-        }
         sendCmd('open_basket_position', {
-          basket_id: ui.selectedBasketId,
+          basket_id: Number(ui.selectedBasketId || 0),
+          tier: 'LONG_TERM',
           symbol: (document.getElementById('lt-open-symbol') || {}).value,
           direction: (document.getElementById('lt-open-dir') || {}).value,
           volume: parseFloat((document.getElementById('lt-open-vol') || {}).value) || 0.01,
           allocated_usd: parseFloat((document.getElementById('lt-open-alloc') || {}).value) || 50,
           target_weight_pct: parseFloat((document.getElementById('lt-open-weight') || {}).value) || 16,
-        });
+        }, null, openPosForm.querySelector('[type="submit"]'));
       });
     }
 
@@ -1075,6 +1090,7 @@
           const stateKey = prefix === 'mt' ? 'mtBasketId' : 'stBasketId';
           sendCmd('open_basket_position', {
             basket_id: Number(extraState[stateKey] || 0),
+            tier: tierKey,
             symbol: document.getElementById(`${prefix}-open-symbol`).value,
             direction: document.getElementById(`${prefix}-open-dir`).value,
             volume: parseFloat(document.getElementById(`${prefix}-open-vol`).value) || 0.01,

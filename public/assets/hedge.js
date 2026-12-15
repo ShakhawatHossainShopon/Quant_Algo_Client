@@ -60,14 +60,30 @@
     return withBtnLoader(btnEl, async () => {
       try {
         const r = await apiPost('/hedge/command', { action, payload });
-        if (r && r.success) {
-          toast(r.message || `Queued ${action}`, false);
-          await new Promise((res) => setTimeout(res, 1500));
-          await loadSnapshot(true);
-          if (action === 'scan_strategies' || action === 'refresh_watcher') {
-            setTimeout(() => loadSnapshot(true), 2500);
-            setTimeout(() => loadSnapshot(true), 5000);
+        const cmdId = r && r.data && r.data.command ? Number(r.data.command.id) : 0;
+        let finalCmd = null;
+        for (let i = 0; i < 10; i++) {
+          await new Promise((res) => setTimeout(res, 700));
+          const snapRes = await apiGet('/hedge/snapshot');
+          if (snapRes && snapRes.success && snapRes.data) {
+            ui.snapshot = snapRes.data.snapshot || {};
+            renderHome();
+            renderStrategies();
+            renderAnalytics();
+            const rec = snapRes.data.recent_commands || [];
+            const hit = cmdId ? rec.find((c) => Number(c.id) === cmdId) : null;
+            if (hit && hit.status && hit.status !== 'PENDING') {
+              finalCmd = hit;
+              break;
+            }
           }
+        }
+        if (finalCmd && finalCmd.status === 'FAILED') {
+          toast(finalCmd.message || `${action} failed on VPS`, true);
+        } else if (finalCmd && finalCmd.status === 'DONE') {
+          toast(finalCmd.message || `${action} completed`, false);
+        } else if (r && r.success) {
+          toast(r.message || `Queued ${action}`, false);
         } else {
           toast((r && r.message) || `Failed ${action}`, true);
         }
@@ -76,7 +92,7 @@
         toast(e.message || 'Hedge command error', true);
         return null;
       }
-    }, action === 'scan_strategies' ? 'Scanning…' : 'Processing…');
+    }, action === 'scan_strategies' ? 'Scanning…' : 'Executing…');
   }
 
   function renderHome() {
