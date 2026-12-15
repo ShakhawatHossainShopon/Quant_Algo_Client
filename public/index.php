@@ -10,6 +10,7 @@ $routeToTab = [
     'investment-home'          => 'investment-home',
     'investment-long-term'     => 'investment-long-term',
     'investment-analysis-long' => 'investment-analysis-long',
+    'investment-manual'        => 'investment-manual',
     'hedge-home'               => 'hedge-home',
     'vps-overview'          => 'noc',
     'noc'                   => 'noc',
@@ -42,6 +43,7 @@ $tabTitles = [
     'investment-home'          => 'Investment Home',
     'investment-long-term'     => 'Long-Term Portfolio',
     'investment-analysis-long' => 'Long-Term Analysis & Simulator',
+    'investment-manual'        => 'Investment Manual (Bangla)',
     'hedge-home'               => 'Hedge Trading Desk',
     'noc'                   => 'VPS Overview',
     'manual-trade'          => 'Manual Trade',
@@ -71,6 +73,7 @@ $tabToWorkspace = [
     'investment-home'          => 'invest',
     'investment-long-term'     => 'invest',
     'investment-analysis-long' => 'invest',
+    'investment-manual'        => 'invest',
     'hedge-home'               => 'hedge',
     'noc'                   => 'vps',
     'console'               => 'vps',
@@ -184,6 +187,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-analysis-long') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-analysis-long">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
             <span>Long-Term Analysis &amp; Sim</span>
+          </button>
+          <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-manual') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-manual">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+            <span>বাংলা ম্যানুয়াল (Manual)</span>
           </button>
         </div>
       </div>
@@ -367,6 +374,13 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <span>Sim &amp; AI</span>
     </button>
 
+    <button type="button" data-bnav-workspaces="invest" class="tw-bnav-item<?= $navCls('investment-manual') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="investment-manual">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+      </span>
+      <span>Manual</span>
+    </button>
+
     <button type="button" data-bnav-workspaces="hedge" class="tw-bnav-item<?= $navCls('hedge-home') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="hedge-home">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
@@ -517,6 +531,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/investment-home.php'; ?>
       <?php require __DIR__ . '/pages/investment-long-term.php'; ?>
       <?php require __DIR__ . '/pages/investment-analysis-long.php'; ?>
+      <?php require __DIR__ . '/pages/investment-manual.php'; ?>
       <?php require __DIR__ . '/pages/hedge-home.php'; ?>
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <!-- Read-Only Manual Department Budget Strip (shown above Manual Trade without modifying manual-trade.php) -->
@@ -609,7 +624,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=46"></script>
+  <script src="/assets/app.js?v=47"></script>
   <script src="/assets/capital_analytics.js?v=4"></script>
   <script src="/assets/investment.js?v=1"></script>
   <script src="/assets/backtest.js?v=39"></script>

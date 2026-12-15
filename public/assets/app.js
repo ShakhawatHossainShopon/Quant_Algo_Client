@@ -1124,7 +1124,7 @@
     invest: {
       label: 'Invest',
       primaryTab: 'investment-home',
-      tabs: ['investment-home', 'investment-long-term', 'investment-analysis-long'],
+      tabs: ['investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-manual'],
       sheetTabs: [],
     },
     hedge: {
@@ -1149,6 +1149,7 @@
     'investment-home': '/investment-home',
     'investment-long-term': '/investment-long-term',
     'investment-analysis-long': '/investment-analysis-long',
+    'investment-manual': '/investment-manual',
     'hedge-home': '/hedge-home',
     'noc': '/',
     'manual-trade': '/manual-trade',
@@ -1170,6 +1171,7 @@
     'investment-home': 'Investment Home',
     'investment-long-term': 'Long-Term Portfolio',
     'investment-analysis-long': 'Long-Term Analysis & Simulator',
+    'investment-manual': 'Investment Manual (Bangla)',
     'hedge-home': 'Hedge Trading Desk',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
@@ -1194,6 +1196,7 @@
     'investment-home',
     'investment-long-term',
     'investment-analysis-long',
+    'investment-manual',
   ]);
 
   function resolveWorkspaceForTab(tabName, preferredWs) {
@@ -1317,7 +1320,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
-    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'hedge-home'].forEach((id) => {
+    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-manual', 'hedge-home'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });
