@@ -328,6 +328,18 @@ class Database
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_capital_ledger_recorded ON capital_ledger(recorded_at DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS investment_commands (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                payload_json TEXT,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                message TEXT,
+                result_json TEXT,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_investment_commands_status ON investment_commands(status, id);
         ");
 
         // Safe idempotent column migration for capital_ledger
@@ -450,9 +462,10 @@ class Database
                 'algo_clients' => [],
                 'algo_commands' => [],
                 'manual_commands' => [],
+                'investment_commands' => [],
                 'capital_ledger' => [],
                 'settings' => [],
-                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0, 'capital_ledger' => 0],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0, 'investment_commands' => 0, 'capital_ledger' => 0],
             ];
             $this->saveJson($data);
         }
@@ -2748,5 +2761,165 @@ class Database
             'hedge' => round(max(0.0, (float)($budgets['hedge'] ?? 0.0)), 2),
         ];
         $this->setSetting('department_budgets_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
+    }
+
+    // ---------- Portfolio Investment Module (Snapshots & Command Queue) ----------
+    public function saveInvestmentSnapshot(array $snapshot): void
+    {
+        $this->setSetting('investment_snapshot_json', json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    public function getInvestmentSnapshot(): array
+    {
+        $raw = $this->getSetting('investment_snapshot_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function formatInvestmentCommandRow(array $r): array
+    {
+        return [
+            'id' => (int)($r['id'] ?? 0),
+            'action' => (string)($r['action'] ?? ''),
+            'payload' => !empty($r['payload_json']) ? (json_decode((string)$r['payload_json'], true) ?: []) : [],
+            'status' => (string)($r['status'] ?? 'PENDING'),
+            'message' => (string)($r['message'] ?? ''),
+            'result' => !empty($r['result_json']) ? json_decode((string)$r['result_json'], true) : null,
+            'created_at' => (string)($r['created_at'] ?? ''),
+            'completed_at' => $r['completed_at'] ?? null,
+        ];
+    }
+
+    public function enqueueInvestmentCommand(string $action, array $payload = []): array
+    {
+        $nowIso = gmdate('c');
+        $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO investment_commands (action, payload_json, status, created_at)
+                VALUES (:act, :pj, 'PENDING', :ca)
+            ");
+            $stmt->execute([
+                ':act' => $action,
+                ':pj' => $payloadJson,
+                ':ca' => $nowIso,
+            ]);
+            $id = (int)$this->pdo->lastInsertId();
+            return $this->formatInvestmentCommandRow([
+                'id' => $id,
+                'action' => $action,
+                'payload_json' => $payloadJson,
+                'status' => 'PENDING',
+                'created_at' => $nowIso,
+            ]);
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data['investment_commands']) || !is_array($data['investment_commands'])) {
+            $data['investment_commands'] = [];
+        }
+        $nextId = (int)($data['seq']['investment_commands'] ?? 0) + 1;
+        $data['seq']['investment_commands'] = $nextId;
+        $row = [
+            'id' => $nextId,
+            'action' => $action,
+            'payload_json' => $payloadJson,
+            'status' => 'PENDING',
+            'message' => null,
+            'result_json' => null,
+            'created_at' => $nowIso,
+            'completed_at' => null,
+        ];
+        $data['investment_commands'][] = $row;
+        $this->saveJson($data);
+        return $this->formatInvestmentCommandRow($row);
+    }
+
+    public function getPendingInvestmentCommands(int $limit = 15): array
+    {
+        $limit = min(max(1, $limit), 50);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                SELECT * FROM investment_commands
+                WHERE status = 'PENDING'
+                ORDER BY id ASC
+                LIMIT :lim
+            ");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $rows = array_slice(
+                array_values(array_filter($data['investment_commands'] ?? [], fn($c) => ($c['status'] ?? '') === 'PENDING')),
+                0,
+                $limit
+            );
+        }
+        return array_map(fn($r) => [
+            'id' => (int)$r['id'],
+            'action' => (string)$r['action'],
+            'payload' => !empty($r['payload_json']) ? (json_decode((string)$r['payload_json'], true) ?: []) : [],
+            'status' => (string)$r['status'],
+            'created_at' => (string)$r['created_at'],
+        ], $rows);
+    }
+
+    public function ackInvestmentCommand(int $cmdId, string $status, string $message, ?array $result = null): bool
+    {
+        $nowIso = gmdate('c');
+        $st = in_array(strtoupper($status), ['DONE', 'FAILED'], true) ? strtoupper($status) : 'DONE';
+        $resJson = ($result !== null) ? json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE investment_commands
+                SET status = :st, message = :msg, result_json = :res, completed_at = :ca
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                ':st' => $st,
+                ':msg' => $message,
+                ':res' => $resJson,
+                ':ca' => $nowIso,
+                ':id' => $cmdId,
+            ]);
+            $this->pdo->exec("
+                DELETE FROM investment_commands
+                WHERE status != 'PENDING' AND id NOT IN (SELECT id FROM investment_commands ORDER BY id DESC LIMIT 50)
+            ");
+            return $stmt->rowCount() > 0;
+        }
+
+        $data = $this->loadJson();
+        $found = false;
+        foreach ($data['investment_commands'] as &$c) {
+            if ((int)$c['id'] === $cmdId) {
+                $c['status'] = $st;
+                $c['message'] = $message;
+                $c['result_json'] = $resJson;
+                $c['completed_at'] = $nowIso;
+                $found = true;
+                break;
+            }
+        }
+        $this->saveJson($data);
+        return $found;
+    }
+
+    public function listRecentInvestmentCommands(int $limit = 15): array
+    {
+        $limit = min(max(1, $limit), 50);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("SELECT * FROM investment_commands ORDER BY id DESC LIMIT :lim");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $data = $this->loadJson();
+            $rows = array_slice(array_reverse($data['investment_commands'] ?? []), 0, $limit);
+        }
+        return array_map(fn($r) => $this->formatInvestmentCommandRow($r), $rows);
     }
 }

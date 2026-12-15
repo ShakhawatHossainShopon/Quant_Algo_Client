@@ -26,6 +26,7 @@ require_once __DIR__ . '/controllers/BacktestController.php';
 require_once __DIR__ . '/controllers/AlgoClientController.php';
 require_once __DIR__ . '/controllers/ManualTradeController.php';
 require_once __DIR__ . '/controllers/CapitalController.php';
+require_once __DIR__ . '/controllers/InvestmentController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -110,6 +111,7 @@ try {
     $algoCtrl = new AlgoClientController($db);
     $manualCtrl = new ManualTradeController($db);
     $capitalCtrl = new CapitalController($db);
+    $invCtrl = new InvestmentController($db);
 
     if (preg_match('#^/capital/ledger/(\d+)$#', $path, $m)) {
         $entryId = (int)$m[1];
@@ -279,6 +281,21 @@ try {
         case 'POST /capital/ledger':
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);
+
+        // Portfolio Investment routes (Phase 1 Long-Term)
+        case 'GET /investment/snapshot':
+            require_admin($db, $body);
+            $invCtrl->snapshot();
+        case 'GET /investment/pending':
+            $invCtrl->pendingCommands(get_header_ci('X-VPS-Key'));
+        case 'POST /investment/command':
+            require_admin($db, $body);
+            $invCtrl->enqueueCommand($body);
+        case 'POST /investment/simulate':
+            require_admin($db, $body);
+            $invCtrl->simulate($body);
+        case 'POST /investment/command-ack':
+            $invCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
 
         // Admin CRUD routes
         case 'GET /admin/list':

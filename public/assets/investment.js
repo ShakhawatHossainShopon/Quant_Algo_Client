@@ -1,0 +1,720 @@
+(function () {
+  'use strict';
+
+  const ui = {
+    open: false,
+    activeTab: '',
+    snapshot: null,
+    selectedBasketId: null,
+    builderAllocations: [],
+    simHorizon: '1Y',
+    simChart: null,
+    simSeries: {},
+    pollTimer: null,
+    eventsBound: false,
+  };
+
+  function S() {
+    return window.QuantShared || {};
+  }
+
+  function esc(v) {
+    return S().esc ? S().esc(v) : String(v ?? '');
+  }
+
+  function fmtUsd(v) {
+    const n = Number(v || 0);
+    if (!Number.isFinite(n)) return '$0.00';
+    const sign = n < 0 ? '-' : '';
+    return `${sign}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function fmtSignedUsd(v) {
+    const n = Number(v || 0);
+    if (!Number.isFinite(n)) return '$0.00';
+    const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+    return `${sign}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function setText(id, txt) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(txt);
+  }
+
+  function renderSvgDonut(containerId, slices, centerLabel) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const total = slices.reduce((acc, s) => acc + Math.max(0, Number(s.value || 0)), 0) || 1;
+    const r = 56;
+    const cx = 75;
+    const cy = 75;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+
+    const arcs = slices.map((s) => {
+      const val = Math.max(0, Number(s.value || 0));
+      const frac = val / total;
+      const dash = frac * circ;
+      const svgArc = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="transparent" stroke="${s.color}" stroke-width="20" stroke-dasharray="${dash.toFixed(2)} ${(circ - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
+      offset += dash;
+      return svgArc;
+    }).join('');
+
+    el.innerHTML = `
+      <svg viewBox="0 0 150 150" class="w-full h-full">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="transparent" stroke="#f1f5f9" stroke-width="20" />
+        ${arcs}
+        <text x="${cx}" y="${cy - 2}" text-anchor="middle" class="fill-slate-900 font-mono text-[13px] font-extrabold">${esc(centerLabel)}</text>
+        <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="fill-slate-400 font-sans text-[9px] font-semibold">Allocation</text>
+      </svg>`;
+  }
+
+  async function loadSnapshot(silent = false) {
+    if (!S().api) return;
+    try {
+      const res = await S().api('/investment/snapshot');
+      if (res && res.data) {
+        ui.snapshot = res.data.snapshot || {};
+        renderAll();
+      }
+    } catch (err) {
+      if (!silent && S().showToast) S().showToast(err.message || 'Failed loading investment snapshot', true);
+    }
+  }
+
+  async function sendCmd(action, payload = {}, toastMsg = null) {
+    try {
+      const res = await S().api('/investment/command', {
+        method: 'POST',
+        body: { action, payload },
+      });
+      if (S().showToast) S().showToast(toastMsg || (res && res.message) || `Queued ${action}`);
+      setTimeout(() => loadSnapshot(true), 1200);
+      return res;
+    } catch (err) {
+      if (S().showToast) S().showToast(err.message || `Command ${action} failed`, true);
+      return null;
+    }
+  }
+
+  function renderAll() {
+    const snap = ui.snapshot || {};
+    const invBudget = Number(snap.investment_budget_usd || 0);
+    const tier = snap.tier_config || { long_term_pct: 50, medium_range_pct: 30, short_term_pct: 20 };
+    const ltAllocated = Number(snap.long_term_allocated_usd || 0);
+    const ltBudget = Number(tier.long_term_budget_usd ?? (invBudget * (Number(tier.long_term_pct || 50) / 100)));
+    const ltRemaining = Math.max(0, ltBudget - ltAllocated);
+
+    setText('inv-last-updated', `Updated ${new Date().toLocaleTimeString()}`);
+
+    // Investment Home Budget Bar
+    const invRem = Math.max(0, invBudget - ltAllocated);
+    const invPct = invBudget > 0 ? Math.min(100, (ltAllocated / invBudget) * 100) : 0;
+    setText('inv-budget-summary', `${fmtUsd(ltAllocated)} Allocated / ${fmtUsd(invBudget)} Investment Budget (${invPct.toFixed(1)}%)`);
+    setText('inv-budget-remaining', `${fmtUsd(invRem)} Remaining`);
+    const invBar = document.getElementById('inv-budget-bar');
+    if (invBar) invBar.style.width = `${invPct.toFixed(1)}%`;
+
+    // Tier Split Donut & Inputs
+    const ltInp = document.getElementById('inv-tier-lt');
+    const mrInp = document.getElementById('inv-tier-mr');
+    const stInp = document.getElementById('inv-tier-st');
+    if (ltInp && document.activeElement !== ltInp) ltInp.value = String(tier.long_term_pct ?? 50);
+    if (mrInp && document.activeElement !== mrInp) mrInp.value = String(tier.medium_range_pct ?? 30);
+    if (stInp && document.activeElement !== stInp) stInp.value = String(tier.short_term_pct ?? 20);
+    updateTierPreview();
+
+    // Asset List + Guided Slot Select
+    const assets = Array.isArray(snap.assets) ? snap.assets : [];
+    renderAssetList(assets);
+    renderCorrelationHeatmap(snap.last_correlation || { symbols: [], matrix: [] });
+
+    // Long-Term Page
+    const ltPct = ltBudget > 0 ? Math.min(100, (ltAllocated / ltBudget) * 100) : 0;
+    setText('lt-tier-budget-summary', `Long-Term Allocated: ${fmtUsd(ltAllocated)} / ${fmtUsd(ltBudget)} (${ltPct.toFixed(1)}%)`);
+    setText('lt-tier-budget-remaining', `${fmtUsd(ltRemaining)} Remaining`);
+    const ltBar = document.getElementById('lt-tier-budget-bar');
+    if (ltBar) ltBar.style.width = `${ltPct.toFixed(1)}%`;
+
+    renderLongTermBaskets(snap);
+    renderAnalysisAndBuilder(snap);
+  }
+
+  function updateTierPreview() {
+    const snap = ui.snapshot || {};
+    const invBudget = Number(snap.investment_budget_usd || 0);
+    const lt = parseFloat((document.getElementById('inv-tier-lt') || {}).value) || 0;
+    const mr = parseFloat((document.getElementById('inv-tier-mr') || {}).value) || 0;
+    const st = parseFloat((document.getElementById('inv-tier-st') || {}).value) || 0;
+    const sum = lt + mr + st;
+
+    setText('inv-tier-lt-usd', fmtUsd(invBudget * (lt / 100)));
+    setText('inv-tier-mr-usd', fmtUsd(invBudget * (mr / 100)));
+    setText('inv-tier-st-usd', fmtUsd(invBudget * (st / 100)));
+
+    const pill = document.getElementById('inv-tier-total-pill');
+    if (pill) {
+      const ok = Math.abs(sum - 100) <= 0.1;
+      pill.textContent = `Total: ${sum.toFixed(0)}%`;
+      pill.className = ok
+        ? 'px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700'
+        : 'px-2 py-0.5 rounded bg-rose-50 border border-rose-200 font-mono text-[10px] font-bold text-rose-700';
+    }
+
+    renderSvgDonut('inv-tier-donut', [
+      { value: lt, color: '#4f46e5' },
+      { value: mr, color: '#059669' },
+      { value: st, color: '#f59e0b' },
+    ], `${lt.toFixed(0)}/${mr.toFixed(0)}/${st.toFixed(0)}`);
+  }
+
+  function renderAssetList(assets) {
+    const wrap = document.getElementById('inv-assets-list');
+    const sel = document.getElementById('lt-open-symbol');
+    if (sel) {
+      const prev = sel.value;
+      sel.innerHTML = assets.map((a) => `<option value="${esc(a.base_symbol)}">${esc(a.base_symbol)} (${esc(a.mt5_symbol)})</option>`).join('');
+      if (prev) sel.value = prev;
+    }
+    if (!wrap) return;
+    if (!assets.length) {
+      wrap.innerHTML = `<div class="py-4 text-center text-slate-400">No assets in Asset List. Click "Sync 18 Core".</div>`;
+      return;
+    }
+    wrap.innerHTML = assets.map((a) => `
+      <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200/80 bg-slate-50/50">
+        <div class="flex items-center gap-2 min-w-0">
+          <strong class="text-slate-900">${esc(a.base_symbol)}</strong>
+          <span class="text-[10px] text-slate-400">${esc(a.mt5_symbol)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] text-slate-600">${esc(a.cluster_tag)}</span>
+        </div>
+        <button type="button" data-inv-del-asset="${esc(a.base_symbol)}" class="px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">✕</button>
+      </div>`).join('');
+  }
+
+  function renderCorrelationHeatmap(corr) {
+    const wrap = document.getElementById('inv-corr-heatmap');
+    if (!wrap) return;
+    const syms = Array.isArray(corr.symbols) ? corr.symbols : [];
+    const mat = Array.isArray(corr.matrix) ? corr.matrix : [];
+    if (!syms.length || !mat.length) {
+      wrap.innerHTML = `<div class="py-6 text-center text-slate-400">Click "Refresh Matrix" to compute D1 correlation heatmap across your Asset List.</div>`;
+      return;
+    }
+    const maxShow = Math.min(syms.length, 10);
+    const subSyms = syms.slice(0, maxShow);
+    const cellCls = (val, same) => {
+      if (same) return 'bg-slate-100 text-slate-500';
+      if (val >= 0.75) return 'bg-rose-100 text-rose-800 font-bold';
+      if (val >= 0.4) return 'bg-amber-50 text-amber-800';
+      if (val <= -0.4) return 'bg-emerald-50 text-emerald-800';
+      return 'bg-white text-slate-600';
+    };
+
+    wrap.innerHTML = `
+      <table class="w-full border-collapse text-[10px] font-mono">
+        <thead>
+          <tr>
+            <th class="p-1 text-left text-slate-400">D1</th>
+            ${subSyms.map((s) => `<th class="p-1 text-center text-slate-700">${esc(s)}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${subSyms.map((s, i) => `
+            <tr>
+              <td class="p-1 font-bold text-slate-800 text-left">${esc(s)}</td>
+              ${subSyms.map((_, j) => {
+                const v = Number((mat[i] && mat[i][j]) ?? 0);
+                return `<td class="p-1 border border-slate-100 text-center ${cellCls(v, i === j)}">${v.toFixed(2)}</td>`;
+              }).join('')}
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  function renderLongTermBaskets(snap) {
+    const baskets = Array.isArray(snap.baskets) ? snap.baskets : [];
+    const strip = document.getElementById('lt-baskets-strip');
+    if (strip) {
+      if (!baskets.length) {
+        strip.innerHTML = `<span class="text-slate-400">No Long-Term baskets yet — create your first basket above.</span>`;
+      } else {
+        if (!ui.selectedBasketId || !baskets.some((b) => Number(b.id) === Number(ui.selectedBasketId))) {
+          ui.selectedBasketId = Number(baskets[0].id);
+        }
+        strip.innerHTML = baskets.map((b) => {
+          const active = Number(b.id) === Number(ui.selectedBasketId);
+          return `
+            <div class="inline-flex items-center rounded-lg border ${active ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-700'}">
+              <button type="button" data-lt-select-basket="${esc(b.id)}" class="px-3 py-1.5 text-xs font-bold">${esc(b.name)} (${fmtUsd(b.allocated_budget_usd)})</button>
+              <button type="button" data-lt-del-basket="${esc(b.id)}" class="pr-2 text-rose-500 hover:text-rose-700 text-[11px] font-bold" title="Delete basket">✕</button>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    const activeBasket = baskets.find((b) => Number(b.id) === Number(ui.selectedBasketId)) || null;
+    const allPos = Array.isArray(snap.positions) ? snap.positions : [];
+    const allHedges = Array.isArray(snap.hedges) ? snap.hedges : [];
+    const posList = activeBasket ? allPos.filter((p) => Number(p.basket_id) === Number(activeBasket.id)) : [];
+    const hedgeList = activeBasket ? allHedges.filter((h) => Number(h.basket_id) === Number(activeBasket.id)) : allHedges;
+
+    setText('lt-active-basket-title', activeBasket ? `${activeBasket.name} — Active Slots (${posList.length} / 5)` : 'Active Basket Slots (0 / 5)');
+    setText('lt-slots-pill', `${posList.length} / 5 Slots`);
+
+    const slotsEl = document.getElementById('lt-active-slots');
+    if (slotsEl) {
+      if (!activeBasket) {
+        slotsEl.innerHTML = `<div class="py-6 text-slate-400">Create or select a Long-Term basket above.</div>`;
+      } else if (!posList.length) {
+        slotsEl.innerHTML = `<div class="py-6 text-slate-400">0 / 5 slots used. Use Guided Slot Entry on the right to open a position.</div>`;
+      } else {
+        const totVal = posList.reduce((acc, p) => acc + Math.max(0, Number(p.current_value_usd || p.allocated_usd || 0)), 0) || 1;
+        slotsEl.innerHTML = posList.map((p) => {
+          const curVal = Number(p.current_value_usd || p.allocated_usd || 0);
+          const curWt = ((curVal / totVal) * 100).toFixed(1);
+          const tgtWt = Number(p.target_weight_pct || 0).toFixed(1);
+          const pnl = Number(p.floating_pnl_usd || 0);
+          return `
+            <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2 text-left">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <strong class="text-sm text-slate-900">${esc(p.symbol)}</strong>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${p.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
+                  <span class="text-[11px] text-slate-500">${esc(p.volume)}L @ ${esc(p.entry_price)}</span>
+                </div>
+                <strong class="text-xs ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(pnl)} · Swap ${fmtSignedUsd(p.swap_usd || 0)}</strong>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-slate-600">
+                <span>Weight: <strong>${curWt}%</strong> vs Target <strong>${tgtWt}%</strong></span>
+                <span>Value: ${fmtUsd(curVal)}</span>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full bg-indigo-600" style="width:${Math.min(100, Number(curWt))}%"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <button type="button" data-lt-pos-act="add" data-pos-id="${esc(p.id)}" class="px-2 py-1 rounded border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">+ Add</button>
+                <button type="button" data-lt-pos-act="trim" data-pos-id="${esc(p.id)}" class="px-2 py-1 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold">Trim 50%</button>
+                <button type="button" data-lt-pos-act="hedge" data-pos-id="${esc(p.id)}" class="px-2 py-1 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-bold">Hedge Lock</button>
+                <button type="button" data-lt-pos-act="close" data-pos-id="${esc(p.id)}" class="px-2 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Close</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    // Hedged / Locked Bucket
+    const actProfit = Number(snap.active_profit_usd || 0);
+    const lockedLoss = Number(snap.locked_hedge_loss_usd || 0);
+    const covPct = lockedLoss > 0 ? Math.min(100, (actProfit / lockedLoss) * 100) : (actProfit > 0 ? 100 : 0);
+    setText('lt-hedge-count-pill', `${hedgeList.length} Locked`);
+    setText('lt-recovery-lbl', `Active Profit: ${fmtUsd(actProfit)} vs Locked Hedge Loss: ${fmtUsd(lockedLoss)}`);
+    setText('lt-recovery-pct', `${covPct.toFixed(0)}% Covered`);
+    const recBar = document.getElementById('lt-recovery-bar');
+    if (recBar) recBar.style.width = `${covPct.toFixed(1)}%`;
+
+    const hedgesEl = document.getElementById('lt-hedges-list');
+    if (hedgesEl) {
+      if (!hedgeList.length) {
+        hedgesEl.innerHTML = `<div class="py-3 text-slate-400">No hedged / locked positions in this bucket.</div>`;
+      } else {
+        hedgesEl.innerHTML = hedgeList.map((h) => `
+          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 flex flex-wrap items-center justify-between gap-2 text-left">
+            <div>
+              <div class="flex items-center gap-2">
+                <strong class="text-slate-900">${esc(h.symbol)}</strong>
+                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">${esc(h.original_direction)} + ${esc(h.hedge_direction)} (${esc(h.volume)}L)</span>
+              </div>
+              <div class="text-[10px] text-slate-600 mt-0.5">Locked Loss: <strong class="text-rose-700">${fmtUsd(h.locked_loss_usd)}</strong> · 0 Net Exposure</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-lt-hedge-act="unlock" data-hedge-id="${esc(h.id)}" class="px-2.5 py-1 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold">Unlock</button>
+              <button type="button" data-lt-hedge-act="offset" data-hedge-id="${esc(h.id)}" class="px-2.5 py-1 rounded border border-emerald-300 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Offset Close</button>
+            </div>
+          </div>`).join('');
+      }
+    }
+
+    // Continuous Watcher Alerts
+    const alerts = Array.isArray(snap.alerts) ? snap.alerts : [];
+    setText('lt-alerts-count-pill', `${alerts.length} Alert${alerts.length === 1 ? '' : 's'}`);
+    const alEl = document.getElementById('lt-alerts-list');
+    if (alEl) {
+      if (!alerts.length) {
+        alEl.innerHTML = `<div class="py-4 text-slate-400">No active advisory alerts. Click "Refresh Watcher" to scan open baskets.</div>`;
+      } else {
+        alEl.innerHTML = alerts.map((al) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-left space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-slate-900 font-sans text-xs">${esc(al.title)}</strong>
+              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold uppercase text-indigo-700">${esc(al.alert_type)}</span>
+            </div>
+            <div class="text-[11px] text-slate-600 font-sans">${esc(al.detail)}</div>
+            <div class="flex flex-wrap gap-1 pt-1">
+              ${(al.options || []).map((opt) => `<span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-600">${esc(opt)}</span>`).join('')}
+            </div>
+          </div>`).join('');
+      }
+    }
+  }
+
+  function renderAnalysisAndBuilder(snap) {
+    const an = snap.last_analysis || {};
+    const assets = Array.isArray(an.assets) ? an.assets : [];
+    setText('an-inv-count-pill', `${assets.length} Assets`);
+
+    const grid = document.getElementById('an-inv-asset-grid');
+    if (grid) {
+      if (!assets.length) {
+        grid.innerHTML = `<div class="col-span-full py-6 text-center text-slate-400">Click "Run Quant + ML Scan" to analyze your active Asset List.</div>`;
+      } else {
+        grid.innerHTML = assets.map((a) => {
+          const sc = Number(a.score || 0);
+          const scCls = sc >= 70 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : (sc >= 60 ? 'text-indigo-700 bg-indigo-50 border-indigo-200' : 'text-slate-600 bg-slate-100 border-slate-200');
+          return `
+            <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2 text-left">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <strong class="text-sm text-slate-900">${esc(a.symbol)}</strong>
+                  <span class="ml-1 text-[10px] text-slate-500">${esc(a.cluster)}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${scCls}">Score ${sc.toFixed(1)}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 text-[10px] bg-white rounded border border-slate-200/80 p-2">
+                <div><span class="text-slate-400 block">TREND / ZONE</span><strong class="text-slate-800">${esc(a.macro_trend)} · ${esc(a.pullback_zone)}</strong></div>
+                <div><span class="text-slate-400 block">ML TRENDING</span><strong class="text-indigo-700">${esc(a.trending_prob_pct)}% · Tail ${esc(a.tail_risk_score)}</strong></div>
+                <div><span class="text-slate-400 block">60D MOM / VOL</span><strong class="text-slate-800">${Number(a.momentum_60d_pct) >= 0 ? '+' : ''}${esc(a.momentum_60d_pct)}% · ${esc(a.annual_vol_pct)}%</strong></div>
+                <div><span class="text-slate-400 block">SWAP CARRY</span><strong class="${Number(a.swap_annual_est_pct) >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${esc(a.swap_annual_est_pct)}% / yr</strong></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    const sug = an.top5_suggestion || {};
+    if (sug.summary) setText('an-inv-sug-summary', sug.summary);
+    if (!ui.builderAllocations.length && Array.isArray(sug.picked) && sug.picked.length) {
+      ui.builderAllocations = sug.picked.map((p) => ({
+        symbol: p.symbol,
+        weight_pct: Number(p.suggested_weight_pct || 16),
+      }));
+    }
+    renderBuilderRows();
+  }
+
+  function renderBuilderRows() {
+    const wrap = document.getElementById('inv-builder-rows');
+    if (!wrap) return;
+    if (!ui.builderAllocations.length) {
+      wrap.innerHTML = `<div class="py-4 text-center text-slate-400">Run Quant+ML Scan or click "Load Top-5 Suggestion".</div>`;
+      renderSvgDonut('inv-basket-donut', [{ value: 100, color: '#e2e8f0' }], '0%');
+      return;
+    }
+
+    const colors = ['#4f46e5', '#059669', '#f59e0b', '#0ea5e9', '#ec4899'];
+    const totalInv = ui.builderAllocations.reduce((acc, a) => acc + Math.max(0, Number(a.weight_pct || 0)), 0);
+    const dryPct = Math.max(0, 100 - totalInv);
+    const slices = ui.builderAllocations.map((a, i) => ({ value: Number(a.weight_pct || 0), color: colors[i % colors.length] }));
+    if (dryPct > 0) slices.push({ value: dryPct, color: '#e2e8f0' });
+    renderSvgDonut('inv-basket-donut', slices, `${totalInv.toFixed(0)}% Inv`);
+
+    wrap.innerHTML = ui.builderAllocations.map((a, i) => `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/50">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-sm" style="background:${colors[i % colors.length]}"></span>
+          <strong class="text-slate-900">${esc(a.symbol)}</strong>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="number" step="1" min="1" max="35" data-builder-wt="${i}" value="${esc(a.weight_pct)}" class="w-16 px-2 py-1 rounded border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+          <span class="text-slate-500">%</span>
+          <button type="button" data-builder-del="${i}" class="text-rose-600 font-bold text-xs px-1">✕</button>
+        </div>
+      </div>`).join('') + `<div class="text-[11px] text-slate-500 pt-1">Dry Powder Reserve: <strong>${dryPct.toFixed(1)}%</strong></div>`;
+  }
+
+  async function runSimulation() {
+    if (!S().api) return;
+    const cap = parseFloat((document.getElementById('inv-sim-capital') || {}).value) || 1000;
+    const allocs = ui.builderAllocations.length
+      ? ui.builderAllocations
+      : [{ symbol: 'XAUUSD', weight_pct: 40 }, { symbol: 'US500', weight_pct: 40 }];
+    try {
+      const res = await S().api('/investment/simulate', {
+        method: 'POST',
+        body: { horizon: ui.simHorizon, initial_capital: cap, allocations: allocs },
+      });
+      if (res && res.data) {
+        renderSimulation(res.data);
+      }
+    } catch (err) {
+      if (S().showToast) S().showToast(err.message || 'Simulation failed', true);
+    }
+  }
+
+  function renderSimulation(sim) {
+    const scenarios = sim.scenarios || {};
+    const order = [
+      { key: 'base', label: 'Base', color: '#4f46e5' },
+      { key: 'bull', label: 'Bull', color: '#059669' },
+      { key: 'crash_blip', label: 'Crash (-15/-25%)', color: '#e11d48' },
+      { key: 'choppy', label: 'Choppy + Swap', color: '#f59e0b' },
+      { key: 'what_if_compare', label: 'What-If Equal', color: '#0ea5e9' },
+    ];
+
+    const cardsEl = document.getElementById('inv-sim-cards');
+    if (cardsEl) {
+      cardsEl.innerHTML = order.map((o) => {
+        const s = scenarios[o.key];
+        if (!s) return '';
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-1">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm" style="background:${o.color}"></span>
+              <strong class="text-slate-900 font-sans text-xs">${esc(o.label)}</strong>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">${fmtUsd(s.end_p50)} <span class="text-[10px] font-semibold ${s.return_p50_pct >= 0 ? 'text-emerald-700' : 'text-rose-700'}">(${s.return_p50_pct >= 0 ? '+' : ''}${s.return_p50_pct}%)</span></div>
+            <div class="text-[10px] text-slate-500">P10–P90: ${fmtUsd(s.end_p10)} – ${fmtUsd(s.end_p90)}</div>
+            <div class="text-[10px] text-slate-500">Max DD: <strong class="text-rose-700">-${s.max_drawdown_pct}%</strong> · Swap: ${fmtSignedUsd(s.cumulative_swap_usd)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    const container = document.getElementById('inv-sim-chart');
+    if (!container || typeof window.LightweightCharts === 'undefined') return;
+    if (!ui.simChart) {
+      ui.simChart = window.LightweightCharts.createChart(container, {
+        width: container.clientWidth || 700,
+        height: container.clientHeight || 290,
+        layout: { background: { type: 'solid', color: '#ffffff' }, textColor: '#475569', fontFamily: 'JetBrains Mono, monospace' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+        rightPriceScale: { borderColor: '#e2e8f0' },
+        timeScale: { borderColor: '#e2e8f0' },
+      });
+      order.forEach((o) => {
+        ui.simSeries[o.key] = ui.simChart.addLineSeries({ color: o.color, lineWidth: 2, title: o.label });
+      });
+    } else if (container.clientWidth > 100) {
+      ui.simChart.applyOptions({ width: container.clientWidth, height: container.clientHeight || 290 });
+    }
+
+    const baseUnix = Math.floor(Date.now() / 1000);
+    order.forEach((o) => {
+      const s = scenarios[o.key];
+      if (!s || !Array.isArray(s.curve) || !ui.simSeries[o.key]) return;
+      const pts = s.curve.map((c) => ({ time: baseUnix + Number(c.day) * 86400, value: Number(c.p50) }));
+      ui.simSeries[o.key].setData(pts);
+    });
+    ui.simChart.timeScale().fitContent();
+  }
+
+  function bindEvents() {
+    if (ui.eventsBound) return;
+    ui.eventsBound = true;
+
+    document.querySelectorAll('[data-inv-refresh]').forEach((b) => b.addEventListener('click', () => loadSnapshot(false)));
+    document.querySelectorAll('[data-inv-go-lt]').forEach((b) => b.addEventListener('click', () => S().switchToTab && S().switchToTab('investment-long-term')));
+    document.querySelectorAll('[data-inv-go-sim]').forEach((b) => b.addEventListener('click', () => S().switchToTab && S().switchToTab('investment-analysis-long')));
+    document.querySelectorAll('[data-inv-run-analysis]').forEach((b) => b.addEventListener('click', () => sendCmd('analyze_long_term', {}, 'Quant + ML scan queued...')));
+
+    ['inv-tier-lt', 'inv-tier-mr', 'inv-tier-st'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', updateTierPreview);
+    });
+
+    const tierForm = document.getElementById('form-inv-tier-split');
+    if (tierForm) {
+      tierForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const lt = parseFloat((document.getElementById('inv-tier-lt') || {}).value) || 0;
+        const mr = parseFloat((document.getElementById('inv-tier-mr') || {}).value) || 0;
+        const st = parseFloat((document.getElementById('inv-tier-st') || {}).value) || 0;
+        await sendCmd('update_tier_split', { long_term_pct: lt, medium_range_pct: mr, short_term_pct: st });
+      });
+    }
+
+    const addAssetForm = document.getElementById('form-inv-add-asset');
+    if (addAssetForm) {
+      addAssetForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('inv-add-asset-input');
+        const sym = ((inp && inp.value) || '').trim().toUpperCase();
+        if (!sym) return;
+        await sendCmd('add_asset', { symbol: sym });
+        if (inp) inp.value = '';
+      });
+    }
+
+    const seedBtn = document.getElementById('btn-inv-seed-assets');
+    if (seedBtn) seedBtn.addEventListener('click', () => sendCmd('seed_core_assets', {}));
+
+    const assetsWrap = document.getElementById('inv-assets-list');
+    if (assetsWrap) {
+      assetsWrap.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-inv-del-asset]');
+        if (btn) sendCmd('remove_asset', { symbol: btn.dataset.invDelAsset });
+      });
+    }
+
+    const createBasketForm = document.getElementById('form-lt-create-basket');
+    if (createBasketForm) {
+      createBasketForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('lt-new-basket-name');
+        const budEl = document.getElementById('lt-new-basket-budget');
+        await sendCmd('create_basket', {
+          name: (nameEl && nameEl.value.trim()) || 'Long-Term Basket',
+          allocated_budget_usd: parseFloat((budEl && budEl.value) || '0') || 0,
+        });
+        if (nameEl) nameEl.value = '';
+      });
+    }
+
+    const basketsStrip = document.getElementById('lt-baskets-strip');
+    if (basketsStrip) {
+      basketsStrip.addEventListener('click', (e) => {
+        const sel = e.target.closest('[data-lt-select-basket]');
+        if (sel) {
+          ui.selectedBasketId = Number(sel.dataset.ltSelectBasket);
+          renderLongTermBaskets(ui.snapshot || {});
+          return;
+        }
+        const del = e.target.closest('[data-lt-del-basket]');
+        if (del) {
+          sendCmd('delete_basket', { basket_id: Number(del.dataset.ltDelBasket) });
+        }
+      });
+    }
+
+    const openPosForm = document.getElementById('form-lt-open-pos');
+    if (openPosForm) {
+      openPosForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!ui.selectedBasketId) {
+          if (S().showToast) S().showToast('Create or select a Long-Term basket first', true);
+          return;
+        }
+        sendCmd('open_basket_position', {
+          basket_id: ui.selectedBasketId,
+          symbol: (document.getElementById('lt-open-symbol') || {}).value,
+          direction: (document.getElementById('lt-open-dir') || {}).value,
+          volume: parseFloat((document.getElementById('lt-open-vol') || {}).value) || 0.01,
+          allocated_usd: parseFloat((document.getElementById('lt-open-alloc') || {}).value) || 50,
+          target_weight_pct: parseFloat((document.getElementById('lt-open-weight') || {}).value) || 16,
+        });
+      });
+    }
+
+    const slotsEl = document.getElementById('lt-active-slots');
+    if (slotsEl) {
+      slotsEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lt-pos-act]');
+        if (!btn) return;
+        const pid = Number(btn.dataset.posId || 0);
+        const act = btn.dataset.ltPosAct;
+        if (act === 'add') sendCmd('add_position', { position_id: pid, add_volume: 0.01, add_usd: 10 });
+        if (act === 'trim') sendCmd('trim_position', { position_id: pid, trim_pct: 50 });
+        if (act === 'hedge') sendCmd('hedge_lock_position', { position_id: pid });
+        if (act === 'close') sendCmd('close_position', { position_id: pid });
+      });
+    }
+
+    const hedgesEl = document.getElementById('lt-hedges-list');
+    if (hedgesEl) {
+      hedgesEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lt-hedge-act]');
+        if (!btn) return;
+        const hid = Number(btn.dataset.hedgeId || 0);
+        const act = btn.dataset.ltHedgeAct;
+        if (act === 'unlock') sendCmd('unlock_hedge', { hedge_id: hid });
+        if (act === 'offset') sendCmd('offset_close_hedge', { hedge_id: hid });
+      });
+    }
+
+    const watcherBtn = document.getElementById('btn-lt-refresh-watcher');
+    if (watcherBtn) watcherBtn.addEventListener('click', () => sendCmd('refresh_watcher', {}));
+
+    const loadTop5Btn = document.getElementById('btn-inv-load-top5');
+    if (loadTop5Btn) {
+      loadTop5Btn.addEventListener('click', () => {
+        const an = (ui.snapshot && ui.snapshot.last_analysis) || {};
+        const picked = (an.top5_suggestion && an.top5_suggestion.picked) || [];
+        if (!picked.length) {
+          if (S().showToast) S().showToast('Run Quant + ML Scan first to generate Top-5 suggestion', true);
+          return;
+        }
+        ui.builderAllocations = picked.map((p) => ({ symbol: p.symbol, weight_pct: Number(p.suggested_weight_pct || 16) }));
+        renderBuilderRows();
+        runSimulation();
+      });
+    }
+
+    const saveBasketBtn = document.getElementById('btn-inv-save-as-basket');
+    if (saveBasketBtn) {
+      saveBasketBtn.addEventListener('click', () => {
+        const cap = parseFloat((document.getElementById('inv-sim-capital') || {}).value) || 100;
+        sendCmd('create_basket', {
+          name: `Top-5 Macro (${new Date().toLocaleDateString()})`,
+          allocated_budget_usd: cap,
+          target_allocations: ui.builderAllocations,
+        });
+      });
+    }
+
+    const builderWrap = document.getElementById('inv-builder-rows');
+    if (builderWrap) {
+      builderWrap.addEventListener('input', (e) => {
+        const inp = e.target.closest('[data-builder-wt]');
+        if (!inp) return;
+        const idx = Number(inp.dataset.builderWt);
+        if (ui.builderAllocations[idx]) {
+          ui.builderAllocations[idx].weight_pct = parseFloat(inp.value) || 0;
+          renderBuilderRows();
+        }
+      });
+      builderWrap.addEventListener('click', (e) => {
+        const del = e.target.closest('[data-builder-del]');
+        if (!del) return;
+        ui.builderAllocations.splice(Number(del.dataset.builderDel), 1);
+        renderBuilderRows();
+      });
+    }
+
+    document.querySelectorAll('[data-sim-horizon]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.simHorizon = btn.dataset.simHorizon || '1Y';
+        document.querySelectorAll('.sim-h-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'sim-h-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-xs'
+            : 'sim-h-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600';
+        });
+        runSimulation();
+      });
+    });
+
+    const simBtn = document.getElementById('btn-inv-run-sim');
+    if (simBtn) simBtn.addEventListener('click', runSimulation);
+  }
+
+  window.InvestmentUI = {
+    onOpen(tabName) {
+      ui.open = true;
+      ui.activeTab = tabName || ui.activeTab || 'investment-home';
+      bindEvents();
+      loadSnapshot(false).then(() => {
+        if (ui.activeTab === 'investment-analysis-long') {
+          runSimulation();
+        }
+      });
+      clearInterval(ui.pollTimer);
+      ui.pollTimer = setInterval(() => {
+        if (ui.open) loadSnapshot(true);
+      }, 6000);
+    },
+    onLeave() {
+      ui.open = false;
+      clearInterval(ui.pollTimer);
+      ui.pollTimer = null;
+    },
+  };
+})();

@@ -1,22 +1,26 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-investment-home" class="space-y-4 max-w-full overflow-x-hidden<?= ($activeTab === 'investment-home' ? '' : ' hidden') ?>">
 
-  <!-- Dynamic Investment Budget Progress Bar -->
+  <!-- Investment Budget Progress Bar (Synced from Capital Allocation, Read-Only Limit) -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Investment Portfolio Workspace</h2>
-          <span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold uppercase text-amber-800">Coming Next</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Investment Home</h2>
+          <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold uppercase text-indigo-700">Human-in-the-Loop</span>
+          <span id="inv-last-updated" class="text-[11px] font-mono text-slate-500">Syncing…</span>
         </div>
-        <p class="text-xs text-slate-500 mt-0.5">Multi-horizon portfolio capital allocation linked to Master Capital Hub</p>
+        <p class="text-xs text-slate-500 mt-0.5">Phase 1: Long-Term Portfolio (`MN1/W1`) · Mid-Term &amp; Short-Term tier budgets ready</p>
       </div>
-      <button type="button" data-go-capital class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Manage Budget in Capital &rarr;</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" data-inv-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
+        <button type="button" data-go-capital class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Manage Budget in Capital &rarr;</button>
+      </div>
     </div>
 
     <div class="mt-4 pt-3.5 border-t border-slate-100">
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <span id="inv-budget-summary" class="font-semibold text-slate-700">$0.00 Used / $0.00 Allocated</span>
+        <span id="inv-budget-summary" class="font-semibold text-slate-700">$0.00 Allocated / $0.00 Investment Budget</span>
         <strong id="inv-budget-remaining" class="text-indigo-700">$0.00 Remaining</strong>
       </div>
       <div class="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
@@ -25,30 +29,104 @@
     </div>
   </section>
 
-  <!-- 3 Boilerplate Portfolio Cards -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-    <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 space-y-2">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-extrabold text-slate-900">Long-Term Portfolio</h3>
-        <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-500">Structure Ready · Coming Next</span>
+  <!-- Tier Distribution (50% Long-Term / 30% Mid-Term / 20% Short-Term) + Visual Donut -->
+  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+      <div>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Investment Tier Distribution</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Split your Investment Budget across the 3 horizons (must total 100%)</p>
       </div>
-      <p class="text-xs text-slate-500 leading-relaxed">Macro swing &amp; core index/commodity holding sleeves with low-turnover compounding.</p>
+      <span id="inv-tier-total-pill" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">Total: 100%</span>
+    </div>
+
+    <form id="form-inv-tier-split" class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+      <div class="lg:col-span-4 flex flex-col items-center justify-center p-2">
+        <div id="inv-tier-donut" class="w-40 h-40"></div>
+      </div>
+
+      <div class="lg:col-span-8 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/35 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-extrabold text-slate-900">Long-Term (MN1/W1)</span>
+              <span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-bold">ACTIVE</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="inv-tier-lt" type="number" step="1" min="0" max="100" value="50" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+              <span class="text-xs font-mono font-bold text-slate-500">%</span>
+            </div>
+            <div id="inv-tier-lt-usd" class="text-[11px] font-mono text-indigo-700 font-semibold">$0.00</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-extrabold text-slate-700">Medium-Range</span>
+              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-400">Phase 2</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="inv-tier-mr" type="number" step="1" min="0" max="100" value="30" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+              <span class="text-xs font-mono font-bold text-slate-500">%</span>
+            </div>
+            <div id="inv-tier-mr-usd" class="text-[11px] font-mono text-slate-600">$0.00</div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-extrabold text-slate-700">Short-Term</span>
+              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-400">Phase 3</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="inv-tier-st" type="number" step="1" min="0" max="100" value="20" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+              <span class="text-xs font-mono font-bold text-slate-500">%</span>
+            </div>
+            <div id="inv-tier-st-usd" class="text-[11px] font-mono text-slate-600">$0.00</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-2">
+            <button type="button" data-inv-go-lt class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition">Open Long-Term Portfolio &rarr;</button>
+            <button type="button" data-inv-go-sim class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Analysis &amp; Simulator &rarr;</button>
+          </div>
+          <button type="submit" id="btn-inv-save-split" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Save Tier Split</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- Manual Asset List Manager & Correlation Heatmap -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+        <div>
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Manual Asset List</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Portfolios may ONLY use assets in this active list</p>
+        </div>
+        <button type="button" id="btn-inv-seed-assets" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700">Sync 18 Core</button>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <form id="form-inv-add-asset" class="flex items-center gap-2">
+          <input id="inv-add-asset-input" type="text" maxlength="24" placeholder="e.g. XAUUSD, EURJPY, US500" required class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold uppercase text-slate-900" />
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">+ Add Asset</button>
+        </form>
+        <div id="inv-assets-list" class="max-h-[340px] overflow-y-auto space-y-1.5 text-xs font-mono text-slate-500">
+          Loading Asset List…
+        </div>
+      </div>
     </section>
 
-    <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 space-y-2">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-extrabold text-slate-900">Medium-Range Portfolio</h3>
-        <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-500">Structure Ready · Coming Next</span>
+    <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+        <div>
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">D1 Correlation Heatmap</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Pairwise return correlation across active Asset List (&gt;0.75 flags concentration)</p>
+        </div>
+        <button type="button" data-inv-run-analysis class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Refresh Matrix</button>
       </div>
-      <p class="text-xs text-slate-500 leading-relaxed">Multi-week trend &amp; seasonal rotation baskets balanced by volatility parity.</p>
-    </section>
-
-    <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 space-y-2">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-extrabold text-slate-900">Short-Term Portfolio</h3>
-        <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-500">Structure Ready · Coming Next</span>
+      <div id="inv-corr-heatmap" class="p-4 overflow-x-auto text-xs text-slate-400 font-mono text-center">
+        Run analysis to compute D1 correlation heatmap across your Asset List.
       </div>
-      <p class="text-xs text-slate-500 leading-relaxed">Tactical liquidity &amp; event-driven yield sleeves with strict drawdown caps.</p>
     </section>
   </div>
 

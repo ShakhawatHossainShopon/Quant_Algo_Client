@@ -389,6 +389,7 @@ class CapitalController
         if ($manual > 0 && abs($manual - $curManualAlloc) > 0.01) {
             $manualSyncCmd = $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $manual]);
         }
+        $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $investment]);
 
         json_response(true, [
             'budgets' => $newBudgets,

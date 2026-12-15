@@ -1124,7 +1124,7 @@
     invest: {
       label: 'Invest',
       primaryTab: 'investment-home',
-      tabs: ['investment-home'],
+      tabs: ['investment-home', 'investment-long-term', 'investment-analysis-long'],
       sheetTabs: [],
     },
     hedge: {
@@ -1147,6 +1147,8 @@
     'capital-account': '/capital-account',
     'capital-analytics': '/capital-analytics',
     'investment-home': '/investment-home',
+    'investment-long-term': '/investment-long-term',
+    'investment-analysis-long': '/investment-analysis-long',
     'hedge-home': '/hedge-home',
     'noc': '/',
     'manual-trade': '/manual-trade',
@@ -1165,7 +1167,9 @@
     'capital-profit-payout': 'Profit & Payouts',
     'capital-account': 'Account & Balance Health',
     'capital-analytics': 'Account Analytics',
-    'investment-home': 'Investment Portfolio',
+    'investment-home': 'Investment Home',
+    'investment-long-term': 'Long-Term Portfolio',
+    'investment-analysis-long': 'Long-Term Analysis & Simulator',
     'hedge-home': 'Hedge Trading Desk',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
@@ -1184,8 +1188,12 @@
     'capital-profit-payout',
     'capital-account',
     'capital-analytics',
-    'investment-home',
     'hedge-home',
+  ]);
+  const INVEST_TABS = new Set([
+    'investment-home',
+    'investment-long-term',
+    'investment-analysis-long',
   ]);
 
   function resolveWorkspaceForTab(tabName, preferredWs) {
@@ -1269,6 +1277,9 @@
     if (CAPITAL_LIKE_TABS.has(tab) && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onOpen === 'function') {
       window.CapitalAnalyticsUI.onOpen(tab);
     }
+    if (INVEST_TABS.has(tab) && window.InvestmentUI && typeof window.InvestmentUI.onOpen === 'function') {
+      window.InvestmentUI.onOpen(tab);
+    }
     if (tab === 'manual-trade') {
       if (window.ManualTradeUI) window.ManualTradeUI.onOpen();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualOpen === 'function') window.CapitalAnalyticsUI.onManualOpen();
@@ -1306,7 +1317,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
-    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'hedge-home'].forEach((id) => {
+    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'hedge-home'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });
@@ -1327,6 +1338,7 @@
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
     if (!CAPITAL_LIKE_TABS.has(validTab) && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
+    if (!INVEST_TABS.has(validTab) && window.InvestmentUI && typeof window.InvestmentUI.onLeave === 'function') window.InvestmentUI.onLeave();
     if (validTab !== 'manual-trade') {
       if (window.ManualTradeUI) window.ManualTradeUI.onLeave();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualLeave === 'function') window.CapitalAnalyticsUI.onManualLeave();
