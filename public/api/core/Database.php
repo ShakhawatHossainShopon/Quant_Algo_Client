@@ -314,6 +314,17 @@ class Database
                 completed_at TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_manual_commands_status ON manual_commands(status, id);
+
+            CREATE TABLE IF NOT EXISTS capital_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                entry_type TEXT NOT NULL,
+                amount_usd REAL NOT NULL,
+                method TEXT NOT NULL DEFAULT '',
+                note TEXT NOT NULL DEFAULT '',
+                recorded_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_capital_ledger_recorded ON capital_ledger(recorded_at DESC, id DESC);
         ");
 
         // Safe idempotent column migration for existing vps.sqlite files
@@ -421,8 +432,9 @@ class Database
                 'algo_clients' => [],
                 'algo_commands' => [],
                 'manual_commands' => [],
+                'capital_ledger' => [],
                 'settings' => [],
-                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0],
+                'seq' => ['state_intervals' => 0, 'downtime_logs' => 0, 'commands' => 0, 'admins' => 1, 'backtest_jobs' => 0, 'algo_clients' => 0, 'algo_commands' => 0, 'manual_commands' => 0, 'capital_ledger' => 0],
             ];
             $this->saveJson($data);
         }
@@ -2488,5 +2500,169 @@ class Database
             $rows = array_slice($all, 0, $limit);
         }
         return array_map(fn($r) => $this->formatManualCommandRow($r), $rows);
+    }
+
+    // ---------- Capital Ledger (Deposits & Payouts) ----------
+    private function formatCapitalLedgerRow(array $r): array
+    {
+        return [
+            'id' => (int)($r['id'] ?? 0),
+            'entry_type' => strtoupper((string)($r['entry_type'] ?? 'PAYOUT')),
+            'amount_usd' => round((float)($r['amount_usd'] ?? 0.0), 2),
+            'method' => (string)($r['method'] ?? ''),
+            'note' => (string)($r['note'] ?? ''),
+            'recorded_at' => (string)($r['recorded_at'] ?? ''),
+            'created_at' => (string)($r['created_at'] ?? ''),
+        ];
+    }
+
+    public function listCapitalLedger(int $limit = 50): array
+    {
+        $limit = min(max(1, $limit), 200);
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                SELECT * FROM capital_ledger
+                ORDER BY recorded_at DESC, id DESC
+                LIMIT :lim
+            ");
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+            return array_map(fn($r) => $this->formatCapitalLedgerRow($r), $rows);
+        }
+
+        $data = $this->loadJson();
+        $rows = is_array($data['capital_ledger'] ?? null) ? $data['capital_ledger'] : [];
+        usort($rows, static function ($a, $b) {
+            $cmp = strcmp((string)($b['recorded_at'] ?? ''), (string)($a['recorded_at'] ?? ''));
+            return $cmp !== 0 ? $cmp : ((int)($b['id'] ?? 0) <=> (int)($a['id'] ?? 0));
+        });
+        return array_map(fn($r) => $this->formatCapitalLedgerRow($r), array_slice($rows, 0, $limit));
+    }
+
+    public function getCapitalLedgerTotals(): array
+    {
+        $deposited = 0.0;
+        $payouts = 0.0;
+        $count = 0;
+
+        if ($this->isSqlite()) {
+            $rows = $this->pdo->query("
+                SELECT UPPER(entry_type) AS et, SUM(amount_usd) AS total_amt, COUNT(*) AS cnt
+                FROM capital_ledger
+                GROUP BY UPPER(entry_type)
+            ")->fetchAll();
+            foreach ($rows as $r) {
+                $et = strtoupper((string)($r['et'] ?? ''));
+                $amt = (float)($r['total_amt'] ?? 0.0);
+                $count += (int)($r['cnt'] ?? 0);
+                if ($et === 'DEPOSIT') {
+                    $deposited += $amt;
+                } elseif ($et === 'PAYOUT') {
+                    $payouts += $amt;
+                }
+            }
+        } else {
+            $data = $this->loadJson();
+            $rows = is_array($data['capital_ledger'] ?? null) ? $data['capital_ledger'] : [];
+            foreach ($rows as $r) {
+                $et = strtoupper((string)($r['entry_type'] ?? ''));
+                $amt = (float)($r['amount_usd'] ?? 0.0);
+                $count++;
+                if ($et === 'DEPOSIT') {
+                    $deposited += $amt;
+                } elseif ($et === 'PAYOUT') {
+                    $payouts += $amt;
+                }
+            }
+        }
+
+        return [
+            'total_deposited' => round($deposited, 2),
+            'total_payouts' => round($payouts, 2),
+            'net_principal' => round($deposited - $payouts, 2),
+            'entry_count' => $count,
+        ];
+    }
+
+    public function addCapitalLedgerEntry(
+        string $entryType,
+        float $amountUsd,
+        string $method = '',
+        string $note = '',
+        ?string $recordedAt = null
+    ): array {
+        $et = strtoupper(trim($entryType)) === 'DEPOSIT' ? 'DEPOSIT' : 'PAYOUT';
+        $amt = round($amountUsd, 2);
+        $nowIso = gmdate('c');
+        $recIso = ($recordedAt !== null && trim($recordedAt) !== '') ? trim($recordedAt) : $nowIso;
+        $methodClean = substr(trim($method), 0, 80);
+        $noteClean = substr(trim($note), 0, 240);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO capital_ledger (entry_type, amount_usd, method, note, recorded_at, created_at)
+                VALUES (:et, :amt, :m, :n, :rec, :ca)
+            ");
+            $stmt->execute([
+                ':et' => $et,
+                ':amt' => $amt,
+                ':m' => $methodClean,
+                ':n' => $noteClean,
+                ':rec' => $recIso,
+                ':ca' => $nowIso,
+            ]);
+            $id = (int)$this->pdo->lastInsertId();
+            return $this->formatCapitalLedgerRow([
+                'id' => $id,
+                'entry_type' => $et,
+                'amount_usd' => $amt,
+                'method' => $methodClean,
+                'note' => $noteClean,
+                'recorded_at' => $recIso,
+                'created_at' => $nowIso,
+            ]);
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data['capital_ledger']) || !is_array($data['capital_ledger'])) {
+            $data['capital_ledger'] = [];
+        }
+        $nextId = (int)($data['seq']['capital_ledger'] ?? 0) + 1;
+        $data['seq']['capital_ledger'] = $nextId;
+        $row = [
+            'id' => $nextId,
+            'entry_type' => $et,
+            'amount_usd' => $amt,
+            'method' => $methodClean,
+            'note' => $noteClean,
+            'recorded_at' => $recIso,
+            'created_at' => $nowIso,
+        ];
+        $data['capital_ledger'][] = $row;
+        $this->saveJson($data);
+        return $this->formatCapitalLedgerRow($row);
+    }
+
+    public function deleteCapitalLedgerEntry(int $id): bool
+    {
+        if ($id <= 0) {
+            return false;
+        }
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("DELETE FROM capital_ledger WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+
+        $data = $this->loadJson();
+        $rows = is_array($data['capital_ledger'] ?? null) ? $data['capital_ledger'] : [];
+        $before = count($rows);
+        $data['capital_ledger'] = array_values(array_filter($rows, static fn($r) => (int)($r['id'] ?? 0) !== $id));
+        if (count($data['capital_ledger']) === $before) {
+            return false;
+        }
+        $this->saveJson($data);
+        return true;
     }
 }

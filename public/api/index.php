@@ -25,6 +25,7 @@ require_once __DIR__ . '/controllers/PositionSizerController.php';
 require_once __DIR__ . '/controllers/BacktestController.php';
 require_once __DIR__ . '/controllers/AlgoClientController.php';
 require_once __DIR__ . '/controllers/ManualTradeController.php';
+require_once __DIR__ . '/controllers/CapitalController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -108,6 +109,15 @@ try {
     $btCtrl = new BacktestController($db);
     $algoCtrl = new AlgoClientController($db);
     $manualCtrl = new ManualTradeController($db);
+    $capitalCtrl = new CapitalController($db);
+
+    if (preg_match('#^/capital/ledger/(\d+)$#', $path, $m)) {
+        $entryId = (int)$m[1];
+        if ($method === 'DELETE') {
+            require_admin($db, $body);
+            $capitalCtrl->deleteLedgerEntry($entryId);
+        }
+    }
 
     if (preg_match('#^/backtest/jobs/(\d+)$#', $path, $m)) {
         $jobId = (int)$m[1];
@@ -258,6 +268,14 @@ try {
             $manualCtrl->enqueueCommand($body);
         case 'POST /manual-trade/command-ack':
             $manualCtrl->commandAck($body, get_header_ci('X-VPS-Key'));
+
+        // Capital Allocation, Payouts & Analytics routes
+        case 'GET /capital/overview':
+            require_admin($db, $body);
+            $capitalCtrl->overview();
+        case 'POST /capital/ledger':
+            require_admin($db, $body);
+            $capitalCtrl->addLedgerEntry($body);
 
         // Admin CRUD routes
         case 'GET /admin/list':

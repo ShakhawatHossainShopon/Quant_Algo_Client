@@ -10,6 +10,7 @@
   const state = {
     loaded: false,
     activeTab: 'noc',
+    activeWorkspace: 'vps',
     vps: null,
     riskModels: [],
     riskModelsLoaded: false,
@@ -1100,7 +1101,36 @@
     }
   }
 
+  const WORKSPACE_STORAGE_KEY = 'quant_workspace_v1';
+  const WORKSPACES = {
+    capital: {
+      label: 'Capital',
+      primaryTab: 'capital-analytics',
+      tabs: ['capital-analytics'],
+      sheetTabs: [],
+    },
+    algo: {
+      label: 'Algo',
+      primaryTab: 'algo-clients',
+      tabs: ['algo-clients', 'backtest', 'strategies', 'market-analysis', 'risk-models', 'daily-drawdown'],
+      sheetTabs: ['market-analysis', 'risk-models', 'daily-drawdown'],
+    },
+    manual: {
+      label: 'Manual',
+      primaryTab: 'manual-trade',
+      tabs: ['manual-trade', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
+      sheetTabs: ['trigger-radar', 'risk-models', 'daily-drawdown'],
+    },
+    vps: {
+      label: 'VPS',
+      primaryTab: 'noc',
+      tabs: ['noc', 'console', 'admins'],
+      sheetTabs: [],
+    },
+  };
+
   const TAB_URL_MAP = {
+    'capital-analytics': '/capital-analytics',
     'noc': '/',
     'manual-trade': '/manual-trade',
     'trigger-radar': '/trigger-radar',
@@ -1114,6 +1144,7 @@
     'admins': '/admins',
   };
   const TAB_TITLE_MAP = {
+    'capital-analytics': 'Capital Allocation & Analytics',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
     'trigger-radar': 'Trigger Radar',
@@ -1126,9 +1157,86 @@
     'console': 'Live Backend Console',
     'admins': 'Admin Access Control',
   };
-  const MORE_SHEET_TABS = new Set(['trigger-radar', 'strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins']);
+
+  function resolveWorkspaceForTab(tabName, preferredWs) {
+    if (preferredWs && WORKSPACES[preferredWs] && WORKSPACES[preferredWs].tabs.includes(tabName)) {
+      return preferredWs;
+    }
+    const stored = (() => {
+      try { return localStorage.getItem(WORKSPACE_STORAGE_KEY) || ''; } catch (_) { return ''; }
+    })();
+    if (stored && WORKSPACES[stored] && WORKSPACES[stored].tabs.includes(tabName)) {
+      return stored;
+    }
+    for (const [wsKey, cfg] of Object.entries(WORKSPACES)) {
+      if (cfg.tabs.includes(tabName)) return wsKey;
+    }
+    return 'vps';
+  }
+
+  function applyWorkspaceUI(wsKey) {
+    const ws = WORKSPACES[wsKey] || WORKSPACES.vps;
+    // 1) Highlight Workspace switcher pills (Desktop sidebar + Mobile header)
+    document.querySelectorAll('[data-workspace]').forEach((btn) => {
+      const active = btn.dataset.workspace === wsKey;
+      btn.setAttribute('aria-selected', String(active));
+      btn.classList.toggle('bg-white', active);
+      btn.classList.toggle('text-indigo-700', active);
+      btn.classList.toggle('shadow-xs', active);
+      btn.classList.toggle('font-bold', active);
+      btn.classList.toggle('border-slate-200/80', active);
+      btn.classList.toggle('text-slate-500', !active);
+      btn.classList.toggle('hover:text-slate-900', !active);
+      btn.classList.toggle('font-semibold', !active);
+      btn.classList.toggle('border-transparent', !active);
+    });
+
+    // 2) Filter Desktop Sidebar items & hide empty nav groups
+    document.querySelectorAll('.tw-nav-item[data-workspaces]').forEach((btn) => {
+      const allowed = String(btn.dataset.workspaces || '').split(/\s+/).filter(Boolean);
+      btn.classList.toggle('hidden', !allowed.includes(wsKey));
+    });
+    document.querySelectorAll('[data-nav-group]').forEach((grp) => {
+      const visibleItems = grp.querySelectorAll('.tw-nav-item[data-workspaces]:not(.hidden)');
+      grp.classList.toggle('hidden', visibleItems.length === 0);
+    });
+
+    // 3) Filter Mobile Bottom Nav items & Mobile More Sheet items
+    document.querySelectorAll('.tw-bnav-item[data-bnav-workspaces]').forEach((btn) => {
+      const allowed = String(btn.dataset.bnavWorkspaces || '').split(/\s+/).filter(Boolean);
+      btn.classList.toggle('hidden', !allowed.includes(wsKey));
+    });
+    document.querySelectorAll('.tw-sheet-item[data-sheet-workspaces]').forEach((btn) => {
+      const allowed = String(btn.dataset.sheetWorkspaces || '').split(/\s+/).filter(Boolean);
+      btn.classList.toggle('hidden', !allowed.includes(wsKey));
+    });
+
+    // 4) Update desktop breadcrumb workspace badge
+    const worldEl = document.getElementById('workspace-world-label');
+    if (worldEl) worldEl.textContent = ws.label;
+  }
+
+  function setWorkspace(wsKey, opts = {}) {
+    const validWs = WORKSPACES[wsKey] ? wsKey : 'vps';
+    state.activeWorkspace = validWs;
+    try { localStorage.setItem(WORKSPACE_STORAGE_KEY, validWs); } catch (_) {}
+    applyWorkspaceUI(validWs);
+
+    // Close mobile More sheet on workspace switch
+    const moreSheet = document.getElementById('mobile-more-sheet');
+    const moreBtn = document.getElementById('btn-mobile-more');
+    if (moreSheet) moreSheet.classList.add('hidden');
+    if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+
+    if (opts.autoNavigate !== false && !WORKSPACES[validWs].tabs.includes(state.activeTab)) {
+      const targetTab = WORKSPACES[validWs].primaryTab;
+      switchToTab(targetTab);
+      loadTabData(targetTab);
+    }
+  }
 
   function loadTabData(tab) {
+    if (tab === 'capital-analytics' && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onOpen === 'function') window.CapitalAnalyticsUI.onOpen();
     if (tab === 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onOpen();
     if (tab === 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarOpen === 'function') window.ManualTradeUI.onRadarOpen();
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
@@ -1147,9 +1255,14 @@
   function switchToTab(tabName, opts = {}) {
     const validTab = TAB_URL_MAP[tabName] ? tabName : 'noc';
     state.activeTab = validTab;
+
+    const matchedWs = resolveWorkspaceForTab(validTab, state.activeWorkspace);
+    setWorkspace(matchedWs, { autoNavigate: false });
+
     document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === validTab));
     const moreBtn = document.getElementById('btn-mobile-more');
-    if (moreBtn) moreBtn.classList.toggle('active', MORE_SHEET_TABS.has(validTab));
+    const wsCfg = WORKSPACES[matchedWs] || WORKSPACES.vps;
+    if (moreBtn) moreBtn.classList.toggle('active', wsCfg.sheetTabs.includes(validTab));
 
     const title = TAB_TITLE_MAP[validTab] || 'VPS Overview';
     const pageTitleEl = document.getElementById('workspace-page-title');
@@ -1158,6 +1271,8 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
+    const capTabEl = document.getElementById('tab-capital-analytics');
+    if (capTabEl) capTabEl.classList.toggle('hidden', validTab !== 'capital-analytics');
     document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
     const mtTabEl = document.getElementById('tab-manual-trade');
     if (mtTabEl) mtTabEl.classList.toggle('hidden', validTab !== 'manual-trade');
@@ -1172,6 +1287,7 @@
     document.getElementById('tab-daily-drawdown').classList.toggle('hidden', validTab !== 'daily-drawdown');
     document.getElementById('tab-console').classList.toggle('hidden', validTab !== 'console');
     document.getElementById('tab-admins').classList.toggle('hidden', validTab !== 'admins');
+    if (validTab !== 'capital-analytics' && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
     if (validTab !== 'manual-trade' && window.ManualTradeUI) window.ManualTradeUI.onLeave();
     if (validTab !== 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarLeave === 'function') window.ManualTradeUI.onRadarLeave();
     if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
@@ -1203,6 +1319,12 @@
   });
 
   // ---------- Event Wiring ----------
+  document.querySelectorAll('[data-workspace]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setWorkspace(btn.dataset.workspace, { autoNavigate: true });
+    });
+  });
+
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
@@ -1237,6 +1359,8 @@
     fmtBdtTime,
     fmtIsoToBdt,
     fmtBdtHour,
+    setWorkspace,
+    switchToTab: (tab) => { switchToTab(tab); loadTabData(tab); },
     getLiveBalanceUsd: () => {
       const mc = state.vps && state.vps.mt5_connection;
       if (!mc) return null;

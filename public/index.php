@@ -2,19 +2,20 @@
 declare(strict_types=1);
 
 $routeToTab = [
-    ''                => 'noc',
-    'vps-overview'    => 'noc',
-    'noc'             => 'noc',
-    'manual-trade'    => 'manual-trade',
-    'trigger-radar'   => 'trigger-radar',
-    'algo-clients'    => 'algo-clients',
-    'backtest'        => 'backtest',
-    'strategies'      => 'strategies',
-    'market-analysis' => 'market-analysis',
-    'risk-models'     => 'risk-models',
-    'daily-drawdown'  => 'daily-drawdown',
-    'console'         => 'console',
-    'admins'          => 'admins',
+    ''                  => 'noc',
+    'capital-analytics' => 'capital-analytics',
+    'vps-overview'      => 'noc',
+    'noc'               => 'noc',
+    'manual-trade'      => 'manual-trade',
+    'trigger-radar'     => 'trigger-radar',
+    'algo-clients'      => 'algo-clients',
+    'backtest'          => 'backtest',
+    'strategies'        => 'strategies',
+    'market-analysis'   => 'market-analysis',
+    'risk-models'       => 'risk-models',
+    'daily-drawdown'    => 'daily-drawdown',
+    'console'           => 'console',
+    'admins'            => 'admins',
 ];
 
 $rawPage = strtolower(trim((string)($_GET['page'] ?? ''), '/ '));
@@ -27,21 +28,46 @@ if ($rawPage === '' && isset($_SERVER['REQUEST_URI'])) {
 $activeTab = $routeToTab[$rawPage] ?? 'noc';
 
 $tabTitles = [
-    'noc'             => 'VPS Overview',
-    'manual-trade'    => 'Manual Trade',
-    'trigger-radar'   => 'Trigger Radar',
-    'algo-clients'    => 'Algo Clients',
-    'backtest'        => 'Backtest Engine',
-    'strategies'      => 'Strategies (Blueprints)',
-    'market-analysis' => 'Market Analysis (Indicators)',
-    'risk-models'     => 'Risk Models (Blueprints)',
-    'daily-drawdown'  => 'Daily Drawdown (Blueprints)',
-    'console'         => 'Live Backend Console',
-    'admins'          => 'Admin Access Control',
+    'capital-analytics' => 'Capital Allocation & Analytics',
+    'noc'               => 'VPS Overview',
+    'manual-trade'      => 'Manual Trade',
+    'trigger-radar'     => 'Trigger Radar',
+    'algo-clients'      => 'Algo Clients',
+    'backtest'          => 'Backtest Engine',
+    'strategies'        => 'Strategies (Blueprints)',
+    'market-analysis'   => 'Market Analysis (Indicators)',
+    'risk-models'       => 'Risk Models (Blueprints)',
+    'daily-drawdown'    => 'Daily Drawdown (Blueprints)',
+    'console'           => 'Live Backend Console',
+    'admins'            => 'Admin Access Control',
 ];
+$tabToWorkspace = [
+    'capital-analytics' => 'capital',
+    'algo-clients'      => 'algo',
+    'backtest'          => 'algo',
+    'strategies'        => 'algo',
+    'market-analysis'   => 'algo',
+    'risk-models'       => 'algo',
+    'daily-drawdown'    => 'algo',
+    'manual-trade'      => 'manual',
+    'trigger-radar'     => 'manual',
+    'noc'               => 'vps',
+    'console'           => 'vps',
+    'admins'            => 'vps',
+];
+$workspaceLabels = [
+    'capital' => 'Capital',
+    'algo'    => 'Algo',
+    'manual'  => 'Manual',
+    'vps'     => 'VPS',
+];
+$activeWorkspace = $tabToWorkspace[$activeTab] ?? 'vps';
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
-$isMoreActive = in_array($activeTab, ['strategies', 'market-analysis', 'risk-models', 'daily-drawdown', 'admins'], true);
+$isMoreActive = in_array($activeTab, ['market-analysis', 'risk-models', 'daily-drawdown'], true);
 $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : '';
+$wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
+    ? 'bg-white text-indigo-700 shadow-xs font-bold border border-slate-200/80'
+    : 'text-slate-500 hover:text-slate-900 font-semibold border border-transparent';
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,74 +110,95 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       </div>
     </div>
 
-    <!-- Grouped Navigation (Clean Page URLs) -->
+    <!-- Workspace ("World") Switcher -->
+    <div class="px-3 pt-3 pb-2.5 border-b border-slate-100">
+      <div class="px-1 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Workspace</div>
+      <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70" role="tablist" aria-label="Workspaces">
+        <button type="button" data-workspace="capital" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('capital') ?>">Capital</button>
+        <button type="button" data-workspace="algo" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('algo') ?>">Algo</button>
+        <button type="button" data-workspace="manual" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('manual') ?>">Manual</button>
+        <button type="button" data-workspace="vps" class="ws-pill px-1 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('vps') ?>">VPS</button>
+      </div>
+    </div>
+
+    <!-- Grouped Navigation (Filtered Cleanly by Active Workspace) -->
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-      <div>
+      <div data-nav-group="treasury">
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Treasury &amp; Capital</div>
+        <div class="space-y-1">
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-analytics">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" /></svg>
+            <span>Capital &amp; Payouts</span>
+          </button>
+        </div>
+      </div>
+
+      <div data-nav-group="infrastructure">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Infrastructure</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item<?= $navCls('noc') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="noc">
+          <button type="button" data-workspaces="vps" class="tw-nav-item<?= $navCls('noc') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="noc">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" /></svg>
             <span>VPS Overview</span>
           </button>
         </div>
       </div>
 
-      <div>
+      <div data-nav-group="trading">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Trading Engine</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item<?= $navCls('manual-trade') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-trade">
+          <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-trade') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-trade">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
             <span>Manual Trade</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('trigger-radar') ?> w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="trigger-radar">
+          <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('trigger-radar') ?> w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="trigger-radar">
             <span class="flex items-center gap-2.5 min-w-0">
               <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a3 3 0 100-6 3 3 0 000 6zm0 0v9m-7.5-9a7.5 7.5 0 1115 0" /></svg>
               <span class="truncate">Trigger Radar</span>
             </span>
             <span id="nav-trigger-radar-cnt" class="hidden px-1.5 py-0.5 rounded-full bg-violet-600 text-white font-mono text-[10px] font-extrabold leading-none">0</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('algo-clients') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
+          <button type="button" data-workspaces="algo" class="tw-nav-item<?= $navCls('algo-clients') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="algo-clients">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             <span>Algo Clients</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('backtest') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="backtest">
+          <button type="button" data-workspaces="algo" class="tw-nav-item<?= $navCls('backtest') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="backtest">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
             <span>Backtest</span>
           </button>
         </div>
       </div>
 
-      <div>
+      <div data-nav-group="blueprints">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Quant Blueprints</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item<?= $navCls('strategies') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="strategies">
+          <button type="button" data-workspaces="algo" class="tw-nav-item<?= $navCls('strategies') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="strategies">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5" /></svg>
             <span>Strategies</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('market-analysis') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="market-analysis">
+          <button type="button" data-workspaces="algo manual" class="tw-nav-item<?= $navCls('market-analysis') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="market-analysis">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
             <span>Market Analysis</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('risk-models') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="risk-models">
+          <button type="button" data-workspaces="algo manual" class="tw-nav-item<?= $navCls('risk-models') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="risk-models">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
             <span>Risk Models</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('daily-drawdown') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="daily-drawdown">
+          <button type="button" data-workspaces="algo manual" class="tw-nav-item<?= $navCls('daily-drawdown') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="daily-drawdown">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             <span>Daily Drawdown</span>
           </button>
         </div>
       </div>
 
-      <div>
+      <div data-nav-group="system">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">System</div>
         <div class="space-y-1">
-          <button type="button" class="tw-nav-item<?= $navCls('console') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="console">
+          <button type="button" data-workspaces="vps" class="tw-nav-item<?= $navCls('console') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="console">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
             <span>Console</span>
             <span id="nav-console-err-badge" class="nav-err-badge hidden ml-auto">0</span>
           </button>
-          <button type="button" class="tw-nav-item<?= $navCls('admins') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="admins">
+          <button type="button" data-workspaces="vps" class="tw-nav-item<?= $navCls('admins') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="admins">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
             <span>Admins</span>
           </button>
@@ -191,39 +238,76 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
         <span>Sign Out</span>
       </button>
     </div>
+    <!-- Mobile Compact 4-Workspace Switcher -->
+    <div class="px-3 pb-2">
+      <div class="grid grid-cols-4 gap-1 p-0.5 rounded-xl bg-slate-100 border border-slate-200/70" role="tablist" aria-label="Mobile Workspaces">
+        <button type="button" data-workspace="capital" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('capital') ?>">Capital</button>
+        <button type="button" data-workspace="algo" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('algo') ?>">Algo</button>
+        <button type="button" data-workspace="manual" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('manual') ?>">Manual</button>
+        <button type="button" data-workspace="vps" class="ws-pill px-1.5 py-1.5 rounded-lg text-[11px] leading-none transition text-center <?= $wsBtnCls('vps') ?>">VPS</button>
+      </div>
+    </div>
   </header>
 
-  <!-- Native App-Style Mobile Bottom Navigation (< 1024px) -->
-  <nav class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
-    <button type="button" class="tw-bnav-item<?= $navCls('noc') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="noc">
+  <!-- Native App-Style Mobile Bottom Navigation (< 1024px, Dynamically Filtered by Active Workspace) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
+    <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-analytics') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-analytics">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+      </span>
+      <span>Capital &amp; Payouts</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="vps" class="tw-bnav-item<?= $navCls('noc') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="noc">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7" /></svg>
       </span>
       <span>Overview</span>
     </button>
 
-    <button type="button" class="tw-bnav-item<?= $navCls('manual-trade') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="manual-trade">
+    <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('manual-trade') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="manual-trade">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
       </span>
       <span>Manual</span>
     </button>
 
-    <button type="button" class="tw-bnav-item<?= $navCls('algo-clients') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="algo-clients">
+    <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('trigger-radar') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="trigger-radar">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a3 3 0 100-6 3 3 0 000 6zm0 0v9m-7.5-9a7.5 7.5 0 1115 0" /></svg>
+      </span>
+      <span>Radar</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('market-analysis') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="market-analysis">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
+      </span>
+      <span>Analysis</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="algo" class="tw-bnav-item<?= $navCls('algo-clients') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="algo-clients">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
       </span>
       <span>Algos</span>
     </button>
 
-    <button type="button" class="tw-bnav-item<?= $navCls('backtest') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="backtest">
+    <button type="button" data-bnav-workspaces="algo" class="tw-bnav-item<?= $navCls('backtest') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="backtest">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
       </span>
       <span>Backtest</span>
     </button>
 
-    <button type="button" class="tw-bnav-item<?= $navCls('console') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500 relative" data-tab="console">
+    <button type="button" data-bnav-workspaces="algo" class="tw-bnav-item<?= $navCls('strategies') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="strategies">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3" /></svg>
+      </span>
+      <span>Strategies</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="vps" class="tw-bnav-item<?= $navCls('console') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500 relative" data-tab="console">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition relative">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" /></svg>
         <span id="mob-console-err-dot" class="hidden absolute -top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-600 ring-2 ring-white"></span>
@@ -231,7 +315,14 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       <span>Console</span>
     </button>
 
-    <button id="btn-mobile-more" type="button" class="tw-bnav-item<?= $isMoreActive ? ' active' : '' ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" aria-expanded="false" aria-controls="mobile-more-sheet">
+    <button type="button" data-bnav-workspaces="vps" class="tw-bnav-item<?= $navCls('admins') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="admins">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
+      </span>
+      <span>Admins</span>
+    </button>
+
+    <button id="btn-mobile-more" type="button" data-bnav-workspaces="algo manual" class="tw-bnav-item<?= $isMoreActive ? ' active' : '' ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" aria-expanded="false" aria-controls="mobile-more-sheet">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" /></svg>
       </span>
@@ -239,42 +330,34 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
     </button>
   </nav>
 
-  <!-- Mobile Slide-Up Bottom Sheet for Quant Blueprints & System (< 1024px) -->
+  <!-- Mobile Slide-Up Bottom Sheet for Workspace Blueprints (< 1024px) -->
   <div id="mobile-more-sheet" class="mobile-sheet-root hidden fixed inset-0 z-50">
     <div id="mobile-sheet-backdrop" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
     <div class="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl border-t border-slate-200 shadow-2xl px-4 pt-3 pb-6">
       <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3.5"></div>
       <div class="flex items-center justify-between mb-3 px-1">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Quant Blueprints &amp; System</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Workspace Blueprints</span>
         <button id="btn-close-mobile-sheet" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2 py-1 rounded-lg bg-slate-100">Close</button>
       </div>
       <div class="grid grid-cols-2 gap-2.5">
-        <button type="button" class="tw-sheet-item<?= $navCls('trigger-radar') ?> flex items-center justify-between gap-2 p-3 rounded-xl bg-violet-50 border border-violet-200/80 text-xs font-bold text-violet-800 text-left" data-tab="trigger-radar">
+        <button type="button" data-sheet-workspaces="manual" class="tw-sheet-item<?= $navCls('trigger-radar') ?> flex items-center justify-between gap-2 p-3 rounded-xl bg-violet-50 border border-violet-200/80 text-xs font-bold text-violet-800 text-left" data-tab="trigger-radar">
           <span class="flex items-center gap-2">
             <svg class="w-4 h-4 text-violet-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a3 3 0 100-6 3 3 0 000 6zm0 0v9m-7.5-9a7.5 7.5 0 1115 0" /></svg>
             <span>Trigger Radar</span>
           </span>
           <span id="sheet-trigger-radar-cnt" class="hidden px-1.5 py-0.5 rounded-full bg-violet-600 text-white font-mono text-[10px] font-extrabold leading-none">0</span>
         </button>
-        <button type="button" class="tw-sheet-item<?= $navCls('strategies') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="strategies">
-          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3" /></svg>
-          <span>Strategies</span>
-        </button>
-        <button type="button" class="tw-sheet-item<?= $navCls('market-analysis') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="market-analysis">
+        <button type="button" data-sheet-workspaces="algo" class="tw-sheet-item<?= $navCls('market-analysis') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="market-analysis">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
           <span>Market Analysis</span>
         </button>
-        <button type="button" class="tw-sheet-item<?= $navCls('risk-models') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="risk-models">
+        <button type="button" data-sheet-workspaces="algo manual" class="tw-sheet-item<?= $navCls('risk-models') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="risk-models">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
           <span>Risk Models</span>
         </button>
-        <button type="button" class="tw-sheet-item<?= $navCls('daily-drawdown') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="daily-drawdown">
+        <button type="button" data-sheet-workspaces="algo manual" class="tw-sheet-item<?= $navCls('daily-drawdown') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="daily-drawdown">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
           <span>Daily Drawdown</span>
-        </button>
-        <button type="button" class="tw-sheet-item<?= $navCls('admins') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="admins">
-          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>
-          <span>Admins</span>
         </button>
       </div>
     </div>
@@ -286,6 +369,8 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
     <div class="desktop-sidebar sticky top-0 z-20 h-14 px-8 bg-white/90 backdrop-blur border-b border-slate-200/80 items-center justify-between">
       <div class="flex items-center gap-2 text-xs">
         <span class="font-semibold text-slate-400">Quant Terminal</span>
+        <span class="text-slate-300">/</span>
+        <span id="workspace-world-label" class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[11px] font-bold text-indigo-700"><?= htmlspecialchars($workspaceLabels[$activeWorkspace] ?? 'VPS', ENT_QUOTES, 'UTF-8') ?></span>
         <span class="text-slate-300">/</span>
         <span id="workspace-page-title" class="font-bold text-slate-900"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?></span>
       </div>
@@ -309,6 +394,7 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
       </section>
 
       <!-- Modular Page Views (Each Page Lives in public/pages/*.php) -->
+      <?php require __DIR__ . '/pages/capital-analytics.php'; ?>
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <?php require __DIR__ . '/pages/manual-trade.php'; ?>
       <?php require __DIR__ . '/pages/trigger-radar.php'; ?>
@@ -385,7 +471,8 @@ $navCls = static fn(string $tab): string => $activeTab === $tab ? ' active' : ''
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=41"></script>
+  <script src="/assets/app.js?v=42"></script>
+  <script src="/assets/capital_analytics.js?v=1"></script>
   <script src="/assets/backtest.js?v=39"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>
   <script src="/assets/manual_trade.js?v=40"></script>
