@@ -294,6 +294,9 @@ try {
         case 'GET /investment/analytics':
             require_admin($db, $body);
             $invCtrl->analytics();
+        case 'GET /investment/history':
+            require_admin($db, $body);
+            $invCtrl->history();
         case 'GET /investment/pending':
             $invCtrl->pendingCommands(get_header_ci('X-VPS-Key'));
         case 'POST /investment/command':

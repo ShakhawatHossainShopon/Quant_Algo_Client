@@ -960,6 +960,7 @@
     stHorizon: '2W',
     mtChart: null,
     stChart: null,
+    histChart: null,
     mtAllocs: [],
     stAllocs: [],
   };
@@ -1412,6 +1413,249 @@
     }
   }
 
+  function fmtHoldDuration(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    if (s === 0) return '—';
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m`;
+    return `${s}s`;
+  }
+
+  function renderInvestmentHistory(snap) {
+    const allTrades = Array.isArray(snap.closed_trades) ? snap.closed_trades : [];
+    const tierFilterEl = document.getElementById('inv-hist-tier-filter');
+    const outFilterEl = document.getElementById('inv-hist-outcome-filter');
+    const tierFilter = tierFilterEl ? String(tierFilterEl.value || 'ALL').toUpperCase() : 'ALL';
+    const outFilter = outFilterEl ? String(outFilterEl.value || 'ALL').toUpperCase() : 'ALL';
+
+    const filtered = allTrades.filter((t) => {
+      const tTier = String(t.tier || 'LONG_TERM').toUpperCase();
+      const pnl = Number(t.realized_pnl_usd || 0);
+      if (tierFilter !== 'ALL' && tTier !== tierFilter) return false;
+      if (outFilter === 'WIN' && !(pnl > 0)) return false;
+      if (outFilter === 'LOSS' && !(pnl < 0)) return false;
+      return true;
+    });
+
+    setText('inv-hist-total-pill', `${allTrades.length} Closed`);
+    setText('inv-hist-showing-pill', `${filtered.length} Shown`);
+
+    const total = filtered.length;
+    const wins = filtered.filter((t) => Number(t.realized_pnl_usd || 0) > 0);
+    const losses = filtered.filter((t) => Number(t.realized_pnl_usd || 0) < 0);
+    const beCount = Math.max(0, total - wins.length - losses.length);
+    const grossProfit = wins.reduce((acc, t) => acc + Number(t.realized_pnl_usd || 0), 0);
+    const grossLoss = losses.reduce((acc, t) => acc + Math.abs(Number(t.realized_pnl_usd || 0)), 0);
+    const netPnl = filtered.reduce((acc, t) => acc + Number(t.realized_pnl_usd || 0), 0);
+    const totalSwap = filtered.reduce((acc, t) => acc + Number(t.swap_usd || 0), 0);
+    const winRate = total > 0 ? (wins.length / total) * 100 : 0;
+    const pf = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 99.0 : 0);
+    const avgWin = wins.length > 0 ? (grossProfit / wins.length) : 0;
+    const avgLoss = losses.length > 0 ? (-grossLoss / losses.length) : 0;
+    const expectancy = total > 0 ? (netPnl / total) : 0;
+
+    let holdSum = 0;
+    let holdCnt = 0;
+    filtered.forEach((t) => {
+      const a = parseIsoMs(t.opened_at);
+      const b = parseIsoMs(t.closed_at);
+      if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
+        holdSum += (b - a) / 1000;
+        holdCnt += 1;
+      }
+    });
+    const avgHoldSec = holdCnt > 0 ? Math.floor(holdSum / holdCnt) : 0;
+
+    let bestT = null;
+    let worstT = null;
+    filtered.forEach((t) => {
+      const p = Number(t.realized_pnl_usd || 0);
+      if (!bestT || p > Number(bestT.realized_pnl_usd || 0)) bestT = t;
+      if (!worstT || p < Number(worstT.realized_pnl_usd || 0)) worstT = t;
+    });
+
+    const kpisEl = document.getElementById('inv-hist-kpis');
+    if (kpisEl) {
+      const wrCls = winRate >= 50 ? 'text-emerald-700' : (total > 0 ? 'text-amber-700' : 'text-slate-800');
+      const netCls = netPnl >= 0 ? 'text-emerald-700' : 'text-rose-700';
+      const pfText = pf >= 99 && grossLoss === 0 && grossProfit > 0 ? '∞' : pf.toFixed(2);
+      kpisEl.innerHTML = `
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Win Rate</div>
+          <div class="text-xl font-extrabold font-mono mt-1 ${wrCls}">${winRate.toFixed(1)}%</div>
+          <div class="text-[11px] font-mono text-slate-500 mt-1">${wins.length}W · ${losses.length}L${beCount ? ` · ${beCount}BE` : ''} (${total} total)</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Net Realized PnL</div>
+          <div class="text-xl font-extrabold font-mono mt-1 ${netCls}">${fmtSignedUsd(netPnl)}</div>
+          <div class="text-[11px] font-mono text-slate-500 mt-1">Expectancy: ${fmtSignedUsd(expectancy)} · Swap: ${fmtSignedUsd(totalSwap)}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Profit Factor &amp; Avg W/L</div>
+          <div class="text-xl font-extrabold font-mono mt-1 text-slate-900">PF ${pfText}</div>
+          <div class="text-[11px] font-mono text-slate-500 mt-1">Avg W <span class="text-emerald-700 font-bold">${fmtSignedUsd(avgWin)}</span> · Avg L <span class="text-rose-700 font-bold">${fmtSignedUsd(avgLoss)}</span></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Hold &amp; Extremes</div>
+          <div class="text-xl font-extrabold font-mono mt-1 text-indigo-700">${fmtHoldDuration(avgHoldSec)}</div>
+          <div class="text-[11px] font-mono text-slate-500 mt-1">Best: ${bestT ? `${esc(bestT.symbol)} ${fmtSignedUsd(bestT.realized_pnl_usd)}` : '—'} · Worst: ${worstT ? `${esc(worstT.symbol)} ${fmtSignedUsd(worstT.realized_pnl_usd)}` : '—'}</div>
+        </div>`;
+    }
+
+    const tierCardsEl = document.getElementById('inv-hist-tier-cards');
+    if (tierCardsEl) {
+      const hs = snap.history_summary || {};
+      const byTier = hs.by_tier || {};
+      const defs = [
+        { k: 'LONG_TERM', label: 'Long-Term (3M+)', accent: 'bg-indigo-600', badge: 'bg-indigo-50 text-indigo-700' },
+        { k: 'MID_TERM', label: 'Mid-Term (1M–3M)', accent: 'bg-emerald-600', badge: 'bg-emerald-50 text-emerald-700' },
+        { k: 'SHORT_TERM', label: 'Short-Term (1W–1M)', accent: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700' },
+      ];
+      tierCardsEl.innerHTML = defs.map((d) => {
+        const st = byTier[d.k] || { trades: 0, wins: 0, losses: 0, win_rate_pct: 0, net_pnl_usd: 0, profit_factor: 0 };
+        const wr = Number(st.win_rate_pct || 0);
+        const np = Number(st.net_pnl_usd || 0);
+        const pfStr = Number(st.profit_factor || 0) >= 99 && Number(st.losses || 0) === 0 && np > 0 ? '∞' : Number(st.profit_factor || 0).toFixed(2);
+        return `
+          <div class="rounded-lg border border-slate-200 p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded font-bold text-[10px] ${d.badge}">${d.label}</span>
+              <span class="font-mono text-xs font-extrabold ${np >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(np)}</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-600">
+              <span>Win Rate: <strong class="text-slate-900">${wr.toFixed(1)}%</strong> (${st.wins || 0}W / ${st.losses || 0}L)</span>
+              <span>PF: <strong>${pfStr}</strong></span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full ${d.accent}" style="width:${Math.min(100, Math.max(0, wr))}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Cumulative Realized PnL Chart
+    const chartEl = document.getElementById('inv-hist-eq-chart');
+    if (chartEl) {
+      if (extraState.histChart) {
+        try { extraState.histChart.remove(); } catch (_) {}
+        extraState.histChart = null;
+      }
+      const chronological = [...filtered].reverse();
+      setText('inv-hist-curve-pill', `${chronological.length} Trade${chronological.length === 1 ? '' : 's'} · Net ${fmtSignedUsd(netPnl)}`);
+      if (!chronological.length) {
+        chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs font-mono text-slate-400">Close an investment trade to plot the cumulative realized PnL curve.</div>`;
+      } else if (chartEl.offsetParent !== null && window.LightweightCharts) {
+        chartEl.innerHTML = '';
+        extraState.histChart = window.LightweightCharts.createChart(chartEl, {
+          width: chartEl.clientWidth || 560,
+          height: 204,
+          layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace', fontSize: 11 },
+          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+          rightPriceScale: { borderColor: '#e2e8f0' },
+          timeScale: { borderColor: '#e2e8f0', timeVisible: true, secondsVisible: false },
+        });
+        const isPos = netPnl >= 0;
+        const ser = extraState.histChart.addAreaSeries({
+          lineColor: isPos ? '#059669' : '#e11d48',
+          topColor: isPos ? 'rgba(5,150,105,0.22)' : 'rgba(225,29,72,0.20)',
+          bottomColor: isPos ? 'rgba(5,150,105,0.01)' : 'rgba(225,29,72,0.01)',
+          lineWidth: 2,
+          priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+        });
+        let cum = 0;
+        let lastTs = 0;
+        const pts = [];
+        const firstMs = parseIsoMs(chronological[0].closed_at);
+        const startTs = Number.isFinite(firstMs) ? Math.floor(firstMs / 1000) - 60 : Math.floor(Date.now() / 1000) - 120;
+        pts.push({ time: startTs, value: 0 });
+        lastTs = startTs;
+        chronological.forEach((t) => {
+          cum = Number((cum + Number(t.realized_pnl_usd || 0)).toFixed(2));
+          const ms = parseIsoMs(t.closed_at);
+          let ts = Number.isFinite(ms) ? Math.floor(ms / 1000) : lastTs + 60;
+          if (ts <= lastTs) ts = lastTs + 1;
+          lastTs = ts;
+          pts.push({ time: ts, value: cum });
+        });
+        ser.setData(pts);
+        extraState.histChart.timeScale().fitContent();
+      }
+    }
+
+    // Closed Trades Table
+    const tblEl = document.getElementById('inv-hist-table');
+    if (tblEl) {
+      if (!filtered.length) {
+        tblEl.innerHTML = `<div class="py-6 text-center text-xs font-mono text-slate-400">No closed investment trades match the selected filter yet.</div>`;
+      } else {
+        const tierBadge = (tk) => {
+          const t = String(tk || 'LONG_TERM').toUpperCase();
+          if (t === 'MID_TERM') return '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">MID</span>';
+          if (t === 'SHORT_TERM') return '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold text-[10px]">SHORT</span>';
+          return '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]">LONG</span>';
+        };
+        const typeBadge = (ct) => {
+          const c = String(ct || 'CLOSE').toUpperCase();
+          if (c === 'OFFSET_CLOSE') return '<span class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 font-bold text-[10px]">HEDGE OFFSET</span>';
+          return '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">CLOSE</span>';
+        };
+        const fmtDt = (iso) => {
+          const ms = parseIsoMs(iso);
+          if (!Number.isFinite(ms)) return '—';
+          return S().fmtBdtTime ? S().fmtBdtTime(Math.floor(ms / 1000)) : new Date(ms).toLocaleString();
+        };
+        tblEl.innerHTML = `
+          <table class="w-full text-left border-collapse font-mono text-[11px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 text-[10px] uppercase">
+                <th class="py-2 pr-3">Symbol</th>
+                <th class="py-2 pr-3">Tier</th>
+                <th class="py-2 pr-3">Side / Lot</th>
+                <th class="py-2 pr-3">Exit Type</th>
+                <th class="py-2 pr-3">Entry → Close</th>
+                <th class="py-2 pr-3">Held Risk</th>
+                <th class="py-2 pr-3">Realized PnL</th>
+                <th class="py-2 pr-3">Return / Risk</th>
+                <th class="py-2 pr-3">Hold Time</th>
+                <th class="py-2">Closed At (BDT)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map((t) => {
+                const pnl = Number(t.realized_pnl_usd || 0);
+                const risk = Number(t.held_risk_usd || 0);
+                const ror = risk > 0 ? (pnl / risk) * 100 : null;
+                const a = parseIsoMs(t.opened_at);
+                const b = parseIsoMs(t.closed_at);
+                const holdSec = (Number.isFinite(a) && Number.isFinite(b) && b >= a) ? Math.floor((b - a) / 1000) : 0;
+                const pnlCls = pnl > 0 ? 'text-emerald-700 font-extrabold' : (pnl < 0 ? 'text-rose-700 font-extrabold' : 'text-slate-600 font-bold');
+                const dirCls = String(t.direction || '').toUpperCase() === 'BUY' ? 'text-emerald-700' : 'text-rose-700';
+                const ep = Number(t.entry_price || 0);
+                const cp = Number(t.close_price || 0);
+                return `
+                  <tr class="border-b border-slate-100 hover:bg-slate-50/70">
+                    <td class="py-2 pr-3 font-bold text-slate-900">${esc(t.symbol)}</td>
+                    <td class="py-2 pr-3">${tierBadge(t.tier)}</td>
+                    <td class="py-2 pr-3"><span class="font-bold ${dirCls}">${esc(t.direction)}</span> ${Number(t.volume || 0).toFixed(2)}L</td>
+                    <td class="py-2 pr-3">${typeBadge(t.close_type)}</td>
+                    <td class="py-2 pr-3 text-slate-600">${ep > 0 ? ep.toFixed(4) : '—'} → ${cp > 0 ? cp.toFixed(4) : '—'}</td>
+                    <td class="py-2 pr-3 text-slate-700">${fmtUsd(risk)}</td>
+                    <td class="py-2 pr-3 ${pnlCls}">${fmtSignedUsd(pnl)}</td>
+                    <td class="py-2 pr-3 ${pnlCls}">${ror !== null ? `${ror >= 0 ? '+' : ''}${ror.toFixed(1)}%` : '—'}</td>
+                    <td class="py-2 pr-3 text-slate-600">${fmtHoldDuration(holdSec)}</td>
+                    <td class="py-2 text-slate-500">${esc(fmtDt(t.closed_at))}</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+  }
+
   function renderPhase23AndAnalytics(snap) {
     renderTierDesk(snap, 'MID_TERM', 'mt');
     renderTierDesk(snap, 'SHORT_TERM', 'st');
@@ -1419,6 +1663,7 @@
     renderTierAnalysisGrid(snap.mid_term_analysis || {}, 'mt');
     renderTierAnalysisGrid(snap.short_term_analysis || {}, 'st');
     renderUnifiedAnalytics(snap);
+    renderInvestmentHistory(snap);
   }
 
   async function runTierSim(prefix, tierKey, triggerBtn = null) {
@@ -1590,6 +1835,11 @@
       }
     });
 
+    const hTierEl = document.getElementById('inv-hist-tier-filter');
+    if (hTierEl) hTierEl.addEventListener('change', () => renderInvestmentHistory(ui.snapshot || {}));
+    const hOutEl = document.getElementById('inv-hist-outcome-filter');
+    if (hOutEl) hOutEl.addEventListener('change', () => renderInvestmentHistory(ui.snapshot || {}));
+
     document.addEventListener('input', (e) => {
       const wt = e.target.closest('[data-extra-wt]');
       if (!wt) return;
@@ -1640,6 +1890,7 @@
           else if (ui.activeTab === 'investment-analysis-mid') runTierSim('mt', 'MID_TERM');
           else if (ui.activeTab === 'investment-analysis-short') runTierSim('st', 'SHORT_TERM');
           else if (ui.activeTab === 'investment-analytics') renderUnifiedAnalytics(ui.snapshot || {});
+          else if (ui.activeTab === 'investment-history') renderInvestmentHistory(ui.snapshot || {});
         }, 80);
       });
       clearInterval(ui.pollTimer);

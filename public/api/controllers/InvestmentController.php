@@ -186,6 +186,16 @@ class InvestmentController
         ], 'Investment analytics retrieved');
     }
 
+    public function history(): void
+    {
+        $invSnap = $this->db->getInvestmentSnapshot();
+        json_response(true, [
+            'closed_trades' => is_array($invSnap['closed_trades'] ?? null) ? $invSnap['closed_trades'] : [],
+            'history_summary' => is_array($invSnap['history_summary'] ?? null) ? $invSnap['history_summary'] : [],
+            'updated_at' => $invSnap['updated_at'] ?? null,
+        ], 'Investment history retrieved');
+    }
+
     public function simulate(array $body): void
     {
         $horizon = strtoupper(trim((string)($body['horizon'] ?? '1Y')));
