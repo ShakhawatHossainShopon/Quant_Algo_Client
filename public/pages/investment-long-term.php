@@ -13,7 +13,6 @@
         <p class="text-xs text-slate-500 mt-0.5">Long-Term Category Portfolio · Unlimited Positions · Hard Capital &amp; Loss Cap Enforced</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="btn-lt-refresh-watcher" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700">Refresh Watcher</button>
         <button type="button" data-inv-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Refresh</button>
       </div>
     </div>
@@ -107,20 +106,6 @@
       <div id="lt-hedges-list" class="text-xs text-slate-400 font-mono text-center py-3">
         No hedged / locked positions in this bucket.
       </div>
-    </div>
-  </section>
-
-  <!-- Continuous AI/ML Portfolio Watcher Panel -->
-  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-      <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Continuous AI / ML Portfolio Watcher</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Advisory alerts only (Drift, Weakness, Correlation Spike, Hedge Recovery) — User Decides</p>
-      </div>
-      <span id="lt-alerts-count-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">0 Alerts</span>
-    </div>
-    <div id="lt-alerts-list" class="p-4 space-y-2.5 text-xs text-slate-400 font-mono text-center">
-      No active advisory alerts. Click "Refresh Watcher" to scan open baskets.
     </div>
   </section>
 

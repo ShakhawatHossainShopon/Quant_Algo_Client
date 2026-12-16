@@ -23,7 +23,6 @@ class InvestmentController
         'hedge_lock_position',
         'unlock_hedge',
         'offset_close_hedge',
-        'refresh_watcher',
     ];
 
     public function __construct(Database $db)

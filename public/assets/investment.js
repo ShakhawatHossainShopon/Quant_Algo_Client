@@ -392,28 +392,6 @@
           </div>`).join('');
       }
     }
-
-    // Continuous Watcher Alerts
-    const alerts = Array.isArray(snap.alerts) ? snap.alerts : [];
-    setText('lt-alerts-count-pill', `${alerts.length} Alert${alerts.length === 1 ? '' : 's'}`);
-    const alEl = document.getElementById('lt-alerts-list');
-    if (alEl) {
-      if (!alerts.length) {
-        alEl.innerHTML = `<div class="py-4 text-slate-400">No active advisory alerts. Click "Refresh Watcher" to scan open baskets.</div>`;
-      } else {
-        alEl.innerHTML = alerts.map((al) => `
-          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-left space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <strong class="text-slate-900 font-sans text-xs">${esc(al.title)}</strong>
-              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold uppercase text-indigo-700">${esc(al.alert_type)}</span>
-            </div>
-            <div class="text-[11px] text-slate-600 font-sans">${esc(al.detail)}</div>
-            <div class="flex flex-wrap gap-1 pt-1">
-              ${(al.options || []).map((opt) => `<span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-600">${esc(opt)}</span>`).join('')}
-            </div>
-          </div>`).join('');
-      }
-    }
   }
 
   function renderAnalysisAndBuilder(snap) {
@@ -686,9 +664,6 @@
         if (act === 'offset') sendCmd('offset_close_hedge', { hedge_id: hid });
       });
     }
-
-    const watcherBtn = document.getElementById('btn-lt-refresh-watcher');
-    if (watcherBtn) watcherBtn.addEventListener('click', () => sendCmd('refresh_watcher', {}));
 
     const loadTop5Btn = document.getElementById('btn-inv-load-top5');
     if (loadTop5Btn) {
