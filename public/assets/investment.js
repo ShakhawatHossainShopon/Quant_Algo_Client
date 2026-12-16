@@ -194,7 +194,9 @@
     // Long-Term Page Hard Cap Progress & Halt State
     const ltPct = ltBudget > 0 ? Math.min(100, (ltAllocated / ltBudget) * 100) : 0;
     const ltHalted = Boolean(ltStats.halted ?? (ltBudget <= 0 || ltRemaining <= 0.01));
-    setText('lt-tier-budget-summary', `Long-Term (${tier.long_term_pct ?? 50}%): ${fmtUsd(ltAllocated)} Used / ${fmtUsd(ltBudget)} Hard Cap (${ltPct.toFixed(1)}%)`);
+    const ltBal = Number(ltStats.balance_usd ?? ltBudget);
+    const ltEq = Number(ltStats.equity_usd ?? ltBal);
+    setText('lt-tier-budget-summary', `Long-Term (${tier.long_term_pct ?? 50}%): Bal ${fmtUsd(ltBal)} · Eq ${fmtUsd(ltEq)} · Used ${fmtUsd(ltAllocated)} / ${fmtUsd(ltBudget)}`);
     setText('lt-tier-budget-remaining', `${fmtUsd(ltRemaining)} Remaining`);
     const ltBar = document.getElementById('lt-tier-budget-bar');
     if (ltBar) {
@@ -891,7 +893,9 @@
     const pct = budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0;
     const label = tierKey === 'MID_TERM' ? `Mid-Term (${tierPct}%)` : `Short-Term (${tierPct}%)`;
     const halted = Boolean(tStats.halted ?? (budget <= 0 || rem <= 0.01));
-    setText(`${prefix}-tier-budget-summary`, `${label}: ${fmtUsd(alloc)} Used / ${fmtUsd(budget)} Hard Cap (${pct.toFixed(1)}%)`);
+    const tBal = Number(tStats.balance_usd ?? budget);
+    const tEq = Number(tStats.equity_usd ?? tBal);
+    setText(`${prefix}-tier-budget-summary`, `${label}: Bal ${fmtUsd(tBal)} · Eq ${fmtUsd(tEq)} · Used ${fmtUsd(alloc)} / ${fmtUsd(budget)}`);
     setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(rem)} Remaining`);
     const bar = document.getElementById(`${prefix}-tier-budget-bar`);
     if (bar) {

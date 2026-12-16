@@ -98,17 +98,31 @@
   function renderHome() {
     const snap = ui.snapshot || {};
     const hb = Number(snap.hedge_budget_usd || 0);
+    const hBal = Number(snap.hedge_balance_usd ?? hb);
+    const hEq = Number(snap.hedge_equity_usd ?? hBal);
     const alloc = Number(snap.allocated_usd || 0);
     const rem = Math.max(0, hb - alloc);
     const pct = hb > 0 ? Math.min(100, (alloc / hb) * 100) : 0;
+    const halted = Boolean(snap.halted ?? (hb <= 0 || hEq <= 0 || rem <= 0.01));
 
     const sumEl = document.getElementById('hdg-budget-summary');
     const remEl = document.getElementById('hdg-budget-remaining');
     const barEl = document.getElementById('hdg-budget-bar');
     const updEl = document.getElementById('hdg-last-updated');
-    if (sumEl) sumEl.textContent = `Hedge Units Allocated: ${fmtUsd(alloc)} / ${fmtUsd(hb)} Hedge Budget`;
+    if (sumEl) sumEl.textContent = `Hedge: Bal ${fmtUsd(hBal)} · Eq ${fmtUsd(hEq)} · Used ${fmtUsd(alloc)} / ${fmtUsd(hb)} Hard Cap`;
     if (remEl) remEl.textContent = `${fmtUsd(rem)} Remaining`;
-    if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+    if (barEl) {
+      barEl.style.width = `${pct.toFixed(1)}%`;
+      barEl.className = `h-full rounded-full transition-all duration-300 ${halted ? 'bg-rose-600' : 'bg-indigo-600'}`;
+    }
+    const hPill = document.getElementById('hdg-halt-pill');
+    if (hPill) hPill.classList.toggle('hidden', !halted);
+    const hOpenBtn = document.querySelector('#form-hdg-open-pair [type="submit"]');
+    if (hOpenBtn && !hOpenBtn.dataset.loading) {
+      hOpenBtn.disabled = halted;
+      hOpenBtn.classList.toggle('opacity-50', halted);
+      hOpenBtn.classList.toggle('cursor-not-allowed', halted);
+    }
     if (updEl) updEl.textContent = snap.updated_at ? `Synced ${String(snap.updated_at).slice(11, 19)} UTC` : 'Synced';
 
     const units = snap.units || [];
