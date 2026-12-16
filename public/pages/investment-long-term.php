@@ -1,29 +1,51 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-investment-long-term" class="space-y-4 max-w-full overflow-x-hidden<?= ($activeTab === 'investment-long-term' ? '' : ' hidden') ?>">
 
-  <!-- Header & Long-Term Tier Budget Bar -->
+  <!-- Header & Long-Term Tier Capital Strip -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Long-Term Portfolio (MN1/W1)</h2>
           <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Magic #830001</span>
-          <span id="lt-halt-pill" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold uppercase">HALTED · CAP REACHED</span>
-          <span id="lt-portfolio-timer" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Elapsed: 0s</span>
+          <span id="lt-portfolio-timer" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Elapsed: Not Started</span>
+          <span id="lt-last-rebalance-badge" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Last Rebalance: —</span>
         </div>
-        <p class="text-xs text-slate-500 mt-0.5">Long-Term Category Portfolio · Unlimited Positions · Hard Capital &amp; Loss Cap Enforced</p>
+        <p class="text-xs text-slate-500 mt-0.5">Simple Risk-Hold Sizing &amp; Live Profit Buffer · Unlimited Positions within Available Cap</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <button type="button" data-inv-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Refresh</button>
       </div>
     </div>
 
-    <div class="mt-4 pt-3.5 border-t border-slate-100">
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <span id="lt-tier-budget-summary" class="font-semibold text-slate-700">Long-Term Allocated: $0.00 / $0.00</span>
-        <strong id="lt-tier-budget-remaining" class="text-emerald-700">$0.00 Remaining</strong>
+    <div class="mt-4 pt-3.5 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs font-mono">
+      <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+        <div class="text-[10px] uppercase text-slate-500 font-bold">Tier Cap</div>
+        <div id="lt-stat-tier-cap" class="text-sm font-extrabold text-slate-900 mt-0.5">$0.00</div>
       </div>
-      <div class="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+      <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+        <div class="text-[10px] uppercase text-slate-500 font-bold">Held Risk</div>
+        <div id="lt-stat-held-risk" class="text-sm font-extrabold text-amber-700 mt-0.5">$0.00</div>
+      </div>
+      <div class="rounded-lg bg-emerald-50/70 border border-emerald-200/80 p-2.5">
+        <div class="text-[10px] uppercase text-emerald-700 font-bold">Profit Buffer</div>
+        <div id="lt-stat-profit-buffer" class="text-sm font-extrabold text-emerald-700 mt-0.5">+$0.00</div>
+      </div>
+      <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-2.5">
+        <div class="text-[10px] uppercase text-slate-500 font-bold">Live Equity</div>
+        <div id="lt-stat-live-equity" class="text-sm font-extrabold text-slate-900 mt-0.5">$0.00</div>
+      </div>
+      <div class="rounded-lg bg-indigo-50/80 border border-indigo-200 p-2.5 col-span-2 sm:col-span-1">
+        <div class="text-[10px] uppercase text-indigo-700 font-bold">Available Cap</div>
+        <div id="lt-stat-available-cap" class="text-sm font-extrabold text-indigo-700 mt-0.5">$0.00</div>
+      </div>
+    </div>
+    <div class="mt-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+        <span id="lt-tier-budget-summary">Held Risk: $0.00 / Live Equity: $0.00</span>
+        <strong id="lt-tier-budget-remaining" class="text-indigo-700">$0.00 Available Cap</strong>
+      </div>
+      <div class="mt-1.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
         <div id="lt-tier-budget-bar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
       </div>
     </div>
@@ -64,18 +86,32 @@
             </select>
           </label>
           <label class="block">
-            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Volume (Lot)</span>
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Protection Mode</span>
+            <select id="lt-open-mode" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900">
+              <option value="hedge">Hedge Trigger</option>
+              <option value="hard_sl">Hard SL</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Drop / Move %</span>
+            <input id="lt-open-drop" type="number" step="0.1" min="0.1" max="90" value="2.0" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+          </label>
+          <label class="block">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Lot Size</span>
             <input id="lt-open-vol" type="number" step="0.01" min="0.01" value="0.01" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
           </label>
         </div>
-        <label class="block">
-          <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Allocated Capital ($)</span>
-          <input id="lt-open-alloc" type="number" step="0.01" min="1" value="50" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
-        </label>
-        <div id="lt-margin-info" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-mono text-slate-600">
+        <div id="lt-calc-preview" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1 text-[11px] font-mono text-slate-700">
+          <div class="flex justify-between"><span>Entry / Trigger:</span><strong id="lt-prev-trigger">—</strong></div>
+          <div class="flex justify-between"><span>Risk (Held $):</span><strong id="lt-prev-risk" class="text-amber-700">$0.00</strong></div>
+          <div class="flex justify-between"><span>Remaining Cap:</span><strong id="lt-prev-rem" class="text-indigo-700">$0.00</strong></div>
+        </div>
+        <div id="lt-margin-info" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-mono text-slate-600">
           Margin: Est. — · Free: —
         </div>
-        <button type="submit" class="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Open Guided Position</button>
+        <button type="submit" id="lt-open-submit" class="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Open Guided Position</button>
       </form>
     </section>
   </div>
@@ -107,6 +143,20 @@
       <div id="lt-hedges-list" class="text-xs text-slate-400 font-mono text-center py-3">
         No hedged / locked positions in this bucket.
       </div>
+    </div>
+  </section>
+
+  <!-- Portfolio Timing & Rebalance Event Timeline -->
+  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+      <div>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Long-Term Timing &amp; Rebalance Timeline</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Clock starts on first position opened · Every entry, trim, hedge, or close updates Last Rebalance</p>
+      </div>
+      <span id="lt-started-at-pill" class="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold text-slate-700">Started: —</span>
+    </div>
+    <div id="lt-timeline-list" class="p-4 space-y-2 text-xs font-mono text-slate-400">
+      No portfolio events recorded yet.
     </div>
   </section>
 

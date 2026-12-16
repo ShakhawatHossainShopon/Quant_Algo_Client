@@ -183,21 +183,24 @@
     const tier = snap.tier_config || { long_term_pct: 50, medium_range_pct: 30, short_term_pct: 20 };
     const tStatsAll = snap.tier_stats || {};
     const ltStats = tStatsAll.LONG_TERM || {};
-    const ltAllocated = Number(ltStats.allocated_usd ?? snap.long_term_allocated_usd ?? 0);
-    const ltBudget = Number(ltStats.budget_usd ?? tier.long_term_budget_usd ?? (invBudget * (Number(tier.long_term_pct || 50) / 100)));
-    const ltRemaining = Math.max(0, ltBudget - ltAllocated);
+    const ltBase = Number(ltStats.budget_usd ?? tier.long_term_budget_usd ?? (invBudget * (Number(tier.long_term_pct || 50) / 100)));
+    const ltTierCap = Number(ltStats.tier_cap_usd ?? ltBase);
+    const ltHeld = Number(ltStats.held_risk_usd ?? ltStats.allocated_usd ?? snap.long_term_allocated_usd ?? 0);
+    const ltBuf = Number(ltStats.profit_buffer_usd ?? Math.max(0, Number(ltStats.floating_pnl_usd || 0)));
+    const ltEq = Number(ltStats.live_equity_usd ?? ltStats.equity_usd ?? ltTierCap);
+    const ltAvail = Number(ltStats.available_cap_usd ?? ltStats.remaining_usd ?? Math.max(0, ltEq - ltHeld));
 
-    const totalInvAllocated = Number(ltAllocated)
-      + Number((tStatsAll.MID_TERM && tStatsAll.MID_TERM.allocated_usd) || snap.mid_term_allocated_usd || 0)
-      + Number((tStatsAll.SHORT_TERM && tStatsAll.SHORT_TERM.allocated_usd) || snap.short_term_allocated_usd || 0);
+    const totalInvAllocated = Number(ltHeld)
+      + Number((tStatsAll.MID_TERM && (tStatsAll.MID_TERM.held_risk_usd ?? tStatsAll.MID_TERM.allocated_usd)) || snap.mid_term_allocated_usd || 0)
+      + Number((tStatsAll.SHORT_TERM && (tStatsAll.SHORT_TERM.held_risk_usd ?? tStatsAll.SHORT_TERM.allocated_usd)) || snap.short_term_allocated_usd || 0);
 
     setText('inv-last-updated', `Updated ${new Date().toLocaleTimeString()}`);
 
     // Investment Home Budget Bar (across all 3 tiers)
     const invRem = Math.max(0, invBudget - totalInvAllocated);
     const invPct = invBudget > 0 ? Math.min(100, (totalInvAllocated / invBudget) * 100) : 0;
-    setText('inv-budget-summary', `${fmtUsd(totalInvAllocated)} Allocated / ${fmtUsd(invBudget)} Investment Budget (${invPct.toFixed(1)}%)`);
-    setText('inv-budget-remaining', `${fmtUsd(invRem)} Remaining`);
+    setText('inv-budget-summary', `${fmtUsd(totalInvAllocated)} Held Risk / ${fmtUsd(invBudget)} Investment Budget (${invPct.toFixed(1)}%)`);
+    setText('inv-budget-remaining', `${fmtUsd(invRem)} Available`);
     const invBar = document.getElementById('inv-budget-bar');
     if (invBar) invBar.style.width = `${invPct.toFixed(1)}%`;
 
@@ -215,28 +218,23 @@
     renderAssetList(assets);
     renderCorrelationHeatmap(snap.last_correlation || { symbols: [], matrix: [] });
 
-    // Long-Term Page Hard Cap Progress & Halt State
-    const ltPct = ltBudget > 0 ? Math.min(100, (ltAllocated / ltBudget) * 100) : 0;
-    const ltHalted = Boolean(ltStats.halted ?? (ltBudget <= 0 || ltRemaining <= 0.01));
-    const ltBal = Number(ltStats.balance_usd ?? ltBudget);
-    const ltEq = Number(ltStats.equity_usd ?? ltBal);
-    setText('lt-tier-budget-summary', `Long-Term (${tier.long_term_pct ?? 50}%): Bal ${fmtUsd(ltBal)} · Eq ${fmtUsd(ltEq)} · Used ${fmtUsd(ltAllocated)} / ${fmtUsd(ltBudget)}`);
-    setText('lt-tier-budget-remaining', `${fmtUsd(ltRemaining)} Remaining`);
+    // Long-Term Tier Capital & Profit Buffer Strip
+    const ltPct = ltEq > 0 ? Math.min(100, (ltHeld / ltEq) * 100) : 0;
+    setText('lt-stat-tier-cap', fmtUsd(ltTierCap));
+    setText('lt-stat-held-risk', fmtUsd(ltHeld));
+    setText('lt-stat-profit-buffer', `+${fmtUsd(ltBuf)}`);
+    setText('lt-stat-live-equity', fmtUsd(ltEq));
+    setText('lt-stat-available-cap', fmtUsd(ltAvail));
+    setText('lt-tier-budget-summary', `Held Risk: ${fmtUsd(ltHeld)} / Live Equity: ${fmtUsd(ltEq)} (Base ${fmtUsd(ltBase)})`);
+    setText('lt-tier-budget-remaining', `${fmtUsd(ltAvail)} Available Cap`);
     const ltBar = document.getElementById('lt-tier-budget-bar');
     if (ltBar) {
       ltBar.style.width = `${ltPct.toFixed(1)}%`;
-      ltBar.className = `h-full rounded-full transition-all duration-300 ${ltHalted ? 'bg-rose-600' : 'bg-indigo-600'}`;
-    }
-    const ltHaltPill = document.getElementById('lt-halt-pill');
-    if (ltHaltPill) ltHaltPill.classList.toggle('hidden', !ltHalted);
-    const ltOpenBtn = document.querySelector('#form-lt-open-pos [type="submit"]');
-    if (ltOpenBtn && !ltOpenBtn.dataset.loading) {
-      ltOpenBtn.disabled = ltHalted;
-      ltOpenBtn.classList.toggle('opacity-50', ltHalted);
-      ltOpenBtn.classList.toggle('cursor-not-allowed', ltHalted);
+      ltBar.className = `h-full rounded-full transition-all duration-300 ${ltAvail <= 0.01 ? 'bg-amber-500' : 'bg-indigo-600'}`;
     }
 
     renderLongTermBaskets(snap);
+    renderTierTimingAndEvents(snap, 'LONG_TERM', 'lt');
     renderAnalysisAndBuilder(snap);
     renderPhase23AndAnalytics(snap);
   }
@@ -333,6 +331,87 @@
       </table>`;
   }
 
+  function fmtDurationBetween(startIso, endIso) {
+    if (!startIso || !endIso) return '0s';
+    const a = new Date(startIso).getTime();
+    const b = new Date(endIso).getTime();
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return '0s';
+    const sec = Math.floor((b - a) / 1000);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m ${sec % 60}s`;
+  }
+
+  function renderTierTimingAndEvents(snap, tierKey, prefix) {
+    const timing = (snap.tier_timing && snap.tier_timing[tierKey]) || {};
+    const startedAt = timing.started_at || '';
+    const lastRebalAt = timing.last_rebalance_at || '';
+    const lastSum = timing.last_event_summary || '';
+    const events = Array.isArray(timing.events) ? timing.events : [];
+
+    const pTimerEl = document.getElementById(`${prefix}-portfolio-timer`);
+    if (pTimerEl) {
+      if (startedAt) {
+        pTimerEl.setAttribute('data-elapsed-since', startedAt);
+        pTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
+        pTimerEl.textContent = `Elapsed: ${fmtElapsedIso(startedAt)}`;
+      } else {
+        pTimerEl.removeAttribute('data-elapsed-since');
+        pTimerEl.textContent = 'Elapsed: Not Started';
+      }
+    }
+
+    const rebalEl = document.getElementById(`${prefix}-last-rebalance-badge`);
+    if (rebalEl) {
+      if (lastRebalAt) {
+        rebalEl.setAttribute('data-elapsed-since', lastRebalAt);
+        rebalEl.setAttribute('data-elapsed-prefix', 'Last Rebalance: ');
+        rebalEl.textContent = `Last Rebalance: ${fmtElapsedIso(lastRebalAt)} ago`;
+        rebalEl.title = lastSum || '';
+      } else {
+        rebalEl.removeAttribute('data-elapsed-since');
+        rebalEl.textContent = 'Last Rebalance: —';
+      }
+    }
+
+    const startPill = document.getElementById(`${prefix}-started-at-pill`);
+    if (startPill) {
+      startPill.textContent = startedAt ? `Started: ${new Date(startedAt).toLocaleString()}` : 'Started: Not Started';
+    }
+
+    const tlEl = document.getElementById(`${prefix}-timeline-list`);
+    if (tlEl) {
+      if (!events.length) {
+        tlEl.innerHTML = `<div class="py-3 text-center text-slate-400">No portfolio events recorded yet. Clock starts on first position open.</div>`;
+      } else {
+        tlEl.innerHTML = events.map((ev) => {
+          const dt = ev.details || {};
+          const evType = String(ev.event_type || 'EVENT');
+          const badgeCls = evType === 'NEW_ENTRY' ? 'bg-indigo-100 text-indigo-800'
+            : evType === 'HEDGE_LOCK' ? 'bg-amber-100 text-amber-900'
+            : (evType === 'CLOSE' || evType === 'OFFSET_CLOSE') ? 'bg-rose-100 text-rose-800'
+            : 'bg-emerald-100 text-emerald-800';
+          const sinceStart = startedAt ? fmtDurationBetween(startedAt, ev.created_at) : '0s';
+          const timeStr = ev.created_at ? new Date(ev.created_at).toLocaleString() : '';
+          return `
+            <div class="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${badgeCls}">${esc(evType)}</span>
+                <strong class="text-slate-900">${esc(ev.symbol || '')}</strong>
+                <span class="text-slate-600">${esc(dt.summary || '')}</span>
+              </div>
+              <div class="text-slate-500 text-[10px]">
+                <span>+${esc(sinceStart)} from start</span> · <span>${esc(timeStr)}</span>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+  }
+
   function renderLongTermBaskets(snap) {
     const baskets = Array.isArray(snap.baskets) ? snap.baskets : [];
     const ltBids = new Set(baskets.filter((b) => String(b.tier || 'LONG_TERM').toUpperCase() === 'LONG_TERM').map((b) => Number(b.id)));
@@ -367,23 +446,29 @@
       } else {
         const totVal = posList.reduce((acc, p) => acc + Math.max(0, Number(p.current_value_usd || p.allocated_usd || 0)), 0) || 1;
         slotsEl.innerHTML = posList.map((p) => {
-          const curVal = Number(p.current_value_usd || p.allocated_usd || 0);
+          const heldRisk = Number(p.allocated_risk_usd ?? p.allocated_usd ?? 0);
+          const curVal = Number(p.current_value_usd || heldRisk);
           const curWt = ((curVal / totVal) * 100).toFixed(1);
           const pnl = Number(p.floating_pnl_usd || 0);
+          const pmode = String(p.protection_mode || 'hedge').toLowerCase() === 'hard_sl' ? 'Hard SL' : 'Hedge Trigger';
+          const trigPx = Number(p.trigger_price || 0);
+          const dropPct = Number(p.drop_pct || 0);
+          const openedTxt = p.opened_at ? new Date(p.opened_at).toLocaleString() : '—';
           return `
-            <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2 text-left">
+            <div class="rounded-xl border ${p.hedge_trigger_hit ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 bg-slate-50/50'} p-3 space-y-2 text-left">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <strong class="text-sm text-slate-900">${esc(p.symbol)}</strong>
                   <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${p.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
                   <span class="text-[11px] text-slate-500">${esc(p.volume)}L @ ${esc(p.entry_price)}</span>
                   <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span>
+                  ${p.hedge_trigger_hit ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold">HEDGE TRIGGER HIT</span>` : ''}
                 </div>
                 <strong class="text-xs ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(pnl)} · Swap ${fmtSignedUsd(p.swap_usd || 0)}</strong>
               </div>
-              <div class="flex items-center justify-between text-[10px] text-slate-600">
-                <span>Allocated: <strong>${fmtUsd(p.allocated_usd)}</strong> (${curWt}% of portfolio)</span>
-                <span>Value: ${fmtUsd(curVal)}</span>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600">
+                <span>Held Risk: <strong class="text-amber-700">${fmtUsd(heldRisk)}</strong> (${dropPct ? `${dropPct}%` : '—'} · ${esc(pmode)}${trigPx > 0 ? ` @ ${trigPx}` : ''})</span>
+                <span>Entered: ${esc(openedTxt)} (${curWt}%)</span>
               </div>
               <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
                 <div class="h-full bg-indigo-600" style="width:${Math.min(100, Number(curWt))}%"></div>
@@ -665,13 +750,18 @@
     if (openPosForm) {
       openPosForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        const calc = computeEntryPreview('lt');
         sendCmd('open_basket_position', {
           basket_id: Number(ui.selectedBasketId || 0),
           tier: 'LONG_TERM',
-          symbol: (document.getElementById('lt-open-symbol') || {}).value,
-          direction: (document.getElementById('lt-open-dir') || {}).value,
-          volume: parseFloat((document.getElementById('lt-open-vol') || {}).value) || 0.01,
-          allocated_usd: parseFloat((document.getElementById('lt-open-alloc') || {}).value) || 50,
+          symbol: calc.symbol,
+          direction: calc.direction,
+          protection_mode: calc.mode,
+          drop_pct: calc.dropPct,
+          trigger_price: calc.triggerPrice,
+          volume: calc.volume,
+          allocated_risk_usd: calc.riskUsd,
+          allocated_usd: calc.riskUsd,
           target_weight_pct: 0,
         }, null, openPosForm.querySelector('[type="submit"]'));
       });
@@ -875,18 +965,83 @@
     renderTierBuilder(prefix);
   }
 
+  function computeEntryPreview(prefix) {
+    const snap = ui.snapshot || {};
+    const tierKey = prefix === 'lt' ? 'LONG_TERM' : (prefix === 'mt' ? 'MID_TERM' : 'SHORT_TERM');
+    const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
+    const availCap = Number(tStats.available_cap_usd ?? tStats.remaining_usd ?? 0);
+
+    const symEl = document.getElementById(`${prefix}-open-symbol`);
+    const dirEl = document.getElementById(`${prefix}-open-dir`);
+    const modeEl = document.getElementById(`${prefix}-open-mode`);
+    const dropEl = document.getElementById(`${prefix}-open-drop`);
+    const volEl = document.getElementById(`${prefix}-open-vol`);
+
+    const symbol = (symEl && symEl.value) || '';
+    const direction = ((dirEl && dirEl.value) || 'BUY').toUpperCase();
+    const mode = ((modeEl && modeEl.value) || 'hedge').toLowerCase();
+    const dropPct = Math.max(0.01, parseFloat((dropEl && dropEl.value) || '2.0') || 2.0);
+    const volume = Math.max(0.01, parseFloat((volEl && volEl.value) || '0.01') || 0.01);
+
+    const aObj = (snap.assets || []).find((a) => String(a.base_symbol) === symbol) || {};
+    const digits = Number(aObj.digits || 5);
+    const entry = direction === 'BUY' ? Number(aObj.ask || aObj.bid || 0) : Number(aObj.bid || aObj.ask || 0);
+    const triggerPrice = entry > 0
+      ? Number((direction === 'BUY' ? entry * (1 - dropPct / 100) : entry * (1 + dropPct / 100)).toFixed(digits))
+      : 0;
+    const tickSize = Number(aObj.tick_size || 0);
+    const tickVal = Number(aObj.tick_value || 0);
+    let riskUsd = 0;
+    if (entry > 0 && triggerPrice > 0 && tickSize > 0 && tickVal > 0) {
+      const lossPerLot = (Math.abs(entry - triggerPrice) / tickSize) * tickVal;
+      riskUsd = Math.round(volume * lossPerLot * 100) / 100;
+    }
+    const remCap = Math.round((availCap - riskUsd) * 100) / 100;
+    return { symbol, direction, mode, dropPct, volume, entry, triggerPrice, digits, riskUsd, availCap, remCap, aObj };
+  }
+
   function updateMarginPreview(prefix) {
     const snap = ui.snapshot || {};
     const am = snap.account_margin || {};
-    const symEl = document.getElementById(`${prefix}-open-symbol`);
+    const calc = computeEntryPreview(prefix);
     const volEl = document.getElementById(`${prefix}-open-vol`);
+    if (volEl && calc.aObj.volume_step) {
+      volEl.step = String(calc.aObj.volume_step);
+      if (calc.aObj.volume_min) volEl.min = String(calc.aObj.volume_min);
+    }
+
+    const trigEl = document.getElementById(`${prefix}-prev-trigger`);
+    if (trigEl) {
+      trigEl.textContent = calc.entry > 0
+        ? `${calc.entry.toFixed(calc.digits)} → ${calc.triggerPrice.toFixed(calc.digits)}`
+        : '—';
+    }
+    const riskEl = document.getElementById(`${prefix}-prev-risk`);
+    if (riskEl) {
+      riskEl.textContent = fmtUsd(calc.riskUsd);
+      riskEl.className = calc.riskUsd > calc.availCap + 0.01 ? 'text-rose-700' : 'text-amber-700';
+    }
+    const remEl = document.getElementById(`${prefix}-prev-rem`);
+    if (remEl) {
+      remEl.textContent = fmtUsd(calc.remCap);
+      remEl.className = calc.remCap < -0.01 ? 'text-rose-700' : 'text-indigo-700';
+    }
+
+    const btn = document.getElementById(`${prefix}-open-submit`);
+    if (btn && !btn.dataset.loading) {
+      const blocked = calc.availCap <= 0 || calc.riskUsd <= 0 || calc.riskUsd > (calc.availCap + 0.01);
+      btn.disabled = blocked;
+      btn.classList.toggle('opacity-50', blocked);
+      btn.classList.toggle('cursor-not-allowed', blocked);
+      btn.textContent = calc.riskUsd > (calc.availCap + 0.01)
+        ? `Exceeds Available Cap (${fmtUsd(calc.availCap)})`
+        : 'Open Guided Position';
+    }
+
     const mEl = document.getElementById(`${prefix}-margin-info`);
     if (!mEl) return;
-    const sym = (symEl && symEl.value) || '';
-    const vol = parseFloat((volEl && volEl.value) || '0.01') || 0.01;
-    const aObj = (snap.assets || []).find((a) => String(a.base_symbol) === sym) || {};
-    const mPer001 = Number(aObj.margin_per_001 || 0);
-    const estMargin = mPer001 > 0 ? (mPer001 * (vol / 0.01)) : 0;
+    const mPer001 = Number(calc.aObj.margin_per_001 || 0);
+    const estMargin = mPer001 > 0 ? (mPer001 * (calc.volume / 0.01)) : 0;
     const freeM = Number(am.margin_free || 0);
     const usedM = Number(am.margin_used || 0);
     const lvl = Number(am.margin_level || 0);
@@ -898,30 +1053,28 @@
     const invBudget = Number(snap.investment_budget_usd || 0);
     const tierPct = tierKey === 'MID_TERM' ? Number(tCfg.medium_range_pct ?? 30) : Number(tCfg.short_term_pct ?? 20);
     const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
-    const budget = Number(
+    const baseCap = Number(
       tStats.budget_usd ?? (tierKey === 'MID_TERM' ? tCfg.medium_range_budget_usd : tCfg.short_term_budget_usd) ?? (invBudget * (tierPct / 100))
     );
-    const alloc = Number(tStats.allocated_usd || 0);
-    const rem = Math.max(0, budget - alloc);
-    const pct = budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0;
+    const tierCap = Number(tStats.tier_cap_usd ?? baseCap);
+    const heldRisk = Number(tStats.held_risk_usd ?? tStats.allocated_usd ?? 0);
+    const profitBuf = Number(tStats.profit_buffer_usd ?? Math.max(0, Number(tStats.floating_pnl_usd || 0)));
+    const liveEq = Number(tStats.live_equity_usd ?? tStats.equity_usd ?? tierCap);
+    const availCap = Number(tStats.available_cap_usd ?? tStats.remaining_usd ?? Math.max(0, liveEq - heldRisk));
+    const pct = liveEq > 0 ? Math.min(100, (heldRisk / liveEq) * 100) : 0;
     const label = tierKey === 'MID_TERM' ? `Mid-Term (${tierPct}%)` : `Short-Term (${tierPct}%)`;
-    const halted = Boolean(tStats.halted ?? (budget <= 0 || rem <= 0.01));
-    const tBal = Number(tStats.balance_usd ?? budget);
-    const tEq = Number(tStats.equity_usd ?? tBal);
-    setText(`${prefix}-tier-budget-summary`, `${label}: Bal ${fmtUsd(tBal)} · Eq ${fmtUsd(tEq)} · Used ${fmtUsd(alloc)} / ${fmtUsd(budget)}`);
-    setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(rem)} Remaining`);
+
+    setText(`${prefix}-stat-tier-cap`, fmtUsd(tierCap));
+    setText(`${prefix}-stat-held-risk`, fmtUsd(heldRisk));
+    setText(`${prefix}-stat-profit-buffer`, `+${fmtUsd(profitBuf)}`);
+    setText(`${prefix}-stat-live-equity`, fmtUsd(liveEq));
+    setText(`${prefix}-stat-available-cap`, fmtUsd(availCap));
+    setText(`${prefix}-tier-budget-summary`, `Held Risk: ${fmtUsd(heldRisk)} / Live Equity: ${fmtUsd(liveEq)} (Base ${fmtUsd(baseCap)})`);
+    setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(availCap)} Available Cap`);
     const bar = document.getElementById(`${prefix}-tier-budget-bar`);
     if (bar) {
       bar.style.width = `${pct.toFixed(1)}%`;
-      bar.className = `h-full rounded-full transition-all duration-300 ${halted ? 'bg-rose-600' : 'bg-indigo-600'}`;
-    }
-    const haltPill = document.getElementById(`${prefix}-halt-pill`);
-    if (haltPill) haltPill.classList.toggle('hidden', !halted);
-    const openBtn = document.querySelector(`#form-${prefix}-open-pos [type="submit"]`);
-    if (openBtn && !openBtn.dataset.loading) {
-      openBtn.disabled = halted;
-      openBtn.classList.toggle('opacity-50', halted);
-      openBtn.classList.toggle('cursor-not-allowed', halted);
+      bar.className = `h-full rounded-full transition-all duration-300 ${availCap <= 0.01 ? 'bg-amber-500' : 'bg-indigo-600'}`;
     }
 
     const brief = (snap.briefings && snap.briefings[tierKey]) || {};
@@ -949,18 +1102,7 @@
     extraState[stateKey] = baskets.length ? Number(baskets[0].id) : 0;
 
     const pos = (snap.positions || []).filter((p) => tierBids.has(Number(p.basket_id)));
-    const pTimerEl = document.getElementById(`${prefix}-portfolio-timer`);
-    if (pTimerEl) {
-      const earliest = pos.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
-      if (earliest) {
-        pTimerEl.setAttribute('data-elapsed-since', earliest);
-        pTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
-        pTimerEl.textContent = `Elapsed: ${fmtElapsedIso(earliest)}`;
-      } else {
-        pTimerEl.removeAttribute('data-elapsed-since');
-        pTimerEl.textContent = 'Elapsed: 0s';
-      }
-    }
+    renderTierTimingAndEvents(snap, tierKey, prefix);
     setText(`${prefix}-active-basket-title`, `Active ${tierKey === 'MID_TERM' ? 'Mid-Term' : 'Short-Term'} Positions (${pos.length})`);
     setText(`${prefix}-slots-pill`, `${pos.length} Active`);
     const slotsEl = document.getElementById(`${prefix}-active-slots`);
@@ -968,13 +1110,28 @@
       slotsEl.innerHTML = pos.length
         ? pos.map((p) => {
           const pnl = Number(p.floating_pnl_usd || 0);
+          const heldR = Number(p.allocated_risk_usd ?? p.allocated_usd ?? 0);
+          const pmode = String(p.protection_mode || 'hedge').toLowerCase() === 'hard_sl' ? 'Hard SL' : 'Hedge Trigger';
+          const trigPx = Number(p.trigger_price || 0);
+          const dropPct = Number(p.drop_pct || 0);
+          const openedTxt = p.opened_at ? new Date(p.opened_at).toLocaleString() : '—';
           return `
-            <div class="rounded-xl border border-slate-200 bg-white p-3 text-left flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2"><strong class="text-slate-900">${esc(p.symbol)}</strong> · ${esc(p.direction)} ${p.volume}L · Alloc ${fmtUsd(p.allocated_usd)} <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span></div>
-              <div class="flex items-center gap-2">
-                <strong class="${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(pnl)}</strong>
-                <button type="button" data-inv-cmd="hedge_lock_position:${p.id}" class="px-2 py-1 rounded bg-amber-100 text-amber-900 text-[11px] font-semibold">Hedge Lock</button>
-                <button type="button" data-inv-cmd="close_position:${p.id}" class="px-2 py-1 rounded bg-rose-600 text-white text-[11px] font-semibold">Close</button>
+            <div class="rounded-xl border ${p.hedge_trigger_hit ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 bg-white'} p-3 text-left space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <strong class="text-slate-900">${esc(p.symbol)}</strong> · ${esc(p.direction)} ${p.volume}L · Held Risk <strong class="text-amber-700">${fmtUsd(heldR)}</strong>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span>
+                  ${p.hedge_trigger_hit ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold">HEDGE TRIGGER HIT</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2">
+                  <strong class="${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(pnl)}</strong>
+                  <button type="button" data-inv-cmd="hedge_lock_position:${p.id}" class="px-2 py-1 rounded bg-amber-100 text-amber-900 text-[11px] font-semibold">Hedge Lock</button>
+                  <button type="button" data-inv-cmd="close_position:${p.id}" class="px-2 py-1 rounded bg-rose-600 text-white text-[11px] font-semibold">Close</button>
+                </div>
+              </div>
+              <div class="text-[10px] text-slate-500 flex flex-wrap justify-between gap-2">
+                <span>${esc(pmode)} (${dropPct ? `${dropPct}%` : '—'}${trigPx > 0 ? ` @ ${trigPx}` : ''})</span>
+                <span>Entered: ${esc(openedTxt)}</span>
               </div>
             </div>
           `;
@@ -988,8 +1145,11 @@
     if (hEl) {
       hEl.innerHTML = hdgs.length
         ? hdgs.map((h) => `
-          <div class="rounded-lg border border-amber-200 bg-amber-50/40 p-2.5 flex items-center justify-between text-left mb-2">
-            <div><strong>${esc(h.symbol)}</strong> (${esc(h.original_direction)} / ${esc(h.hedge_direction)} ${h.volume}L) · Locked ${fmtUsd(h.locked_loss_usd)}</div>
+          <div class="rounded-lg border border-amber-200 bg-amber-50/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-left mb-2">
+            <div>
+              <strong>${esc(h.symbol)}</strong> (${esc(h.original_direction)} / ${esc(h.hedge_direction)} ${h.volume}L) · Locked ${fmtUsd(h.locked_loss_usd)}
+              <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-bold text-amber-900" data-elapsed-since="${esc(h.hedged_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(h.hedged_at))}</span>
+            </div>
             <div class="flex gap-1.5">
               <button type="button" data-inv-hdg="unlock_hedge:${h.id}" class="px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-semibold">Unlock</button>
               <button type="button" data-inv-hdg="offset_close_hedge:${h.id}" class="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold">Offset Close</button>
@@ -1051,20 +1211,20 @@
       ];
       tcEl.innerHTML = tiersInfo.map(([tk, lbl, defBud]) => {
         const ts = tStats[tk] || {};
-        const b = Number(ts.budget_usd ?? defBud);
-        const bal = Number(ts.balance_usd ?? b);
-        const eq = Number(ts.equity_usd ?? bal);
-        const al = Number(ts.allocated_usd || 0);
+        const tCap = Number(ts.tier_cap_usd ?? ts.budget_usd ?? defBud);
+        const held = Number(ts.held_risk_usd ?? ts.allocated_usd ?? 0);
+        const buf = Number(ts.profit_buffer_usd ?? Math.max(0, Number(ts.floating_pnl_usd || 0)));
+        const eq = Number(ts.live_equity_usd ?? ts.equity_usd ?? tCap);
+        const avail = Number(ts.available_cap_usd ?? ts.remaining_usd ?? Math.max(0, eq - held));
         const flt = Number(ts.floating_pnl_usd || 0);
-        const halted = Boolean(ts.halted);
         return `
           <div class="bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-1.5 font-mono">
             <div class="flex items-center justify-between">
               <strong class="text-slate-900 font-sans">${esc(lbl)}</strong>
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${halted ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${halted ? 'HALTED' : 'ACTIVE'}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700">${fmtUsd(avail)} Avail</span>
             </div>
-            <div class="text-[11px] text-slate-600">Bal: <strong>${fmtUsd(bal)}</strong> · Eq: <strong>${fmtUsd(eq)}</strong></div>
-            <div class="text-[11px] text-slate-600">Used: <strong>${fmtUsd(al)}</strong> / ${fmtUsd(b)} · PnL: <strong class="${flt >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(flt)}</strong></div>
+            <div class="text-[11px] text-slate-600">Tier Cap: <strong>${fmtUsd(tCap)}</strong> · Live Eq: <strong>${fmtUsd(eq)}</strong></div>
+            <div class="text-[11px] text-slate-600">Held Risk: <strong class="text-amber-700">${fmtUsd(held)}</strong> · Buffer: <strong class="text-emerald-700">+${fmtUsd(buf)}</strong> · PnL: <strong class="${flt >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(flt)}</strong></div>
           </div>`;
       }).join('');
     }
@@ -1233,13 +1393,18 @@
         fOpen.addEventListener('submit', (e) => {
           e.preventDefault();
           const stateKey = prefix === 'mt' ? 'mtBasketId' : 'stBasketId';
+          const calc = computeEntryPreview(prefix);
           sendCmd('open_basket_position', {
             basket_id: Number(extraState[stateKey] || 0),
             tier: tierKey,
-            symbol: document.getElementById(`${prefix}-open-symbol`).value,
-            direction: document.getElementById(`${prefix}-open-dir`).value,
-            volume: parseFloat(document.getElementById(`${prefix}-open-vol`).value) || 0.01,
-            allocated_usd: parseFloat(document.getElementById(`${prefix}-open-alloc`).value) || 20,
+            symbol: calc.symbol,
+            direction: calc.direction,
+            protection_mode: calc.mode,
+            drop_pct: calc.dropPct,
+            trigger_price: calc.triggerPrice,
+            volume: calc.volume,
+            allocated_risk_usd: calc.riskUsd,
+            allocated_usd: calc.riskUsd,
             target_weight_pct: 0,
           }, null, fOpen.querySelector('[type="submit"]'));
         });
@@ -1291,10 +1456,14 @@
     });
 
     ['lt', 'mt', 'st'].forEach((p) => {
-      const sEl = document.getElementById(`${p}-open-symbol`);
-      const vEl = document.getElementById(`${p}-open-vol`);
-      if (sEl) sEl.addEventListener('change', () => updateMarginPreview(p));
-      if (vEl) vEl.addEventListener('input', () => updateMarginPreview(p));
+      ['symbol', 'dir', 'mode'].forEach((f) => {
+        const el = document.getElementById(`${p}-open-${f}`);
+        if (el) el.addEventListener('change', () => updateMarginPreview(p));
+      });
+      ['drop', 'vol'].forEach((f) => {
+        const el = document.getElementById(`${p}-open-${f}`);
+        if (el) el.addEventListener('input', () => updateMarginPreview(p));
+      });
     });
 
     document.addEventListener('input', (e) => {

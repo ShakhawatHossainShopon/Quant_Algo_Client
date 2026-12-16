@@ -56,46 +56,62 @@ class InvestmentController
 
         $baskets = is_array($invSnap['baskets'] ?? null) ? $invSnap['baskets'] : [];
         $positions = is_array($invSnap['positions'] ?? null) ? $invSnap['positions'] : [];
+        $hedges = is_array($invSnap['hedges'] ?? null) ? $invSnap['hedges'] : [];
         $bTierMap = [];
         foreach ($baskets as $b) {
             if (is_array($b) && isset($b['id'])) {
                 $bTierMap[(int)$b['id']] = strtoupper((string)($b['tier'] ?? 'LONG_TERM'));
             }
         }
-        $ltAlloc = 0.0;
-        $mrAlloc = 0.0;
-        $stAlloc = 0.0;
-        foreach ($positions as $p) {
-            if (!is_array($p)) continue;
-            $pt = $bTierMap[(int)($p['basket_id'] ?? 0)] ?? 'LONG_TERM';
-            $pa = (float)($p['allocated_usd'] ?? 0.0);
-            if ($pt === 'MID_TERM') $mrAlloc += $pa;
-            elseif ($pt === 'SHORT_TERM') $stAlloc += $pa;
-            else $ltAlloc += $pa;
-        }
         $tierStats = is_array($invSnap['tier_stats'] ?? null) ? $invSnap['tier_stats'] : [];
-        $tierStats['LONG_TERM'] = array_merge($tierStats['LONG_TERM'] ?? [], [
-            'budget_usd' => $ltBudget,
-            'allocated_usd' => round($ltAlloc, 2),
-            'remaining_usd' => round(max(0.0, $ltBudget - $ltAlloc), 2),
-        ]);
-        $tierStats['MID_TERM'] = array_merge($tierStats['MID_TERM'] ?? [], [
-            'budget_usd' => $mrBudget,
-            'allocated_usd' => round($mrAlloc, 2),
-            'remaining_usd' => round(max(0.0, $mrBudget - $mrAlloc), 2),
-        ]);
-        $tierStats['SHORT_TERM'] = array_merge($tierStats['SHORT_TERM'] ?? [], [
-            'budget_usd' => $stBudget,
-            'allocated_usd' => round($stAlloc, 2),
-            'remaining_usd' => round(max(0.0, $stBudget - $stAlloc), 2),
-        ]);
+        $tierBudgets = [
+            'LONG_TERM' => $ltBudget,
+            'MID_TERM' => $mrBudget,
+            'SHORT_TERM' => $stBudget,
+        ];
+        foreach ($tierBudgets as $tKey => $baseCap) {
+            $cur = is_array($tierStats[$tKey] ?? null) ? $tierStats[$tKey] : [];
+            $tPos = array_filter($positions, fn($p) => is_array($p) && ($bTierMap[(int)($p['basket_id'] ?? 0)] ?? 'LONG_TERM') === $tKey);
+            $tHdg = array_filter($hedges, fn($h) => is_array($h) && ($bTierMap[(int)($h['basket_id'] ?? 0)] ?? 'LONG_TERM') === $tKey);
+            $heldRisk = 0.0;
+            $fltPnl = 0.0;
+            foreach ($tPos as $p) {
+                $heldRisk += (float)($p['allocated_risk_usd'] ?? $p['allocated_usd'] ?? 0.0);
+                $fltPnl += (float)($p['floating_pnl_usd'] ?? 0.0);
+            }
+            $hdgPnl = 0.0;
+            foreach ($tHdg as $h) {
+                $hdgPnl -= abs((float)($h['locked_loss_usd'] ?? 0.0));
+            }
+            $realized = round((float)($cur['realized_pnl_usd'] ?? 0.0), 2);
+            $tierCap = round(max(0.0, $baseCap + $realized), 2);
+            $liveEq = round(max(0.0, $tierCap + $fltPnl + $hdgPnl), 2);
+            $profitBuf = round(max(0.0, $fltPnl), 2);
+            $availCap = round(max(0.0, $liveEq - $heldRisk), 2);
+            $tierStats[$tKey] = array_merge($cur, [
+                'base_cap_usd' => $baseCap,
+                'budget_usd' => $baseCap,
+                'tier_cap_usd' => $tierCap,
+                'balance_usd' => $tierCap,
+                'live_equity_usd' => $liveEq,
+                'equity_usd' => $liveEq,
+                'held_risk_usd' => round($heldRisk, 2),
+                'allocated_usd' => round($heldRisk, 2),
+                'profit_buffer_usd' => $profitBuf,
+                'available_cap_usd' => $availCap,
+                'remaining_usd' => $availCap,
+                'floating_pnl_usd' => round($fltPnl, 2),
+                'locked_hedge_pnl_usd' => round($hdgPnl, 2),
+                'halted' => false,
+            ]);
+        }
         $invSnap['tier_stats'] = $tierStats;
-        $invSnap['long_term_allocated_usd'] = round($ltAlloc, 2);
-        $invSnap['long_term_remaining_usd'] = round(max(0.0, $ltBudget - $ltAlloc), 2);
-        $invSnap['mid_term_allocated_usd'] = round($mrAlloc, 2);
-        $invSnap['mid_term_remaining_usd'] = round(max(0.0, $mrBudget - $mrAlloc), 2);
-        $invSnap['short_term_allocated_usd'] = round($stAlloc, 2);
-        $invSnap['short_term_remaining_usd'] = round(max(0.0, $stBudget - $stAlloc), 2);
+        $invSnap['long_term_allocated_usd'] = $tierStats['LONG_TERM']['held_risk_usd'];
+        $invSnap['long_term_remaining_usd'] = $tierStats['LONG_TERM']['available_cap_usd'];
+        $invSnap['mid_term_allocated_usd'] = $tierStats['MID_TERM']['held_risk_usd'];
+        $invSnap['mid_term_remaining_usd'] = $tierStats['MID_TERM']['available_cap_usd'];
+        $invSnap['short_term_allocated_usd'] = $tierStats['SHORT_TERM']['held_risk_usd'];
+        $invSnap['short_term_remaining_usd'] = $tierStats['SHORT_TERM']['available_cap_usd'];
 
         if (empty($invSnap['account_margin']) || !is_array($invSnap['account_margin'])) {
             $vpsSnap = $this->db->getSnapshot();
