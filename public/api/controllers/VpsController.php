@@ -265,6 +265,7 @@ class VpsController
             'pending_manual_commands' => $pendingManualCommands,
             'pending_investment_commands' => $pendingInvestmentCommands,
             'pending_hedge_commands' => $pendingHedgeCommands,
+            'department_budgets' => $this->db->getDepartmentBudgets(),
         ], 'Snapshot synced');
     }
 

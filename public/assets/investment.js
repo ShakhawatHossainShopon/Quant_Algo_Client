@@ -196,13 +196,16 @@
 
     setText('inv-last-updated', `Updated ${new Date().toLocaleTimeString()}`);
 
-    // Investment Home Budget Bar (across all 3 tiers)
+    // Investment Home Budget Bar (starts 100% FULL; deducts Held Risk across all 3 tiers)
     const invRem = Math.max(0, invBudget - totalInvAllocated);
-    const invPct = invBudget > 0 ? Math.min(100, (totalInvAllocated / invBudget) * 100) : 0;
-    setText('inv-budget-summary', `${fmtUsd(totalInvAllocated)} Held Risk / ${fmtUsd(invBudget)} Investment Budget (${invPct.toFixed(1)}%)`);
+    const invAvailPct = invBudget > 0 ? Math.max(0, Math.min(100, (invRem / invBudget) * 100)) : 0;
+    setText('inv-budget-summary', `Available Balance: ${fmtUsd(invRem)} / ${fmtUsd(invBudget)} (${invAvailPct.toFixed(1)}% Full · -${fmtUsd(totalInvAllocated)} Held Risk)`);
     setText('inv-budget-remaining', `${fmtUsd(invRem)} Available`);
     const invBar = document.getElementById('inv-budget-bar');
-    if (invBar) invBar.style.width = `${invPct.toFixed(1)}%`;
+    if (invBar) {
+      invBar.style.width = `${invAvailPct.toFixed(1)}%`;
+      invBar.className = `h-full rounded-full transition-all duration-300 ${invAvailPct < 15 ? 'bg-rose-600' : invAvailPct < 35 ? 'bg-amber-500' : 'bg-emerald-600'}`;
+    }
 
     // Tier Split Donut & Inputs
     const ltInp = document.getElementById('inv-tier-lt');
@@ -218,19 +221,19 @@
     renderAssetList(assets);
     renderCorrelationHeatmap(snap.last_correlation || { symbols: [], matrix: [] });
 
-    // Long-Term Tier Capital & Profit Buffer Strip
-    const ltPct = ltEq > 0 ? Math.min(100, (ltHeld / ltEq) * 100) : 0;
+    // Long-Term Tier Capital & Profit Buffer Strip (Progress Bar starts 100% FULL & deducts Held Risk)
+    const ltAvailPct = ltEq > 0 ? Math.max(0, Math.min(100, (ltAvail / ltEq) * 100)) : 0;
     setText('lt-stat-tier-cap', fmtUsd(ltTierCap));
     setText('lt-stat-held-risk', fmtUsd(ltHeld));
     setText('lt-stat-profit-buffer', `+${fmtUsd(ltBuf)}`);
     setText('lt-stat-live-equity', fmtUsd(ltEq));
     setText('lt-stat-available-cap', fmtUsd(ltAvail));
-    setText('lt-tier-budget-summary', `Held Risk: ${fmtUsd(ltHeld)} / Live Equity: ${fmtUsd(ltEq)} (Base ${fmtUsd(ltBase)})`);
-    setText('lt-tier-budget-remaining', `${fmtUsd(ltAvail)} Available Cap`);
+    setText('lt-tier-budget-summary', `Available Balance: ${fmtUsd(ltAvail)} / ${fmtUsd(ltEq)} (${ltAvailPct.toFixed(1)}% Full · -${fmtUsd(ltHeld)} Held Risk)`);
+    setText('lt-tier-budget-remaining', `${fmtUsd(ltAvail)} Remaining`);
     const ltBar = document.getElementById('lt-tier-budget-bar');
     if (ltBar) {
-      ltBar.style.width = `${ltPct.toFixed(1)}%`;
-      ltBar.className = `h-full rounded-full transition-all duration-300 ${ltAvail <= 0.01 ? 'bg-amber-500' : 'bg-indigo-600'}`;
+      ltBar.style.width = `${ltAvailPct.toFixed(1)}%`;
+      ltBar.className = `h-full rounded-full transition-all duration-300 ${ltAvailPct < 15 ? 'bg-rose-600' : ltAvailPct < 35 ? 'bg-amber-500' : 'bg-emerald-600'}`;
     }
 
     renderLongTermBaskets(snap);
@@ -1029,13 +1032,14 @@
 
     const btn = document.getElementById(`${prefix}-open-submit`);
     if (btn && !btn.dataset.loading) {
-      const blocked = calc.availCap <= 0 || calc.riskUsd <= 0 || calc.riskUsd > (calc.availCap + 0.01);
+      const exceeds = calc.riskUsd > 0 && calc.riskUsd > (calc.availCap + 0.01);
+      const blocked = calc.availCap <= 0 || exceeds;
       btn.disabled = blocked;
       btn.classList.toggle('opacity-50', blocked);
       btn.classList.toggle('cursor-not-allowed', blocked);
-      btn.textContent = calc.riskUsd > (calc.availCap + 0.01)
+      btn.textContent = exceeds
         ? `Exceeds Available Cap (${fmtUsd(calc.availCap)})`
-        : 'Open Guided Position';
+        : (calc.availCap <= 0 ? 'No Available Cap ($0.00)' : 'Open Guided Position');
     }
 
     const mEl = document.getElementById(`${prefix}-margin-info`);
@@ -1061,7 +1065,7 @@
     const profitBuf = Number(tStats.profit_buffer_usd ?? Math.max(0, Number(tStats.floating_pnl_usd || 0)));
     const liveEq = Number(tStats.live_equity_usd ?? tStats.equity_usd ?? tierCap);
     const availCap = Number(tStats.available_cap_usd ?? tStats.remaining_usd ?? Math.max(0, liveEq - heldRisk));
-    const pct = liveEq > 0 ? Math.min(100, (heldRisk / liveEq) * 100) : 0;
+    const availPct = liveEq > 0 ? Math.max(0, Math.min(100, (availCap / liveEq) * 100)) : 0;
     const label = tierKey === 'MID_TERM' ? `Mid-Term (${tierPct}%)` : `Short-Term (${tierPct}%)`;
 
     setText(`${prefix}-stat-tier-cap`, fmtUsd(tierCap));
@@ -1069,12 +1073,12 @@
     setText(`${prefix}-stat-profit-buffer`, `+${fmtUsd(profitBuf)}`);
     setText(`${prefix}-stat-live-equity`, fmtUsd(liveEq));
     setText(`${prefix}-stat-available-cap`, fmtUsd(availCap));
-    setText(`${prefix}-tier-budget-summary`, `Held Risk: ${fmtUsd(heldRisk)} / Live Equity: ${fmtUsd(liveEq)} (Base ${fmtUsd(baseCap)})`);
-    setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(availCap)} Available Cap`);
+    setText(`${prefix}-tier-budget-summary`, `Available Balance: ${fmtUsd(availCap)} / ${fmtUsd(liveEq)} (${availPct.toFixed(1)}% Full · -${fmtUsd(heldRisk)} Held Risk)`);
+    setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(availCap)} Remaining`);
     const bar = document.getElementById(`${prefix}-tier-budget-bar`);
     if (bar) {
-      bar.style.width = `${pct.toFixed(1)}%`;
-      bar.className = `h-full rounded-full transition-all duration-300 ${availCap <= 0.01 ? 'bg-amber-500' : 'bg-indigo-600'}`;
+      bar.style.width = `${availPct.toFixed(1)}%`;
+      bar.className = `h-full rounded-full transition-all duration-300 ${availPct < 15 ? 'bg-rose-600' : availPct < 35 ? 'bg-amber-500' : 'bg-emerald-600'}`;
     }
 
     const brief = (snap.briefings && snap.briefings[tierKey]) || {};

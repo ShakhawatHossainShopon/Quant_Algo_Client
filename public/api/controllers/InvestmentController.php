@@ -155,6 +155,11 @@ class InvestmentController
             }
         }
 
+        if (in_array($action, ['open_basket_position', 'add_position'], true)) {
+            $budgets = $this->db->getDepartmentBudgets();
+            $payload['investment_budget_usd'] = round((float)($budgets['investment'] ?? 0.0), 2);
+        }
+
         $cmd = $this->db->enqueueInvestmentCommand($action, $payload);
         json_response(true, ['command' => $cmd], "Queued investment command #{$cmd['id']} ({$action})");
     }
