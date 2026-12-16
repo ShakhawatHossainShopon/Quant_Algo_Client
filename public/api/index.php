@@ -177,6 +177,8 @@ try {
         case 'POST /vps/tariff':
             require_admin($db, $body);
             $vpsCtrl->setTariff($body);
+        case 'POST /vps/reset-history':
+            $vpsCtrl->resetHistory($body, get_header_ci('X-VPS-Key'));
         case 'GET /vps/command':
             require_admin($db, $body);
             $vpsCtrl->getCommand((int)($_GET['id'] ?? 0));

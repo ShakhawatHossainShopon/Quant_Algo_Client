@@ -3080,4 +3080,78 @@ class Database
         }
         return array_map(fn($r) => $this->formatHedgeCommandRow($r), $rows);
     }
+
+    public function resetVpsHistory(bool $includeBacktests = false): array
+    {
+        $backupFile = null;
+        $cleared = [];
+
+        if ($this->isSqlite()) {
+            $backupDir = STORAGE_DIR . '/backups';
+            if (!is_dir($backupDir)) {
+                @mkdir($backupDir, 0755, true);
+            }
+            if (is_file(SQLITE_PATH)) {
+                try {
+                    $this->pdo->exec('PRAGMA wal_checkpoint(TRUNCATE);');
+                } catch (Throwable $e) {
+                }
+                $dest = $backupDir . '/web_db_backup_' . gmdate('Ymd_His') . '.sqlite';
+                if (@copy(SQLITE_PATH, $dest)) {
+                    $backupFile = basename($dest);
+                }
+            }
+
+            $tables = [
+                'state_intervals',
+                'monthly_archives',
+                'energy_daily',
+                'month_metrics',
+                'downtime_logs',
+            ];
+            foreach ($tables as $t) {
+                $cnt = (int)$this->pdo->query("SELECT COUNT(*) FROM {$t}")->fetchColumn();
+                $this->pdo->exec("DELETE FROM {$t}");
+                $cleared[$t] = $cnt;
+            }
+            foreach (['commands', 'algo_commands', 'manual_commands', 'investment_commands', 'hedge_commands'] as $ct) {
+                $cnt = (int)$this->pdo->query("SELECT COUNT(*) FROM {$ct} WHERE status != 'PENDING'")->fetchColumn();
+                $this->pdo->exec("DELETE FROM {$ct} WHERE status != 'PENDING'");
+                $cleared[$ct] = $cnt;
+            }
+            if ($includeBacktests) {
+                $cnt = (int)$this->pdo->query("SELECT COUNT(*) FROM backtest_jobs")->fetchColumn();
+                $this->pdo->exec("DELETE FROM backtest_jobs");
+                $cleared['backtest_jobs'] = $cnt;
+            }
+        } else {
+            $data = $this->loadJson();
+            foreach (['state_intervals', 'monthly_archives', 'energy_daily', 'month_metrics', 'downtime_logs'] as $k) {
+                $cleared[$k] = is_array($data[$k] ?? null) ? count($data[$k]) : 0;
+                $data[$k] = [];
+            }
+            $this->saveJson($data);
+        }
+
+        // Reset console log cache cleanly
+        $this->setSetting('backend_logs_json', json_encode([
+            'entries' => [],
+            'error_count_15m' => 0,
+            'error_count_total' => 0,
+            'warning_count_total' => 0,
+            'last_error' => null,
+            'updated_at' => gmdate('c'),
+        ], JSON_UNESCAPED_SLASHES));
+
+        return [
+            'backup_file' => $backupFile,
+            'cleared' => $cleared,
+            'preserved' => [
+                'admins', 'sessions', 'settings', 'live_snapshot',
+                'strategies', 'risk_models', 'daily_drawdown_models',
+                'position_sizers', 'market_analysis_models', 'mt5_symbols',
+                'algo_clients', 'capital_ledger',
+            ],
+        ];
+    }
 }

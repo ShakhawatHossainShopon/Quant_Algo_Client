@@ -594,4 +594,14 @@ class VpsController
         }
         json_response(true, $cmd, 'Command retrieved');
     }
+
+    public function resetHistory(array $body, ?string $vpsKey): void
+    {
+        if (!verify_vps_key($vpsKey)) {
+            require_admin($this->db, $body);
+        }
+        $includeBacktests = !empty($body['include_backtests']);
+        $res = $this->db->resetVpsHistory($includeBacktests);
+        json_response(true, $res, 'VPS history, uptime, energy, downtime & console logs reset cleanly (backup saved)');
+    }
 }
