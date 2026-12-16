@@ -103,12 +103,12 @@
             <input id="lt-open-vol" type="number" step="0.01" min="0.01" value="0.01" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
           </label>
         </div>
-        <div id="lt-drop-suggest-box" class="rounded-lg border border-indigo-200/80 bg-indigo-50/50 px-2.5 py-2 space-y-1 text-[11px] font-mono">
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <span id="lt-suggest-text" class="text-indigo-900 font-semibold">Suggested for Long-Term (3M+): —</span>
-            <button type="button" id="lt-apply-suggest" data-apply-suggest="lt" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold transition">Apply</button>
+        <div id="lt-drop-suggest-box" class="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div id="lt-suggest-text" class="text-[11px] text-slate-700">Loading Long-Term (3M+) suggestion…</div>
+            <button type="button" id="lt-apply-suggest" data-apply-suggest="lt" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Apply</button>
           </div>
-          <div id="lt-eta-readout" class="text-[10px] text-slate-600">Est. Time: —</div>
+          <div id="lt-eta-readout" class="space-y-2 text-[11px] text-slate-600">Calculating time window…</div>
         </div>
         <div id="lt-calc-preview" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1 text-[11px] font-mono text-slate-700">
           <div class="flex justify-between"><span>Entry / Trigger:</span><strong id="lt-prev-trigger">—</strong></div>

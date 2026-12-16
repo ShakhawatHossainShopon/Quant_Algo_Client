@@ -1151,31 +1151,153 @@
       mEl.innerHTML = `Est. Margin: <strong class="text-slate-900">${estMargin > 0 ? fmtUsd(estMargin) : '—'}</strong> · Free: <strong class="text-emerald-700">${fmtUsd(freeM)}</strong> · Used: <strong>${fmtUsd(usedM)}</strong>${lvl > 0 ? ` (${lvl.toFixed(0)}%)` : ''}`;
     }
 
-    // Historical Optimal Drop % Suggestion + Instant 0ms-Lag ETA Readout
+    // Historical Optimal Drop % Suggestion + Visual Time-Window Fit Gauge (All 3 Tiers)
     const re = calc.aObj && calc.aObj.range_eta ? calc.aObj.range_eta : null;
     const sugTxtEl = document.getElementById(`${prefix}-suggest-text`);
     const applyBtn = document.getElementById(`${prefix}-apply-suggest`);
     const etaEl = document.getElementById(`${prefix}-eta-readout`);
     const tierMeta = prefix === 'lt'
-      ? { key: 'long_term', lbl: 'Long-Term (3M+)' }
-      : (prefix === 'mt' ? { key: 'mid_term', lbl: 'Mid-Term (1M–3M)' } : { key: 'short_term', lbl: 'Short-Term (1W–1M)' });
+      ? {
+        key: 'long_term',
+        lbl: 'Long-Term',
+        winText: '3M+ Hold',
+        minD: 90,
+        maxD: 180,
+        scaleMax: 180,
+        openEnded: true,
+        ticks: ['0d', '1M', '3M', '6M+'],
+      }
+      : (prefix === 'mt'
+        ? {
+          key: 'mid_term',
+          lbl: 'Mid-Term',
+          winText: '1M – 3M',
+          minD: 30,
+          maxD: 90,
+          scaleMax: 120,
+          openEnded: false,
+          ticks: ['0d', '1M', '2M', '3M', '4M+'],
+        }
+        : {
+          key: 'short_term',
+          lbl: 'Short-Term',
+          winText: '1W – 1M',
+          minD: 7,
+          maxD: 30,
+          scaleMax: 45,
+          openEnded: false,
+          ticks: ['0d', '1W', '2W', '1M', '6W+'],
+        });
+
     if (re && re.suggested_drop_pct) {
       const sugVal = Number(re.suggested_drop_pct[tierMeta.key] || 0);
       const trPct = Number(re.avg_daily_tr_pct || 0);
-      if (sugTxtEl) sugTxtEl.textContent = `Suggested for ${tierMeta.lbl}: ${sugVal.toFixed(1)}% (Daily TR: ${trPct.toFixed(2)}%)`;
+      const isApplied = Math.abs(calc.dropPct - sugVal) <= 0.06;
+
+      if (sugTxtEl) {
+        sugTxtEl.innerHTML = `
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recommended Drop · ${esc(tierMeta.lbl)} (${esc(tierMeta.winText)})</div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span class="text-sm font-extrabold font-mono text-indigo-700">${sugVal.toFixed(1)}%</span>
+            <span class="text-[10px] text-slate-500">Avg move ${trPct.toFixed(2)}%/day</span>
+          </div>`;
+      }
       if (applyBtn) {
         applyBtn.dataset.suggestVal = sugVal.toFixed(1);
         applyBtn.classList.remove('hidden');
+        if (isApplied) {
+          applyBtn.textContent = '✓ Applied';
+          applyBtn.className = 'shrink-0 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition';
+        } else {
+          applyBtn.textContent = `Use ${sugVal.toFixed(1)}%`;
+          applyBtn.className = 'shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition';
+        }
       }
+
       const eta = interpolateEta(re, calc.dropPct);
       if (etaEl && eta) {
-        const estTag = eta.estimated ? ' (est.)' : ` · Hit ${eta.hit_count}x`;
-        etaEl.textContent = `Est. Time to ±${calc.dropPct.toFixed(1)}%: Fast ${fmtEtaDays(eta.fast_days)} · Typical ${fmtEtaDays(eta.typical_days)} · Slow ${fmtEtaDays(eta.slow_days)} (ATR14: ${trPct.toFixed(2)}%/day${estTag})`;
+        const typD = Math.max(0.5, Number(eta.typical_days || 1));
+        const fastD = Math.max(0.5, Number(eta.fast_days || typD));
+        const slowD = Math.max(typD, Number(eta.slow_days || typD));
+
+        // Classify how well the current Drop % fits this Tier's Time Window
+        let fitLabel = `Matches ${tierMeta.winText}`;
+        let fitBadgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        let pinCls = 'bg-emerald-600 ring-emerald-200';
+        let fillCls = 'bg-emerald-500/35';
+        let fitHint = `Your ±${calc.dropPct.toFixed(1)}% buffer fits cleanly inside the ${tierMeta.winText} window.`;
+
+        if (typD < tierMeta.minD) {
+          fitLabel = 'Too Tight';
+          fitBadgeCls = 'bg-amber-100 text-amber-800 border-amber-200';
+          pinCls = 'bg-amber-500 ring-amber-200';
+          fillCls = 'bg-amber-400/35';
+          fitHint = `Usually reached in ${fmtEtaDays(typD)} — tighter than ${tierMeta.winText}. Consider widening toward ${sugVal.toFixed(1)}%.`;
+        } else if (!tierMeta.openEnded && typD > tierMeta.maxD) {
+          fitLabel = 'Very Wide';
+          fitBadgeCls = 'bg-sky-100 text-sky-800 border-sky-200';
+          pinCls = 'bg-sky-600 ring-sky-200';
+          fillCls = 'bg-sky-400/35';
+          fitHint = `Usually takes ${fmtEtaDays(typD)} — wider/slower than ${tierMeta.winText}. Extra safe, lower lot size.`;
+        }
+
+        const toPct = (d) => Math.max(0, Math.min(100, (d / tierMeta.scaleMax) * 100));
+        const zoneStart = toPct(tierMeta.minD);
+        const zoneEnd = tierMeta.openEnded ? 100 : toPct(tierMeta.maxD);
+        const zoneWidth = Math.max(4, zoneEnd - zoneStart);
+        const bandStart = toPct(fastD);
+        const bandEnd = toPct(slowD);
+        const bandWidth = Math.max(2, bandEnd - bandStart);
+        const pinPos = Math.max(2, Math.min(98, toPct(typD)));
+        const basisTxt = eta.estimated
+          ? 'Estimated from daily volatility'
+          : `Based on ${eta.hit_count} historical moves`;
+
+        etaEl.innerHTML = `
+          <div class="pt-2 border-t border-slate-200/80 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700">Time to Hit ±${calc.dropPct.toFixed(1)}%</span>
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${fitBadgeCls}">${esc(fitLabel)}</span>
+            </div>
+
+            <!-- Visual Time Window Match Bar -->
+            <div class="space-y-1">
+              <div class="relative h-3 w-full rounded-full bg-slate-200/80 overflow-visible">
+                <!-- Ideal Tier Window Target Zone -->
+                <div class="absolute top-0 bottom-0 rounded-full bg-emerald-200/70 border border-emerald-400/60" style="left:${zoneStart.toFixed(1)}%;width:${zoneWidth.toFixed(1)}%" title="Target ${esc(tierMeta.winText)} Window"></div>
+                <!-- Fast-to-Slow Spread Band -->
+                <div class="absolute top-0.5 bottom-0.5 rounded-full ${fillCls}" style="left:${bandStart.toFixed(1)}%;width:${bandWidth.toFixed(1)}%"></div>
+                <!-- Typical ETA Marker Pin -->
+                <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full ${pinCls} ring-4 shadow-xs border-2 border-white" style="left:${pinPos.toFixed(1)}%" title="Typical ETA: ${esc(fmtEtaDays(typD))}"></div>
+              </div>
+              <div class="flex items-center justify-between text-[9px] font-mono text-slate-400">
+                ${tierMeta.ticks.map((t) => `<span>${esc(t)}</span>`).join('')}
+              </div>
+            </div>
+
+            <!-- 3 Clean Speed Tiles -->
+            <div class="grid grid-cols-3 gap-1.5 text-center">
+              <div class="rounded-lg bg-white border border-slate-200/90 py-1.5 px-1">
+                <div class="text-[9px] font-semibold text-slate-400 uppercase">Fast</div>
+                <div class="font-mono text-xs font-bold text-slate-700 mt-0.5">${esc(fmtEtaDays(fastD))}</div>
+              </div>
+              <div class="rounded-lg bg-white border border-indigo-200 py-1.5 px-1 shadow-2xs">
+                <div class="text-[9px] font-bold text-indigo-500 uppercase">Typical</div>
+                <div class="font-mono text-xs font-extrabold text-indigo-700 mt-0.5">${esc(fmtEtaDays(typD))}</div>
+              </div>
+              <div class="rounded-lg bg-white border border-slate-200/90 py-1.5 px-1">
+                <div class="text-[9px] font-semibold text-slate-400 uppercase">Slow</div>
+                <div class="font-mono text-xs font-bold text-slate-700 mt-0.5">${esc(fmtEtaDays(slowD))}</div>
+              </div>
+            </div>
+
+            <div class="text-[10px] text-slate-500 leading-snug">${esc(fitHint)} <span class="text-slate-400">· ${esc(basisTxt)}</span></div>
+          </div>`;
       }
     } else {
-      if (sugTxtEl) sugTxtEl.textContent = `Suggested for ${tierMeta.lbl}: Syncing D1 history…`;
+      if (sugTxtEl) sugTxtEl.innerHTML = `<span class="text-slate-500">Syncing daily history for ${esc(tierMeta.lbl)}…</span>`;
       if (applyBtn) applyBtn.classList.add('hidden');
-      if (etaEl) etaEl.textContent = 'Est. Time: Waiting for D1 history…';
+      if (etaEl) etaEl.innerHTML = `<div class="text-[10px] text-slate-400">Waiting for D1 history…</div>`;
     }
   }
 
