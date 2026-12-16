@@ -201,6 +201,46 @@
       cdCard.classList.add('hidden');
     }
 
+    // Live Monthly Auto-Reset & Archive Timeline (1st of every month 00:00 BDT UTC+6)
+    const mCycleEl = document.getElementById('vps-month-cycle-label');
+    if (mCycleEl) {
+      const bdtNowM = new Date((serverNow + 21600) * 1000);
+      const my = bdtNowM.getUTCFullYear();
+      const mm = bdtNowM.getUTCMonth();
+      const md = bdtNowM.getUTCDate();
+      const daysInMo = new Date(Date.UTC(my, mm + 1, 0)).getUTCDate();
+      const moStart = Math.floor(Date.UTC(my, mm, 1, 0, 0, 0) / 1000) - 21600;
+      const nextReset = Math.floor(Date.UTC(my, mm + 1, 1, 0, 0, 0) / 1000) - 21600;
+      const moNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const moShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const nextMoIdx = (mm + 1) % 12;
+      const nextYr = mm === 11 ? my + 1 : my;
+      const totalMoSec = Math.max(1, nextReset - moStart);
+      const elapsedMoSec = Math.max(0, Math.min(totalMoSec, serverNow - moStart));
+      const remMoSec = Math.max(0, nextReset - serverNow);
+      const pctMo = (elapsedMoSec / totalMoSec) * 100;
+
+      mCycleEl.textContent = `${moNames[mm]} ${my}`;
+      const dayMetaEl = document.getElementById('vps-month-day-meta');
+      if (dayMetaEl) dayMetaEl.textContent = `Day ${md} / ${daysInMo} (${pctMo.toFixed(1)}%)`;
+      const nextDtEl = document.getElementById('vps-month-next-date');
+      if (nextDtEl) nextDtEl.textContent = `01 ${moShort[nextMoIdx]} ${nextYr} · 12:00 AM BDT`;
+      const cdMoEl = document.getElementById('vps-month-reset-countdown');
+      if (cdMoEl) {
+        const rd = Math.floor(remMoSec / 86400);
+        const rh = Math.floor((remMoSec % 86400) / 3600);
+        const rm = Math.floor((remMoSec % 3600) / 60);
+        const rs = remMoSec % 60;
+        cdMoEl.textContent = rd > 0 ? `${rd}d ${rh}h ${rm}m left` : `${rh}h ${rm}m ${rs}s left`;
+      }
+      const pBarEl = document.getElementById('vps-month-progress-bar');
+      if (pBarEl) pBarEl.style.width = `${pctMo.toFixed(1)}%`;
+      const sLbl = document.getElementById('vps-month-start-lbl');
+      if (sLbl) sLbl.textContent = `01 ${moShort[mm]} (00:00 BDT)`;
+      const eLbl = document.getElementById('vps-month-end-lbl');
+      if (eLbl) eLbl.textContent = `01 ${moShort[nextMoIdx]} (00:00 BDT)`;
+    }
+
     if (window.AlgoClientsUI && typeof window.AlgoClientsUI.onVpsStatusUpdate === 'function') {
       window.AlgoClientsUI.onVpsStatusUpdate();
     }

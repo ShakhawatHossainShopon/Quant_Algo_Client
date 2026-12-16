@@ -602,6 +602,22 @@ class Database
             $delM = $this->pdo->prepare("DELETE FROM month_metrics WHERE month_key = :mk");
             $delM->execute([':mk' => $mk]);
         }
+
+        // Also prune downtime logs strictly from prior BDT months so monthly view stays 100% current-month scoped
+        $parts = explode('-', $currentMonthKey);
+        if (count($parts) === 2) {
+            $curStartIso = gmdate('c', gmmktime(0, 0, 0, (int)$parts[1], 1, (int)$parts[0]) - 21600);
+            $delD = $this->pdo->prepare("DELETE FROM downtime_logs WHERE started_at < :cutoff");
+            $delD->execute([':cutoff' => $curStartIso]);
+        }
+    }
+
+    public function ensureMonthlyRollover(int $nowUnix): void
+    {
+        if (!$this->isSqlite()) {
+            return;
+        }
+        $this->rolloverOldMonths(self::bdtMonthKey($nowUnix));
     }
 
     public function recordStateHeartbeat(

@@ -28,6 +28,30 @@
               </div>
             </div>
           </div>
+
+          <!-- Monthly Auto-Reset & Archive Timeline (Resets on 1st of Every Month 00:00 BDT) -->
+          <div class="mt-4 pt-3.5 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 font-mono text-[10px] font-bold uppercase text-indigo-700">Monthly Auto-Reset · 1st of Month</span>
+                <span id="vps-month-cycle-label" class="font-bold text-slate-800">—</span>
+                <span id="vps-month-day-meta" class="font-mono text-[11px] text-slate-500">Day — / —</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <span class="text-slate-500">Next Auto-Archive &amp; Reset:</span>
+                <strong id="vps-month-next-date" class="text-slate-800">—</strong>
+                <span id="vps-month-reset-countdown" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-bold text-emerald-700">— left</span>
+              </div>
+            </div>
+            <div class="mt-2 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div id="vps-month-progress-bar" class="h-full rounded-full bg-indigo-600 transition-all duration-500" style="width:0%"></div>
+            </div>
+            <div class="mt-1 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span id="vps-month-start-lbl">1st (00:00 BDT)</span>
+              <span>Archives completed month → Resets Uptime, Energy &amp; Logs to 0</span>
+              <span id="vps-month-end-lbl">Next 1st (00:00 BDT)</span>
+            </div>
+          </div>
         </section>
 
         <!-- 2. FIRST MAIN SECTION: Laptop Physical & Hardware Health -->

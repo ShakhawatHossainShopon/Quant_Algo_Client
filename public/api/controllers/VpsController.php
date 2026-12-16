@@ -326,8 +326,9 @@ class VpsController
 
     public function status(): void
     {
-        $snap = $this->db->getSnapshot();
         $now = time();
+        $this->db->ensureMonthlyRollover($now);
+        $snap = $this->db->getSnapshot();
         $lastHb = (int)($snap['last_heartbeat'] ?? 0);
         $offlineSec = $lastHb > 0 ? max(0, $now - $lastHb) : null;
         $rawStatus = strtoupper((string)($snap['vps_status'] ?? 'OFFLINE'));
@@ -540,7 +541,35 @@ class VpsController
             'mt5_connection' => $mt5Connection,
             'mt5_error' => $snap['mt5_error'] ?? null,
             'console_summary' => $consoleSummary,
+            'monthly_cycle' => $this->computeMonthlyCycle($now),
         ], 'VPS NOC status retrieved');
+    }
+
+    private function computeMonthlyCycle(int $nowUnix): array
+    {
+        $bdtTs = $nowUnix + 21600;
+        $y = (int)gmdate('Y', $bdtTs);
+        $m = (int)gmdate('n', $bdtTs);
+        $d = (int)gmdate('j', $bdtTs);
+        $daysInMonth = (int)gmdate('t', $bdtTs);
+        $monthStartUnix = gmmktime(0, 0, 0, $m, 1, $y) - 21600;
+        $nextM = $m === 12 ? 1 : $m + 1;
+        $nextY = $m === 12 ? $y + 1 : $y;
+        $nextResetUnix = gmmktime(0, 0, 0, $nextM, 1, $nextY) - 21600;
+        $totalSec = max(1, $nextResetUnix - $monthStartUnix);
+        $elapsedSec = max(0, min($totalSec, $nowUnix - $monthStartUnix));
+        $remSec = max(0, $nextResetUnix - $nowUnix);
+        return [
+            'month_key' => sprintf('%04d-%02d', $y, $m),
+            'month_label' => gmdate('F Y', $bdtTs),
+            'day_of_month' => $d,
+            'days_in_month' => $daysInMonth,
+            'month_start_unix' => $monthStartUnix,
+            'next_reset_unix' => $nextResetUnix,
+            'next_reset_label' => gmdate('01 M Y', $nextResetUnix + 21600) . ' · 12:00 AM BDT',
+            'seconds_until_reset' => $remSec,
+            'progress_pct' => round(($elapsedSec / $totalSec) * 100.0, 1),
+        ];
     }
 
     public function logs(): void
