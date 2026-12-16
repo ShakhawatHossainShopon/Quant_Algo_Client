@@ -47,10 +47,60 @@ class InvestmentController
         $ltPct = (float)($tierCfg['long_term_pct'] ?? 50.0);
         $mrPct = (float)($tierCfg['medium_range_pct'] ?? 30.0);
         $stPct = (float)($tierCfg['short_term_pct'] ?? 20.0);
-        $tierCfg['long_term_budget_usd'] = round($invBudget * ($ltPct / 100.0), 2);
-        $tierCfg['medium_range_budget_usd'] = round($invBudget * ($mrPct / 100.0), 2);
-        $tierCfg['short_term_budget_usd'] = round($invBudget * ($stPct / 100.0), 2);
+        $ltBudget = round($invBudget * ($ltPct / 100.0), 2);
+        $mrBudget = round($invBudget * ($mrPct / 100.0), 2);
+        $stBudget = round($invBudget * ($stPct / 100.0), 2);
+        $tierCfg['long_term_budget_usd'] = $ltBudget;
+        $tierCfg['medium_range_budget_usd'] = $mrBudget;
+        $tierCfg['short_term_budget_usd'] = $stBudget;
         $invSnap['tier_config'] = $tierCfg;
+
+        $baskets = is_array($invSnap['baskets'] ?? null) ? $invSnap['baskets'] : [];
+        $ltAlloc = 0.0;
+        $mrAlloc = 0.0;
+        $stAlloc = 0.0;
+        foreach ($baskets as $b) {
+            $bt = strtoupper((string)($b['tier'] ?? 'LONG_TERM'));
+            $ba = (float)($b['allocated_budget_usd'] ?? 0.0);
+            if ($bt === 'MID_TERM') $mrAlloc += $ba;
+            elseif ($bt === 'SHORT_TERM') $stAlloc += $ba;
+            else $ltAlloc += $ba;
+        }
+        $tierStats = is_array($invSnap['tier_stats'] ?? null) ? $invSnap['tier_stats'] : [];
+        $tierStats['LONG_TERM'] = array_merge($tierStats['LONG_TERM'] ?? [], [
+            'budget_usd' => $ltBudget,
+            'allocated_usd' => round($ltAlloc, 2),
+            'remaining_usd' => round(max(0.0, $ltBudget - $ltAlloc), 2),
+        ]);
+        $tierStats['MID_TERM'] = array_merge($tierStats['MID_TERM'] ?? [], [
+            'budget_usd' => $mrBudget,
+            'allocated_usd' => round($mrAlloc, 2),
+            'remaining_usd' => round(max(0.0, $mrBudget - $mrAlloc), 2),
+        ]);
+        $tierStats['SHORT_TERM'] = array_merge($tierStats['SHORT_TERM'] ?? [], [
+            'budget_usd' => $stBudget,
+            'allocated_usd' => round($stAlloc, 2),
+            'remaining_usd' => round(max(0.0, $stBudget - $stAlloc), 2),
+        ]);
+        $invSnap['tier_stats'] = $tierStats;
+        $invSnap['long_term_allocated_usd'] = round($ltAlloc, 2);
+        $invSnap['long_term_remaining_usd'] = round(max(0.0, $ltBudget - $ltAlloc), 2);
+        $invSnap['mid_term_allocated_usd'] = round($mrAlloc, 2);
+        $invSnap['mid_term_remaining_usd'] = round(max(0.0, $mrBudget - $mrAlloc), 2);
+        $invSnap['short_term_allocated_usd'] = round($stAlloc, 2);
+        $invSnap['short_term_remaining_usd'] = round(max(0.0, $stBudget - $stAlloc), 2);
+
+        if (empty($invSnap['account_margin']) || !is_array($invSnap['account_margin'])) {
+            $vpsSnap = $this->db->getSnapshot();
+            $acc = is_array($vpsSnap['account'] ?? null) ? $vpsSnap['account'] : [];
+            $invSnap['account_margin'] = [
+                'margin_used' => round((float)($acc['margin'] ?? 0.0), 2),
+                'margin_free' => round((float)($acc['margin_free'] ?? 0.0), 2),
+                'margin_level' => round((float)($acc['margin_level'] ?? 0.0), 2),
+                'equity' => round((float)($acc['equity'] ?? 0.0), 2),
+                'balance' => round((float)($acc['balance'] ?? 0.0), 2),
+            ];
+        }
 
         json_response(true, [
             'snapshot' => $invSnap,

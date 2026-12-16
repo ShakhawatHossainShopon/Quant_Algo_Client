@@ -88,15 +88,12 @@
             <input id="st-open-vol" type="number" step="0.01" min="0.01" value="0.01" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
           </label>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <label class="block">
-            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Allocated ($)</span>
-            <input id="st-open-alloc" type="number" step="0.01" min="1" value="20" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
-          </label>
-          <label class="block">
-            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Target Wt %</span>
-            <input id="st-open-weight" type="number" step="0.5" min="1" max="35" value="16" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
-          </label>
+        <label class="block">
+          <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Allocated Capital ($)</span>
+          <input id="st-open-alloc" type="number" step="0.01" min="1" value="20" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+        </label>
+        <div id="st-margin-info" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-mono text-slate-600">
+          Margin: Est. — · Free: —
         </div>
         <button type="submit" class="w-full px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Open Guided Position</button>
       </form>

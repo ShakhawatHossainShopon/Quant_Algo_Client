@@ -655,7 +655,7 @@
           direction: (document.getElementById('lt-open-dir') || {}).value,
           volume: parseFloat((document.getElementById('lt-open-vol') || {}).value) || 0.01,
           allocated_usd: parseFloat((document.getElementById('lt-open-alloc') || {}).value) || 50,
-          target_weight_pct: parseFloat((document.getElementById('lt-open-weight') || {}).value) || 16,
+          target_weight_pct: 0,
         }, null, openPosForm.querySelector('[type="submit"]'));
       });
     }
@@ -861,13 +861,36 @@
     renderTierBuilder(prefix);
   }
 
+  function updateMarginPreview(prefix) {
+    const snap = ui.snapshot || {};
+    const am = snap.account_margin || {};
+    const symEl = document.getElementById(`${prefix}-open-symbol`);
+    const volEl = document.getElementById(`${prefix}-open-vol`);
+    const mEl = document.getElementById(`${prefix}-margin-info`);
+    if (!mEl) return;
+    const sym = (symEl && symEl.value) || '';
+    const vol = parseFloat((volEl && volEl.value) || '0.01') || 0.01;
+    const aObj = (snap.assets || []).find((a) => String(a.base_symbol) === sym) || {};
+    const mPer001 = Number(aObj.margin_per_001 || 0);
+    const estMargin = mPer001 > 0 ? (mPer001 * (vol / 0.01)) : 0;
+    const freeM = Number(am.margin_free || 0);
+    const usedM = Number(am.margin_used || 0);
+    const lvl = Number(am.margin_level || 0);
+    mEl.innerHTML = `Est. Margin: <strong class="text-slate-900">${estMargin > 0 ? fmtUsd(estMargin) : '—'}</strong> · Free: <strong class="text-emerald-700">${fmtUsd(freeM)}</strong> · Used: <strong>${fmtUsd(usedM)}</strong>${lvl > 0 ? ` (${lvl.toFixed(0)}%)` : ''}`;
+  }
+
   function renderTierDesk(snap, tierKey, prefix) {
+    const tCfg = snap.tier_config || {};
+    const invBudget = Number(snap.investment_budget_usd || 0);
+    const tierPct = tierKey === 'MID_TERM' ? Number(tCfg.medium_range_pct ?? 30) : Number(tCfg.short_term_pct ?? 20);
     const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
-    const budget = Number(tStats.budget_usd || 0);
+    const budget = Number(
+      tStats.budget_usd ?? (tierKey === 'MID_TERM' ? tCfg.medium_range_budget_usd : tCfg.short_term_budget_usd) ?? (invBudget * (tierPct / 100))
+    );
     const alloc = Number(tStats.allocated_usd || 0);
     const rem = Math.max(0, budget - alloc);
     const pct = budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0;
-    const label = tierKey === 'MID_TERM' ? 'Mid-Term' : 'Short-Term';
+    const label = tierKey === 'MID_TERM' ? `Mid-Term (${tierPct}%)` : `Short-Term (${tierPct}%)`;
     setText(`${prefix}-tier-budget-summary`, `${label} Allocated: ${fmtUsd(alloc)} / ${fmtUsd(budget)}`);
     setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(rem)} Remaining`);
     const bar = document.getElementById(`${prefix}-tier-budget-bar`);
@@ -998,6 +1021,7 @@
   function renderPhase23AndAnalytics(snap) {
     renderTierDesk(snap, 'MID_TERM', 'mt');
     renderTierDesk(snap, 'SHORT_TERM', 'st');
+    ['lt', 'mt', 'st'].forEach((p) => updateMarginPreview(p));
     renderTierAnalysisGrid(snap.mid_term_analysis || {}, 'mt');
     renderTierAnalysisGrid(snap.short_term_analysis || {}, 'st');
     renderUnifiedAnalytics(snap);
@@ -1095,7 +1119,7 @@
             direction: document.getElementById(`${prefix}-open-dir`).value,
             volume: parseFloat(document.getElementById(`${prefix}-open-vol`).value) || 0.01,
             allocated_usd: parseFloat(document.getElementById(`${prefix}-open-alloc`).value) || 20,
-            target_weight_pct: parseFloat(document.getElementById(`${prefix}-open-weight`).value) || 16,
+            target_weight_pct: 0,
           }, null, fOpen.querySelector('[type="submit"]'));
         });
       }
@@ -1117,11 +1141,14 @@
       const saveBskBtn = document.getElementById(`btn-${prefix}-save-basket`);
       if (saveBskBtn) {
         saveBskBtn.addEventListener('click', () => {
+          const snap = ui.snapshot || {};
+          const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
+          const defRem = Number(tStats.remaining_usd ?? tStats.budget_usd ?? 0).toFixed(2);
           const list = prefix === 'mt' ? extraState.mtAllocs : extraState.stAllocs;
           const label = prefix === 'mt' ? 'Mid-Term Cycle' : 'Short-Term Swing';
           const name = window.prompt(`Basket Name (${label}):`, `${label} Top-5`);
           if (!name) return;
-          const budget = parseFloat(window.prompt('Allocate Budget ($):', '100') || '0');
+          const budget = parseFloat(window.prompt(`Allocate Budget ($) [Tier Remaining: $${defRem}]:`, defRem) || '0');
           if (!(budget >= 0)) return;
           sendCmd('create_basket', { name, allocated_budget_usd: budget, tier: tierKey, target_allocations: list }, null, saveBskBtn);
         });
@@ -1140,6 +1167,13 @@
           runTierSim(prefix, tierKey, btn);
         });
       });
+    });
+
+    ['lt', 'mt', 'st'].forEach((p) => {
+      const sEl = document.getElementById(`${p}-open-symbol`);
+      const vEl = document.getElementById(`${p}-open-vol`);
+      if (sEl) sEl.addEventListener('change', () => updateMarginPreview(p));
+      if (vEl) vEl.addEventListener('input', () => updateMarginPreview(p));
     });
 
     document.addEventListener('input', (e) => {
