@@ -233,8 +233,66 @@
     }
   }
 
+  const MT_SPINNER_SVG = '<svg class="inline-block w-3 h-3 mr-1 animate-spin align-text-bottom shrink-0" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
+  let _mtBusyCount = 0;
+
+  function _actionBusyText(action, custom) {
+    if (custom) return custom;
+    switch (String(action || '').toUpperCase()) {
+      case 'ARM_MSS_TRIGGER': return 'Arming…';
+      case 'CANCEL_MSS_TRIGGER': return 'Disarming…';
+      case 'UPDATE_MSS_TRIGGER': return 'Updating…';
+      case 'CLOSE_POSITION': return 'Closing…';
+      case 'CANCEL_ORDER': return 'Canceling…';
+      case 'MOVE_BREAKEVEN': return 'Moving BE…';
+      case 'TRAIL_TP': return 'Trailing…';
+      case 'UNDO_TRAIL': return 'Undoing…';
+      case 'MODIFY_SL_TP': return 'Saving…';
+      case 'OPEN_TRADE': return 'Placing…';
+      default: return 'Working…';
+    }
+  }
+
+  function _setCmdBusyPill(show, label) {
+    let pill = document.getElementById('mt-cmd-busy-pill');
+    if (show) {
+      _mtBusyCount += 1;
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'mt-cmd-busy-pill';
+        pill.className = 'fixed top-3 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/95 text-white text-xs font-semibold shadow-lg border border-slate-700/80 backdrop-blur-xs';
+        document.body.appendChild(pill);
+      }
+      pill.innerHTML = `${MT_SPINNER_SVG}<span>${esc(label || 'Working…')}</span>`;
+      pill.classList.remove('hidden');
+    } else {
+      _mtBusyCount = Math.max(0, _mtBusyCount - 1);
+      if (pill && _mtBusyCount === 0) {
+        pill.classList.add('hidden');
+      }
+    }
+  }
+
   async function sendManualCommand(action, payload, opts = {}) {
     const statusEl = document.getElementById('mt-last-cmd-status');
+    const useLoader = action !== 'SET_ACTIVE' && opts.noLoader !== true;
+    const busyText = _actionBusyText(action, opts.busyLabel);
+    const targetBtn = useLoader
+      ? (opts.btn && opts.btn.tagName ? opts.btn : (opts.skipBtnLoader ? null : (document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null)))
+      : null;
+
+    let btnOrigHtml = '';
+    let btnOrigDisabled = false;
+    if (targetBtn && targetBtn.dataset.mtBusy !== '1') {
+      btnOrigHtml = targetBtn.innerHTML;
+      btnOrigDisabled = targetBtn.disabled;
+      targetBtn.dataset.mtBusy = '1';
+      targetBtn.disabled = true;
+      targetBtn.classList.add('opacity-75', 'cursor-wait');
+      targetBtn.innerHTML = `${MT_SPINNER_SVG}<span>${esc(busyText)}</span>`;
+    }
+    if (useLoader) _setCmdBusyPill(true, busyText);
+
     try {
       if (statusEl) statusEl.textContent = `Sending ${action}…`;
       const res = await S().api('/manual-trade/command', {
@@ -259,6 +317,14 @@
         renderWatchlistAndMode();
       }
       return { ok: false, error: err.message };
+    } finally {
+      if (useLoader) _setCmdBusyPill(false);
+      if (targetBtn && targetBtn.dataset.mtBusy === '1') {
+        targetBtn.disabled = btnOrigDisabled;
+        targetBtn.classList.remove('opacity-75', 'cursor-wait');
+        targetBtn.innerHTML = btnOrigHtml;
+        delete targetBtn.dataset.mtBusy;
+      }
     }
   }
 
@@ -704,7 +770,7 @@
     return { label: st || 'Unknown', solidCls: 'bg-slate-500 text-white', softCls: 'bg-slate-100 text-slate-700' };
   }
 
-  async function toggleTriggerDeadZone(tid) {
+  async function toggleTriggerDeadZone(tid, btnEl = null) {
     const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
     const allTr = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
     const tr = allTr.find((t) => Number(t.id) === Number(tid));
@@ -712,7 +778,7 @@
 
     const existingDz = Number(tr.dead_zone_price || 0);
     if (existingDz > 0) {
-      await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: 0 });
+      await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: 0 }, { btn: btnEl, busyLabel: 'Clearing DZ…' });
       updatePoiPriceLines();
       renderPoiBar();
       return;
@@ -756,7 +822,7 @@
     }
 
     const dzPx = roundPx(isBuy ? Math.max(Math.pow(10, -digits), anchor - offset) : (anchor + offset), digits);
-    const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: dzPx });
+    const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: dzPx }, { btn: btnEl, busyLabel: 'Setting DZ…' });
     if (res && res.ok) {
       S().showToast(`Dead Zone set @ ${fmtNum(dzPx, digits)} — drag line on chart to adjust`);
       updatePoiPriceLines();
@@ -3929,7 +3995,8 @@
           if (ui.fullscreen) setFullscreen(true);
           return;
         }
-        if (e.target.closest('#btn-mt-poi-confirm') && ui.poiDraft) {
+        const confirmBtn = e.target.closest('#btn-mt-poi-confirm');
+        if (confirmBtn && ui.poiDraft) {
           const d = ui.poiDraft;
           const tfSel = document.getElementById('mt-poi-tf');
           const useTf = tfSel ? String(tfSel.value || d.mssTf).toUpperCase() : d.mssTf;
@@ -3942,7 +4009,7 @@
             mss_timeframe: useTf,
             rr_ratio: rr,
             trigger_mode: d.triggerMode || 'POI_MSS',
-          });
+          }, { btn: confirmBtn, busyLabel: d.triggerMode === 'DIRECT_MSS' ? 'Arming MSS…' : 'Arming POI…' });
           if (res && res.ok) {
             ui.poiDraft = null;
             if (ui.tapMode === 'poi') setTapMode(null);
@@ -3956,7 +4023,7 @@
         if (dzBtn) {
           const tid = Number(dzBtn.dataset.mtDeadZone || 0);
           if (tid > 0) {
-            await toggleTriggerDeadZone(tid);
+            await toggleTriggerDeadZone(tid, dzBtn);
             if (ui.fullscreen) setFullscreen(true);
           }
           return;
@@ -3965,7 +4032,7 @@
         if (cancelBtn) {
           const tid = Number(cancelBtn.dataset.mtCancelPoi || 0);
           if (tid > 0) {
-            await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid });
+            await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid }, { btn: cancelBtn, busyLabel: 'Disarming…' });
             updatePoiPriceLines();
             renderPoiBar();
             if (ui.fullscreen) setFullscreen(true);
@@ -4199,7 +4266,7 @@
       if (dzPoi && !e.target.closest('#mt-poi-bar')) {
         const tid = Number(dzPoi.dataset.mtDeadZone || 0);
         if (tid > 0) {
-          await toggleTriggerDeadZone(tid);
+          await toggleTriggerDeadZone(tid, dzPoi);
         }
         return;
       }
@@ -4207,7 +4274,7 @@
       if (cancelPoi && !e.target.closest('#mt-poi-bar')) {
         const tid = Number(cancelPoi.dataset.mtCancelPoi || 0);
         if (tid > 0) {
-          await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid });
+          await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid }, { btn: cancelPoi, busyLabel: 'Disarming…' });
           updatePoiPriceLines();
           renderPoiBar();
         }
@@ -4215,14 +4282,14 @@
       }
       const beBtn = e.target.closest('[data-mt-be]');
       if (beBtn && !beBtn.disabled) {
-        await sendManualCommand('MOVE_BREAKEVEN', { ticket: Number(beBtn.dataset.mtBe) });
+        await sendManualCommand('MOVE_BREAKEVEN', { ticket: Number(beBtn.dataset.mtBe) }, { btn: beBtn, busyLabel: 'BE…' });
         return;
       }
       const closeBtn = e.target.closest('[data-mt-close-pos]');
       if (closeBtn) {
         const tk = Number(closeBtn.dataset.mtClosePos);
         if (confirm(`Close Manual Desk position #${tk} at market?`)) {
-          await sendManualCommand('CLOSE_POSITION', { ticket: tk });
+          await sendManualCommand('CLOSE_POSITION', { ticket: tk }, { btn: closeBtn, busyLabel: 'Closing…' });
         }
         return;
       }
@@ -4230,7 +4297,7 @@
       if (cancelBtn) {
         const tk = Number(cancelBtn.dataset.mtCancelOrd);
         if (confirm(`Cancel pending order #${tk}?`)) {
-          await sendManualCommand('CANCEL_ORDER', { ticket: tk });
+          await sendManualCommand('CANCEL_ORDER', { ticket: tk }, { btn: cancelBtn, busyLabel: 'Canceling…' });
         }
         return;
       }
@@ -4461,7 +4528,7 @@
         if (dzBtn) {
           const tid = Number(dzBtn.dataset.trDeadZone || 0);
           if (tid > 0) {
-            await toggleTriggerDeadZone(tid);
+            await toggleTriggerDeadZone(tid, dzBtn);
           }
           return;
         }
@@ -4469,7 +4536,7 @@
         if (disarmBtn) {
           const tid = Number(disarmBtn.dataset.trDisarm || 0);
           if (tid > 0) {
-            await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid });
+            await sendManualCommand('CANCEL_MSS_TRIGGER', { id: tid }, { btn: disarmBtn, busyLabel: 'Disarming…' });
           }
           return;
         }
