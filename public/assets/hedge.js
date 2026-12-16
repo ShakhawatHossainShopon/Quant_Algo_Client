@@ -300,14 +300,18 @@
   }
 
   function renderAnalytics() {
-    const a = (ui.snapshot && ui.snapshot.analytics) || {};
+    const snap = ui.snapshot || {};
+    const a = snap.analytics || {};
+    const hb = Number(snap.hedge_budget_usd || a.hedge_budget_usd || 0);
+    const hBal = Number(snap.hedge_balance_usd ?? hb);
+    const hEq = Number(snap.hedge_equity_usd ?? hBal);
     const kpiEl = document.getElementById('hdg-analytics-kpis');
     if (kpiEl) {
       const kpis = [
+        ['Hedge Balance / Equity', `${fmtUsd(hBal)} / ${fmtUsd(hEq)}`, `Hard Cap: ${fmtUsd(hb)} · ${snap.halted ? 'HALTED' : 'ACTIVE'}`],
         ['Net Hedge PnL', fmtUsd(a.net_pnl_usd || 0), `Realized ${fmtUsd(a.realized_pnl_usd || 0)} · Float ${fmtUsd(a.floating_pnl_usd || 0)}`],
         ['Win Rate / PF', `${a.win_rate_pct || 0}% / ${a.profit_factor || 0}`, `${a.total_closed || 0} Closed · ${a.active_pairs || 0} Active`],
         ['Net Swap Yield', fmtUsd(a.net_swap_usd || 0), `Avg Z Captured: ${a.avg_z_captured || 0}`],
-        ['Budget Utilization', fmtUsd(a.allocated_usd || 0), `of ${fmtUsd(a.hedge_budget_usd || 0)} Hedge Budget`],
       ];
       kpiEl.innerHTML = kpis.map(([t, v, sub]) => `
         <div class="bg-white rounded-xl border border-slate-200/90 p-4 space-y-1">
@@ -320,13 +324,18 @@
 
     const sbEl = document.getElementById('hdg-strategy-bars');
     if (sbEl) {
-      const sb = a.strategy_breakdown || {};
+      const sb = a.strategy_breakdown || { stat_arb_pair: 0, positive_carry_hedge: 0, volatility_range_hedge: 0, tail_risk_shield: 0 };
+      const maxAbs = Math.max(1, ...Object.values(sb).map((v) => Math.abs(Number(v || 0))));
       sbEl.innerHTML = Object.entries(sb).map(([k, val]) => {
         const num = Number(val || 0);
+        const w = Math.min(100, (Math.abs(num) / maxAbs) * 100);
         return `
-          <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
-            <span class="text-slate-700 font-semibold">${esc(k)}</span>
-            <strong class="${num >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${num >= 0 ? '+' : ''}${fmtUsd(num)}</strong>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-700 font-semibold">${esc(k)}</span>
+              <strong class="${num >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${num >= 0 ? '+' : ''}${fmtUsd(num)}</strong>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${num >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}" style="width:${w.toFixed(1)}%"></div></div>
           </div>
         `;
       }).join('');
@@ -339,12 +348,14 @@
       ui.eqChart = window.LightweightCharts.createChart(eqEl, {
         width: eqEl.clientWidth || 450,
         height: 220,
-        layout: { background: { color: '#ffffff' }, textColor: '#334155' },
+        layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace' },
         grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
       });
-      const ser = ui.eqChart.addAreaSeries({ lineColor: '#4f46e5', topColor: 'rgba(79,70,229,0.2)', bottomColor: 'rgba(79,70,229,0.01)' });
-      const baseT = Math.floor(Date.now() / 1000) - Math.max(1, curve.length) * 86400;
-      const pts = curve.length ? curve.map((c, i) => ({ time: baseT + i * 86400, value: Number(c.equity_pnl || 0) })) : [{ time: baseT, value: 0 }];
+      const ser = ui.eqChart.addAreaSeries({ lineColor: '#4f46e5', topColor: 'rgba(79,70,229,0.2)', bottomColor: 'rgba(79,70,229,0.01)', title: 'Hedge Equity' });
+      const baseT = Math.floor(Date.now() / 1000) - Math.max(2, curve.length + 1) * 86400;
+      const pts = curve.length
+        ? [{ time: baseT, value: hb }, ...curve.map((c, i) => ({ time: baseT + (i + 1) * 86400, value: hb + Number(c.equity_pnl || 0) }))]
+        : [{ time: baseT, value: hb }, { time: baseT + 86400, value: hEq }];
       ser.setData(pts);
       ui.eqChart.timeScale().fitContent();
     }

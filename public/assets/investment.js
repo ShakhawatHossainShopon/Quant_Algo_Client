@@ -976,15 +976,37 @@
   }
 
   function renderUnifiedAnalytics(snap) {
+    const invBudget = Number(snap.investment_budget_usd || 0);
+    const tStats = snap.tier_stats || {};
+    const tCfg = snap.tier_config || {};
     const an = snap.analytics || {};
     const comb = an.combined || {};
+    const positions = Array.isArray(snap.positions) ? snap.positions : [];
+    const hedges = Array.isArray(snap.hedges) ? snap.hedges : [];
+    const baskets = Array.isArray(snap.baskets) ? snap.baskets : [];
+    const bTierMap = {};
+    baskets.forEach((b) => { bTierMap[Number(b.id)] = String(b.tier || 'LONG_TERM').toUpperCase(); });
+
+    const ltBud = Number((tStats.LONG_TERM && tStats.LONG_TERM.budget_usd) ?? tCfg.long_term_budget_usd ?? (invBudget * 0.5));
+    const mtBud = Number((tStats.MID_TERM && tStats.MID_TERM.budget_usd) ?? tCfg.medium_range_budget_usd ?? (invBudget * 0.3));
+    const stBud = Number((tStats.SHORT_TERM && tStats.SHORT_TERM.budget_usd) ?? tCfg.short_term_budget_usd ?? (invBudget * 0.2));
+
+    const totAlloc = Number((tStats.LONG_TERM && tStats.LONG_TERM.allocated_usd) || 0)
+      + Number((tStats.MID_TERM && tStats.MID_TERM.allocated_usd) || 0)
+      + Number((tStats.SHORT_TERM && tStats.SHORT_TERM.allocated_usd) || 0);
+    const totFloat = positions.reduce((a, p) => a + Number(p.floating_pnl_usd || 0), 0);
+    const totSwap = positions.reduce((a, p) => a + Number(p.swap_usd || 0), 0);
+    const utilPct = invBudget > 0 ? ((totAlloc / invBudget) * 100).toFixed(1) : '0.0';
+    const roiPct = totAlloc > 0 ? ((totFloat / totAlloc) * 100).toFixed(2) : '0.00';
+    const acctM = snap.account_margin || {};
+
     const kEl = document.getElementById('inv-analytics-kpis');
     if (kEl) {
       const items = [
-        ['Total Investment Budget', fmtUsd(comb.budget_usd || 0), `${comb.utilization_pct || 0}% Allocated`],
-        ['Combined Floating PnL', fmtUsd(comb.floating_pnl_usd || 0), `ROI: ${comb.roi_pct || 0}% · Swap: ${fmtUsd(comb.swap_usd || 0)}`],
-        ['Active Slots / Hedges', `${comb.active_positions || 0} / ${comb.locked_hedges || 0}`, `Locked Loss: ${fmtUsd(comb.locked_hedge_loss_usd || 0)}`],
-        ['Hedge Recovery', `${comb.recovery_pct ?? 100}%`, `Max DD: ${comb.max_drawdown_pct || 0}%`],
+        ['Total Investment Cap', fmtUsd(invBudget), `${fmtUsd(totAlloc)} Used (${utilPct}%)`],
+        ['Combined Floating PnL', fmtUsd(totFloat), `ROI: ${roiPct}% · Swap: ${fmtUsd(totSwap)}`],
+        ['Active Positions / Hedges', `${positions.length} / ${hedges.length}`, `Free Margin: ${fmtUsd(acctM.margin_free || 0)}`],
+        ['Hedge Recovery', `${comb.recovery_pct ?? 100}%`, `Locked Loss: ${fmtUsd(comb.locked_hedge_loss_usd || 0)}`],
       ];
       kEl.innerHTML = items.map(([t, v, s]) => `
         <div class="bg-white rounded-xl border border-slate-200/90 p-4 space-y-1">
@@ -994,30 +1016,101 @@
         </div>
       `).join('');
     }
-    const tbEl = document.getElementById('inv-analytics-tier-bars');
-    if (tbEl && an.tiers) {
-      tbEl.innerHTML = Object.entries(an.tiers).map(([tk, tv]) => `
-        <div class="space-y-1">
-          <div class="flex justify-between"><strong>${esc(tk)}</strong><span>${fmtUsd(tv.allocated_usd)} / ${fmtUsd(tv.budget_usd)} (${tv.utilization_pct}%) · ROI ${tv.roi_pct}%</span></div>
-          <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.min(100, Number(tv.utilization_pct || 0))}%"></div></div>
-        </div>
-      `).join('');
+
+    const tcEl = document.getElementById('inv-analytics-tier-cards');
+    if (tcEl) {
+      const tiersInfo = [
+        ['LONG_TERM', 'Long-Term (MN1/W1)', ltBud, '#4f46e5'],
+        ['MID_TERM', 'Mid-Term (W1/D1)', mtBud, '#0ea5e9'],
+        ['SHORT_TERM', 'Short-Term (D1/H4)', stBud, '#059669'],
+      ];
+      tcEl.innerHTML = tiersInfo.map(([tk, lbl, defBud]) => {
+        const ts = tStats[tk] || {};
+        const b = Number(ts.budget_usd ?? defBud);
+        const bal = Number(ts.balance_usd ?? b);
+        const eq = Number(ts.equity_usd ?? bal);
+        const al = Number(ts.allocated_usd || 0);
+        const flt = Number(ts.floating_pnl_usd || 0);
+        const halted = Boolean(ts.halted);
+        return `
+          <div class="bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-1.5 font-mono">
+            <div class="flex items-center justify-between">
+              <strong class="text-slate-900 font-sans">${esc(lbl)}</strong>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${halted ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${halted ? 'HALTED' : 'ACTIVE'}</span>
+            </div>
+            <div class="text-[11px] text-slate-600">Bal: <strong>${fmtUsd(bal)}</strong> · Eq: <strong>${fmtUsd(eq)}</strong></div>
+            <div class="text-[11px] text-slate-600">Used: <strong>${fmtUsd(al)}</strong> / ${fmtUsd(b)} · PnL: <strong class="${flt >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(flt)}</strong></div>
+          </div>`;
+      }).join('');
     }
+
+    renderSvgDonut('inv-analytics-donut', [
+      { value: Math.max(0.01, ltBud), color: '#4f46e5' },
+      { value: Math.max(0.01, mtBud), color: '#0ea5e9' },
+      { value: Math.max(0.01, stBud), color: '#059669' },
+    ], fmtUsd(invBudget));
+
+    const tbEl = document.getElementById('inv-analytics-tier-bars');
+    if (tbEl) {
+      const list = [
+        ['LONG_TERM', ltBud],
+        ['MID_TERM', mtBud],
+        ['SHORT_TERM', stBud],
+      ];
+      tbEl.innerHTML = list.map(([tk, defBud]) => {
+        const ts = tStats[tk] || {};
+        const b = Number(ts.budget_usd ?? defBud);
+        const al = Number(ts.allocated_usd || 0);
+        const uPct = b > 0 ? Math.min(100, (al / b) * 100) : 0;
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between"><strong>${esc(tk)}</strong><span>${fmtUsd(al)} / ${fmtUsd(b)} (${uPct.toFixed(1)}%)</span></div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${uPct.toFixed(1)}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
+    const eqEl = document.getElementById('inv-analytics-eq-chart');
+    if (eqEl && eqEl.offsetParent !== null && window.LightweightCharts) {
+      if (extraState.anEqChart) { extraState.anEqChart.remove(); extraState.anEqChart = null; }
+      extraState.anEqChart = window.LightweightCharts.createChart(eqEl, {
+        width: eqEl.clientWidth || 500,
+        height: 205,
+        layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      });
+      const baseT = Math.floor(Date.now() / 1000);
+      const capLine = extraState.anEqChart.addLineSeries({ color: '#94a3b8', lineWidth: 1, lineStyle: 2, title: 'Hard Cap' });
+      const eqLine = extraState.anEqChart.addAreaSeries({ lineColor: '#4f46e5', topColor: 'rgba(79,70,229,0.2)', bottomColor: 'rgba(79,70,229,0.01)', title: 'Equity' });
+      const curEq = invBudget + totFloat;
+      capLine.setData([
+        { time: baseT - 86400 * 6, value: invBudget },
+        { time: baseT, value: invBudget },
+      ]);
+      eqLine.setData([
+        { time: baseT - 86400 * 6, value: invBudget },
+        { time: baseT - 86400 * 3, value: invBudget + totFloat * 0.4 },
+        { time: baseT, value: curEq },
+      ]);
+      extraState.anEqChart.timeScale().fitContent();
+    }
+
     const recEl = document.getElementById('inv-analytics-recovery');
     if (recEl) {
       recEl.innerHTML = `
         <div class="flex justify-between"><span>Active Profit vs Locked Hedge Loss</span><strong>${comb.recovery_pct ?? 100}% Covered</strong></div>
         <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-600" style="width:${Math.min(100, Number(comb.recovery_pct ?? 100))}%"></div></div>
+        <div class="text-[11px] text-slate-500 pt-1">Active Profit: <strong>${fmtUsd(snap.active_profit_usd || 0)}</strong> · Locked Loss: <strong>${fmtUsd(snap.locked_hedge_loss_usd || 0)}</strong></div>
       `;
     }
+
     const lbEl = document.getElementById('inv-analytics-leaderboard');
-    const lb = an.leaderboard || [];
     if (lbEl) {
-      lbEl.innerHTML = lb.length
-        ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 text-slate-500"><th class="py-1.5">Basket</th><th>Tier</th><th>Allocated</th><th>Slots</th><th>PnL</th><th>ROI</th></tr></thead><tbody>${
-          lb.map((r) => `<tr class="border-b border-slate-100"><td class="py-1.5 font-bold">${esc(r.name)}</td><td>${esc(r.tier)}</td><td>${fmtUsd(r.allocated_usd)}</td><td>${r.slots_used}/5</td><td class="${Number(r.floating_pnl_usd) >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(r.floating_pnl_usd)}</td><td>${r.roi_pct}%</td></tr>`).join('')
+      lbEl.innerHTML = positions.length
+        ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 text-slate-500"><th class="py-1.5">Symbol</th><th>Tier</th><th>Side / Lot</th><th>Alloc</th><th>PnL</th><th>Swap</th></tr></thead><tbody>${
+          positions.map((p) => `<tr class="border-b border-slate-100"><td class="py-1.5 font-bold">${esc(p.symbol)}</td><td>${esc(bTierMap[Number(p.basket_id)] || 'LONG_TERM')}</td><td>${esc(p.direction)} ${p.volume}L</td><td>${fmtUsd(p.allocated_usd)}</td><td class="${Number(p.floating_pnl_usd) >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(p.floating_pnl_usd)}</td><td>${fmtUsd(p.swap_usd || 0)}</td></tr>`).join('')
         }</tbody></table>`
-        : 'No baskets created across Long-Term, Mid-Term, or Short-Term yet.';
+        : 'No active positions across Long-Term, Mid-Term, or Short-Term yet.';
     }
   }
 
@@ -1228,6 +1321,7 @@
           if (ui.activeTab === 'investment-analysis-long') runSimulation();
           else if (ui.activeTab === 'investment-analysis-mid') runTierSim('mt', 'MID_TERM');
           else if (ui.activeTab === 'investment-analysis-short') runTierSim('st', 'SHORT_TERM');
+          else if (ui.activeTab === 'investment-analytics') renderUnifiedAnalytics(ui.snapshot || {});
         }, 80);
       });
       clearInterval(ui.pollTimer);
