@@ -537,38 +537,72 @@
       }
     }
 
-    // Hedged / Locked Bucket
-    const actProfit = Number(snap.active_profit_usd || 0);
-    const lockedLoss = Number(snap.locked_hedge_loss_usd || 0);
-    const covPct = lockedLoss > 0 ? Math.min(100, (actProfit / lockedLoss) * 100) : (actProfit > 0 ? 100 : 0);
-    setText('lt-hedge-count-pill', `${hedgeList.length} Locked`);
-    setText('lt-recovery-lbl', `Active Profit: ${fmtUsd(actProfit)} vs Locked Hedge Loss: ${fmtUsd(lockedLoss)}`);
-    setText('lt-recovery-pct', `${covPct.toFixed(0)}% Covered`);
-    const recBar = document.getElementById('lt-recovery-bar');
-    if (recBar) recBar.style.width = `${covPct.toFixed(1)}%`;
+    // Tier-Isolated Hedged / Locked Bucket
+    renderTierHedgesBucket(snap, 'LONG_TERM', 'lt', hedgeList);
+  }
 
-    const hedgesEl = document.getElementById('lt-hedges-list');
-    if (hedgesEl) {
-      if (!hedgeList.length) {
-        hedgesEl.innerHTML = `<div class="py-3 text-slate-400">No hedged / locked positions in this bucket.</div>`;
-      } else {
-        hedgesEl.innerHTML = hedgeList.map((h) => `
-          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 flex flex-wrap items-center justify-between gap-2 text-left">
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <strong class="text-slate-900">${esc(h.symbol)}</strong>
-                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">${esc(h.original_direction)} + ${esc(h.hedge_direction)} (${esc(h.volume)}L)</span>
-                <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-bold text-amber-900" data-elapsed-since="${esc(h.hedged_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(h.hedged_at))}</span>
-              </div>
-              <div class="text-[10px] text-slate-600 mt-0.5">Locked Loss: <strong class="text-rose-700">${fmtUsd(h.locked_loss_usd)}</strong> · 0 Net Exposure</div>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-lt-hedge-act="unlock" data-hedge-id="${esc(h.id)}" class="px-2.5 py-1 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold">Unlock</button>
-              <button type="button" data-lt-hedge-act="offset" data-hedge-id="${esc(h.id)}" class="px-2.5 py-1 rounded border border-emerald-300 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Offset Close</button>
-            </div>
-          </div>`).join('');
-      }
+  function renderTierHedgesBucket(snap, tierKey, prefix, hedgeList) {
+    const tStats = (snap.tier_stats && snap.tier_stats[tierKey]) || {};
+    const tierName = tierKey === 'LONG_TERM' ? 'Long-Term' : (tierKey === 'MID_TERM' ? 'Mid-Term' : 'Short-Term');
+    const profitBuf = Number(tStats.profit_buffer_usd ?? Math.max(0, Number(tStats.floating_pnl_usd || 0)));
+    const lockedLoss = Number(
+      tStats.locked_hedge_loss_usd
+      ?? hedgeList.reduce((acc, h) => {
+        const net = Number(h.net_locked_pnl_usd ?? (Number(h.locked_pnl_usd || 0) !== 0 ? h.locked_pnl_usd : -Math.abs(Number(h.locked_loss_usd || 0))));
+        return acc + (net < 0 ? Math.abs(net) : 0);
+      }, 0)
+    );
+    const covPct = lockedLoss > 0 ? Math.min(100, (profitBuf / lockedLoss) * 100) : (profitBuf > 0 ? 100 : 0);
+    const readyOffset = lockedLoss > 0 && profitBuf >= lockedLoss;
+
+    setText(`${prefix}-hedge-count-pill`, `${hedgeList.length} Locked`);
+    setText(`${prefix}-recovery-lbl`, `${tierName} Profit Buffer: +${fmtUsd(profitBuf)} vs Locked Loss: ${fmtUsd(lockedLoss)}`);
+    const pctEl = document.getElementById(`${prefix}-recovery-pct`);
+    if (pctEl) {
+      pctEl.textContent = readyOffset ? '100% Covered · READY TO OFFSET' : `${covPct.toFixed(0)}% Covered`;
+      pctEl.className = readyOffset ? 'text-emerald-700 font-extrabold' : 'text-emerald-700';
     }
+    const recBar = document.getElementById(`${prefix}-recovery-bar`);
+    if (recBar) {
+      recBar.style.width = `${covPct.toFixed(1)}%`;
+      recBar.className = `h-full rounded-full transition-all duration-300 ${readyOffset ? 'bg-emerald-600' : 'bg-indigo-600'}`;
+    }
+
+    const hedgesEl = document.getElementById(`${prefix}-hedges-list`);
+    if (!hedgesEl) return;
+    if (!hedgeList.length) {
+      hedgesEl.innerHTML = `<div class="py-2 text-slate-400">No hedged / locked positions in ${esc(tierName)} bucket.</div>`;
+      return;
+    }
+
+    hedgesEl.innerHTML = hedgeList.map((h) => {
+      const netPnl = Number(h.net_locked_pnl_usd ?? (Number(h.locked_pnl_usd || 0) !== 0 ? h.locked_pnl_usd : -Math.abs(Number(h.locked_loss_usd || 0))));
+      const swap = Number(h.live_swap_usd || 0);
+      const relRisk = Number(h.released_risk_usd || 0);
+      const hedgedTxt = h.hedged_at ? new Date(h.hedged_at).toLocaleString() : '—';
+      const unlockAttr = prefix === 'lt' ? `data-lt-hedge-act="unlock" data-hedge-id="${esc(h.id)}"` : `data-inv-hdg="unlock_hedge:${esc(h.id)}"`;
+      const offsetAttr = prefix === 'lt' ? `data-lt-hedge-act="offset" data-hedge-id="${esc(h.id)}"` : `data-inv-hdg="offset_close_hedge:${esc(h.id)}"`;
+      return `
+        <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 flex flex-wrap items-center justify-between gap-2 text-left">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <strong class="text-slate-900">${esc(h.symbol)}</strong>
+              <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">${esc(h.original_direction)} + ${esc(h.hedge_direction)} (${esc(h.volume)}L)</span>
+              ${relRisk > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-bold">Released +${fmtUsd(relRisk)} Risk</span>` : ''}
+              <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-bold text-amber-900" data-elapsed-since="${esc(h.hedged_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(h.hedged_at))}</span>
+            </div>
+            <div class="text-[10px] text-slate-600 flex flex-wrap items-center gap-2">
+              <span>Net Locked PnL: <strong class="${netPnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(netPnl)}</strong></span>
+              <span>· Swap: <strong>${fmtSignedUsd(swap)}</strong></span>
+              <span>· Locked: ${esc(hedgedTxt)}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" ${unlockAttr} class="px-2.5 py-1 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold">Unlock</button>
+            <button type="button" ${offsetAttr} class="px-2.5 py-1 rounded border border-emerald-300 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">Offset Close</button>
+          </div>
+        </div>`;
+    }).join('');
   }
 
   function renderAnalysisAndBuilder(snap) {
@@ -1236,24 +1270,7 @@
     }
 
     const hdgs = (snap.hedges || []).filter((h) => tierBids.has(Number(h.basket_id)));
-    setText(`${prefix}-hedge-count-pill`, `${hdgs.length} Locked`);
-    const hEl = document.getElementById(`${prefix}-hedges-list`);
-    if (hEl) {
-      hEl.innerHTML = hdgs.length
-        ? hdgs.map((h) => `
-          <div class="rounded-lg border border-amber-200 bg-amber-50/40 p-2.5 flex flex-wrap items-center justify-between gap-2 text-left mb-2">
-            <div>
-              <strong>${esc(h.symbol)}</strong> (${esc(h.original_direction)} / ${esc(h.hedge_direction)} ${h.volume}L) · Locked ${fmtUsd(h.locked_loss_usd)}
-              <span class="ml-1.5 px-1.5 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-bold text-amber-900" data-elapsed-since="${esc(h.hedged_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(h.hedged_at))}</span>
-            </div>
-            <div class="flex gap-1.5">
-              <button type="button" data-inv-hdg="unlock_hedge:${h.id}" class="px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-semibold">Unlock</button>
-              <button type="button" data-inv-hdg="offset_close_hedge:${h.id}" class="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold">Offset Close</button>
-            </div>
-          </div>
-        `).join('')
-        : `No hedged / locked positions in ${label} bucket.`;
-    }
+    renderTierHedgesBucket(snap, tierKey, prefix, hdgs);
   }
 
   function renderUnifiedAnalytics(snap) {

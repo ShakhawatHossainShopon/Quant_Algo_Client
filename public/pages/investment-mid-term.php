@@ -129,16 +129,30 @@
     </section>
   </div>
 
-  <!-- Separate Hedged / Locked Bucket -->
+  <!-- Separate Hedged / Locked Bucket (0 Net Exposure · Held Risk Released) -->
   <section class="bg-white rounded-xl border border-amber-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-amber-100 bg-amber-50/60">
       <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Mid-Term Hedged / Locked Positions Bucket</h3>
-        <p class="text-[11px] text-slate-600 mt-0.5">Outside 5 Active Slots · Offset &amp; Close once active profit covers locked loss</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Mid-Term Hedged / Locked Positions Bucket</h3>
+          <span class="px-2 py-0.5 rounded bg-white border border-amber-200 font-mono text-[10px] font-bold text-amber-800">0 Net Exposure · Held Risk Released</span>
+        </div>
+        <p class="text-[11px] text-slate-600 mt-0.5">Hedge-locking freezes exposure &amp; releases Held Risk back into Available Cap. Unlock to resume, or Offset Close once Profit Buffer covers locked loss.</p>
       </div>
       <span id="mt-hedge-count-pill" class="px-2 py-0.5 rounded bg-amber-100 font-mono text-[10px] font-bold text-amber-900">0 Locked</span>
     </div>
-    <div id="mt-hedges-list" class="p-4 text-xs text-slate-400 font-mono text-center">No hedged / locked positions in Mid-Term bucket.</div>
+    <div class="p-4 space-y-3">
+      <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <span id="mt-recovery-lbl" class="text-slate-700 font-semibold">Mid-Term Profit Buffer: +$0.00 vs Locked Loss: $0.00</span>
+          <strong id="mt-recovery-pct" class="text-emerald-700">0% Covered</strong>
+        </div>
+        <div class="mt-1.5 h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+          <div id="mt-recovery-bar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+        </div>
+      </div>
+      <div id="mt-hedges-list" class="space-y-2 text-xs text-slate-400 font-mono text-center py-2">No hedged / locked positions in Mid-Term bucket.</div>
+    </div>
   </section>
 
   <!-- Portfolio Timing & Rebalance Event Tracker (Prominent on Mid-Term 1M-3M) -->

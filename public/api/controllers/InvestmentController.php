@@ -80,14 +80,22 @@ class InvestmentController
                 $fltPnl += (float)($p['floating_pnl_usd'] ?? 0.0);
             }
             $hdgPnl = 0.0;
+            $hdgLoss = 0.0;
             foreach ($tHdg as $h) {
-                $hdgPnl -= abs((float)($h['locked_loss_usd'] ?? 0.0));
+                $net = isset($h['net_locked_pnl_usd'])
+                    ? (float)$h['net_locked_pnl_usd']
+                    : (isset($h['locked_pnl_usd']) && abs((float)$h['locked_pnl_usd']) > 0
+                        ? (float)$h['locked_pnl_usd']
+                        : -abs((float)($h['locked_loss_usd'] ?? 0.0)));
+                $hdgPnl += $net;
+                if ($net < 0) $hdgLoss += abs($net);
             }
             $realized = round((float)($cur['realized_pnl_usd'] ?? 0.0), 2);
             $tierCap = round(max(0.0, $baseCap + $realized), 2);
             $liveEq = round(max(0.0, $tierCap + $fltPnl + $hdgPnl), 2);
             $profitBuf = round(max(0.0, $fltPnl), 2);
             $availCap = round(max(0.0, $liveEq - $heldRisk), 2);
+            $covPct = $hdgLoss > 0 ? round(min(100.0, ($profitBuf / $hdgLoss) * 100.0), 1) : ($profitBuf > 0 ? 100.0 : 0.0);
             $tierStats[$tKey] = array_merge($cur, [
                 'base_cap_usd' => $baseCap,
                 'budget_usd' => $baseCap,
@@ -102,6 +110,8 @@ class InvestmentController
                 'remaining_usd' => $availCap,
                 'floating_pnl_usd' => round($fltPnl, 2),
                 'locked_hedge_pnl_usd' => round($hdgPnl, 2),
+                'locked_hedge_loss_usd' => round($hdgLoss, 2),
+                'hedge_recovery_pct' => $covPct,
                 'halted' => false,
             ]);
         }

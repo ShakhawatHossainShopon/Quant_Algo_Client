@@ -123,15 +123,15 @@
     </section>
   </div>
 
-  <!-- Separate Hedged / Locked Positions Bucket (OUTSIDE the 5 Active Slots) -->
+  <!-- Separate Hedged / Locked Positions Bucket (0 Net Exposure · Held Risk Released) -->
   <section class="bg-white rounded-xl border border-amber-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-amber-100 bg-amber-50/60">
       <div>
-        <div class="flex items-center gap-2">
-          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Hedged / Locked Positions Bucket</h3>
-          <span class="px-2 py-0.5 rounded bg-white border border-amber-200 font-mono text-[10px] font-bold text-amber-800">Outside 5 Active Slots · 0 Net Exposure</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Long-Term Hedged / Locked Positions Bucket</h3>
+          <span class="px-2 py-0.5 rounded bg-white border border-amber-200 font-mono text-[10px] font-bold text-amber-800">0 Net Exposure · Held Risk Released</span>
         </div>
-        <p class="text-[11px] text-slate-600 mt-0.5">Locked positions free up active slots. Offset &amp; Close once active profit covers locked loss.</p>
+        <p class="text-[11px] text-slate-600 mt-0.5">Hedge-locking freezes exposure &amp; releases Held Risk back into Available Cap. Unlock to resume, or Offset Close once Profit Buffer covers locked loss.</p>
       </div>
       <span id="lt-hedge-count-pill" class="px-2 py-0.5 rounded bg-amber-100 font-mono text-[10px] font-bold text-amber-900">0 Locked</span>
     </div>
@@ -139,7 +139,7 @@
     <div class="p-4 space-y-3">
       <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-          <span id="lt-recovery-lbl" class="text-slate-700 font-semibold">Active Profit: $0.00 vs Locked Hedge Loss: $0.00</span>
+          <span id="lt-recovery-lbl" class="text-slate-700 font-semibold">Long-Term Profit Buffer: +$0.00 vs Locked Loss: $0.00</span>
           <strong id="lt-recovery-pct" class="text-emerald-700">0% Covered</strong>
         </div>
         <div class="mt-1.5 h-2 w-full rounded-full bg-slate-200 overflow-hidden">
@@ -147,8 +147,8 @@
         </div>
       </div>
 
-      <div id="lt-hedges-list" class="text-xs text-slate-400 font-mono text-center py-3">
-        No hedged / locked positions in this bucket.
+      <div id="lt-hedges-list" class="space-y-2 text-xs text-slate-400 font-mono text-center py-2">
+        No hedged / locked positions in Long-Term bucket.
       </div>
     </div>
   </section>
