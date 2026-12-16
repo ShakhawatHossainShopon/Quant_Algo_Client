@@ -1124,13 +1124,13 @@
     invest: {
       label: 'Invest',
       primaryTab: 'investment-home',
-      tabs: ['investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-manual'],
+      tabs: ['investment-home', 'investment-analytics', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short'],
       sheetTabs: [],
     },
     hedge: {
       label: 'Hedge',
       primaryTab: 'hedge-home',
-      tabs: ['hedge-home', 'hedge-strategies', 'hedge-analytics', 'hedge-manual'],
+      tabs: ['hedge-home', 'hedge-strategies', 'hedge-analytics'],
       sheetTabs: [],
     },
     vps: {
@@ -1154,11 +1154,9 @@
     'investment-short-term': '/investment-short-term',
     'investment-analysis-short': '/investment-analysis-short',
     'investment-analytics': '/investment-analytics',
-    'investment-manual': '/investment-manual',
     'hedge-home': '/hedge-home',
     'hedge-strategies': '/hedge-strategies',
     'hedge-analytics': '/hedge-analytics',
-    'hedge-manual': '/hedge-manual',
     'noc': '/',
     'manual-trade': '/manual-trade',
     'trigger-radar': '/trigger-radar',
@@ -1184,11 +1182,9 @@
     'investment-short-term': 'Short-Term Portfolio',
     'investment-analysis-short': 'Short-Term Analysis & Simulator',
     'investment-analytics': 'Investment Analytics',
-    'investment-manual': 'Investment Manual (Bangla)',
     'hedge-home': 'Hedge Trading Desk',
     'hedge-strategies': 'Hedge Strategies & Simulator',
     'hedge-analytics': 'Hedge Analytics',
-    'hedge-manual': 'Hedge Manual (Bangla)',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
     'trigger-radar': 'Trigger Radar',
@@ -1216,13 +1212,11 @@
     'investment-short-term',
     'investment-analysis-short',
     'investment-analytics',
-    'investment-manual',
   ]);
   const HEDGE_TABS = new Set([
     'hedge-home',
     'hedge-strategies',
     'hedge-analytics',
-    'hedge-manual',
   ]);
 
   function resolveWorkspaceForTab(tabName, preferredWs) {
@@ -1349,7 +1343,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
-    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-manual', 'hedge-home', 'hedge-strategies', 'hedge-analytics', 'hedge-manual'].forEach((id) => {
+    ['capital-allocation', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });

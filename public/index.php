@@ -15,11 +15,9 @@ $routeToTab = [
     'investment-short-term'     => 'investment-short-term',
     'investment-analysis-short' => 'investment-analysis-short',
     'investment-analytics'      => 'investment-analytics',
-    'investment-manual'         => 'investment-manual',
     'hedge-home'                => 'hedge-home',
     'hedge-strategies'          => 'hedge-strategies',
     'hedge-analytics'           => 'hedge-analytics',
-    'hedge-manual'              => 'hedge-manual',
     'vps-overview'          => 'noc',
     'noc'                   => 'noc',
     'manual-trade'          => 'manual-trade',
@@ -56,11 +54,9 @@ $tabTitles = [
     'investment-short-term'     => 'Short-Term Portfolio',
     'investment-analysis-short' => 'Short-Term Analysis & Simulator',
     'investment-analytics'      => 'Investment Analytics',
-    'investment-manual'         => 'Investment Manual (Bangla)',
     'hedge-home'                => 'Hedge Trading Desk',
     'hedge-strategies'          => 'Hedge Strategies & Simulator',
     'hedge-analytics'           => 'Hedge Analytics',
-    'hedge-manual'              => 'Hedge Manual (Bangla)',
     'noc'                   => 'VPS Overview',
     'manual-trade'          => 'Manual Trade',
     'trigger-radar'         => 'Trigger Radar',
@@ -94,11 +90,9 @@ $tabToWorkspace = [
     'investment-short-term'     => 'invest',
     'investment-analysis-short' => 'invest',
     'investment-analytics'      => 'invest',
-    'investment-manual'         => 'invest',
     'hedge-home'                => 'hedge',
     'hedge-strategies'          => 'hedge',
     'hedge-analytics'           => 'hedge',
-    'hedge-manual'              => 'hedge',
     'noc'                   => 'vps',
     'console'               => 'vps',
     'admins'                => 'vps',
@@ -204,6 +198,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
             <span>Investment Home</span>
           </button>
+          <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-analytics">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18" /></svg>
+            <span>Investment Analytics</span>
+          </button>
           <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-long-term') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-long-term">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75" /></svg>
             <span>Long-Term Portfolio</span>
@@ -215,14 +213,6 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-short-term') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-short-term">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             <span>Short-Term Portfolio</span>
-          </button>
-          <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-analytics">
-            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18" /></svg>
-            <span>Investment Analytics</span>
-          </button>
-          <button type="button" data-workspaces="invest" class="tw-nav-item<?= $navCls('investment-manual') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="investment-manual">
-            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
-            <span>বাংলা ম্যানুয়াল (Manual)</span>
           </button>
         </div>
       </div>
@@ -259,10 +249,6 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="hedge" class="tw-nav-item<?= $navCls('hedge-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="hedge-analytics">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18" /></svg>
             <span>Hedge Analytics</span>
-          </button>
-          <button type="button" data-workspaces="hedge" class="tw-nav-item<?= $navCls('hedge-manual') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="hedge-manual">
-            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25" /></svg>
-            <span>বাংলা ম্যানুয়াল (Hedge)</span>
           </button>
         </div>
       </div>
@@ -436,11 +422,11 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <span>Sim &amp; AI</span>
     </button>
 
-    <button type="button" data-bnav-workspaces="invest" class="tw-bnav-item<?= $navCls('investment-manual') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="investment-manual">
+    <button type="button" data-bnav-workspaces="invest" class="tw-bnav-item<?= $navCls('investment-analytics') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="investment-analytics">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18" /></svg>
       </span>
-      <span>Manual</span>
+      <span>Analytics</span>
     </button>
 
     <button type="button" data-bnav-workspaces="hedge" class="tw-bnav-item<?= $navCls('hedge-home') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="hedge-home">
@@ -598,11 +584,9 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/investment-short-term.php'; ?>
       <?php require __DIR__ . '/pages/investment-analysis-short.php'; ?>
       <?php require __DIR__ . '/pages/investment-analytics.php'; ?>
-      <?php require __DIR__ . '/pages/investment-manual.php'; ?>
       <?php require __DIR__ . '/pages/hedge-home.php'; ?>
       <?php require __DIR__ . '/pages/hedge-strategies.php'; ?>
       <?php require __DIR__ . '/pages/hedge-analytics.php'; ?>
-      <?php require __DIR__ . '/pages/hedge-manual.php'; ?>
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <!-- Read-Only Manual Department Budget Strip (shown above Manual Trade without modifying manual-trade.php) -->
       <div id="manual-budget-strip" class="<?= ($activeTab === 'manual-trade' ? '' : 'hidden ') ?>mb-3 rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 shadow-xs">
@@ -694,7 +678,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=48"></script>
+  <script src="/assets/app.js?v=49"></script>
   <script src="/assets/capital_analytics.js?v=5"></script>
   <script src="/assets/investment.js?v=11"></script>
   <script src="/assets/hedge.js?v=7"></script>
