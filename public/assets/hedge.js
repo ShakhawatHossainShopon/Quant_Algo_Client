@@ -95,12 +95,19 @@
     }, action === 'scan_strategies' ? 'Scanning…' : 'Executing…');
   }
 
+  function parseIsoMs(isoStr) {
+    if (!isoStr) return NaN;
+    let s = String(isoStr).trim();
+    if (!s) return NaN;
+    s = s.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1');
+    if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) s += 'Z';
+    return Date.parse(s);
+  }
+
   function fmtElapsedIso(isoStr) {
-    if (!isoStr) return '0s';
-    const ms = Date.now() - Date.parse(isoStr);
-    if (!Number.isFinite(ms) || ms < 0) return '0s';
-    const sec = Math.floor(ms / 1000);
-    if (S().fmtDuration) return S().fmtDuration(sec);
+    const t = parseIsoMs(isoStr);
+    if (!Number.isFinite(t)) return '0s';
+    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
     const d = Math.floor(sec / 86400);
     const h = Math.floor((sec % 86400) / 3600);
     const m = Math.floor((sec % 3600) / 60);
@@ -111,43 +118,105 @@
     return `${s}s`;
   }
 
+  function fmtDurationBetween(startIso, endIso) {
+    const a = parseIsoMs(startIso);
+    const b = parseIsoMs(endIso);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return '0s';
+    const sec = Math.floor((b - a) / 1000);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m ${sec % 60}s`;
+  }
+
   function refreshHedgeTimers() {
     document.querySelectorAll('#tab-hedge-home [data-elapsed-since]').forEach((el) => {
       const iso = el.getAttribute('data-elapsed-since');
       const prefix = el.getAttribute('data-elapsed-prefix') || '';
-      el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}` : `${prefix}0s`;
+      const suffix = el.getAttribute('data-elapsed-suffix') || '';
+      el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}${suffix}` : `${prefix}0s${suffix}`;
     });
+  }
+
+  function setText(id, txt) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(txt);
+  }
+
+  function updateHedgeEntryPreview() {
+    const snap = ui.snapshot || {};
+    const hb = Number(snap.hedge_budget_usd || 0);
+    const hCap = Number(snap.hedge_cap_usd ?? snap.hedge_balance_usd ?? hb);
+    const held = Number(snap.held_risk_usd ?? snap.allocated_usd ?? 0);
+    const hEq = Number(snap.live_equity_usd ?? snap.hedge_equity_usd ?? hCap);
+    const avail = Number(snap.available_cap_usd ?? snap.remaining_usd ?? Math.max(0, hEq - held));
+
+    const allocEl = document.getElementById('hdg-open-alloc');
+    const riskUsd = Math.max(0, parseFloat((allocEl && allocEl.value) || '0') || 0);
+    const remCap = Math.round((avail - riskUsd) * 100) / 100;
+
+    const rEl = document.getElementById('hdg-prev-risk');
+    if (rEl) {
+      rEl.textContent = fmtUsd(riskUsd);
+      rEl.className = riskUsd > avail + 0.01 ? 'text-rose-700' : 'text-amber-700';
+    }
+    const remEl = document.getElementById('hdg-prev-rem');
+    if (remEl) {
+      remEl.textContent = fmtUsd(remCap);
+      remEl.className = remCap < -0.01 ? 'text-rose-700' : 'text-indigo-700';
+    }
+
+    const btn = document.getElementById('hdg-open-submit');
+    if (btn && !btn.dataset.loading) {
+      const exceeds = riskUsd > 0 && riskUsd > (avail + 0.01);
+      const blocked = avail <= 0 || exceeds;
+      btn.disabled = blocked;
+      btn.classList.toggle('opacity-50', blocked);
+      btn.classList.toggle('cursor-not-allowed', blocked);
+      btn.textContent = exceeds
+        ? `Exceeds Available Cap (${fmtUsd(avail)})`
+        : (avail <= 0 ? 'No Available Cap ($0.00)' : 'Open Hedged Pair');
+    }
+
+    const am = snap.account_margin || {};
+    const mEl = document.getElementById('hdg-margin-info');
+    if (mEl) {
+      const freeM = Number(am.margin_free || 0);
+      const usedM = Number(am.margin_used || 0);
+      const lvl = Number(am.margin_level || 0);
+      mEl.innerHTML = `Free Margin: <strong class="text-emerald-700">${fmtUsd(freeM)}</strong> · Used: <strong>${fmtUsd(usedM)}</strong>${lvl > 0 ? ` (${lvl.toFixed(0)}%)` : ''}`;
+    }
   }
 
   function renderHome() {
     const snap = ui.snapshot || {};
     const hb = Number(snap.hedge_budget_usd || 0);
-    const hBal = Number(snap.hedge_balance_usd ?? hb);
-    const hEq = Number(snap.hedge_equity_usd ?? hBal);
-    const alloc = Number(snap.allocated_usd || 0);
-    const rem = Math.max(0, hb - alloc);
-    const pct = hb > 0 ? Math.min(100, (alloc / hb) * 100) : 0;
-    const halted = Boolean(snap.halted ?? (hb <= 0 || hEq <= 0 || rem <= 0.01));
+    const hCap = Number(snap.hedge_cap_usd ?? snap.hedge_balance_usd ?? hb);
+    const held = Number(snap.held_risk_usd ?? snap.allocated_usd ?? 0);
+    const buf = Number(snap.profit_buffer_usd ?? Math.max(0, Number(snap.floating_pnl_usd || 0)));
+    const hEq = Number(snap.live_equity_usd ?? snap.hedge_equity_usd ?? hCap);
+    const avail = Number(snap.available_cap_usd ?? snap.remaining_usd ?? Math.max(0, hEq - held));
+    const availPct = hEq > 0 ? Math.max(0, Math.min(100, (avail / hEq) * 100)) : 0;
 
-    const sumEl = document.getElementById('hdg-budget-summary');
-    const remEl = document.getElementById('hdg-budget-remaining');
+    setText('hdg-stat-cap', fmtUsd(hCap));
+    setText('hdg-stat-held-risk', fmtUsd(held));
+    setText('hdg-stat-profit-buffer', `+${fmtUsd(buf)}`);
+    setText('hdg-stat-live-equity', fmtUsd(hEq));
+    setText('hdg-stat-available-cap', fmtUsd(avail));
+    setText('hdg-budget-summary', `Available Balance: ${fmtUsd(avail)} / ${fmtUsd(hEq)} (${availPct.toFixed(1)}% Full · -${fmtUsd(held)} Held Risk)`);
+    setText('hdg-budget-remaining', `${fmtUsd(avail)} Remaining`);
+
     const barEl = document.getElementById('hdg-budget-bar');
-    const updEl = document.getElementById('hdg-last-updated');
-    if (sumEl) sumEl.textContent = `Hedge: Bal ${fmtUsd(hBal)} · Eq ${fmtUsd(hEq)} · Used ${fmtUsd(alloc)} / ${fmtUsd(hb)} Hard Cap`;
-    if (remEl) remEl.textContent = `${fmtUsd(rem)} Remaining`;
     if (barEl) {
-      barEl.style.width = `${pct.toFixed(1)}%`;
-      barEl.className = `h-full rounded-full transition-all duration-300 ${halted ? 'bg-rose-600' : 'bg-indigo-600'}`;
+      barEl.style.width = `${availPct.toFixed(1)}%`;
+      barEl.className = `h-full rounded-full transition-all duration-300 ${availPct < 15 ? 'bg-rose-600' : availPct < 35 ? 'bg-amber-500' : 'bg-emerald-600'}`;
     }
-    const hPill = document.getElementById('hdg-halt-pill');
-    if (hPill) hPill.classList.toggle('hidden', !halted);
-    const hOpenBtn = document.querySelector('#form-hdg-open-pair [type="submit"]');
-    if (hOpenBtn && !hOpenBtn.dataset.loading) {
-      hOpenBtn.disabled = halted;
-      hOpenBtn.classList.toggle('opacity-50', halted);
-      hOpenBtn.classList.toggle('cursor-not-allowed', halted);
-    }
+    const updEl = document.getElementById('hdg-last-updated');
     if (updEl) updEl.textContent = snap.updated_at ? `Synced ${String(snap.updated_at).slice(11, 19)} UTC` : 'Synced';
+
+    updateHedgeEntryPreview();
 
     const units = snap.units || [];
     const uList = document.getElementById('hdg-units-list');
@@ -183,18 +252,69 @@
     }
 
     const pos = snap.positions || [];
+    const timing = snap.timing || {};
+    const startedAt = timing.started_at || pos.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
+    const lastRebalAt = timing.last_rebalance_at || '';
+    const lastSum = timing.last_event_summary || '';
+    const events = Array.isArray(timing.events) ? timing.events : [];
+
     const hTimerEl = document.getElementById('hdg-portfolio-timer');
     if (hTimerEl) {
-      const earliest = pos.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
-      if (earliest) {
-        hTimerEl.setAttribute('data-elapsed-since', earliest);
+      if (startedAt) {
+        hTimerEl.setAttribute('data-elapsed-since', startedAt);
         hTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
-        hTimerEl.textContent = `Elapsed: ${fmtElapsedIso(earliest)}`;
+        hTimerEl.setAttribute('data-elapsed-suffix', '');
+        hTimerEl.textContent = `Elapsed: ${fmtElapsedIso(startedAt)}`;
       } else {
         hTimerEl.removeAttribute('data-elapsed-since');
-        hTimerEl.textContent = 'Elapsed: 0s';
+        hTimerEl.textContent = 'Elapsed: Not Started';
       }
     }
+    const rebalEl = document.getElementById('hdg-last-rebalance-badge');
+    if (rebalEl) {
+      if (lastRebalAt) {
+        rebalEl.setAttribute('data-elapsed-since', lastRebalAt);
+        rebalEl.setAttribute('data-elapsed-prefix', 'Last Rebalance: ');
+        rebalEl.setAttribute('data-elapsed-suffix', ' ago');
+        rebalEl.textContent = `Last Rebalance: ${fmtElapsedIso(lastRebalAt)} ago`;
+        rebalEl.title = lastSum || '';
+      } else {
+        rebalEl.removeAttribute('data-elapsed-since');
+        rebalEl.textContent = 'Last Rebalance: —';
+      }
+    }
+    const startPill = document.getElementById('hdg-started-at-pill');
+    if (startPill) {
+      startPill.textContent = startedAt ? `Started: ${new Date(startedAt).toLocaleString()}` : 'Started: Not Started';
+    }
+    const tlEl = document.getElementById('hdg-timeline-list');
+    if (tlEl) {
+      if (!events.length) {
+        tlEl.innerHTML = '<div class="py-2 text-center text-slate-400">No hedge events recorded yet. Clock starts on first hedge pair open.</div>';
+      } else {
+        tlEl.innerHTML = events.map((ev) => {
+          const dt = ev.details || {};
+          const evType = String(ev.event_type || 'EVENT');
+          const badgeCls = evType === 'OPEN_PAIR' ? 'bg-indigo-100 text-indigo-800'
+            : evType === 'CLOSE_PAIR' ? 'bg-rose-100 text-rose-800'
+            : 'bg-emerald-100 text-emerald-800';
+          const sinceStart = startedAt ? fmtDurationBetween(startedAt, ev.created_at) : '0s';
+          const timeStr = ev.created_at ? new Date(ev.created_at).toLocaleString() : '';
+          return `
+            <div class="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${badgeCls}">${esc(evType)}</span>
+                <strong class="text-slate-900">${esc(ev.pair_name || '')}</strong>
+                <span class="text-slate-600">${esc(dt.summary || '')}</span>
+              </div>
+              <div class="text-slate-500 text-[10px]">
+                <span>+${esc(sinceStart)} from start</span> · <span>${esc(timeStr)}</span>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
     const cntEl = document.getElementById('hdg-active-count');
     const pList = document.getElementById('hdg-positions-list');
     if (cntEl) cntEl.textContent = `${pos.length} Active`;
@@ -203,13 +323,15 @@
         ? pos.map((p) => {
           const pnl = Number(p.net_pnl_usd || 0);
           const pnlCls = pnl >= 0 ? 'text-emerald-700' : 'text-rose-700';
+          const heldR = Number(p.allocated_risk_usd ?? p.allocated_usd ?? 0);
+          const openedTxt = p.opened_at ? new Date(p.opened_at).toLocaleString() : '—';
           return `
             <div class="rounded-xl border border-slate-200 bg-white p-3 text-left space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <strong class="text-slate-900">${esc(p.pair_name)}</strong>
                   <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">${esc(p.strategy)}</span>
-                  <span class="text-[11px] text-slate-500">Beta ${Number(p.beta_ratio || 1).toFixed(2)}</span>
+                  <span class="text-[11px] text-slate-500">Beta ${Number(p.beta_ratio || 1).toFixed(2)} · Held <strong class="text-amber-700">${fmtUsd(heldR)}</strong></span>
                   <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span>
                 </div>
                 <strong class="${pnlCls}">${pnl >= 0 ? '+' : ''}${fmtUsd(pnl)} (Swap ${fmtUsd(p.net_swap_usd)})</strong>
@@ -218,10 +340,13 @@
                 <div>Leg A: <strong>${esc(p.leg_a_dir)} ${esc(p.leg_a_symbol)}</strong> (${p.leg_a_vol}L) · ${fmtUsd(p.leg_a_pnl_usd)}</div>
                 <div>Leg B: <strong>${esc(p.leg_b_dir || '-')} ${esc(p.leg_b_symbol || '-')}</strong> (${p.leg_b_vol || 0}L) · ${fmtUsd(p.leg_b_pnl_usd)}</div>
               </div>
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                <button type="button" data-hdg-tp-leg="${p.id}:A" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">TP Leg A</button>
-                ${p.leg_b_ticket ? `<button type="button" data-hdg-tp-leg="${p.id}:B" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">TP Leg B</button>` : ''}
-                <button type="button" data-hdg-close-pair="${p.id}" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">Close Pair</button>
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-hdg-tp-leg="${p.id}:A" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">TP Leg A</button>
+                  ${p.leg_b_ticket ? `<button type="button" data-hdg-tp-leg="${p.id}:B" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">TP Leg B</button>` : ''}
+                  <button type="button" data-hdg-close-pair="${p.id}" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">Close Pair</button>
+                </div>
+                <span class="text-[10px] text-slate-400">Entered: ${esc(openedTxt)}</span>
               </div>
             </div>
           `;
@@ -340,12 +465,15 @@
     const snap = ui.snapshot || {};
     const a = snap.analytics || {};
     const hb = Number(snap.hedge_budget_usd || a.hedge_budget_usd || 0);
-    const hBal = Number(snap.hedge_balance_usd ?? hb);
-    const hEq = Number(snap.hedge_equity_usd ?? hBal);
+    const hCap = Number(snap.hedge_cap_usd ?? snap.hedge_balance_usd ?? hb);
+    const hEq = Number(snap.live_equity_usd ?? snap.hedge_equity_usd ?? hCap);
+    const held = Number(snap.held_risk_usd ?? snap.allocated_usd ?? 0);
+    const avail = Number(snap.available_cap_usd ?? snap.remaining_usd ?? Math.max(0, hEq - held));
+    const buf = Number(snap.profit_buffer_usd ?? Math.max(0, Number(snap.floating_pnl_usd || 0)));
     const kpiEl = document.getElementById('hdg-analytics-kpis');
     if (kpiEl) {
       const kpis = [
-        ['Hedge Balance / Equity', `${fmtUsd(hBal)} / ${fmtUsd(hEq)}`, `Hard Cap: ${fmtUsd(hb)} · ${snap.halted ? 'HALTED' : 'ACTIVE'}`],
+        ['Hedge Cap / Live Equity', `${fmtUsd(hCap)} / ${fmtUsd(hEq)}`, `Held: ${fmtUsd(held)} · Avail: ${fmtUsd(avail)} · Buffer: +${fmtUsd(buf)}`],
         ['Net Hedge PnL', fmtUsd(a.net_pnl_usd || 0), `Realized ${fmtUsd(a.realized_pnl_usd || 0)} · Float ${fmtUsd(a.floating_pnl_usd || 0)}`],
         ['Win Rate / PF', `${a.win_rate_pct || 0}% / ${a.profit_factor || 0}`, `${a.total_closed || 0} Closed · ${a.active_pairs || 0} Active`],
         ['Net Swap Yield', fmtUsd(a.net_swap_usd || 0), `Avg Z Captured: ${a.avg_z_captured || 0}`],
@@ -490,10 +618,14 @@
       });
     }
 
+    const allocInp = document.getElementById('hdg-open-alloc');
+    if (allocInp) allocInp.addEventListener('input', updateHedgeEntryPreview);
+
     const pForm = document.getElementById('form-hdg-open-pair');
     if (pForm) {
       pForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        const riskVal = parseFloat(document.getElementById('hdg-open-alloc').value) || 50;
         sendCmd('open_hedge_pair', {
           unit_id: Number(document.getElementById('hdg-open-unit').value || 0),
           leg_a_symbol: document.getElementById('hdg-open-a-sym').value.trim().toUpperCase(),
@@ -503,7 +635,8 @@
           leg_b_dir: document.getElementById('hdg-open-b-dir').value,
           leg_b_vol: parseFloat(document.getElementById('hdg-open-b-vol').value) || 0.01,
           beta_ratio: parseFloat(document.getElementById('hdg-open-beta').value) || 1.0,
-          allocated_usd: parseFloat(document.getElementById('hdg-open-alloc').value) || 50,
+          allocated_risk_usd: riskVal,
+          allocated_usd: riskVal,
         }, pForm.querySelector('[type="submit"]'));
       });
     }
@@ -589,4 +722,6 @@
       ui.tickTimer = null;
     },
   };
+
+  setInterval(refreshHedgeTimers, 1000);
 })();

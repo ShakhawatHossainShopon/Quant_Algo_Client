@@ -28,11 +28,54 @@ class HedgeController
         $snap = $this->db->getHedgeSnapshot();
         $budgets = $this->db->getDepartmentBudgets();
         $hb = round((float)($budgets['hedge'] ?? 0.0), 2);
-        if (!isset($snap['hedge_budget_usd']) || abs((float)$snap['hedge_budget_usd'] - $hb) > 0.01) {
-            $snap['hedge_budget_usd'] = $hb;
+        $snap['base_cap_usd'] = $hb;
+        $snap['hedge_budget_usd'] = $hb;
+
+        $positions = is_array($snap['positions'] ?? null) ? $snap['positions'] : [];
+        $closed = is_array($snap['closed_trades'] ?? null) ? $snap['closed_trades'] : [];
+        $realized = 0.0;
+        foreach ($closed as $c) {
+            if (is_array($c)) $realized += (float)($c['realized_pnl_usd'] ?? 0.0);
         }
-        $alloc = round((float)($snap['allocated_usd'] ?? 0.0), 2);
-        $snap['remaining_usd'] = round(max(0.0, $hb - $alloc), 2);
+        if (isset($snap['realized_pnl_usd']) && abs((float)$snap['realized_pnl_usd']) > 0 && abs($realized) < 0.001) {
+            $realized = (float)$snap['realized_pnl_usd'];
+        }
+        $heldRisk = 0.0;
+        $fltPnl = 0.0;
+        foreach ($positions as $p) {
+            if (!is_array($p)) continue;
+            $heldRisk += (float)($p['allocated_risk_usd'] ?? $p['allocated_usd'] ?? 0.0);
+            $fltPnl += (float)($p['net_pnl_usd'] ?? 0.0);
+        }
+        $hedgeCap = round(max(0.0, $hb + $realized), 2);
+        $liveEq = round(max(0.0, $hedgeCap + $fltPnl), 2);
+        $profitBuf = round(max(0.0, $fltPnl), 2);
+        $availCap = round(max(0.0, $liveEq - $heldRisk), 2);
+
+        $snap['hedge_cap_usd'] = $hedgeCap;
+        $snap['hedge_balance_usd'] = $hedgeCap;
+        $snap['live_equity_usd'] = $liveEq;
+        $snap['hedge_equity_usd'] = $liveEq;
+        $snap['realized_pnl_usd'] = round($realized, 2);
+        $snap['floating_pnl_usd'] = round($fltPnl, 2);
+        $snap['held_risk_usd'] = round($heldRisk, 2);
+        $snap['allocated_usd'] = round($heldRisk, 2);
+        $snap['profit_buffer_usd'] = $profitBuf;
+        $snap['available_cap_usd'] = $availCap;
+        $snap['remaining_usd'] = $availCap;
+        $snap['halted'] = false;
+
+        if (empty($snap['account_margin']) || !is_array($snap['account_margin'])) {
+            $vpsSnap = $this->db->getSnapshot();
+            $acc = is_array($vpsSnap['account'] ?? null) ? $vpsSnap['account'] : [];
+            $snap['account_margin'] = [
+                'margin_used' => round((float)($acc['margin'] ?? 0.0), 2),
+                'margin_free' => round((float)($acc['margin_free'] ?? 0.0), 2),
+                'margin_level' => round((float)($acc['margin_level'] ?? 0.0), 2),
+                'equity' => round((float)($acc['equity'] ?? 0.0), 2),
+                'balance' => round((float)($acc['balance'] ?? 0.0), 2),
+            ];
+        }
 
         json_response(true, [
             'snapshot' => $snap,
@@ -62,6 +105,10 @@ class HedgeController
         $legB = strtoupper(trim((string)($payload['leg_b_symbol'] ?? '')));
         if (str_contains($legA, 'XAU') || str_contains($legA, 'GOLD') || str_contains($legB, 'XAU') || str_contains($legB, 'GOLD')) {
             json_response(false, null, 'GOLD/XAU is permanently excluded from Hedge Trading', 400);
+        }
+        if (in_array($action, ['open_hedge_pair', 'create_hedge_unit'], true)) {
+            $budgets = $this->db->getDepartmentBudgets();
+            $payload['hedge_budget_usd'] = round((float)($budgets['hedge'] ?? 0.0), 2);
         }
         $cmd = $this->db->enqueueHedgeCommand($action, $payload);
         json_response(true, ['command' => $cmd], "Queued hedge command #{$cmd['id']} ({$action})");
