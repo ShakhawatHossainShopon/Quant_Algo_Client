@@ -2779,25 +2779,6 @@ class Database
         $this->setSetting('department_budgets_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
     }
 
-    public function getBaseAllocationCapital(float $fallback = 0.0): float
-    {
-        $raw = trim($this->getSetting('base_allocation_capital_usd', ''));
-        if ($raw !== '' && is_numeric($raw) && (float)$raw >= 0) {
-            return round((float)$raw, 2);
-        }
-        $init = round(max(0.0, $fallback), 2);
-        if ($init > 0) {
-            $this->saveBaseAllocationCapital($init);
-        }
-        return $init;
-    }
-
-    public function saveBaseAllocationCapital(float $amount): void
-    {
-        $clean = round(max(0.0, $amount), 2);
-        $this->setSetting('base_allocation_capital_usd', number_format($clean, 2, '.', ''));
-    }
-
     // ---------- Portfolio Investment Module (Snapshots & Command Queue) ----------
     public function saveInvestmentSnapshot(array $snapshot): void
     {

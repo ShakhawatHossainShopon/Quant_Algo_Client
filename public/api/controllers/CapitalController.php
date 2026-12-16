@@ -195,24 +195,14 @@ class CapitalController
             $manualWinRate = round((float)$mSum['daily_safeguard']['win_rate_pct'], 1);
         }
 
-        // Budgets Summary (Validated against Base Allocation Capital — independent of per-department trading PnL fluctuations)
+        // Budgets Summary
         $algoBudget = round((float)($deptBudgets['algo'] ?? 0.0), 2);
         $manualBudget = round((float)($deptBudgets['manual'] ?? 0.0), 2);
         $invBudget = round((float)($deptBudgets['investment'] ?? 0.0), 2);
         $hedgeBudget = round((float)($deptBudgets['hedge'] ?? 0.0), 2);
         $marginBudget = round((float)($deptBudgets['margin'] ?? 0.0), 2);
         $totalBudgeted = round($algoBudget + $manualBudget + $invBudget + $hedgeBudget + $marginBudget, 2);
-
-        // Payouts & Deposits Ledger (read early to initialize Base Allocation Capital cleanly if unset)
-        $ledgerTotals = $this->db->getCapitalLedgerTotals();
-        $entries = $this->db->listCapitalLedger(50);
-        $totalDeposited = (float)$ledgerTotals['total_deposited'];
-        $totalPayouts = (float)$ledgerTotals['total_payouts'];
-        $netPrincipal = (float)$ledgerTotals['net_principal'];
-        $hasLedgerActivity = ((int)$ledgerTotals['entry_count']) > 0;
-
-        $baseAllocationCap = $this->db->getBaseAllocationCapital(max($netPrincipal, $mt5Balance, $totalBudgeted));
-        $unbudgetedFreePool = round(max(0.0, $baseAllocationCap - $totalBudgeted), 2);
+        $unbudgetedFreePool = round(max(0.0, $mt5Balance - $totalBudgeted), 2);
 
         $marginUsed = round(max(0.0, (float)$mt5['margin']), 2);
         $marginRemaining = round(max(0.0, $marginBudget - $marginUsed), 2);
@@ -229,11 +219,18 @@ class CapitalController
         $algoNetPnl = round($algoNetPnl, 2);
         $combinedNetPnl = round($algoNetPnl + $manualNet, 2);
 
+        // Payouts & Deposits Ledger
+        $ledgerTotals = $this->db->getCapitalLedgerTotals();
+        $entries = $this->db->listCapitalLedger(50);
+        $totalDeposited = (float)$ledgerTotals['total_deposited'];
+        $totalPayouts = (float)$ledgerTotals['total_payouts'];
+        $netPrincipal = (float)$ledgerTotals['net_principal'];
+        $hasLedgerActivity = ((int)$ledgerTotals['entry_count']) > 0;
         $trueGrowth = ($hasLedgerActivity && $totalDeposited > 0)
             ? round($mt5Equity + $totalPayouts - $totalDeposited, 2)
             : $combinedNetPnl;
 
-        $baseCapital = $totalDeposited > 0 ? $totalDeposited : max(1.0, $baseAllocationCap, $totalBudgeted, $mt5Balance);
+        $baseCapital = $totalDeposited > 0 ? $totalDeposited : max(1.0, $totalBudgeted, $mt5Balance);
         $combinedReturnPct = $baseCapital > 0 ? round(($combinedNetPnl / $baseCapital) * 100.0, 2) : 0.0;
         $trueGrowthPct = $baseCapital > 0 ? round(($trueGrowth / $baseCapital) * 100.0, 2) : 0.0;
         $combinedTrades = $algoTotalTrades + $manualTotalTrades;
@@ -338,7 +335,7 @@ class CapitalController
         $marginUsagePct = $mt5Equity > 0 ? round(($mt5['margin'] / $mt5Equity) * 100.0, 2) : 0.0;
         $marginLevelPct = $mt5['margin'] > 0 ? round(($mt5Equity / $mt5['margin']) * 100.0, 1) : null;
         $floatingDdPct = ($mt5Balance > 0 && $mt5Floating < 0) ? round((abs($mt5Floating) / $mt5Balance) * 100.0, 2) : 0.0;
-        $overBudgetUsd = round(max(0.0, $totalBudgeted - $baseAllocationCap), 2);
+        $overBudgetUsd = round(max(0.0, $totalBudgeted - $mt5Balance), 2);
         $totalActiveRiskUsd = round($algoUsedValuation + $invHeldRisk + $hedgeHeldRisk + max(0.0, $manualAllocated - max(0.0, $manualBudget - $manualAllocated)), 2);
         $totalHeldAcrossDesks = round($algoUsedValuation + $manualValEq + $invHeldRisk + $hedgeHeldRisk, 2);
         $totalExposurePct = $mt5Equity > 0 ? round(min(200.0, ($totalHeldAcrossDesks / $mt5Equity) * 100.0), 1) : 0.0;
@@ -367,9 +364,9 @@ class CapitalController
 
         if ($overBudgetUsd > 0.01) {
             $healthScore -= 18;
-            $diagnostics[] = ['level' => 'warn', 'title' => 'Department Budgets Exceed Base Capital', 'detail' => "Budgets total \${$totalBudgeted} vs Base Allocation Capital \${$baseAllocationCap} (Over by \${$overBudgetUsd}). Adjust in Capital Allocation."];
+            $diagnostics[] = ['level' => 'warn', 'title' => 'Department Budgets Exceed MT5 Balance', 'detail' => "Budgets total \${$totalBudgeted} vs MT5 Balance \${$mt5Balance} (Over by \${$overBudgetUsd}). Adjust in Capital Allocation."];
         } else {
-            $diagnostics[] = ['level' => 'ok', 'title' => 'Capital Allocation Balanced', 'detail' => "Total Budgets (\${$totalBudgeted}) fit safely within Base Allocation Capital (\${$baseAllocationCap}) with \${$unbudgetedFreePool} free reserve."];
+            $diagnostics[] = ['level' => 'ok', 'title' => 'Capital Allocation Balanced', 'detail' => "Total Budgets (\${$totalBudgeted}) fit safely within MT5 Balance (\${$mt5Balance}) with \${$unbudgetedFreePool} free reserve."];
         }
 
         if ($invLockedHdg < -0.01) {
@@ -407,7 +404,6 @@ class CapitalController
         }
 
         json_response(true, [
-            'base_capital_usd' => $baseAllocationCap,
             'mt5_balance_usd' => $mt5Balance,
             'mt5_equity_usd' => $mt5Equity,
             'mt5_floating_pnl_usd' => $mt5Floating,
@@ -473,7 +469,6 @@ class CapitalController
                 ],
             ],
             'budgets' => [
-                'base_capital_usd' => $baseAllocationCap,
                 'algo' => $algoBudget,
                 'manual' => $manualBudget,
                 'investment' => $invBudget,
@@ -549,50 +544,10 @@ class CapitalController
         ], 'Capital overview retrieved');
     }
 
-    public function saveBaseCapital(array $body): void
-    {
-        if (!isset($body['base_capital_usd']) || !is_numeric($body['base_capital_usd']) || (float)$body['base_capital_usd'] < 0) {
-            json_response(false, null, 'base_capital_usd must be a valid non-negative number', 400);
-        }
-        $baseCap = round((float)$body['base_capital_usd'], 2);
-        $cur = $this->db->getDepartmentBudgets();
-        $curTot = round(
-            (float)($cur['algo'] ?? 0) + (float)($cur['manual'] ?? 0) + (float)($cur['investment'] ?? 0)
-            + (float)($cur['hedge'] ?? 0) + (float)($cur['margin'] ?? 0),
-            2
-        );
-        if (($baseCap + 0.01) < $curTot) {
-            json_response(
-                false,
-                ['base_capital_usd' => $baseCap, 'total_budgeted' => $curTot],
-                "Base Allocation Capital ($" . number_format($baseCap, 2) . ") cannot be lower than current Department Budgets ($" . number_format($curTot, 2) . "). Reduce department allocations first.",
-                400
-            );
-        }
-        $this->db->saveBaseAllocationCapital($baseCap);
-        json_response(true, [
-            'base_capital_usd' => $baseCap,
-            'total_budgeted' => $curTot,
-            'unbudgeted_free_pool' => round(max(0.0, $baseCap - $curTot), 2),
-        ], "Base Allocation Capital set to $" . number_format($baseCap, 2));
-    }
-
     public function saveBudgets(array $body): void
     {
         $mt5 = $this->readMt5AccountDetails();
         $mt5Balance = $mt5['balance'];
-        $curBudgets = $this->db->getDepartmentBudgets();
-        $curTot = round(
-            (float)($curBudgets['algo'] ?? 0) + (float)($curBudgets['manual'] ?? 0)
-            + (float)($curBudgets['investment'] ?? 0) + (float)($curBudgets['hedge'] ?? 0) + (float)($curBudgets['margin'] ?? 0),
-            2
-        );
-        $ledgerTotals = $this->db->getCapitalLedgerTotals();
-        $netPrincipal = (float)($ledgerTotals['net_principal'] ?? 0.0);
-        $baseCap = $this->db->getBaseAllocationCapital(max($netPrincipal, $mt5Balance, $curTot));
-        if (isset($body['base_capital_usd']) && is_numeric($body['base_capital_usd']) && (float)$body['base_capital_usd'] >= 0) {
-            $baseCap = round((float)$body['base_capital_usd'], 2);
-        }
 
         $algo = isset($body['algo']) && is_numeric($body['algo']) ? round((float)$body['algo'], 2) : null;
         $manual = isset($body['manual']) && is_numeric($body['manual']) ? round((float)$body['manual'], 2) : null;
@@ -621,11 +576,11 @@ class CapitalController
         }
 
         $totalBudgeted = round($algo + $manual + $investment + $hedge + $margin, 2);
-        if ($totalBudgeted > ($baseCap + 0.01)) {
+        if ($totalBudgeted > ($mt5Balance + 0.01)) {
             json_response(
                 false,
-                ['total_budgeted' => $totalBudgeted, 'base_capital_usd' => $baseCap],
-                "Total Department Budgets ($" . number_format($totalBudgeted, 2) . ") exceed Base Allocation Capital ($" . number_format($baseCap, 2) . ")",
+                ['total_budgeted' => $totalBudgeted, 'mt5_balance_usd' => $mt5Balance],
+                "Total Department Budgets ($" . number_format($totalBudgeted, 2) . ") exceed Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
                 400
             );
         }
@@ -637,7 +592,6 @@ class CapitalController
             'hedge' => $hedge,
             'margin' => $margin,
         ];
-        $this->db->saveBaseAllocationCapital($baseCap);
         $this->db->saveDepartmentBudgets($newBudgets);
 
         $manualSnap = $this->db->getManualDeskSnapshot();
@@ -650,10 +604,9 @@ class CapitalController
         $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $hedge]);
 
         json_response(true, [
-            'base_capital_usd' => $baseCap,
             'budgets' => $newBudgets,
             'total_budgeted' => $totalBudgeted,
-            'unbudgeted_free_pool' => round(max(0.0, $baseCap - $totalBudgeted), 2),
+            'unbudgeted_free_pool' => round(max(0.0, $mt5Balance - $totalBudgeted), 2),
             'manual_sync_command' => $manualSyncCmd,
         ], 'Department budgets saved');
     }

@@ -283,9 +283,6 @@ try {
         case 'POST /capital/budgets':
             require_admin($db, $body);
             $capitalCtrl->saveBudgets($body);
-        case 'POST /capital/base-capital':
-            require_admin($db, $body);
-            $capitalCtrl->saveBaseCapital($body);
         case 'POST /capital/ledger':
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);
