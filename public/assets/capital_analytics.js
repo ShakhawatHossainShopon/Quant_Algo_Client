@@ -10,6 +10,9 @@
     eventsBound: false,
     chart: null,
     chartSeries: null,
+    accChart: null,
+    accEqSeries: null,
+    accBalSeries: null,
   };
 
   function S() {
@@ -234,25 +237,52 @@
     renderLedgerList(entries);
 
     // ---------- 3) Account & Balance Health Page ----------
+    const health = d.health || {};
+    const hScore = Number(health.score ?? 100);
+    const hGrade = String(health.grade || 'HEALTHY');
+    const hPill = document.getElementById('acc-health-pill');
+    if (hPill) {
+      hPill.textContent = `Health: ${hScore}/100 · ${hGrade}`;
+      hPill.className = hScore >= 85
+        ? 'px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-extrabold uppercase text-emerald-700'
+        : hScore >= 65
+          ? 'px-2.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-extrabold uppercase text-indigo-700'
+          : hScore >= 45
+            ? 'px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 font-mono text-[10px] font-extrabold uppercase text-amber-800'
+            : 'px-2.5 py-0.5 rounded-md bg-rose-50 border border-rose-200 font-mono text-[10px] font-extrabold uppercase text-rose-700';
+    }
+
+    const mt5Flt = Number(d.mt5_floating_pnl_usd ?? (mt5Eq - mt5Bal));
+    const fltDd = Number(health.floating_dd_pct || 0);
+    const marginUsage = Number(health.margin_usage_pct ?? (mt5Eq > 0 ? (mt5Margin / mt5Eq) * 100 : 0));
+    const marginLvl = d.mt5_margin_level_pct;
+    const freeMarginPct = Number(health.free_margin_pct ?? (mt5Eq > 0 ? (mt5MarginFree / mt5Eq) * 100 : 100));
+    const totExpUsd = Number(health.total_held_exposure_usd || 0);
+    const totExpPct = Number(health.total_exposure_pct || 0);
+    const overBud = Number(health.over_budget_usd || 0);
+
     setText('acc-mt5-balance', fmtUsd(mt5Bal));
+    setText('acc-bal-reserve-sub', overBud > 0.01 ? `Over-Budgeted by ${fmtUsd(overBud)}` : `Free Reserve: ${fmtUsd(freePool)}`);
     setText('acc-mt5-equity', fmtUsd(mt5Eq));
-    setText('acc-mt5-floating', `Floating: ${fmtSignedUsd(mt5Eq - mt5Bal)}`);
+    setText('acc-mt5-floating', `Floating: ${fmtSignedUsd(mt5Flt)}${fltDd > 0 ? ` (-${fltDd.toFixed(1)}% DD)` : ''}`);
     setText('acc-mt5-margin', fmtUsd(mt5Margin));
-    setText('acc-margin-pct', `${(mt5Eq > 0 ? (mt5Margin / mt5Eq) * 100 : 0).toFixed(1)}% of Equity`);
+    setText('acc-margin-pct', `${marginUsage.toFixed(1)}% · Level: ${marginLvl != null ? `${Number(marginLvl).toFixed(0)}%` : 'Safe'}`);
     setText('acc-mt5-margin-free', fmtUsd(mt5MarginFree));
+    setText('acc-free-margin-pct', `${freeMarginPct.toFixed(1)}% Cushion`);
+    setText('acc-total-exposure', fmtUsd(totExpUsd));
+    setText('acc-total-exposure-sub', `${totExpPct.toFixed(1)}% of Live Equity`);
 
     setText('acc-rec-dep', fmtUsd(totalDep));
     setText('acc-rec-pay', fmtUsd(totalPay));
     setText('acc-rec-prin', fmtUsd(netPrin));
+    setText('acc-exp-reserve', fmtUsd(freePool));
     const accGr = document.getElementById('acc-rec-growth');
     if (accGr) {
       accGr.textContent = fmtSignedUsd(trueGrowth);
       accGr.className = pnlTextCls(trueGrowth);
     }
-    setText('acc-exp-reserve', fmtUsd(freePool));
-    setText('acc-exp-algo', `${fmtUsd(algoUsed)} / ${fmtUsd(algoBudget)}`);
-    setText('acc-exp-manual', `${fmtUsd(manualEq)} / ${fmtUsd(manualBudget)}`);
-    setText('acc-exp-future', fmtUsd(invBudget + hedgeBudget));
+
+    renderAccountHealthVisuals(d, health, mt5Bal, mt5Eq, freePool, totalBudgeted);
 
     // ---------- 4) Account Analytics Page ----------
     const anPnl = document.getElementById('an-kpi-pnl');
@@ -295,21 +325,170 @@
     if (ui.activeTab === 'capital-analytics') {
       renderGrowthChart(Array.isArray(an.growth_series) ? an.growth_series : []);
     }
+  }
 
-    // ---------- 5) Boilerplate Workspaces (Investment & Hedge Budget Bars) ----------
-    const invUsed = Number(inv.used || 0);
-    const invPct = invBudget > 0 ? Math.min(100, (invUsed / invBudget) * 100) : 0;
-    setText('inv-budget-summary', `${fmtUsd(invUsed)} Used / ${fmtUsd(invBudget)} Allocated`);
-    setText('inv-budget-remaining', `${fmtUsd(inv.remaining ?? invBudget)} Remaining`);
-    const invBar = document.getElementById('inv-budget-bar');
-    if (invBar) invBar.style.width = `${invPct.toFixed(1)}%`;
+  function renderAccountDonut(containerId, slices, centerLabel) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const total = slices.reduce((acc, s) => acc + Math.max(0, Number(s.value || 0)), 0) || 1;
+    const r = 56;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+    const arcs = slices.map((s) => {
+      const val = Math.max(0, Number(s.value || 0));
+      const len = (val / total) * circ;
+      const svg = `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 75 75)" />`;
+      offset += len;
+      return svg;
+    }).join('');
+    el.innerHTML = `<svg viewBox="0 0 150 150" class="w-full h-full"><circle cx="75" cy="75" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="18" />${arcs}<text x="75" y="79" text-anchor="middle" class="fill-slate-800 text-[13px] font-extrabold font-mono">${esc(centerLabel)}</text></svg>`;
+  }
 
-    const hUsed = Number(hedge.used || 0);
-    const hPct = hedgeBudget > 0 ? Math.min(100, (hUsed / hedgeBudget) * 100) : 0;
-    setText('hedge-budget-summary', `${fmtUsd(hUsed)} Used / ${fmtUsd(hedgeBudget)} Allocated`);
-    setText('hedge-budget-remaining', `${fmtUsd(hedge.remaining ?? hedgeBudget)} Remaining`);
-    const hBar = document.getElementById('hedge-budget-bar');
-    if (hBar) hBar.style.width = `${hPct.toFixed(1)}%`;
+  function renderAccountHealthVisuals(d, health, mt5Bal, mt5Eq, freePool, totalBudgeted) {
+    const b = d.budgets || {};
+    renderAccountDonut('acc-dept-donut', [
+      { value: Number(b.algo || 0), color: '#4f46e5' },
+      { value: Number(b.manual || 0), color: '#059669' },
+      { value: Number(b.investment || 0), color: '#0ea5e9' },
+      { value: Number(b.hedge || 0), color: '#f59e0b' },
+      { value: Math.max(0, freePool), color: '#cbd5e1' },
+    ], `${Number(health.score ?? 100)}/100`);
+
+    const gaugesEl = document.getElementById('acc-safety-gauges');
+    if (gaugesEl) {
+      const freeMarginPct = Number(health.free_margin_pct ?? 100);
+      const budCoverPct = mt5Bal > 0 ? Math.min(100, (totalBudgeted / mt5Bal) * 100) : 0;
+      const overBud = Number(health.over_budget_usd || 0) > 0.01;
+      const expPct = Math.min(100, Number(health.total_exposure_pct || 0));
+      const rows = [
+        ['Free Margin Cushion', `${freeMarginPct.toFixed(1)}%`, freeMarginPct, freeMarginPct >= 70 ? 'bg-emerald-600' : freeMarginPct >= 40 ? 'bg-amber-500' : 'bg-rose-600'],
+        ['Budgets / MT5 Balance', overBud ? `OVER (+${fmtUsd(health.over_budget_usd)})` : `${budCoverPct.toFixed(1)}%`, overBud ? 100 : budCoverPct, overBud ? 'bg-rose-600' : 'bg-indigo-600'],
+        ['Active Desk Risk Load', `${Number(health.total_exposure_pct || 0).toFixed(1)}%`, expPct, expPct >= 85 ? 'bg-rose-600' : expPct >= 60 ? 'bg-amber-500' : 'bg-sky-600'],
+      ];
+      gaugesEl.innerHTML = rows.map(([lbl, valTxt, w, cls]) => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-600 font-semibold">${esc(lbl)}</span>
+            <strong class="text-slate-900">${esc(valTxt)}</strong>
+          </div>
+          <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${cls}" style="width:${Math.max(0, Math.min(100, w)).toFixed(1)}%"></div></div>
+        </div>
+      `).join('');
+    }
+
+    // 4-Department Health Matrix
+    const matEl = document.getElementById('acc-desk-matrix');
+    const desks = health.desks || {};
+    if (matEl) {
+      const items = [
+        ['Algo Desk', desks.algo || {}, '#4f46e5', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
+        ['Manual Desk', desks.manual || {}, '#059669', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+        ['Investment Desk', desks.investment || {}, '#0ea5e9', 'bg-sky-50 text-sky-700 border-sky-200'],
+        ['Hedge Desk', desks.hedge || {}, '#f59e0b', 'bg-amber-50 text-amber-800 border-amber-200'],
+      ];
+      matEl.innerHTML = items.map(([name, info, hex, pillCls]) => {
+        const bud = Number(info.budget || 0);
+        const eq = Number(info.live_equity ?? bud);
+        const used = Number(info.used || 0);
+        const pnl = Number(info.net_pnl || 0);
+        const avail = info.available_cap != null ? Number(info.available_cap) : Math.max(0, eq - used);
+        const availPct = eq > 0 ? Math.max(0, Math.min(100, (avail / eq) * 100)) : 0;
+        return `
+          <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-slate-900 font-sans text-xs">${esc(name)}</strong>
+              <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${pillCls}">${esc(info.active_label || 'Active')}</span>
+            </div>
+            <div class="space-y-0.5 text-[11px] text-slate-600">
+              <div class="flex justify-between"><span>Budget / Live Eq:</span><strong>${fmtUsd(bud)} / ${fmtUsd(eq)}</strong></div>
+              <div class="flex justify-between"><span>Used / Held Risk:</span><strong class="text-amber-700">${fmtUsd(used)}</strong></div>
+              <div class="flex justify-between"><span>Net PnL:</span><strong class="${pnlTextCls(pnl)}">${fmtSignedUsd(pnl)}</strong></div>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden"><div class="h-full rounded-full" style="background:${hex};width:${availPct.toFixed(1)}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
+    // Actionable Health Diagnostics
+    const diagEl = document.getElementById('acc-diagnostics-list');
+    const diags = Array.isArray(health.diagnostics) ? health.diagnostics : [];
+    setText('acc-diag-count', `${diags.length} Checks`);
+    if (diagEl) {
+      diagEl.innerHTML = diags.length
+        ? diags.map((item) => {
+          const lvl = String(item.level || 'ok');
+          const cls = lvl === 'danger'
+            ? 'border-rose-200 bg-rose-50/70 text-rose-900'
+            : lvl === 'warn'
+              ? 'border-amber-200 bg-amber-50/70 text-amber-900'
+              : 'border-emerald-200 bg-emerald-50/60 text-emerald-900';
+          const icon = lvl === 'danger' ? '✕' : (lvl === 'warn' ? '⚠' : '✓');
+          return `
+            <div class="rounded-lg border px-3 py-2 flex items-start gap-2.5 ${cls}">
+              <span class="font-extrabold text-xs mt-0.5">${icon}</span>
+              <div class="min-w-0">
+                <div class="font-bold text-xs">${esc(item.title)}</div>
+                <div class="text-[11px] opacity-90 font-mono mt-0.5">${esc(item.detail)}</div>
+              </div>
+            </div>`;
+        }).join('')
+        : '<div class="text-slate-400 font-mono">No diagnostics available.</div>';
+    }
+
+    // Account Balance & Equity Chart
+    if (ui.activeTab === 'capital-account') {
+      renderAccountEquityChart(Array.isArray(health.equity_curve) ? health.equity_curve : [], mt5Bal, mt5Eq);
+    }
+  }
+
+  function renderAccountEquityChart(curvePts, mt5Bal, mt5Eq) {
+    const el = document.getElementById('acc-equity-chart');
+    if (!el || el.offsetParent === null || typeof window.LightweightCharts === 'undefined') return;
+
+    let pts = curvePts
+      .filter((p) => p && Number.isFinite(Number(p.time)) && Number.isFinite(Number(p.value)))
+      .map((p) => ({ time: Number(p.time), value: Number(p.value) }))
+      .sort((a, b) => a.time - b.time);
+
+    if (pts.length < 2) {
+      const nowT = Math.floor(Date.now() / 1000);
+      pts = [{ time: nowT - 3600, value: mt5Bal }, { time: nowT, value: mt5Eq }];
+    }
+    const clean = [];
+    let lastT = 0;
+    pts.forEach((p) => {
+      const t = p.time <= lastT ? lastT + 1 : p.time;
+      lastT = t;
+      clean.push({ time: t, value: p.value });
+    });
+
+    setText('acc-eq-pts-pill', `${clean.length} pts · Live`);
+    if (ui.accChart) { ui.accChart.remove(); ui.accChart = null; }
+    ui.accChart = window.LightweightCharts.createChart(el, {
+      width: el.clientWidth || 560,
+      height: 205,
+      layout: { background: { type: 'solid', color: '#ffffff' }, textColor: '#475569', fontFamily: 'JetBrains Mono, ui-monospace, monospace' },
+      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      rightPriceScale: { borderColor: '#e2e8f0' },
+      timeScale: { borderColor: '#e2e8f0', timeVisible: true, secondsVisible: false },
+    });
+    const eqColor = mt5Eq >= mt5Bal ? '#059669' : '#e11d48';
+    ui.accEqSeries = ui.accChart.addAreaSeries({
+      lineColor: eqColor,
+      topColor: mt5Eq >= mt5Bal ? 'rgba(5,150,105,0.22)' : 'rgba(225,29,72,0.2)',
+      bottomColor: 'rgba(255,255,255,0.01)',
+      lineWidth: 2,
+      title: 'Equity',
+    });
+    ui.accBalSeries = ui.accChart.addLineSeries({
+      color: '#4f46e5',
+      lineWidth: 1,
+      lineStyle: 2,
+      title: 'Balance',
+    });
+    ui.accEqSeries.setData(clean);
+    ui.accBalSeries.setData(clean.map((p) => ({ time: p.time, value: mt5Bal })));
+    ui.accChart.timeScale().fitContent();
   }
 
   function renderGrowthChart(seriesPts) {

@@ -262,22 +262,189 @@ class CapitalController
         }
 
         $invSnap = $this->db->getInvestmentSnapshot();
-        $invUsed = 0.0;
-        foreach (($invSnap['positions'] ?? []) as $p) {
-            if (is_array($p)) {
-                $invUsed += (float)($p['allocated_usd'] ?? 0.0);
+        $invPositions = is_array($invSnap['positions'] ?? null) ? $invSnap['positions'] : [];
+        $invHedges = is_array($invSnap['hedges'] ?? null) ? $invSnap['hedges'] : [];
+        $invStats = is_array($invSnap['tier_stats'] ?? null) ? $invSnap['tier_stats'] : [];
+        $invHeldRisk = 0.0;
+        $invFloating = 0.0;
+        $invRealized = 0.0;
+        $invLockedHdg = 0.0;
+        foreach ($invPositions as $p) {
+            if (!is_array($p)) continue;
+            $invHeldRisk += (float)($p['allocated_risk_usd'] ?? $p['allocated_usd'] ?? 0.0);
+            $invFloating += (float)($p['floating_pnl_usd'] ?? 0.0);
+        }
+        foreach ($invHedges as $h) {
+            if (!is_array($h)) continue;
+            $net = isset($h['net_locked_pnl_usd'])
+                ? (float)$h['net_locked_pnl_usd']
+                : (isset($h['locked_pnl_usd']) && abs((float)$h['locked_pnl_usd']) > 0
+                    ? (float)$h['locked_pnl_usd']
+                    : -abs((float)($h['locked_loss_usd'] ?? 0.0)));
+            $invLockedHdg += $net;
+        }
+        foreach (['LONG_TERM', 'MID_TERM', 'SHORT_TERM'] as $tk) {
+            if (is_array($invStats[$tk] ?? null)) {
+                $invRealized += (float)($invStats[$tk]['realized_pnl_usd'] ?? 0.0);
             }
         }
-        $invUsed = round($invUsed, 2);
+        $invHeldRisk = round($invHeldRisk, 2);
+        $invFloating = round($invFloating, 2);
+        $invRealized = round($invRealized, 2);
+        $invLockedHdg = round($invLockedHdg, 2);
+        $invNetPnl = round($invRealized + $invFloating + $invLockedHdg, 2);
+        $invLiveEq = round(max(0.0, $invBudget + $invNetPnl), 2);
+        $invProfitBuf = round(max(0.0, $invFloating), 2);
+        $invAvail = round(max(0.0, $invLiveEq - $invHeldRisk), 2);
+        $invUsed = $invHeldRisk;
+
         $hedgeSnap = $this->db->getHedgeSnapshot();
-        $hedgeUsed = round((float)($hedgeSnap['allocated_usd'] ?? 0.0), 2);
+        $hedgePositions = is_array($hedgeSnap['positions'] ?? null) ? $hedgeSnap['positions'] : [];
+        $hedgeClosed = is_array($hedgeSnap['closed_trades'] ?? null) ? $hedgeSnap['closed_trades'] : [];
+        $hedgeHeldRisk = 0.0;
+        $hedgeFloating = 0.0;
+        foreach ($hedgePositions as $hp) {
+            if (!is_array($hp)) continue;
+            $hedgeHeldRisk += (float)($hp['allocated_risk_usd'] ?? $hp['allocated_usd'] ?? 0.0);
+            $hedgeFloating += (float)($hp['net_pnl_usd'] ?? 0.0);
+        }
+        $hedgeRealized = 0.0;
+        foreach ($hedgeClosed as $hc) {
+            if (!is_array($hc)) continue;
+            $hedgeRealized += (float)($hc['realized_pnl_usd'] ?? 0.0);
+        }
+        $hedgeHeldRisk = round($hedgeHeldRisk, 2);
+        $hedgeFloating = round($hedgeFloating, 2);
+        $hedgeRealized = round($hedgeRealized, 2);
+        $hedgeNetPnl = round($hedgeRealized + $hedgeFloating, 2);
+        $hedgeLiveEq = round(max(0.0, $hedgeBudget + $hedgeNetPnl), 2);
+        $hedgeProfitBuf = round(max(0.0, $hedgeFloating), 2);
+        $hedgeAvail = round(max(0.0, $hedgeLiveEq - $hedgeHeldRisk), 2);
+        $hedgeUsed = $hedgeHeldRisk;
+
+        // Live Account Health Score, Margin & Risk Diagnostics
+        $mt5Floating = round($mt5Equity - $mt5Balance, 2);
+        $marginUsagePct = $mt5Equity > 0 ? round(($mt5['margin'] / $mt5Equity) * 100.0, 2) : 0.0;
+        $marginLevelPct = $mt5['margin'] > 0 ? round(($mt5Equity / $mt5['margin']) * 100.0, 1) : null;
+        $floatingDdPct = ($mt5Balance > 0 && $mt5Floating < 0) ? round((abs($mt5Floating) / $mt5Balance) * 100.0, 2) : 0.0;
+        $overBudgetUsd = round(max(0.0, $totalBudgeted - $mt5Balance), 2);
+        $totalActiveRiskUsd = round($algoUsedValuation + $invHeldRisk + $hedgeHeldRisk + max(0.0, $manualAllocated - max(0.0, $manualBudget - $manualAllocated)), 2);
+        $totalHeldAcrossDesks = round($algoUsedValuation + $manualValEq + $invHeldRisk + $hedgeHeldRisk, 2);
+        $totalExposurePct = $mt5Equity > 0 ? round(min(200.0, ($totalHeldAcrossDesks / $mt5Equity) * 100.0), 1) : 0.0;
+
+        $healthScore = 100;
+        $diagnostics = [];
+        if ($marginUsagePct >= 60.0) {
+            $healthScore -= 35;
+            $diagnostics[] = ['level' => 'danger', 'title' => 'High Margin Usage', 'detail' => "Margin used is {$marginUsagePct}% of Equity. Consider reducing open lots."];
+        } elseif ($marginUsagePct >= 30.0) {
+            $healthScore -= 15;
+            $diagnostics[] = ['level' => 'warn', 'title' => 'Elevated Margin Usage', 'detail' => "Margin used is {$marginUsagePct}% of Equity (Free: \${$mt5['margin_free']})."];
+        } else {
+            $diagnostics[] = ['level' => 'ok', 'title' => 'Healthy Margin Cushion', 'detail' => $marginLevelPct !== null ? "Margin Level {$marginLevelPct}% · Only {$marginUsagePct}% of Equity locked in margin." : "No active margin locked — 100% Free Margin available."];
+        }
+
+        if ($floatingDdPct >= 10.0) {
+            $healthScore -= 30;
+            $diagnostics[] = ['level' => 'danger', 'title' => 'Heavy Floating Drawdown', 'detail' => "Floating loss is -{$floatingDdPct}% (\${$mt5Floating}) vs Balance."];
+        } elseif ($floatingDdPct >= 4.0) {
+            $healthScore -= 12;
+            $diagnostics[] = ['level' => 'warn', 'title' => 'Moderate Floating Drawdown', 'detail' => "Floating PnL is \${$mt5Floating} (-{$floatingDdPct}% vs Balance)."];
+        } else {
+            $diagnostics[] = ['level' => 'ok', 'title' => 'Equity Stability Strong', 'detail' => $mt5Floating >= 0 ? "Floating PnL is positive (+\${$mt5Floating}) above settled Balance." : "Floating drawdown contained at -{$floatingDdPct}%."];
+        }
+
+        if ($overBudgetUsd > 0.01) {
+            $healthScore -= 18;
+            $diagnostics[] = ['level' => 'warn', 'title' => 'Department Budgets Exceed MT5 Balance', 'detail' => "Budgets total \${$totalBudgeted} vs MT5 Balance \${$mt5Balance} (Over by \${$overBudgetUsd}). Adjust in Capital Allocation."];
+        } else {
+            $diagnostics[] = ['level' => 'ok', 'title' => 'Capital Allocation Balanced', 'detail' => "Total Budgets (\${$totalBudgeted}) fit safely within MT5 Balance (\${$mt5Balance}) with \${$unbudgetedFreePool} free reserve."];
+        }
+
+        if ($invLockedHdg < -0.01) {
+            $lockedAbs = abs($invLockedHdg);
+            $diagnostics[] = ['level' => 'warn', 'title' => 'Locked Investment Hedges Active', 'detail' => count($invHedges) . " hedged pair(s) carrying -\${$lockedAbs} net locked PnL (0 directional exposure)."];
+        }
+
+        $healthScore = max(0, min(100, (int)$healthScore));
+        $healthGrade = $healthScore >= 85 ? 'EXCELLENT' : ($healthScore >= 65 ? 'HEALTHY' : ($healthScore >= 45 ? 'CAUTION' : 'AT RISK'));
+
+        // Account Balance & Equity Trajectory Series for Health Graph
+        $baseBalStart = round(max(0.0, $mt5Balance - $combinedNetPnl), 2);
+        $accountEqCurve = [];
+        foreach ($growthSeries as $gs) {
+            $accountEqCurve[] = [
+                'time' => (int)$gs['time'],
+                'value' => round(max(0.0, $baseBalStart + (float)$gs['value']), 2),
+                'balance' => $mt5Balance,
+            ];
+        }
+        if (!empty($accountEqCurve)) {
+            $accountEqCurve[count($accountEqCurve) - 1]['value'] = $mt5Equity;
+        }
+
+        $manualOpenCount = count(is_array($mSum['open_positions'] ?? null) ? $mSum['open_positions'] : []);
+        $manualArmedCount = count(is_array($mSum['active_mss_triggers'] ?? null) ? $mSum['active_mss_triggers'] : []);
+        $algoRunningCount = 0;
+        foreach ($algoBreakdown as $ab) {
+            if (($ab['status'] ?? '') === 'RUNNING') $algoRunningCount++;
+        }
 
         json_response(true, [
             'mt5_balance_usd' => $mt5Balance,
             'mt5_equity_usd' => $mt5Equity,
+            'mt5_floating_pnl_usd' => $mt5Floating,
             'mt5_margin' => $mt5['margin'],
             'mt5_margin_free' => $mt5['margin_free'],
+            'mt5_margin_level_pct' => $marginLevelPct,
             'account_mode' => $mt5['mode'],
+            'health' => [
+                'score' => $healthScore,
+                'grade' => $healthGrade,
+                'margin_usage_pct' => $marginUsagePct,
+                'free_margin_pct' => $mt5Equity > 0 ? round(max(0.0, min(100.0, ($mt5['margin_free'] / $mt5Equity) * 100.0)), 1) : 100.0,
+                'floating_dd_pct' => $floatingDdPct,
+                'over_budget_usd' => $overBudgetUsd,
+                'total_held_exposure_usd' => $totalHeldAcrossDesks,
+                'total_exposure_pct' => $totalExposurePct,
+                'diagnostics' => $diagnostics,
+                'equity_curve' => $accountEqCurve,
+                'desks' => [
+                    'algo' => [
+                        'budget' => $algoBudget,
+                        'used' => $algoUsedValuation,
+                        'live_equity' => $algoUsedValuation,
+                        'net_pnl' => $algoNetPnl,
+                        'active_label' => "{$algoRunningCount} Running",
+                    ],
+                    'manual' => [
+                        'budget' => $manualBudget,
+                        'used' => $manualValEq,
+                        'live_equity' => $manualValEq,
+                        'net_pnl' => $manualNet,
+                        'active_label' => "{$manualOpenCount} Open · {$manualArmedCount} Armed",
+                    ],
+                    'investment' => [
+                        'budget' => $invBudget,
+                        'used' => $invHeldRisk,
+                        'live_equity' => $invLiveEq,
+                        'available_cap' => $invAvail,
+                        'profit_buffer' => $invProfitBuf,
+                        'net_pnl' => $invNetPnl,
+                        'locked_hedge_pnl' => $invLockedHdg,
+                        'active_label' => count($invPositions) . " Active · " . count($invHedges) . " Hedged",
+                    ],
+                    'hedge' => [
+                        'budget' => $hedgeBudget,
+                        'used' => $hedgeHeldRisk,
+                        'live_equity' => $hedgeLiveEq,
+                        'available_cap' => $hedgeAvail,
+                        'profit_buffer' => $hedgeProfitBuf,
+                        'net_pnl' => $hedgeNetPnl,
+                        'active_label' => count($hedgePositions) . " Active Pairs",
+                    ],
+                ],
+            ],
             'budgets' => [
                 'algo' => $algoBudget,
                 'manual' => $manualBudget,
