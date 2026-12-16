@@ -319,8 +319,31 @@ class CapitalController
         $hedgeRealized = 0.0;
         foreach ($hedgeClosed as $hc) {
             if (!is_array($hc)) continue;
-            $hedgeRealized += (float)($hc['realized_pnl_usd'] ?? 0.0);
+            $hpnl = (float)($hc['realized_pnl_usd'] ?? 0.0);
+            $hedgeRealized += $hpnl;
+            $ts = strtotime((string)($hc['closed_at'] ?? ''));
+            if ($ts !== false) {
+                $rawTradeEvents[] = [
+                    'ts' => $ts,
+                    'pnl' => $hpnl,
+                    'source' => 'HEDGE',
+                ];
+            }
         }
+        $invClosedTrades = is_array($invSnap['closed_trades'] ?? null) ? $invSnap['closed_trades'] : [];
+        foreach ($invClosedTrades as $ic) {
+            if (!is_array($ic)) continue;
+            $ipnl = (float)($ic['realized_pnl_usd'] ?? 0.0);
+            $ts = strtotime((string)($ic['closed_at'] ?? ''));
+            if ($ts !== false) {
+                $rawTradeEvents[] = [
+                    'ts' => $ts,
+                    'pnl' => $ipnl,
+                    'source' => 'INVESTMENT',
+                ];
+            }
+        }
+        $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, $algoFloatingPnl + $manualFloating + $invFloating + $hedgeFloating, $mt5Balance);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
         $hedgeRealized = round($hedgeRealized, 2);
@@ -532,6 +555,7 @@ class CapitalController
                 'true_growth_pct' => $trueGrowthPct,
                 'growth_series' => $growthSeries,
             ],
+            'pnl_timeline' => $pnlTimeline,
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
                 'total_payouts' => $totalPayouts,
@@ -649,5 +673,234 @@ class CapitalController
             json_response(false, null, "Ledger entry #{$id} not found", 404);
         }
         json_response(true, ['id' => $id, 'deleted' => true], "Deleted ledger entry #{$id}");
+    }
+
+    private function emptyPnlBucket(): array
+    {
+        return [
+            'realized_pnl' => 0.0,
+            'trades' => 0,
+            'wins' => 0,
+            'losses' => 0,
+            'payouts_taken' => 0.0,
+            'by_desk' => [
+                'algo' => 0.0,
+                'manual' => 0.0,
+                'investment' => 0.0,
+                'hedge' => 0.0,
+            ],
+        ];
+    }
+
+    private function finalizePnlBucket(array $b): array
+    {
+        $real = round((float)$b['realized_pnl'], 2);
+        $pay = round((float)$b['payouts_taken'], 2);
+        $tr = (int)$b['trades'];
+        $w = (int)$b['wins'];
+        $l = (int)$b['losses'];
+        return [
+            'realized_pnl' => $real,
+            'trades' => $tr,
+            'wins' => $w,
+            'losses' => $l,
+            'win_rate_pct' => $tr > 0 ? round(($w / $tr) * 100.0, 1) : 0.0,
+            'payouts_taken' => $pay,
+            'payout_eligible_usd' => round(max(0.0, $real - $pay), 2),
+            'net_retained_usd' => round($real - $pay, 2),
+            'by_desk' => [
+                'algo' => round((float)$b['by_desk']['algo'], 2),
+                'manual' => round((float)$b['by_desk']['manual'], 2),
+                'investment' => round((float)$b['by_desk']['investment'], 2),
+                'hedge' => round((float)$b['by_desk']['hedge'], 2),
+            ],
+        ];
+    }
+
+    private function buildTimeBasedPnl(array $tradeEvents, array $ledgerEntries, float $totalFloatingPnl, float $mt5Balance): array
+    {
+        $nowUnix = time();
+        $bdtNow = $nowUnix + 21600;
+        $curDayKey = gmdate('Y-m-d', $bdtNow);
+        $curMonthKey = gmdate('Y-m', $bdtNow);
+        $curYearKey = gmdate('Y', $bdtNow);
+        $curWeekKey = gmdate('o-\WW', $bdtNow);
+        $curYear = (int)$curYearKey;
+        $curMonth = (int)gmdate('n', $bdtNow);
+        $curDay = (int)gmdate('j', $bdtNow);
+        $daysInMonth = (int)gmdate('t', $bdtNow);
+        $firstDayDow = (int)gmdate('N', gmmktime(0, 0, 0, $curMonth, 1, $curYear)); // 1=Mon..7=Sun
+
+        $dailyMap = [$curDayKey => $this->emptyPnlBucket()];
+        $weeklyMap = [$curWeekKey => $this->emptyPnlBucket()];
+        $monthlyMap = [$curMonthKey => $this->emptyPnlBucket()];
+        $yearlyMap = [$curYearKey => $this->emptyPnlBucket()];
+
+        $weekLabels = [];
+        $makeWeekLabel = static function (int $bdtTs): string {
+            $dow = (int)gmdate('N', $bdtTs); // 1=Mon..7=Sun
+            $monTs = $bdtTs - (($dow - 1) * 86400);
+            $sunTs = $monTs + (6 * 86400);
+            return gmdate('d M', $monTs) . ' – ' . gmdate('d M', $sunTs);
+        };
+        $weekLabels[$curWeekKey] = $makeWeekLabel($bdtNow);
+
+        $addTrade = function (array &$map, string $key, float $pnl, string $desk): void {
+            if (!isset($map[$key])) {
+                $map[$key] = $this->emptyPnlBucket();
+            }
+            $map[$key]['realized_pnl'] += $pnl;
+            $map[$key]['trades'] += 1;
+            if ($pnl > 0) $map[$key]['wins'] += 1;
+            elseif ($pnl < 0) $map[$key]['losses'] += 1;
+            if (isset($map[$key]['by_desk'][$desk])) {
+                $map[$key]['by_desk'][$desk] += $pnl;
+            }
+        };
+
+        foreach ($tradeEvents as $ev) {
+            if (!is_array($ev) || !isset($ev['ts'])) continue;
+            $bdtTs = ((int)$ev['ts']) + 21600;
+            $pnl = (float)($ev['pnl'] ?? 0.0);
+            $src = strtolower((string)($ev['source'] ?? 'manual'));
+            $desk = in_array($src, ['algo', 'manual', 'investment', 'hedge'], true) ? $src : 'manual';
+
+            $dk = gmdate('Y-m-d', $bdtTs);
+            $wk = gmdate('o-\WW', $bdtTs);
+            $mk = gmdate('Y-m', $bdtTs);
+            $yk = gmdate('Y', $bdtTs);
+            if (!isset($weekLabels[$wk])) {
+                $weekLabels[$wk] = $makeWeekLabel($bdtTs);
+            }
+            $addTrade($dailyMap, $dk, $pnl, $desk);
+            $addTrade($weeklyMap, $wk, $pnl, $desk);
+            $addTrade($monthlyMap, $mk, $pnl, $desk);
+            $addTrade($yearlyMap, $yk, $pnl, $desk);
+        }
+
+        // Attach Payouts from Capital Ledger by BDT month/year/week/day
+        foreach ($ledgerEntries as $le) {
+            if (!is_array($le)) continue;
+            if (strtoupper((string)($le['entry_type'] ?? '')) !== 'PAYOUT') continue;
+            $ts = strtotime((string)($le['recorded_at'] ?? ''));
+            if ($ts === false) continue;
+            $amt = round(max(0.0, (float)($le['amount_usd'] ?? 0.0)), 2);
+            if ($amt <= 0) continue;
+            $bdtTs = $ts + 21600;
+            $dk = gmdate('Y-m-d', $bdtTs);
+            $wk = gmdate('o-\WW', $bdtTs);
+            $mk = gmdate('Y-m', $bdtTs);
+            $yk = gmdate('Y', $bdtTs);
+            if (!isset($weekLabels[$wk])) {
+                $weekLabels[$wk] = $makeWeekLabel($bdtTs);
+            }
+            foreach ([[&$dailyMap, $dk], [&$weeklyMap, $wk], [&$monthlyMap, $mk], [&$yearlyMap, $yk]] as &$pair) {
+                if (!isset($pair[0][$pair[1]])) {
+                    $pair[0][$pair[1]] = $this->emptyPnlBucket();
+                }
+                $pair[0][$pair[1]]['payouts_taken'] += $amt;
+            }
+            unset($pair);
+        }
+
+        krsort($dailyMap);
+        krsort($weeklyMap);
+        krsort($monthlyMap);
+        krsort($yearlyMap);
+
+        $dailyRows = [];
+        foreach (array_slice($dailyMap, 0, 60, true) as $dk => $b) {
+            $ts = strtotime($dk . ' 12:00:00 UTC') ?: $bdtNow;
+            $dailyRows[] = array_merge(['key' => $dk, 'label' => gmdate('d M Y', $ts)], $this->finalizePnlBucket($b));
+        }
+
+        $weeklyRows = [];
+        foreach (array_slice($weeklyMap, 0, 26, true) as $wk => $b) {
+            $weeklyRows[] = array_merge([
+                'key' => $wk,
+                'label' => ($weekLabels[$wk] ?? $wk) . " ({$wk})",
+            ], $this->finalizePnlBucket($b));
+        }
+
+        $monthlyRows = [];
+        foreach (array_slice($monthlyMap, 0, 24, true) as $mk => $b) {
+            $ts = strtotime($mk . '-15 12:00:00 UTC') ?: $bdtNow;
+            $monthlyRows[] = array_merge([
+                'key' => $mk,
+                'label' => gmdate('F Y', $ts),
+                'short_label' => gmdate('M Y', $ts),
+            ], $this->finalizePnlBucket($b));
+        }
+
+        $yearlyRows = [];
+        foreach ($yearlyMap as $yk => $b) {
+            $yearlyRows[] = array_merge(['key' => $yk, 'label' => (string)$yk], $this->finalizePnlBucket($b));
+        }
+
+        // Build full 1..daysInMonth calendar grid for the current BDT month
+        $calendarDays = [];
+        $greenDays = 0;
+        $redDays = 0;
+        $bestDay = null;
+        $worstDay = null;
+        for ($d = 1; $d <= $daysInMonth; $d++) {
+            $dk = sprintf('%04d-%02d-%02d', $curYear, $curMonth, $d);
+            $raw = $dailyMap[$dk] ?? null;
+            $fin = $raw ? $this->finalizePnlBucket($raw) : $this->finalizePnlBucket($this->emptyPnlBucket());
+            $pnl = $fin['realized_pnl'];
+            if ($fin['trades'] > 0) {
+                if ($pnl > 0) $greenDays++;
+                elseif ($pnl < 0) $redDays++;
+                if ($bestDay === null || $pnl > $bestDay['pnl']) $bestDay = ['date' => $dk, 'day' => $d, 'pnl' => $pnl];
+                if ($worstDay === null || $pnl < $worstDay['pnl']) $worstDay = ['date' => $dk, 'day' => $d, 'pnl' => $pnl];
+            }
+            $calendarDays[] = [
+                'day' => $d,
+                'date' => $dk,
+                'is_today' => ($d === $curDay),
+                'is_future' => ($d > $curDay),
+                'pnl' => $pnl,
+                'trades' => $fin['trades'],
+                'wins' => $fin['wins'],
+            ];
+        }
+
+        $curMonthFin = $this->finalizePnlBucket($monthlyMap[$curMonthKey]);
+        $curDayFin = $this->finalizePnlBucket($dailyMap[$curDayKey]);
+        $curWeekFin = $this->finalizePnlBucket($weeklyMap[$curWeekKey]);
+        $curYearFin = $this->finalizePnlBucket($yearlyMap[$curYearKey]);
+
+        $curMonthNet = round($curMonthFin['realized_pnl'] + $totalFloatingPnl, 2);
+        $curMonthRoi = $mt5Balance > 0 ? round(($curMonthFin['realized_pnl'] / $mt5Balance) * 100.0, 2) : 0.0;
+
+        return [
+            'current_month_hero' => array_merge($curMonthFin, [
+                'month_key' => $curMonthKey,
+                'month_label' => gmdate('F Y', $bdtNow),
+                'day_of_month' => $curDay,
+                'days_in_month' => $daysInMonth,
+                'days_remaining' => max(0, $daysInMonth - $curDay),
+                'month_progress_pct' => round(($curDay / max(1, $daysInMonth)) * 100.0, 1),
+                'floating_pnl' => round($totalFloatingPnl, 2),
+                'net_pnl' => $curMonthNet,
+                'roi_pct' => $curMonthRoi,
+                'green_days' => $greenDays,
+                'red_days' => $redDays,
+                'best_day' => $bestDay,
+                'worst_day' => $worstDay,
+                'first_day_dow' => $firstDayDow,
+            ]),
+            'periods' => [
+                'today' => array_merge(['label' => gmdate('d M Y', $bdtNow)], $curDayFin),
+                'this_week' => array_merge(['label' => $weekLabels[$curWeekKey] ?? $curWeekKey], $curWeekFin),
+                'this_month' => array_merge(['label' => gmdate('F Y', $bdtNow)], $curMonthFin),
+                'this_year' => array_merge(['label' => $curYearKey . ' YTD'], $curYearFin),
+            ],
+            'calendar_days' => $calendarDays,
+            'daily_rows' => $dailyRows,
+            'weekly_rows' => $weeklyRows,
+            'monthly_rows' => $monthlyRows,
+            'yearly_rows' => $yearlyRows,
+        ];
     }
 }

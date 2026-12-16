@@ -13,6 +13,8 @@
     accChart: null,
     accEqSeries: null,
     accBalSeries: null,
+    pnlChart: null,
+    pnlPeriod: 'monthly',
   };
 
   function S() {
@@ -412,6 +414,230 @@
     if (ui.activeTab === 'capital-analytics') {
       renderGrowthChart(Array.isArray(an.growth_series) ? an.growth_series : []);
     }
+
+    // ---------- 5) Time-Based PnL Page (Monthly Focus + Daily / Weekly / Yearly) ----------
+    renderTimeBasedPnl(d);
+  }
+
+  function renderTimeBasedPnl(d) {
+    const pt = d && d.pnl_timeline ? d.pnl_timeline : null;
+    if (!pt) return;
+    const hero = pt.current_month_hero || {};
+    const periods = pt.periods || {};
+
+    // 1) Monthly Hero Spotlight
+    setText('pnl-hero-title', `Time-Based PnL — ${hero.month_label || 'Current Month'}`);
+    setText('pnl-hero-month-lbl', `${hero.month_label || 'Current Month'} Realized PnL`);
+    const heroReal = Number(hero.realized_pnl || 0);
+    const heroFlt = Number(hero.floating_pnl || 0);
+    const heroNet = Number(hero.net_pnl ?? (heroReal + heroFlt));
+    const heroRoi = Number(hero.roi_pct || 0);
+    const heroRealEl = document.getElementById('pnl-hero-realized');
+    if (heroRealEl) {
+      heroRealEl.textContent = fmtSignedUsd(heroReal);
+      heroRealEl.className = `mt-1 text-3xl sm:text-4xl font-extrabold font-mono tracking-tight tabular-nums ${pnlTextCls(heroReal)}`;
+    }
+    setText('pnl-hero-sub', `Net (incl. Floating ${fmtSignedUsd(heroFlt)}): ${fmtSignedUsd(heroNet)} · ROI: ${heroRoi >= 0 ? '+' : ''}${heroRoi.toFixed(2)}%`);
+    setText('pnl-hero-wr', `${Number(hero.win_rate_pct || 0).toFixed(1)}% WR (${hero.trades || 0}T · ${hero.wins || 0}W/${hero.losses || 0}L)`);
+    setText('pnl-hero-days', `${hero.green_days || 0} Green · ${hero.red_days || 0} Red Days`);
+
+    const deskObj = hero.by_desk || {};
+    const desksEl = document.getElementById('pnl-hero-desks');
+    if (desksEl) {
+      const deskPairs = [
+        ['Algo', Number(deskObj.algo || 0)],
+        ['Manual', Number(deskObj.manual || 0)],
+        ['Invest', Number(deskObj.investment || 0)],
+        ['Hedge', Number(deskObj.hedge || 0)],
+      ];
+      desksEl.innerHTML = deskPairs.map(([lbl, val]) => `
+        <div class="rounded-lg bg-white border border-slate-200/80 px-2.5 py-1.5">
+          <span class="text-slate-400 block text-[10px]">${esc(lbl)}</span>
+          <strong class="${pnlTextCls(val)}">${fmtSignedUsd(val)}</strong>
+        </div>`).join('');
+    }
+
+    setText('pnl-hero-day-progress', `Day ${hero.day_of_month || 1} / ${hero.days_in_month || 30} (${Number(hero.month_progress_pct || 0).toFixed(0)}%)`);
+    setText('pnl-hero-days-left', `${hero.days_remaining ?? 0} days left in ${hero.month_label || 'month'}`);
+    const mBar = document.getElementById('pnl-hero-month-bar');
+    if (mBar) mBar.style.width = `${Math.max(0, Math.min(100, Number(hero.month_progress_pct || 0))).toFixed(1)}%`;
+
+    // Monthly Payout Calculator Box
+    const payTaken = Number(hero.payouts_taken || 0);
+    const payElig = Number(hero.payout_eligible_usd ?? Math.max(0, heroReal - payTaken));
+    const payRealEl = document.getElementById('pnl-pay-realized');
+    if (payRealEl) {
+      payRealEl.textContent = fmtSignedUsd(heroReal);
+      payRealEl.className = pnlTextCls(heroReal);
+    }
+    setText('pnl-pay-taken', fmtUsd(payTaken));
+    setText('pnl-pay-eligible', fmtUsd(payElig));
+    const goBtn = document.getElementById('btn-pnl-go-payout');
+    if (goBtn) {
+      goBtn.dataset.payoutEligible = payElig.toFixed(2);
+      goBtn.dataset.monthLabel = hero.month_label || '';
+    }
+
+    // 2) 4 Time-Based Summary Cards
+    const setCard = (key, pObj, extraSub) => {
+      const val = Number((pObj && pObj.realized_pnl) || 0);
+      setText(`pnl-card-${key}-lbl`, (pObj && pObj.label) || '—');
+      const vEl = document.getElementById(`pnl-card-${key}-val`);
+      if (vEl) {
+        vEl.textContent = fmtSignedUsd(val);
+        vEl.className = `mt-1.5 text-xl font-extrabold font-mono tabular-nums ${pnlTextCls(val)}`;
+      }
+      setText(`pnl-card-${key}-sub`, extraSub || `${(pObj && pObj.trades) || 0} Trades · ${Number((pObj && pObj.win_rate_pct) || 0).toFixed(0)}% WR`);
+    };
+    setCard('day', periods.today || {});
+    setCard('wk', periods.this_week || {});
+    setCard('mo', periods.this_month || {});
+    const yrObj = periods.this_year || {};
+    setCard('yr', yrObj, `${yrObj.trades || 0} Trades · Payouts ${fmtUsd(yrObj.payouts_taken || 0)}`);
+
+    // 3) Daily PnL Calendar (Current Month)
+    const bestD = hero.best_day;
+    const worstD = hero.worst_day;
+    setText(
+      'pnl-cal-extremes',
+      `Best: ${bestD ? `Day ${bestD.day} (${fmtSignedUsd(bestD.pnl)})` : '—'} · Worst: ${worstD ? `Day ${worstD.day} (${fmtSignedUsd(worstD.pnl)})` : '—'}`
+    );
+    const calEl = document.getElementById('pnl-daily-calendar');
+    if (calEl) {
+      const days = Array.isArray(pt.calendar_days) ? pt.calendar_days : [];
+      const pad = Math.max(0, Math.min(6, Number(hero.first_day_dow || 1) - 1));
+      const blanks = Array.from({ length: pad }, () => '<div class="rounded-lg bg-slate-50/40 min-h-[48px]"></div>').join('');
+      const cells = days.map((cd) => {
+        const pnl = Number(cd.pnl || 0);
+        const tr = Number(cd.trades || 0);
+        let cls = 'bg-slate-50 border-slate-200/80 text-slate-400';
+        if (tr > 0) {
+          cls = pnl > 0
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : (pnl < 0 ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-100 border-slate-300 text-slate-700');
+        } else if (cd.is_future) {
+          cls = 'bg-slate-50/40 border-slate-100 text-slate-300';
+        }
+        const todayRing = cd.is_today ? 'ring-2 ring-indigo-500 ring-offset-1' : '';
+        const valTxt = tr > 0 ? `${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(0)}` : '—';
+        return `
+          <div class="rounded-lg border p-1.5 min-h-[48px] flex flex-col justify-between ${cls} ${todayRing}" title="${esc(cd.date)}: ${fmtSignedUsd(pnl)} (${tr} trades)">
+            <div class="flex items-center justify-between text-[9px]">
+              <span class="font-bold">${cd.day}</span>
+              ${tr > 0 ? `<span class="opacity-70">${tr}T</span>` : ''}
+            </div>
+            <div class="text-[10px] font-extrabold text-center truncate">${esc(valTxt)}</div>
+          </div>`;
+      }).join('');
+      calEl.innerHTML = blanks + cells;
+    }
+
+    // 4) Period Bar Chart & Breakdown Table
+    renderPnlPeriodSection(pt);
+  }
+
+  function renderPnlPeriodSection(pt) {
+    if (!pt) return;
+    const pKey = ui.pnlPeriod || 'monthly';
+    const metaMap = {
+      monthly: { rows: pt.monthly_rows || [], chartTitle: 'Monthly PnL Chart', tblTitle: 'Monthly PnL & Payout Breakdown' },
+      weekly: { rows: pt.weekly_rows || [], chartTitle: 'Weekly PnL Chart', tblTitle: 'Weekly PnL & Payout Breakdown' },
+      daily: { rows: pt.daily_rows || [], chartTitle: 'Daily PnL Chart', tblTitle: 'Daily PnL & Payout Breakdown' },
+      yearly: { rows: pt.yearly_rows || [], chartTitle: 'Yearly PnL Chart', tblTitle: 'Yearly PnL & Payout Breakdown' },
+    };
+    const cfg = metaMap[pKey] || metaMap.monthly;
+    const rows = Array.isArray(cfg.rows) ? cfg.rows : [];
+    setText('pnl-chart-title', cfg.chartTitle);
+    setText('pnl-table-title', cfg.tblTitle);
+    setText('pnl-table-count-pill', `${rows.length} Period${rows.length === 1 ? '' : 's'}`);
+
+    // Render Histogram Chart when tab is visible
+    const chartEl = document.getElementById('pnl-period-chart');
+    if (chartEl) {
+      if (ui.pnlChart) {
+        try { ui.pnlChart.remove(); } catch (_) {}
+        ui.pnlChart = null;
+      }
+      const chronological = [...rows].reverse();
+      if (!chronological.length) {
+        chartEl.innerHTML = '<div class="h-full min-h-[210px] flex items-center justify-center text-xs font-mono text-slate-400">No closed trades recorded in this timeframe yet.</div>';
+      } else if (ui.activeTab === 'capital-pnl' && chartEl.offsetParent !== null && typeof window.LightweightCharts !== 'undefined') {
+        chartEl.innerHTML = '';
+        ui.pnlChart = window.LightweightCharts.createChart(chartEl, {
+          width: chartEl.clientWidth || 480,
+          height: 230,
+          layout: { background: { color: '#ffffff' }, textColor: '#334155', fontFamily: 'JetBrains Mono, monospace', fontSize: 11 },
+          grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+          rightPriceScale: { borderColor: '#e2e8f0' },
+          timeScale: { borderColor: '#e2e8f0' },
+        });
+        const hist = ui.pnlChart.addHistogramSeries({
+          priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+        });
+        const pts = [];
+        let lastTs = 0;
+        chronological.forEach((r, idx) => {
+          let ts = 0;
+          const k = String(r.key || '');
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k)) ts = Math.floor(Date.parse(`${k}T12:00:00Z`) / 1000);
+          else if (/^\d{4}-\d{2}$/.test(k)) ts = Math.floor(Date.parse(`${k}-15T12:00:00Z`) / 1000);
+          else if (/^\d{4}$/.test(k)) ts = Math.floor(Date.parse(`${k}-06-15T12:00:00Z`) / 1000);
+          else ts = Math.floor(Date.now() / 1000) - ((chronological.length - idx) * 7 * 86400);
+          if (!Number.isFinite(ts) || ts <= lastTs) ts = lastTs + 86400;
+          lastTs = ts;
+          const v = Number(r.realized_pnl || 0);
+          pts.push({ time: ts, value: v, color: v >= 0 ? '#059669' : '#e11d48' });
+        });
+        hist.setData(pts);
+        ui.pnlChart.timeScale().fitContent();
+      }
+    }
+
+    // Render Breakdown Table
+    const tblEl = document.getElementById('pnl-period-table');
+    if (tblEl) {
+      if (!rows.length) {
+        tblEl.innerHTML = '<div class="py-6 text-center text-xs font-mono text-slate-400">No closed trades recorded yet.</div>';
+      } else {
+        tblEl.innerHTML = `
+          <table class="w-full text-left border-collapse font-mono text-[11px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 text-[10px] uppercase">
+                <th class="py-2 pr-3">Period</th>
+                <th class="py-2 pr-3">Realized PnL</th>
+                <th class="py-2 pr-3">Payouts</th>
+                <th class="py-2 pr-3">Avail. Payout</th>
+                <th class="py-2 pr-3">Algo</th>
+                <th class="py-2 pr-3">Manual</th>
+                <th class="py-2 pr-3">Invest</th>
+                <th class="py-2 pr-3">Hedge</th>
+                <th class="py-2">Trades / WR</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => {
+                const pnl = Number(r.realized_pnl || 0);
+                const pay = Number(r.payouts_taken || 0);
+                const elig = Number(r.payout_eligible_usd ?? Math.max(0, pnl - pay));
+                const bd = r.by_desk || {};
+                const rowBg = i === 0 ? 'bg-indigo-50/40' : 'hover:bg-slate-50/70';
+                return `
+                  <tr class="border-b border-slate-100 ${rowBg}">
+                    <td class="py-2 pr-3 font-bold text-slate-900">${esc(r.label || r.key)}${i === 0 ? ' <span class="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px]">NOW</span>' : ''}</td>
+                    <td class="py-2 pr-3 font-extrabold ${pnlTextCls(pnl)}">${fmtSignedUsd(pnl)}</td>
+                    <td class="py-2 pr-3 text-amber-700">${fmtUsd(pay)}</td>
+                    <td class="py-2 pr-3 font-bold text-emerald-700">${fmtUsd(elig)}</td>
+                    <td class="py-2 pr-3 ${pnlTextCls(bd.algo)}">${fmtSignedUsd(bd.algo || 0)}</td>
+                    <td class="py-2 pr-3 ${pnlTextCls(bd.manual)}">${fmtSignedUsd(bd.manual || 0)}</td>
+                    <td class="py-2 pr-3 ${pnlTextCls(bd.investment)}">${fmtSignedUsd(bd.investment || 0)}</td>
+                    <td class="py-2 pr-3 ${pnlTextCls(bd.hedge)}">${fmtSignedUsd(bd.hedge || 0)}</td>
+                    <td class="py-2 text-slate-600">${r.trades || 0}T (${Number(r.win_rate_pct || 0).toFixed(0)}%)</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
   }
 
   function renderAccountDonut(containerId, slices, centerLabel) {
@@ -798,6 +1024,37 @@
     document.querySelectorAll('[data-cap-refresh]').forEach((btn) => {
       btn.addEventListener('click', () => loadOverview(false));
     });
+
+    const pnlTabs = document.getElementById('pnl-period-tabs');
+    if (pnlTabs) {
+      pnlTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pnl-period]');
+        if (!btn) return;
+        ui.pnlPeriod = btn.dataset.pnlPeriod || 'monthly';
+        pnlTabs.querySelectorAll('.pnl-tab-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'pnl-tab-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-xs'
+            : 'pnl-tab-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900';
+        });
+        if (ui.data && ui.data.pnl_timeline) renderPnlPeriodSection(ui.data.pnl_timeline);
+      });
+    }
+
+    const goPayoutBtn = document.getElementById('btn-pnl-go-payout');
+    if (goPayoutBtn) {
+      goPayoutBtn.addEventListener('click', () => {
+        const elig = parseFloat(goPayoutBtn.dataset.payoutEligible || '0') || 0;
+        const mLbl = goPayoutBtn.dataset.monthLabel || '';
+        if (S().switchToTab) S().switchToTab('capital-profit-payout');
+        const typeEl = document.getElementById('cap-ledger-type');
+        const amtEl = document.getElementById('cap-ledger-amount');
+        const noteEl = document.getElementById('cap-ledger-note');
+        if (typeEl) typeEl.value = 'PAYOUT';
+        if (amtEl && elig > 0) amtEl.value = elig.toFixed(2);
+        if (noteEl && mLbl) noteEl.value = `${mLbl} monthly profit payout`;
+      });
+    }
 
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);
