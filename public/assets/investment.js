@@ -41,6 +41,30 @@
     if (el) el.textContent = String(txt);
   }
 
+  function fmtElapsedIso(isoStr) {
+    if (!isoStr) return '0s';
+    const ms = Date.now() - Date.parse(isoStr);
+    if (!Number.isFinite(ms) || ms < 0) return '0s';
+    const sec = Math.floor(ms / 1000);
+    if (S().fmtDuration) return S().fmtDuration(sec);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${s}s`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
+  function refreshAllElapsedTimers() {
+    document.querySelectorAll('[data-elapsed-since]').forEach((el) => {
+      const iso = el.getAttribute('data-elapsed-since');
+      const prefix = el.getAttribute('data-elapsed-prefix') || '';
+      el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}` : `${prefix}0s`;
+    });
+  }
+
   function renderSvgDonut(containerId, slices, centerLabel) {
     const el = document.getElementById(containerId);
     if (!el) return;
@@ -320,6 +344,19 @@
     const posList = allPos.filter((p) => ltBids.has(Number(p.basket_id)));
     const hedgeList = allHedges.filter((h) => ltBids.has(Number(h.basket_id)));
 
+    const ltTimerEl = document.getElementById('lt-portfolio-timer');
+    if (ltTimerEl) {
+      const earliest = posList.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
+      if (earliest) {
+        ltTimerEl.setAttribute('data-elapsed-since', earliest);
+        ltTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
+        ltTimerEl.textContent = `Elapsed: ${fmtElapsedIso(earliest)}`;
+      } else {
+        ltTimerEl.removeAttribute('data-elapsed-since');
+        ltTimerEl.textContent = 'Elapsed: 0s';
+      }
+    }
+
     setText('lt-active-basket-title', `Active Long-Term Positions (${posList.length})`);
     setText('lt-slots-pill', `${posList.length} Active`);
 
@@ -340,6 +377,7 @@
                   <strong class="text-sm text-slate-900">${esc(p.symbol)}</strong>
                   <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${p.direction === 'BUY' ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(p.direction)}</span>
                   <span class="text-[11px] text-slate-500">${esc(p.volume)}L @ ${esc(p.entry_price)}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span>
                 </div>
                 <strong class="text-xs ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(pnl)} · Swap ${fmtSignedUsd(p.swap_usd || 0)}</strong>
               </div>
@@ -734,8 +772,8 @@
   const extraState = {
     mtBasketId: null,
     stBasketId: null,
-    mtHorizon: '6M',
-    stHorizon: '1M',
+    mtHorizon: '2M',
+    stHorizon: '2W',
     mtChart: null,
     stChart: null,
     mtAllocs: [],
@@ -911,6 +949,18 @@
     extraState[stateKey] = baskets.length ? Number(baskets[0].id) : 0;
 
     const pos = (snap.positions || []).filter((p) => tierBids.has(Number(p.basket_id)));
+    const pTimerEl = document.getElementById(`${prefix}-portfolio-timer`);
+    if (pTimerEl) {
+      const earliest = pos.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
+      if (earliest) {
+        pTimerEl.setAttribute('data-elapsed-since', earliest);
+        pTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
+        pTimerEl.textContent = `Elapsed: ${fmtElapsedIso(earliest)}`;
+      } else {
+        pTimerEl.removeAttribute('data-elapsed-since');
+        pTimerEl.textContent = 'Elapsed: 0s';
+      }
+    }
     setText(`${prefix}-active-basket-title`, `Active ${tierKey === 'MID_TERM' ? 'Mid-Term' : 'Short-Term'} Positions (${pos.length})`);
     setText(`${prefix}-slots-pill`, `${pos.length} Active`);
     const slotsEl = document.getElementById(`${prefix}-active-slots`);
@@ -920,7 +970,7 @@
           const pnl = Number(p.floating_pnl_usd || 0);
           return `
             <div class="rounded-xl border border-slate-200 bg-white p-3 text-left flex flex-wrap items-center justify-between gap-2">
-              <div><strong class="text-slate-900">${esc(p.symbol)}</strong> · ${esc(p.direction)} ${p.volume}L · Alloc ${fmtUsd(p.allocated_usd)}</div>
+              <div class="flex flex-wrap items-center gap-2"><strong class="text-slate-900">${esc(p.symbol)}</strong> · ${esc(p.direction)} ${p.volume}L · Alloc ${fmtUsd(p.allocated_usd)} <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span></div>
               <div class="flex items-center gap-2">
                 <strong class="${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(pnl)}</strong>
                 <button type="button" data-inv-cmd="hedge_lock_position:${p.id}" class="px-2 py-1 rounded bg-amber-100 text-amber-900 text-[11px] font-semibold">Hedge Lock</button>
@@ -1303,11 +1353,17 @@
       ui.pollTimer = setInterval(() => {
         if (ui.open) loadSnapshot(true);
       }, 6000);
+      clearInterval(ui.tickTimer);
+      ui.tickTimer = setInterval(() => {
+        if (ui.open) refreshAllElapsedTimers();
+      }, 1000);
     },
     onLeave() {
       ui.open = false;
       clearInterval(ui.pollTimer);
+      clearInterval(ui.tickTimer);
       ui.pollTimer = null;
+      ui.tickTimer = null;
     },
   };
 })();

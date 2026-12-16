@@ -161,8 +161,11 @@ class InvestmentController
         $horizonDays = match ($horizon) {
             '1W' => 5,
             '2W' => 10,
+            '3W' => 15,
             '1M' => 21,
+            '6W' => 30,
             '2M' => 42,
+            '10W' => 50,
             '3M' => 63,
             '6M' => 126,
             '1Y' => 252,

@@ -6,7 +6,7 @@
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Short-Term Strategy: Tactical Swing &amp; Pullback Timing (D1/H4)</h2>
-          <span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">2W – 3M Horizon</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">1W – 1M Horizon (Max 1M)</span>
         </div>
         <p class="text-xs text-slate-500 mt-0.5">D1 Trend + H4 RSI(14) Pullback Timing + ATR Swing SL/TP R:R + Spread/ATR Cost Filter + ML Swing Cont % (No M15 Scalping, No GOLD)</p>
       </div>
@@ -50,16 +50,15 @@
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Short-Term Multi-Horizon Simulator (1W · 2W · 1M · 2M · 3M)</h3>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Short-Term Multi-Horizon Simulator (1W · 2W · 3W · 1M)</h3>
         <p class="text-[11px] text-slate-500 mt-0.5">5 Scenario Cases: Base · Bull · Crash Blip (-15%/-25%) · Choppy · What-If</p>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
         <div class="inline-flex p-0.5 rounded-lg bg-slate-200/70" id="st-sim-horizons">
           <button type="button" data-st-sim-h="1W" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600">1W</button>
-          <button type="button" data-st-sim-h="2W" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600">2W</button>
-          <button type="button" data-st-sim-h="1M" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-xs">1M</button>
-          <button type="button" data-st-sim-h="2M" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600">2M</button>
-          <button type="button" data-st-sim-h="3M" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600">3M</button>
+          <button type="button" data-st-sim-h="2W" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-xs">2W</button>
+          <button type="button" data-st-sim-h="3W" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600">3W</button>
+          <button type="button" data-st-sim-h="1M" class="st-sim-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600">1M</button>
         </div>
         <input id="st-sim-capital" type="number" min="10" step="10" value="300" class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
         <button type="button" id="btn-st-run-sim" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Simulate</button>

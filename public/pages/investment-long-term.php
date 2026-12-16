@@ -9,6 +9,7 @@
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Long-Term Portfolio (MN1/W1)</h2>
           <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Magic #830001</span>
           <span id="lt-halt-pill" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold uppercase">HALTED · CAP REACHED</span>
+          <span id="lt-portfolio-timer" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Elapsed: 0s</span>
         </div>
         <p class="text-xs text-slate-500 mt-0.5">Long-Term Category Portfolio · Unlimited Positions · Hard Capital &amp; Loss Cap Enforced</p>
       </div>

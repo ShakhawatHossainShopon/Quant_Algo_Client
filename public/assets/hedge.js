@@ -95,6 +95,30 @@
     }, action === 'scan_strategies' ? 'Scanning…' : 'Executing…');
   }
 
+  function fmtElapsedIso(isoStr) {
+    if (!isoStr) return '0s';
+    const ms = Date.now() - Date.parse(isoStr);
+    if (!Number.isFinite(ms) || ms < 0) return '0s';
+    const sec = Math.floor(ms / 1000);
+    if (S().fmtDuration) return S().fmtDuration(sec);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${s}s`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
+  function refreshHedgeTimers() {
+    document.querySelectorAll('#tab-hedge-home [data-elapsed-since]').forEach((el) => {
+      const iso = el.getAttribute('data-elapsed-since');
+      const prefix = el.getAttribute('data-elapsed-prefix') || '';
+      el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}` : `${prefix}0s`;
+    });
+  }
+
   function renderHome() {
     const snap = ui.snapshot || {};
     const hb = Number(snap.hedge_budget_usd || 0);
@@ -159,6 +183,18 @@
     }
 
     const pos = snap.positions || [];
+    const hTimerEl = document.getElementById('hdg-portfolio-timer');
+    if (hTimerEl) {
+      const earliest = pos.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
+      if (earliest) {
+        hTimerEl.setAttribute('data-elapsed-since', earliest);
+        hTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
+        hTimerEl.textContent = `Elapsed: ${fmtElapsedIso(earliest)}`;
+      } else {
+        hTimerEl.removeAttribute('data-elapsed-since');
+        hTimerEl.textContent = 'Elapsed: 0s';
+      }
+    }
     const cntEl = document.getElementById('hdg-active-count');
     const pList = document.getElementById('hdg-positions-list');
     if (cntEl) cntEl.textContent = `${pos.length} Active`;
@@ -174,6 +210,7 @@
                   <strong class="text-slate-900">${esc(p.pair_name)}</strong>
                   <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">${esc(p.strategy)}</span>
                   <span class="text-[11px] text-slate-500">Beta ${Number(p.beta_ratio || 1).toFixed(2)}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700" data-elapsed-since="${esc(p.opened_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(p.opened_at))}</span>
                 </div>
                 <strong class="${pnlCls}">${pnl >= 0 ? '+' : ''}${fmtUsd(pnl)} (Swap ${fmtUsd(p.net_swap_usd)})</strong>
               </div>
@@ -539,11 +576,17 @@
       ui.pollTimer = setInterval(() => {
         if (ui.open) loadSnapshot(true);
       }, 6000);
+      clearInterval(ui.tickTimer);
+      ui.tickTimer = setInterval(() => {
+        if (ui.open) refreshHedgeTimers();
+      }, 1000);
     },
     onLeave() {
       ui.open = false;
       clearInterval(ui.pollTimer);
+      clearInterval(ui.tickTimer);
       ui.pollTimer = null;
+      ui.tickTimer = null;
     },
   };
 })();

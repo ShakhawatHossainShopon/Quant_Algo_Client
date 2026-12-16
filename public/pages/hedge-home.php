@@ -10,6 +10,7 @@
           <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Magic #840001</span>
           <span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">Market-Neutral · No GOLD</span>
           <span id="hdg-halt-pill" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold uppercase">HALTED · CAP REACHED</span>
+          <span id="hdg-portfolio-timer" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Elapsed: 0s</span>
           <span id="hdg-last-updated" class="text-[11px] font-mono text-slate-500">Syncing…</span>
         </div>
         <p class="text-xs text-slate-500 mt-0.5">Profit-Through-Hedging · Multiple Hedge Units · Stat-Arb, Carry Arbitrage, Range Hedge &amp; Tail Shield</p>

@@ -6,9 +6,10 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Short-Term Portfolio (D1/H4 · 2W–3M)</h2>
+          <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Short-Term Portfolio (D1/H4 · 1W–1M)</h2>
           <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Magic #830001</span>
           <span id="st-halt-pill" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold uppercase">HALTED · CAP REACHED</span>
+          <span id="st-portfolio-timer" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Elapsed: 0s</span>
         </div>
         <p class="text-xs text-slate-500 mt-0.5">Short-Term Category Portfolio · Unlimited Positions · Hard Capital &amp; Loss Cap Enforced</p>
       </div>
