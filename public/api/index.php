@@ -252,6 +252,9 @@ try {
         case 'GET /algo-clients':
             require_admin($db, $body);
             $algoCtrl->listAll();
+        case 'GET /algo-clients/analytics':
+            require_admin($db, $body);
+            $algoCtrl->analytics();
         case 'POST /algo-clients':
             require_admin($db, $body);
             $algoCtrl->create($body);

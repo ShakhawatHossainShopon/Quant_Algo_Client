@@ -117,6 +117,222 @@ class AlgoClientController
         ], 'Algo clients retrieved');
     }
 
+    public function analytics(): void
+    {
+        $clients = $this->db->listAlgoClients();
+        $budgets = $this->db->getDepartmentBudgets();
+        $algoBudget = round((float)($budgets['algo'] ?? 0.0), 2);
+
+        $running = 0;
+        $paused = 0;
+        $stopped = 0;
+        $totAlloc = 0.0;
+        $totVal = 0.0;
+        $totReal = 0.0;
+        $totFloat = 0.0;
+        $totNet = 0.0;
+        $totTrades = 0;
+        $totWins = 0;
+        $totLosses = 0;
+        $grossWin = 0.0;
+        $grossLoss = 0.0;
+
+        $perfRows = [];
+        $byStrategy = [];
+        $bySymbol = [];
+        $allTrades = [];
+
+        foreach ($clients as $c) {
+            $status = strtoupper((string)($c['status'] ?? 'STOPPED'));
+            if ($status === 'RUNNING') $running++;
+            elseif ($status === 'PAUSED') $paused++;
+            else $stopped++;
+
+            $isActive = $status !== 'STOPPED';
+            $alloc = round(max(0.0, (float)($c['allocated_capital'] ?? 0.0)), 2);
+            $val = $isActive ? $this->getClientCurrentValuation($c) : $alloc;
+            $tel = is_array($c['telemetry'] ?? null) ? $c['telemetry'] : [];
+            $stats = is_array($tel['stats'] ?? null) ? $tel['stats'] : [];
+
+            $realPnl = isset($tel['realized_pnl']) && is_numeric($tel['realized_pnl']) ? round((float)$tel['realized_pnl'], 2) : 0.0;
+            $fltPnl = isset($tel['floating_pnl']) && is_numeric($tel['floating_pnl']) ? round((float)$tel['floating_pnl'], 2) : 0.0;
+            $netPnl = isset($tel['net_pnl']) && is_numeric($tel['net_pnl']) ? round((float)$tel['net_pnl'], 2) : round($realPnl + $fltPnl, 2);
+            $roiPct = $alloc > 0 ? round(($netPnl / $alloc) * 100.0, 2) : 0.0;
+
+            $trades = (int)($stats['total_trades'] ?? 0);
+            $wins = (int)($stats['wins'] ?? 0);
+            $losses = isset($stats['losses']) ? (int)$stats['losses'] : max(0, $trades - $wins);
+            $wr = isset($stats['win_rate_pct']) && is_numeric($stats['win_rate_pct'])
+                ? round((float)$stats['win_rate_pct'], 1)
+                : ($trades > 0 ? round(($wins / $trades) * 100.0, 1) : 0.0);
+            $pf = isset($stats['profit_factor']) && is_numeric($stats['profit_factor']) ? round((float)$stats['profit_factor'], 2) : 0.0;
+            $maxDd = isset($stats['max_drawdown_pct']) && is_numeric($stats['max_drawdown_pct']) ? round((float)$stats['max_drawdown_pct'], 2) : 0.0;
+
+            $openPos = is_array($tel['open_positions'] ?? null) ? $tel['open_positions'] : [];
+            $eqCurve = is_array($tel['equity_curve'] ?? null) ? $tel['equity_curve'] : [];
+            $recTrades = is_array($tel['recent_trades'] ?? null) ? $tel['recent_trades'] : [];
+
+            $cGrossW = 0.0;
+            $cGrossL = 0.0;
+            foreach ($recTrades as $rt) {
+                if (!is_array($rt)) continue;
+                $pVal = isset($rt['pnl']) && is_numeric($rt['pnl']) ? round((float)$rt['pnl'], 2) : null;
+                if ($pVal !== null) {
+                    if ($pVal > 0) $cGrossW += $pVal;
+                    elseif ($pVal < 0) $cGrossL += abs($pVal);
+                }
+                $allTrades[] = [
+                    'algo_id' => (int)($c['id'] ?? 0),
+                    'algo_name' => (string)($c['name'] ?? ''),
+                    'symbol' => (string)($c['symbol'] ?? ''),
+                    'timeframe' => (string)($c['timeframe'] ?? ''),
+                    'direction' => strtoupper((string)($rt['direction'] ?? $rt['side'] ?? $rt['type'] ?? '')),
+                    'pnl' => $pVal ?? 0.0,
+                    'closed_at' => (string)($rt['closed_at'] ?? $rt['time'] ?? ''),
+                ];
+            }
+            if ($pf <= 0 && ($cGrossW > 0 || $cGrossL > 0)) {
+                $pf = $cGrossL > 0 ? round($cGrossW / $cGrossL, 2) : ($cGrossW > 0 ? 99.0 : 0.0);
+            }
+            $grossWin += $cGrossW;
+            $grossLoss += $cGrossL;
+
+            if ($isActive) {
+                $totAlloc += $alloc;
+                $totVal += $val;
+            }
+            $totReal += $realPnl;
+            $totFloat += $fltPnl;
+            $totNet += $netPnl;
+            $totTrades += $trades;
+            $totWins += $wins;
+            $totLosses += $losses;
+
+            $stratName = trim((string)($c['strategy_name'] ?? $c['strategy'] ?? $tel['strategy_name'] ?? 'Custom Strategy'));
+            if ($stratName === '') $stratName = 'Custom Strategy';
+            $sym = strtoupper(trim((string)($c['symbol'] ?? 'UNKNOWN')));
+            if ($sym === '') $sym = 'UNKNOWN';
+
+            if (!isset($byStrategy[$stratName])) {
+                $byStrategy[$stratName] = ['strategy' => $stratName, 'clients' => 0, 'allocated_usd' => 0.0, 'net_pnl_usd' => 0.0, 'trades' => 0, 'wins' => 0];
+            }
+            $byStrategy[$stratName]['clients']++;
+            $byStrategy[$stratName]['allocated_usd'] = round($byStrategy[$stratName]['allocated_usd'] + $alloc, 2);
+            $byStrategy[$stratName]['net_pnl_usd'] = round($byStrategy[$stratName]['net_pnl_usd'] + $netPnl, 2);
+            $byStrategy[$stratName]['trades'] += $trades;
+            $byStrategy[$stratName]['wins'] += $wins;
+
+            if (!isset($bySymbol[$sym])) {
+                $bySymbol[$sym] = ['symbol' => $sym, 'clients' => 0, 'allocated_usd' => 0.0, 'net_pnl_usd' => 0.0, 'trades' => 0, 'wins' => 0];
+            }
+            $bySymbol[$sym]['clients']++;
+            $bySymbol[$sym]['allocated_usd'] = round($bySymbol[$sym]['allocated_usd'] + $alloc, 2);
+            $bySymbol[$sym]['net_pnl_usd'] = round($bySymbol[$sym]['net_pnl_usd'] + $netPnl, 2);
+            $bySymbol[$sym]['trades'] += $trades;
+            $bySymbol[$sym]['wins'] += $wins;
+
+            $perfRows[] = [
+                'id' => (int)($c['id'] ?? 0),
+                'name' => (string)($c['name'] ?? ''),
+                'symbol' => $sym,
+                'timeframe' => (string)($c['timeframe'] ?? ''),
+                'strategy_name' => $stratName,
+                'status' => $status,
+                'allocated_capital' => $alloc,
+                'valuation' => $val,
+                'realized_pnl' => $realPnl,
+                'floating_pnl' => $fltPnl,
+                'net_pnl' => $netPnl,
+                'roi_pct' => $roiPct,
+                'total_trades' => $trades,
+                'wins' => $wins,
+                'losses' => $losses,
+                'win_rate_pct' => $wr,
+                'profit_factor' => $pf,
+                'max_drawdown_pct' => $maxDd,
+                'open_positions' => count($openPos),
+                'equity_curve' => array_slice($eqCurve, -120),
+                'created_at' => (string)($c['created_at'] ?? ''),
+            ];
+        }
+
+        usort($perfRows, fn($a, $b) => $b['net_pnl'] <=> $a['net_pnl']);
+
+        $stratList = array_values(array_map(function ($s) {
+            $s['roi_pct'] = $s['allocated_usd'] > 0 ? round(($s['net_pnl_usd'] / $s['allocated_usd']) * 100.0, 2) : 0.0;
+            $s['win_rate_pct'] = $s['trades'] > 0 ? round(($s['wins'] / $s['trades']) * 100.0, 1) : 0.0;
+            return $s;
+        }, $byStrategy));
+        usort($stratList, fn($a, $b) => $b['net_pnl_usd'] <=> $a['net_pnl_usd']);
+
+        $symList = array_values(array_map(function ($s) {
+            $s['roi_pct'] = $s['allocated_usd'] > 0 ? round(($s['net_pnl_usd'] / $s['allocated_usd']) * 100.0, 2) : 0.0;
+            $s['win_rate_pct'] = $s['trades'] > 0 ? round(($s['wins'] / $s['trades']) * 100.0, 1) : 0.0;
+            return $s;
+        }, $bySymbol));
+        usort($symList, fn($a, $b) => $b['net_pnl_usd'] <=> $a['net_pnl_usd']);
+
+        usort($allTrades, function ($a, $b) {
+            $ta = strtotime($a['closed_at'] ?: '1970-01-01') ?: 0;
+            $tb = strtotime($b['closed_at'] ?: '1970-01-01') ?: 0;
+            return $ta <=> $tb;
+        });
+        $combinedCurve = [];
+        $cum = 0.0;
+        foreach ($allTrades as $idx => $tr) {
+            $cum = round($cum + (float)$tr['pnl'], 2);
+            $ts = strtotime($tr['closed_at'] ?: '') ?: (time() - (count($allTrades) - $idx) * 3600);
+            $combinedCurve[] = [
+                'ts' => $ts,
+                'time' => $tr['closed_at'],
+                'cum_pnl' => $cum,
+                'pnl' => (float)$tr['pnl'],
+                'algo_name' => $tr['algo_name'],
+                'symbol' => $tr['symbol'],
+            ];
+        }
+        $recentDesc = array_slice(array_reverse($allTrades), 0, 50);
+
+        $combWr = $totTrades > 0 ? round(($totWins / $totTrades) * 100.0, 1) : 0.0;
+        $combPf = $grossLoss > 0 ? round($grossWin / $grossLoss, 2) : ($grossWin > 0 ? 99.0 : 0.0);
+        $combRoi = $totAlloc > 0 ? round(($totNet / $totAlloc) * 100.0, 2) : 0.0;
+        $utilPct = $algoBudget > 0 ? round(min(100.0, ($totVal / $algoBudget) * 100.0), 1) : 0.0;
+
+        $bestAlgo = !empty($perfRows) ? $perfRows[0] : null;
+        $worstAlgo = count($perfRows) > 1 ? $perfRows[count($perfRows) - 1] : null;
+
+        json_response(true, [
+            'summary' => [
+                'algo_budget_usd' => $algoBudget,
+                'algo_budget_used_usd' => round($totVal, 2),
+                'algo_budget_remaining_usd' => round(max(0.0, $algoBudget - $totVal), 2),
+                'utilization_pct' => $utilPct,
+                'total_clients' => count($clients),
+                'running_clients' => $running,
+                'paused_clients' => $paused,
+                'stopped_clients' => $stopped,
+                'total_allocated_usd' => round($totAlloc, 2),
+                'total_valuation_usd' => round($totVal, 2),
+                'combined_realized_pnl_usd' => round($totReal, 2),
+                'combined_floating_pnl_usd' => round($totFloat, 2),
+                'combined_net_pnl_usd' => round($totNet, 2),
+                'combined_roi_pct' => $combRoi,
+                'total_trades' => $totTrades,
+                'total_wins' => $totWins,
+                'total_losses' => $totLosses,
+                'win_rate_pct' => $combWr,
+                'profit_factor' => $combPf,
+                'best_algo' => $bestAlgo ? ['name' => $bestAlgo['name'], 'symbol' => $bestAlgo['symbol'], 'net_pnl' => $bestAlgo['net_pnl'], 'roi_pct' => $bestAlgo['roi_pct']] : null,
+                'worst_algo' => $worstAlgo ? ['name' => $worstAlgo['name'], 'symbol' => $worstAlgo['symbol'], 'net_pnl' => $worstAlgo['net_pnl'], 'roi_pct' => $worstAlgo['roi_pct']] : null,
+            ],
+            'clients' => $perfRows,
+            'by_strategy' => $stratList,
+            'by_symbol' => $symList,
+            'combined_curve' => $combinedCurve,
+            'recent_trades' => $recentDesc,
+        ], 'Algo analytics retrieved');
+    }
+
     public function getOne(int $id): void
     {
         if ($id <= 0) {

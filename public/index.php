@@ -23,6 +23,7 @@ $routeToTab = [
     'manual-trade'          => 'manual-trade',
     'trigger-radar'         => 'trigger-radar',
     'algo-clients'          => 'algo-clients',
+    'algo-analytics'        => 'algo-analytics',
     'backtest'              => 'backtest',
     'strategies'            => 'strategies',
     'market-analysis'       => 'market-analysis',
@@ -61,6 +62,7 @@ $tabTitles = [
     'manual-trade'          => 'Manual Trade',
     'trigger-radar'         => 'Trigger Radar',
     'algo-clients'          => 'Algo Clients',
+    'algo-analytics'        => 'Algo Analytics',
     'backtest'              => 'Backtest Engine',
     'strategies'            => 'Strategies (Blueprints)',
     'market-analysis'       => 'Market Analysis (Indicators)',
@@ -75,6 +77,7 @@ $tabToWorkspace = [
     'capital-account'       => 'capital',
     'capital-analytics'     => 'capital',
     'algo-clients'          => 'algo',
+    'algo-analytics'        => 'algo',
     'backtest'              => 'algo',
     'strategies'            => 'algo',
     'market-analysis'       => 'algo',
@@ -281,6 +284,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             <span>Algo Clients</span>
           </button>
+          <button type="button" data-workspaces="algo" class="tw-nav-item<?= $navCls('algo-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="algo-analytics">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6" /></svg>
+            <span>Algo Analytics</span>
+          </button>
           <button type="button" data-workspaces="algo" class="tw-nav-item<?= $navCls('backtest') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="backtest">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
             <span>Backtest</span>
@@ -471,6 +478,13 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <span>Algos</span>
     </button>
 
+    <button type="button" data-bnav-workspaces="algo" class="tw-bnav-item<?= $navCls('algo-analytics') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="algo-analytics">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6" /></svg>
+      </span>
+      <span>Analytics</span>
+    </button>
+
     <button type="button" data-bnav-workspaces="algo" class="tw-bnav-item<?= $navCls('backtest') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="backtest">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
@@ -606,6 +620,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/manual-trade.php'; ?>
       <?php require __DIR__ . '/pages/trigger-radar.php'; ?>
       <?php require __DIR__ . '/pages/algo-clients.php'; ?>
+      <?php require __DIR__ . '/pages/algo-analytics.php'; ?>
       <?php require __DIR__ . '/pages/backtest.php'; ?>
       <?php require __DIR__ . '/pages/risk-models.php'; ?>
       <?php require __DIR__ . '/pages/strategies.php'; ?>
@@ -678,8 +693,9 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=49"></script>
+  <script src="/assets/app.js?v=50"></script>
   <script src="/assets/capital_analytics.js?v=5"></script>
+  <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=15"></script>
   <script src="/assets/hedge.js?v=8"></script>
   <script src="/assets/backtest.js?v=39"></script>

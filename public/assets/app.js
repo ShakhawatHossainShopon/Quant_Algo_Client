@@ -1112,7 +1112,7 @@
     algo: {
       label: 'Algo',
       primaryTab: 'algo-clients',
-      tabs: ['algo-clients', 'backtest', 'strategies', 'market-analysis', 'risk-models', 'daily-drawdown'],
+      tabs: ['algo-clients', 'algo-analytics', 'backtest', 'strategies', 'market-analysis', 'risk-models', 'daily-drawdown'],
       sheetTabs: ['market-analysis', 'risk-models', 'daily-drawdown'],
     },
     manual: {
@@ -1161,6 +1161,7 @@
     'manual-trade': '/manual-trade',
     'trigger-radar': '/trigger-radar',
     'algo-clients': '/algo-clients',
+    'algo-analytics': '/algo-analytics',
     'backtest': '/backtest',
     'strategies': '/strategies',
     'market-analysis': '/market-analysis',
@@ -1189,6 +1190,7 @@
     'manual-trade': 'Manual Trade',
     'trigger-radar': 'Trigger Radar',
     'algo-clients': 'Algo Clients',
+    'algo-analytics': 'Algo Analytics',
     'backtest': 'Backtest Engine',
     'strategies': 'Strategies (Blueprints)',
     'market-analysis': 'Market Analysis (Indicators)',
@@ -1312,6 +1314,7 @@
     }
     if (tab === 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarOpen === 'function') window.ManualTradeUI.onRadarOpen();
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
+    if (tab === 'algo-analytics' && window.AlgoAnalyticsUI) window.AlgoAnalyticsUI.onOpen();
     if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
     if (tab === 'strategies') loadStrategies();
     if (tab === 'market-analysis') loadMarketAnalysis();
@@ -1355,6 +1358,8 @@
     const trTabEl = document.getElementById('tab-trigger-radar');
     if (trTabEl) trTabEl.classList.toggle('hidden', validTab !== 'trigger-radar');
     document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
+    const aaTabEl = document.getElementById('tab-algo-analytics');
+    if (aaTabEl) aaTabEl.classList.toggle('hidden', validTab !== 'algo-analytics');
     document.getElementById('tab-backtest').classList.toggle('hidden', validTab !== 'backtest');
     document.getElementById('tab-strategies').classList.toggle('hidden', validTab !== 'strategies');
     const maTabEl = document.getElementById('tab-market-analysis');
@@ -1372,6 +1377,7 @@
     }
     if (validTab !== 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarLeave === 'function') window.ManualTradeUI.onRadarLeave();
     if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
+    if (validTab !== 'algo-analytics' && window.AlgoAnalyticsUI) window.AlgoAnalyticsUI.onLeave();
     if (validTab !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();
 
     if (opts.pushUrl !== false && window.history && window.history.pushState) {
