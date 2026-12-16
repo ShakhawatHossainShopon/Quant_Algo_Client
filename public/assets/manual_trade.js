@@ -236,6 +236,10 @@
   const MT_SPINNER_SVG = '<svg class="inline-block w-3 h-3 mr-1 animate-spin align-text-bottom shrink-0" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
   let _mtBusyCount = 0;
 
+  function _mtEsc(v) {
+    return (S().esc ? S().esc(v) : String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+  }
+
   function _actionBusyText(action, custom) {
     if (custom) return custom;
     switch (String(action || '').toUpperCase()) {
@@ -254,23 +258,25 @@
   }
 
   function _setCmdBusyPill(show, label) {
-    let pill = document.getElementById('mt-cmd-busy-pill');
-    if (show) {
-      _mtBusyCount += 1;
-      if (!pill) {
-        pill = document.createElement('div');
-        pill.id = 'mt-cmd-busy-pill';
-        pill.className = 'fixed top-3 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/95 text-white text-xs font-semibold shadow-lg border border-slate-700/80 backdrop-blur-xs';
-        document.body.appendChild(pill);
+    try {
+      let pill = document.getElementById('mt-cmd-busy-pill');
+      if (show) {
+        _mtBusyCount += 1;
+        if (!pill) {
+          pill = document.createElement('div');
+          pill.id = 'mt-cmd-busy-pill';
+          pill.className = 'fixed top-3 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/95 text-white text-xs font-semibold shadow-lg border border-slate-700/80 backdrop-blur-xs';
+          document.body.appendChild(pill);
+        }
+        pill.innerHTML = `${MT_SPINNER_SVG}<span>${_mtEsc(label || 'Working…')}</span>`;
+        pill.classList.remove('hidden');
+      } else {
+        _mtBusyCount = Math.max(0, _mtBusyCount - 1);
+        if (pill && _mtBusyCount === 0) {
+          pill.classList.add('hidden');
+        }
       }
-      pill.innerHTML = `${MT_SPINNER_SVG}<span>${esc(label || 'Working…')}</span>`;
-      pill.classList.remove('hidden');
-    } else {
-      _mtBusyCount = Math.max(0, _mtBusyCount - 1);
-      if (pill && _mtBusyCount === 0) {
-        pill.classList.add('hidden');
-      }
-    }
+    } catch (_) {}
   }
 
   async function sendManualCommand(action, payload, opts = {}) {
@@ -283,14 +289,16 @@
 
     let btnOrigHtml = '';
     let btnOrigDisabled = false;
-    if (targetBtn && targetBtn.dataset.mtBusy !== '1') {
-      btnOrigHtml = targetBtn.innerHTML;
-      btnOrigDisabled = targetBtn.disabled;
-      targetBtn.dataset.mtBusy = '1';
-      targetBtn.disabled = true;
-      targetBtn.classList.add('opacity-75', 'cursor-wait');
-      targetBtn.innerHTML = `${MT_SPINNER_SVG}<span>${esc(busyText)}</span>`;
-    }
+    try {
+      if (targetBtn && targetBtn.dataset.mtBusy !== '1') {
+        btnOrigHtml = targetBtn.innerHTML;
+        btnOrigDisabled = targetBtn.disabled;
+        targetBtn.dataset.mtBusy = '1';
+        targetBtn.disabled = true;
+        targetBtn.classList.add('opacity-75', 'cursor-wait');
+        targetBtn.innerHTML = `${MT_SPINNER_SVG}<span>${_mtEsc(busyText)}</span>`;
+      }
+    } catch (_) {}
     if (useLoader) _setCmdBusyPill(true, busyText);
 
     try {
