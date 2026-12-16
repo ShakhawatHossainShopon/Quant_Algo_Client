@@ -200,8 +200,16 @@ class CapitalController
         $manualBudget = round((float)($deptBudgets['manual'] ?? 0.0), 2);
         $invBudget = round((float)($deptBudgets['investment'] ?? 0.0), 2);
         $hedgeBudget = round((float)($deptBudgets['hedge'] ?? 0.0), 2);
-        $totalBudgeted = round($algoBudget + $manualBudget + $invBudget + $hedgeBudget, 2);
+        $marginBudget = round((float)($deptBudgets['margin'] ?? 0.0), 2);
+        $totalBudgeted = round($algoBudget + $manualBudget + $invBudget + $hedgeBudget + $marginBudget, 2);
         $unbudgetedFreePool = round(max(0.0, $mt5Balance - $totalBudgeted), 2);
+
+        $marginUsed = round(max(0.0, (float)$mt5['margin']), 2);
+        $marginRemaining = round(max(0.0, $marginBudget - $marginUsed), 2);
+        $marginOver = round(max(0.0, $marginUsed - $marginBudget), 2);
+        $marginUsedPct = $marginBudget > 0
+            ? round(($marginUsed / $marginBudget) * 100.0, 1)
+            : ($marginUsed > 0 ? 100.0 : 0.0);
 
         $algoAllocated = round($algoAllocated, 2);
         $algoUsedValuation = round($algoUsedValuation, 2);
@@ -366,6 +374,11 @@ class CapitalController
             $diagnostics[] = ['level' => 'warn', 'title' => 'Locked Investment Hedges Active', 'detail' => count($invHedges) . " hedged pair(s) carrying -\${$lockedAbs} net locked PnL (0 directional exposure)."];
         }
 
+        if ($marginBudget > 0 && $marginOver > 0.01) {
+            $healthScore -= 12;
+            $diagnostics[] = ['level' => 'warn', 'title' => 'Current Margin Exceeds Margin Dept Budget', 'detail' => "MT5 Margin Used (\${$marginUsed}) exceeds Margin Dept allocation (\${$marginBudget}) by \${$marginOver}."];
+        }
+
         $healthScore = max(0, min(100, (int)$healthScore));
         $healthGrade = $healthScore >= 85 ? 'EXCELLENT' : ($healthScore >= 65 ? 'HEALTHY' : ($healthScore >= 45 ? 'CAUTION' : 'AT RISK'));
 
@@ -443,6 +456,16 @@ class CapitalController
                         'net_pnl' => $hedgeNetPnl,
                         'active_label' => count($hedgePositions) . " Active Pairs",
                     ],
+                    'margin' => [
+                        'budget' => $marginBudget,
+                        'used' => $marginUsed,
+                        'live_equity' => $marginBudget,
+                        'available_cap' => $marginRemaining,
+                        'net_pnl' => 0.0,
+                        'used_pct' => $marginUsedPct,
+                        'over_usd' => $marginOver,
+                        'active_label' => "{$marginUsedPct}% Used",
+                    ],
                 ],
             ],
             'budgets' => [
@@ -450,6 +473,7 @@ class CapitalController
                 'manual' => $manualBudget,
                 'investment' => $invBudget,
                 'hedge' => $hedgeBudget,
+                'margin' => $marginBudget,
                 'total_budgeted' => $totalBudgeted,
                 'unbudgeted_free_pool' => $unbudgetedFreePool,
             ],
@@ -492,6 +516,13 @@ class CapitalController
                 'used' => $hedgeUsed,
                 'remaining' => round(max(0.0, $hedgeBudget - $hedgeUsed), 2),
             ],
+            'margin' => [
+                'budget' => $marginBudget,
+                'used' => $marginUsed,
+                'remaining' => $marginRemaining,
+                'used_pct' => $marginUsedPct,
+                'over_usd' => $marginOver,
+            ],
             'analytics' => [
                 'combined_net_pnl' => $combinedNetPnl,
                 'combined_return_pct' => $combinedReturnPct,
@@ -522,8 +553,9 @@ class CapitalController
         $manual = isset($body['manual']) && is_numeric($body['manual']) ? round((float)$body['manual'], 2) : null;
         $investment = isset($body['investment']) && is_numeric($body['investment']) ? round((float)$body['investment'], 2) : 0.0;
         $hedge = isset($body['hedge']) && is_numeric($body['hedge']) ? round((float)$body['hedge'], 2) : 0.0;
+        $margin = isset($body['margin']) && is_numeric($body['margin']) ? round((float)$body['margin'], 2) : 0.0;
 
-        if ($algo === null || $manual === null || $algo < 0 || $manual < 0 || $investment < 0 || $hedge < 0) {
+        if ($algo === null || $manual === null || $algo < 0 || $manual < 0 || $investment < 0 || $hedge < 0 || $margin < 0) {
             json_response(false, null, 'All department budgets must be valid non-negative numbers', 400);
         }
 
@@ -543,8 +575,8 @@ class CapitalController
             );
         }
 
-        $totalBudgeted = round($algo + $manual + $investment + $hedge, 2);
-        if ($mt5Balance > 0 && $totalBudgeted > ($mt5Balance + 0.01)) {
+        $totalBudgeted = round($algo + $manual + $investment + $hedge + $margin, 2);
+        if ($totalBudgeted > ($mt5Balance + 0.01)) {
             json_response(
                 false,
                 ['total_budgeted' => $totalBudgeted, 'mt5_balance_usd' => $mt5Balance],
@@ -558,6 +590,7 @@ class CapitalController
             'manual' => $manual,
             'investment' => $investment,
             'hedge' => $hedge,
+            'margin' => $margin,
         ];
         $this->db->saveDepartmentBudgets($newBudgets);
 

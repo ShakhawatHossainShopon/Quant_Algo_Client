@@ -36,7 +36,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
         <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Master Department Budget Allocator</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Set top-level capital ceilings for Algo, Manual, Investment &amp; Hedge departments</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Set top-level capital ceilings for Algo, Manual, Investment, Hedge &amp; Margin departments (Total &le; Live MT5 Balance)</p>
       </div>
       <span id="cap-master-util-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0% Budgeted</span>
     </div>
@@ -48,6 +48,7 @@
             <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span>Algo: <strong id="cap-bar-algo-lbl">$0.00</strong></span>
             <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Manual: <strong id="cap-bar-manual-lbl">$0.00</strong></span>
             <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Inv/Hedge: <strong id="cap-bar-future-lbl">$0.00</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-violet-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-violet-600"></span>Margin: <strong id="cap-bar-margin-lbl">$0.00</strong></span>
             <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200 border border-slate-300"></span>Free: <strong id="cap-bar-avail-lbl">$0.00</strong></span>
           </div>
           <span id="cap-bar-total-lbl" class="text-slate-700 font-bold">$0.00 / $0.00</span>
@@ -56,10 +57,11 @@
           <div id="cap-bar-algo" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
           <div id="cap-bar-manual" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
           <div id="cap-bar-future" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+          <div id="cap-bar-margin" class="h-full bg-violet-600 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/30 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-slate-900">Algo Budget</span>
@@ -118,6 +120,21 @@
             <div id="cap-dept-hedge-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-hedge-sub" class="text-[10px] font-mono text-slate-500">Used: $0.00 · Rem: $0.00</div>
+        </div>
+
+        <div class="rounded-xl border border-violet-200/80 bg-violet-50/30 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-900">Margin Department</span>
+            <span id="cap-dept-margin-pct" class="font-mono text-[10px] font-bold text-violet-700">0.0% used</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+            <input id="cap-budget-margin" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+            <div id="cap-dept-margin-bar" class="h-full bg-violet-600 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="cap-dept-margin-sub" class="text-[10px] font-mono text-slate-500">Cur Margin: $0.00 · Rem: $0.00</div>
         </div>
       </div>
 

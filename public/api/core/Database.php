@@ -2721,7 +2721,7 @@ class Database
         return true;
     }
 
-    // ---------- 2-Level Department Budgets (Algo, Manual, Investment, Hedge) ----------
+    // ---------- 2-Level Department Budgets (Algo, Manual, Investment, Hedge, Margin) ----------
     public function getDepartmentBudgets(): array
     {
         $raw = $this->getSetting('department_budgets_json', '');
@@ -2732,6 +2732,7 @@ class Database
                 'manual' => round(max(0.0, (float)($decoded['manual'] ?? 0.0)), 2),
                 'investment' => round(max(0.0, (float)($decoded['investment'] ?? 0.0)), 2),
                 'hedge' => round(max(0.0, (float)($decoded['hedge'] ?? 0.0)), 2),
+                'margin' => round(max(0.0, (float)($decoded['margin'] ?? 0.0)), 2),
             ];
         }
 
@@ -2760,6 +2761,7 @@ class Database
             'manual' => round($manualInit, 2),
             'investment' => 0.0,
             'hedge' => 0.0,
+            'margin' => 0.0,
         ];
         $this->saveDepartmentBudgets($defaults);
         return $defaults;
@@ -2772,6 +2774,7 @@ class Database
             'manual' => round(max(0.0, (float)($budgets['manual'] ?? 0.0)), 2),
             'investment' => round(max(0.0, (float)($budgets['investment'] ?? 0.0)), 2),
             'hedge' => round(max(0.0, (float)($budgets['hedge'] ?? 0.0)), 2),
+            'margin' => round(max(0.0, (float)($budgets['margin'] ?? 0.0)), 2),
         ];
         $this->setSetting('department_budgets_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
     }

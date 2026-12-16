@@ -71,15 +71,15 @@
     </section>
   </div>
 
-  <!-- All-4-Desk Live Health Matrix (Algo · Manual · Investment · Hedge) -->
+  <!-- All-5-Desk Live Health Matrix (Algo · Manual · Investment · Hedge · Margin) -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Live 4-Department Health &amp; Exposure Matrix</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Real-time Budget, Live Equity, Held Risk, Profit Buffer &amp; Active Positions across Algo, Manual, Investment &amp; Hedge</p>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Live 5-Department Health &amp; Exposure Matrix</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Real-time Budget, Live Equity, Held Risk &amp; Margin Usage across Algo, Manual, Investment, Hedge &amp; Margin</p>
       </div>
     </div>
-    <div id="acc-desk-matrix" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+    <div id="acc-desk-matrix" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs font-mono">
       <div class="text-slate-400">Loading department health…</div>
     </div>
   </section>
