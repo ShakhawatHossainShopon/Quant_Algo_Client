@@ -329,6 +329,24 @@ class Database
             );
             CREATE INDEX IF NOT EXISTS idx_capital_ledger_recorded ON capital_ledger(recorded_at DESC, id DESC);
 
+            CREATE TABLE IF NOT EXISTS monthly_pnl_statements (
+                month_key TEXT PRIMARY KEY,
+                month_label TEXT NOT NULL,
+                realized_pnl REAL NOT NULL DEFAULT 0,
+                payouts_taken REAL NOT NULL DEFAULT 0,
+                net_retained REAL NOT NULL DEFAULT 0,
+                trades INTEGER NOT NULL DEFAULT 0,
+                wins INTEGER NOT NULL DEFAULT 0,
+                losses INTEGER NOT NULL DEFAULT 0,
+                win_rate_pct REAL NOT NULL DEFAULT 0,
+                algo_pnl REAL NOT NULL DEFAULT 0,
+                manual_pnl REAL NOT NULL DEFAULT 0,
+                investment_pnl REAL NOT NULL DEFAULT 0,
+                hedge_pnl REAL NOT NULL DEFAULT 0,
+                daily_json TEXT,
+                archived_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS investment_commands (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 action TEXT NOT NULL,
@@ -3166,8 +3184,97 @@ class Database
                 'admins', 'sessions', 'settings', 'live_snapshot',
                 'strategies', 'risk_models', 'daily_drawdown_models',
                 'position_sizers', 'market_analysis_models', 'mt5_symbols',
-                'algo_clients', 'capital_ledger',
+                'algo_clients', 'capital_ledger', 'monthly_pnl_statements',
             ],
         ];
+    }
+
+    // ---------- Permanent Monthly PnL Statements Archive (Auto-Saved on 1st of Every Month) ----------
+    public function saveMonthlyPnlStatement(array $row): void
+    {
+        $mk = trim((string)($row['month_key'] ?? ''));
+        if ($mk === '') {
+            return;
+        }
+        $nowIso = gmdate('c');
+        $dailyJson = json_encode($row['daily_breakdown'] ?? [], JSON_UNESCAPED_SLASHES);
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT OR REPLACE INTO monthly_pnl_statements (
+                    month_key, month_label, realized_pnl, payouts_taken, net_retained,
+                    trades, wins, losses, win_rate_pct,
+                    algo_pnl, manual_pnl, investment_pnl, hedge_pnl,
+                    daily_json, archived_at
+                ) VALUES (
+                    :mk, :ml, :rp, :pt, :nr,
+                    :tr, :w, :l, :wr,
+                    :ap, :mp, :ip, :hp,
+                    :dj, :at
+                )
+            ");
+            $stmt->execute([
+                ':mk' => $mk,
+                ':ml' => (string)($row['month_label'] ?? $mk),
+                ':rp' => round((float)($row['realized_pnl'] ?? 0.0), 2),
+                ':pt' => round((float)($row['payouts_taken'] ?? 0.0), 2),
+                ':nr' => round((float)($row['net_retained_usd'] ?? 0.0), 2),
+                ':tr' => (int)($row['trades'] ?? 0),
+                ':w' => (int)($row['wins'] ?? 0),
+                ':l' => (int)($row['losses'] ?? 0),
+                ':wr' => round((float)($row['win_rate_pct'] ?? 0.0), 1),
+                ':ap' => round((float)($row['by_desk']['algo'] ?? 0.0), 2),
+                ':mp' => round((float)($row['by_desk']['manual'] ?? 0.0), 2),
+                ':ip' => round((float)($row['by_desk']['investment'] ?? 0.0), 2),
+                ':hp' => round((float)($row['by_desk']['hedge'] ?? 0.0), 2),
+                ':dj' => $dailyJson,
+                ':at' => $nowIso,
+            ]);
+            return;
+        }
+
+        $data = $this->loadJson();
+        if (!isset($data['monthly_pnl_statements']) || !is_array($data['monthly_pnl_statements'])) {
+            $data['monthly_pnl_statements'] = [];
+        }
+        $data['monthly_pnl_statements'][$mk] = array_merge($row, ['archived_at' => $nowIso]);
+        $this->saveJson($data);
+    }
+
+    public function listMonthlyPnlStatements(): array
+    {
+        if ($this->isSqlite()) {
+            $rows = $this->pdo->query("SELECT * FROM monthly_pnl_statements ORDER BY month_key DESC")->fetchAll();
+            $out = [];
+            foreach ($rows as $r) {
+                $daily = !empty($r['daily_json']) ? json_decode((string)$r['daily_json'], true) : [];
+                $real = round((float)$r['realized_pnl'], 2);
+                $pay = round((float)$r['payouts_taken'], 2);
+                $out[(string)$r['month_key']] = [
+                    'key' => (string)$r['month_key'],
+                    'label' => (string)$r['month_label'],
+                    'realized_pnl' => $real,
+                    'payouts_taken' => $pay,
+                    'payout_eligible_usd' => round(max(0.0, $real - $pay), 2),
+                    'net_retained_usd' => round((float)$r['net_retained'], 2),
+                    'trades' => (int)$r['trades'],
+                    'wins' => (int)$r['wins'],
+                    'losses' => (int)$r['losses'],
+                    'win_rate_pct' => round((float)$r['win_rate_pct'], 1),
+                    'by_desk' => [
+                        'algo' => round((float)$r['algo_pnl'], 2),
+                        'manual' => round((float)$r['manual_pnl'], 2),
+                        'investment' => round((float)$r['investment_pnl'], 2),
+                        'hedge' => round((float)$r['hedge_pnl'], 2),
+                    ],
+                    'daily_breakdown' => is_array($daily) ? $daily : [],
+                    'archived' => true,
+                    'archived_at' => (string)$r['archived_at'],
+                ];
+            }
+            return $out;
+        }
+        $data = $this->loadJson();
+        return is_array($data['monthly_pnl_statements'] ?? null) ? $data['monthly_pnl_statements'] : [];
     }
 }

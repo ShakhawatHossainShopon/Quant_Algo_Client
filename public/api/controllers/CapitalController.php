@@ -822,20 +822,73 @@ class CapitalController
             ], $this->finalizePnlBucket($b));
         }
 
-        $monthlyRows = [];
-        foreach (array_slice($monthlyMap, 0, 24, true) as $mk => $b) {
-            $ts = strtotime($mk . '-15 12:00:00 UTC') ?: $bdtNow;
-            $monthlyRows[] = array_merge([
-                'key' => $mk,
-                'label' => gmdate('F Y', $ts),
-                'short_label' => gmdate('M Y', $ts),
-            ], $this->finalizePnlBucket($b));
+        // Group daily rows by month_key so each monthly statement carries its exact daily ledger
+        $dailyByMonth = [];
+        foreach ($dailyMap as $dk => $b) {
+            $mkOfDay = substr((string)$dk, 0, 7);
+            $tsD = strtotime($dk . ' 12:00:00 UTC') ?: $bdtNow;
+            $dailyByMonth[$mkOfDay][] = array_merge(['key' => $dk, 'label' => gmdate('d M Y', $tsD)], $this->finalizePnlBucket($b));
         }
+
+        // Load permanently archived monthly statements & auto-archive any completed prior months (mk < curMonthKey)
+        $archivedStatements = $this->db->listMonthlyPnlStatements();
+        foreach ($monthlyMap as $mk => $b) {
+            if ($mk < $curMonthKey) {
+                $finM = $this->finalizePnlBucket($b);
+                $tsM = strtotime($mk . '-15 12:00:00 UTC') ?: $bdtNow;
+                $mLabel = gmdate('F Y', $tsM);
+                $existing = $archivedStatements[$mk] ?? null;
+                $shouldSave = ($existing === null)
+                    || ($finM['trades'] > (int)($existing['trades'] ?? 0))
+                    || (abs($finM['payouts_taken'] - (float)($existing['payouts_taken'] ?? 0)) > 0.01);
+                if ($shouldSave && ($finM['trades'] > 0 || $finM['payouts_taken'] > 0)) {
+                    $toArchive = array_merge($finM, [
+                        'month_key' => $mk,
+                        'month_label' => $mLabel,
+                        'daily_breakdown' => $dailyByMonth[$mk] ?? [],
+                    ]);
+                    $this->db->saveMonthlyPnlStatement($toArchive);
+                    $archivedStatements[$mk] = array_merge($toArchive, [
+                        'key' => $mk,
+                        'label' => $mLabel,
+                        'archived' => true,
+                        'archived_at' => gmdate('c'),
+                    ]);
+                }
+            }
+        }
+
+        // Merge current live month + permanently archived prior months (newest first)
+        $mergedMonths = [];
+        foreach ($archivedStatements as $mk => $archRow) {
+            if ($mk < $curMonthKey) {
+                $mergedMonths[$mk] = $archRow;
+            }
+        }
+        foreach ($monthlyMap as $mk => $b) {
+            if ($mk >= $curMonthKey || !isset($mergedMonths[$mk])) {
+                $ts = strtotime($mk . '-15 12:00:00 UTC') ?: $bdtNow;
+                $mergedMonths[$mk] = array_merge([
+                    'key' => $mk,
+                    'label' => gmdate('F Y', $ts),
+                    'short_label' => gmdate('M Y', $ts),
+                    'archived' => ($mk < $curMonthKey),
+                    'daily_breakdown' => $dailyByMonth[$mk] ?? [],
+                ], $this->finalizePnlBucket($b));
+            }
+        }
+        krsort($mergedMonths);
+        $monthlyRows = array_values(array_slice($mergedMonths, 0, 24, true));
 
         $yearlyRows = [];
         foreach ($yearlyMap as $yk => $b) {
             $yearlyRows[] = array_merge(['key' => $yk, 'label' => (string)$yk], $this->finalizePnlBucket($b));
         }
+
+        $nextM = $curMonth === 12 ? 1 : $curMonth + 1;
+        $nextY = $curMonth === 12 ? $curYear + 1 : $curYear;
+        $nextResetUnix = gmmktime(0, 0, 0, $nextM, 1, $nextY) - 21600;
+        $nextResetLabel = gmdate('01 M Y', $nextResetUnix + 21600) . ' · 12:00 AM BDT';
 
         // Build full 1..daysInMonth calendar grid for the current BDT month
         $calendarDays = [];
@@ -889,6 +942,7 @@ class CapitalController
                 'best_day' => $bestDay,
                 'worst_day' => $worstDay,
                 'first_day_dow' => $firstDayDow,
+                'next_reset_label' => $nextResetLabel,
             ]),
             'periods' => [
                 'today' => array_merge(['label' => gmdate('d M Y', $bdtNow)], $curDayFin),

@@ -10,7 +10,11 @@
         <span data-cap-mode-pill class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 font-mono text-[10px] font-bold uppercase text-indigo-700">MT5 · —</span>
         <span data-cap-updated class="text-[11px] font-mono text-slate-500">Syncing…</span>
       </div>
-      <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" id="btn-pnl-download-cur" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">Download Statement (CSV)</button>
+        <button type="button" id="btn-pnl-print-cur" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-xs font-semibold text-indigo-700 transition">Print / PDF</button>
+        <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
+      </div>
     </div>
 
     <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -45,6 +49,7 @@
           <div class="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden">
             <div id="pnl-hero-month-bar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
           </div>
+          <div id="pnl-hero-reset-note" class="text-[10px] font-mono text-indigo-600/90">Auto-saves completed month statement &amp; starts fresh at $0.00 on 1st of next month (00:00 BDT)</div>
         </div>
       </div>
 

@@ -461,6 +461,14 @@
     setText('pnl-hero-days-left', `${hero.days_remaining ?? 0} days left in ${hero.month_label || 'month'}`);
     const mBar = document.getElementById('pnl-hero-month-bar');
     if (mBar) mBar.style.width = `${Math.max(0, Math.min(100, Number(hero.month_progress_pct || 0))).toFixed(1)}%`;
+    setText(
+      'pnl-hero-reset-note',
+      `Auto-saves ${hero.month_label || 'month'} statement & resets fresh to $0.00 on ${hero.next_reset_label || '1st of next month (00:00 BDT)'}`
+    );
+    const dlCurBtn = document.getElementById('btn-pnl-download-cur');
+    if (dlCurBtn) dlCurBtn.dataset.monthKey = hero.month_key || '';
+    const prCurBtn = document.getElementById('btn-pnl-print-cur');
+    if (prCurBtn) prCurBtn.dataset.monthKey = hero.month_key || '';
 
     // Monthly Payout Calculator Box
     const payTaken = Number(hero.payouts_taken || 0);
@@ -599,6 +607,7 @@
       if (!rows.length) {
         tblEl.innerHTML = '<div class="py-6 text-center text-xs font-mono text-slate-400">No closed trades recorded yet.</div>';
       } else {
+        const isMonthly = pKey === 'monthly';
         tblEl.innerHTML = `
           <table class="w-full text-left border-collapse font-mono text-[11px]">
             <thead>
@@ -611,7 +620,8 @@
                 <th class="py-2 pr-3">Manual</th>
                 <th class="py-2 pr-3">Invest</th>
                 <th class="py-2 pr-3">Hedge</th>
-                <th class="py-2">Trades / WR</th>
+                <th class="py-2 pr-3">Trades / WR</th>
+                ${isMonthly ? '<th class="py-2 text-right">Statement</th>' : ''}
               </tr>
             </thead>
             <tbody>
@@ -621,9 +631,14 @@
                 const elig = Number(r.payout_eligible_usd ?? Math.max(0, pnl - pay));
                 const bd = r.by_desk || {};
                 const rowBg = i === 0 ? 'bg-indigo-50/40' : 'hover:bg-slate-50/70';
+                const statusTag = isMonthly
+                  ? (r.archived
+                    ? ' <span class="ml-1 px-1 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px]">SAVED</span>'
+                    : ' <span class="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px]">LIVE</span>')
+                  : (i === 0 ? ' <span class="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px]">NOW</span>' : '');
                 return `
                   <tr class="border-b border-slate-100 ${rowBg}">
-                    <td class="py-2 pr-3 font-bold text-slate-900">${esc(r.label || r.key)}${i === 0 ? ' <span class="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px]">NOW</span>' : ''}</td>
+                    <td class="py-2 pr-3 font-bold text-slate-900">${esc(r.label || r.key)}${statusTag}</td>
                     <td class="py-2 pr-3 font-extrabold ${pnlTextCls(pnl)}">${fmtSignedUsd(pnl)}</td>
                     <td class="py-2 pr-3 text-amber-700">${fmtUsd(pay)}</td>
                     <td class="py-2 pr-3 font-bold text-emerald-700">${fmtUsd(elig)}</td>
@@ -631,13 +646,159 @@
                     <td class="py-2 pr-3 ${pnlTextCls(bd.manual)}">${fmtSignedUsd(bd.manual || 0)}</td>
                     <td class="py-2 pr-3 ${pnlTextCls(bd.investment)}">${fmtSignedUsd(bd.investment || 0)}</td>
                     <td class="py-2 pr-3 ${pnlTextCls(bd.hedge)}">${fmtSignedUsd(bd.hedge || 0)}</td>
-                    <td class="py-2 text-slate-600">${r.trades || 0}T (${Number(r.win_rate_pct || 0).toFixed(0)}%)</td>
+                    <td class="py-2 pr-3 text-slate-600">${r.trades || 0}T (${Number(r.win_rate_pct || 0).toFixed(0)}%)</td>
+                    ${isMonthly ? `
+                      <td class="py-2 text-right whitespace-nowrap space-x-1">
+                        <button type="button" data-pnl-dl-month="${esc(r.key)}" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold">CSV</button>
+                        <button type="button" data-pnl-print-month="${esc(r.key)}" class="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-bold">PDF</button>
+                      </td>` : ''}
                   </tr>`;
               }).join('')}
             </tbody>
           </table>`;
       }
     }
+  }
+
+  function findMonthlyStatement(monthKey) {
+    const pt = ui.data && ui.data.pnl_timeline ? ui.data.pnl_timeline : null;
+    if (!pt || !Array.isArray(pt.monthly_rows)) return null;
+    const mk = monthKey || (pt.current_month_hero && pt.current_month_hero.month_key) || '';
+    return pt.monthly_rows.find((r) => String(r.key) === String(mk)) || pt.monthly_rows[0] || null;
+  }
+
+  function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function downloadMonthlyStatementCsv(monthKey) {
+    const st = findMonthlyStatement(monthKey);
+    if (!st) {
+      if (S().showToast) S().showToast('No monthly statement data loaded yet', true);
+      return;
+    }
+    const bd = st.by_desk || {};
+    const status = st.archived ? 'ARCHIVED (LOCKED)' : 'IN PROGRESS (LIVE)';
+    const lines = [
+      ['QUANT ALGO — MONTHLY PNL & PAYOUT STATEMENT'],
+      ['Month', st.label || st.key, 'Period Key', st.key],
+      ['Status', status, 'Generated (BDT)', fmtDateBdt(new Date().toISOString())],
+      [],
+      ['SUMMARY METRIC', 'VALUE (USD / %)'],
+      ['Monthly Realized PnL', Number(st.realized_pnl || 0).toFixed(2)],
+      ['Payouts Withdrawn', Number(st.payouts_taken || 0).toFixed(2)],
+      ['Available for Payout', Number(st.payout_eligible_usd || 0).toFixed(2)],
+      ['Net Retained', Number(st.net_retained_usd || 0).toFixed(2)],
+      ['Total Closed Trades', st.trades || 0],
+      ['Wins / Losses', `${st.wins || 0} / ${st.losses || 0}`],
+      ['Win Rate (%)', `${Number(st.win_rate_pct || 0).toFixed(1)}%`],
+      [],
+      ['DEPARTMENT BREAKDOWN', 'REALIZED PNL (USD)'],
+      ['Algo Desk', Number(bd.algo || 0).toFixed(2)],
+      ['Manual Desk', Number(bd.manual || 0).toFixed(2)],
+      ['Investment Desk', Number(bd.investment || 0).toFixed(2)],
+      ['Hedge Desk', Number(bd.hedge || 0).toFixed(2)],
+      [],
+      ['DAILY BREAKDOWN (BDT)'],
+      ['Date', 'Realized PnL (USD)', 'Trades', 'Wins', 'Win Rate %', 'Algo', 'Manual', 'Invest', 'Hedge'],
+    ];
+    const daily = Array.isArray(st.daily_breakdown) ? [...st.daily_breakdown].reverse() : [];
+    if (daily.length) {
+      daily.forEach((d) => {
+        const dbd = d.by_desk || {};
+        lines.push([
+          d.key || d.label,
+          Number(d.realized_pnl || 0).toFixed(2),
+          d.trades || 0,
+          d.wins || 0,
+          `${Number(d.win_rate_pct || 0).toFixed(1)}%`,
+          Number(dbd.algo || 0).toFixed(2),
+          Number(dbd.manual || 0).toFixed(2),
+          Number(dbd.investment || 0).toFixed(2),
+          Number(dbd.hedge || 0).toFixed(2),
+        ]);
+      });
+    } else {
+      lines.push(['No closed trades recorded in this month']);
+    }
+
+    const csv = lines.map((row) => row.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Quant_Monthly_Statement_${st.key || 'month'}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (S().showToast) S().showToast(`Downloaded Monthly Statement (${st.label || st.key})`);
+  }
+
+  function printMonthlyStatement(monthKey) {
+    const st = findMonthlyStatement(monthKey);
+    if (!st) return;
+    const bd = st.by_desk || {};
+    const daily = Array.isArray(st.daily_breakdown) ? [...st.daily_breakdown].reverse() : [];
+    const win = window.open('', '_blank', 'width=900,height=760');
+    if (!win) {
+      if (S().showToast) S().showToast('Allow popups to print/save PDF statement', true);
+      return;
+    }
+    const dailyHtml = daily.length
+      ? daily.map((d) => `
+          <tr>
+            <td>${esc(d.label || d.key)}</td>
+            <td style="font-weight:700;color:${Number(d.realized_pnl || 0) >= 0 ? '#047857' : '#be123c'}">${fmtSignedUsd(d.realized_pnl || 0)}</td>
+            <td>${d.trades || 0} (${Number(d.win_rate_pct || 0).toFixed(0)}%)</td>
+            <td>${fmtSignedUsd((d.by_desk && d.by_desk.algo) || 0)}</td>
+            <td>${fmtSignedUsd((d.by_desk && d.by_desk.manual) || 0)}</td>
+            <td>${fmtSignedUsd((d.by_desk && d.by_desk.investment) || 0)}</td>
+            <td>${fmtSignedUsd((d.by_desk && d.by_desk.hedge) || 0)}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="7" style="text-align:center;color:#64748b">No closed trades recorded in this month.</td></tr>';
+
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Monthly Statement — ${esc(st.label || st.key)}</title>
+      <style>
+        body{font-family:Inter,Arial,sans-serif;color:#0f172a;margin:28px;font-size:13px}
+        h1{margin:0 0 4px;font-size:20px} .sub{color:#64748b;font-size:12px;margin-bottom:18px}
+        .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+        .card{border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc}
+        .lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700}
+        .val{font-family:monospace;font-size:18px;font-weight:800;margin-top:4px}
+        table{width:100%;border-collapse:collapse;font-family:monospace;font-size:12px;margin-top:8px}
+        th,td{border-bottom:1px solid #e2e8f0;padding:7px 8px;text-align:left}
+        th{background:#f1f5f9;font-size:10px;text-transform:uppercase;color:#475569}
+        @media print{button{display:none}}
+      </style></head><body>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h1>QUANT ALGO — Monthly PnL &amp; Payout Statement</h1>
+          <div class="sub">${esc(st.label || st.key)} · Status: ${st.archived ? 'ARCHIVED (LOCKED)' : 'IN PROGRESS'} · Timezone: BDT (UTC+6)</div>
+        </div>
+        <button onclick="window.print()" style="padding:8px 14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Print / Save PDF</button>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="lbl">Monthly Realized PnL</div><div class="val" style="color:${Number(st.realized_pnl || 0) >= 0 ? '#047857' : '#be123c'}">${fmtSignedUsd(st.realized_pnl || 0)}</div></div>
+        <div class="card"><div class="lbl">Payouts Taken</div><div class="val" style="color:#b45309">${fmtUsd(st.payouts_taken || 0)}</div></div>
+        <div class="card"><div class="lbl">Available for Payout</div><div class="val" style="color:#047857">${fmtUsd(st.payout_eligible_usd || 0)}</div></div>
+        <div class="card"><div class="lbl">Win Rate / Trades</div><div class="val">${Number(st.win_rate_pct || 0).toFixed(1)}% (${st.trades || 0}T)</div></div>
+      </div>
+      <h3 style="margin:14px 0 4px;font-size:13px">Department Realized PnL</h3>
+      <table><thead><tr><th>Algo</th><th>Manual</th><th>Investment</th><th>Hedge</th><th>Net Retained</th></tr></thead>
+        <tbody><tr>
+          <td>${fmtSignedUsd(bd.algo || 0)}</td><td>${fmtSignedUsd(bd.manual || 0)}</td>
+          <td>${fmtSignedUsd(bd.investment || 0)}</td><td>${fmtSignedUsd(bd.hedge || 0)}</td>
+          <td><strong>${fmtSignedUsd(st.net_retained_usd || 0)}</strong></td>
+        </tr></tbody>
+      </table>
+      <h3 style="margin:18px 0 4px;font-size:13px">Daily Breakdown (BDT)</h3>
+      <table><thead><tr><th>Date</th><th>Realized PnL</th><th>Trades (WR)</th><th>Algo</th><th>Manual</th><th>Invest</th><th>Hedge</th></tr></thead>
+        <tbody>${dailyHtml}</tbody>
+      </table>
+    </body></html>`);
+    win.document.close();
   }
 
   function renderAccountDonut(containerId, slices, centerLabel) {
@@ -1053,6 +1214,29 @@
         if (typeEl) typeEl.value = 'PAYOUT';
         if (amtEl && elig > 0) amtEl.value = elig.toFixed(2);
         if (noteEl && mLbl) noteEl.value = `${mLbl} monthly profit payout`;
+      });
+    }
+
+    const dlCurBtn = document.getElementById('btn-pnl-download-cur');
+    if (dlCurBtn) {
+      dlCurBtn.addEventListener('click', () => downloadMonthlyStatementCsv(dlCurBtn.dataset.monthKey || ''));
+    }
+    const prCurBtn = document.getElementById('btn-pnl-print-cur');
+    if (prCurBtn) {
+      prCurBtn.addEventListener('click', () => printMonthlyStatement(prCurBtn.dataset.monthKey || ''));
+    }
+    const pnlTblWrap = document.getElementById('pnl-period-table');
+    if (pnlTblWrap) {
+      pnlTblWrap.addEventListener('click', (e) => {
+        const dlBtn = e.target.closest('[data-pnl-dl-month]');
+        if (dlBtn) {
+          downloadMonthlyStatementCsv(dlBtn.dataset.pnlDlMonth || '');
+          return;
+        }
+        const prBtn = e.target.closest('[data-pnl-print-month]');
+        if (prBtn) {
+          printMonthlyStatement(prBtn.dataset.pnlPrintMonth || '');
+        }
       });
     }
 

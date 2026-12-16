@@ -114,6 +114,7 @@ $workspaceLabels = [
     'hedge'   => 'Hedge',
     'vps'     => 'VPS',
 ];
+$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.0.5';
 $activeWorkspace = $tabToWorkspace[$activeTab] ?? 'vps';
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
 $isMoreActive = in_array($activeTab, ['market-analysis', 'risk-models', 'daily-drawdown'], true);
@@ -157,7 +158,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="text-[14px] font-extrabold tracking-tight text-slate-900 truncate">QUANT ALGO</div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[14px] font-extrabold tracking-tight text-slate-900 truncate">QUANT ALGO</span>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 font-mono text-[9px] font-bold text-indigo-700">v<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?></span>
+          </div>
           <div class="text-[11px] font-mono font-medium text-slate-500 truncate">VPS NOC · E40-70</div>
         </div>
       </div>
@@ -370,7 +374,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="text-[13px] font-extrabold tracking-tight text-slate-900 leading-tight truncate">QUANT ALGO</div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[13px] font-extrabold tracking-tight text-slate-900 leading-tight truncate">QUANT ALGO</span>
+            <span class="px-1 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 font-mono text-[9px] font-bold text-indigo-700 leading-none">v<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?></span>
+          </div>
           <div id="mobile-page-subtitle" class="text-[10px] font-mono text-slate-500 truncate"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> · E40-70</div>
         </div>
       </div>
@@ -599,6 +606,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Exness MT5 Node
         </span>
         <span class="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80">UTC+6 BDT</span>
+        <span class="px-2 py-1 rounded-md bg-indigo-50 border border-indigo-200/80 text-indigo-700 font-bold">v<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?></span>
       </div>
     </div>
 
@@ -724,7 +732,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=54"></script>
-  <script src="/assets/capital_analytics.js?v=9"></script>
+  <script src="/assets/capital_analytics.js?v=10"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=17"></script>
   <script src="/assets/hedge.js?v=8"></script>

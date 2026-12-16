@@ -1,6 +1,14 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.0.5`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
+
+## Version & Synced Release Log
+- **Current Version:** `v10.0.5` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.0.5`**: Downloadable Monthly PnL Statements (CSV + Print/PDF), permanent `monthly_pnl_statements` auto-archival + 1st-of-month fresh reset, and live in-app version badge (`VERSION` + `README.md`).
+- **`v10.0.4`**: Added **PnL (Monthly)** time-based section (`/capital-pnl`) inside Capital workspace with Monthly Hero Spotlight, Payout Calculator, Daily Calendar, Weekly/Monthly/Yearly charts & breakdown.
+- **`v10.0.3`**: Updated VPS Fixed schedule to **10:00 AM – 10:00 PM BDT** (`SCHEDULED_10_22`) + guaranteed 1st-of-month VPS auto-rollover & live Monthly Reset Timeline bar.
+- **`v10.0.1`**: Added 5th **Margin Department** inside Capital Allocation with live MT5 margin usage progress bar & strict Live MT5 Balance cap validation.
+- **`v10.0.0`**: Production baseline — 6 Workspaces (`Capital`, `Algo`, `Manual`, `Invest`, `Hedge`, `VPS`), Investment 3-Tier Risk-Hold + ETA Time-Window Gauge + Investment History, Hedge Desk, Algo Analytics, and Account Health Dashboard.
 
 ## Stack
 - **Backend API:** Pure PHP 8+ (`public/api/`) + SQLite WAL (`public/storage/vps.sqlite`) with zero-bloat auto-cleansing
