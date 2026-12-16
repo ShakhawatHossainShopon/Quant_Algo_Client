@@ -14,17 +14,23 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 bg-white">
       <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live MT5 Balance</div>
-        <div id="ca-kpi-balance" class="mt-1 text-xl font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
-        <div id="ca-kpi-equity" class="mt-1 text-xs font-mono text-slate-500 tabular-nums">Equity: $0.00</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Base Allocation Capital</div>
+        <div class="mt-1 flex items-center gap-2">
+          <div class="relative flex-1 max-w-[160px]">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+            <input id="ca-base-capital-input" type="number" step="0.01" min="0" class="w-full pl-6 pr-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-base font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button type="button" id="btn-ca-save-base" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Set</button>
+        </div>
+        <div class="mt-1 text-[11px] text-slate-500">Fixed funded pool · Trade PnL stays inside each department</div>
       </div>
       <div class="p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Department Budgets</div>
         <div id="ca-kpi-budgeted" class="mt-1 text-xl font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
-        <div id="ca-kpi-util" class="mt-1 text-xs font-mono text-slate-500 tabular-nums">0.0% of MT5 Balance</div>
+        <div id="ca-kpi-util" class="mt-1 text-xs font-mono text-slate-500 tabular-nums">0.0% of Base Capital</div>
       </div>
       <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Unbudgeted Free Reserve Pool</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Unallocated Free Pool</div>
         <div id="ca-kpi-free" class="mt-1 text-xl font-extrabold font-mono text-emerald-700 tabular-nums">$0.00</div>
         <div class="mt-1 text-xs font-mono text-slate-500">Available to allocate</div>
       </div>
@@ -36,7 +42,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
         <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Master Department Budget Allocator</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Set top-level capital ceilings for Algo, Manual, Investment, Hedge &amp; Margin departments (Total &le; Live MT5 Balance)</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Set top-level capital ceilings for Algo, Manual, Investment, Hedge &amp; Margin departments (Total &le; Base Allocation Capital)</p>
       </div>
       <span id="cap-master-util-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0% Budgeted</span>
     </div>
@@ -139,7 +145,7 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-        <span id="cap-budget-live-check" class="text-[11px] font-mono text-slate-500">Total must be &le; Live MT5 Balance</span>
+        <span id="cap-budget-live-check" class="text-[11px] font-mono text-slate-500">Total must be &le; Base Allocation Capital</span>
         <button type="submit" id="btn-cap-save-budgets" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">Save Department Budgets</button>
       </div>
     </form>

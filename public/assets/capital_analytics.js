@@ -84,9 +84,20 @@
     }
   }
 
+  function getActiveBaseCapital() {
+    const inp = document.getElementById('ca-base-capital-input');
+    if (inp && inp.value !== '') {
+      const v = parseFloat(inp.value);
+      if (Number.isFinite(v) && v >= 0) return Math.round(v * 100) / 100;
+    }
+    const d = ui.data || {};
+    const b = d.budgets || {};
+    return Number(d.base_capital_usd ?? b.base_capital_usd ?? d.mt5_balance_usd ?? 0);
+  }
+
   function updateBudgetLivePreview() {
     if (!ui.data) return;
-    const mt5Bal = Number(ui.data.mt5_balance_usd || 0);
+    const baseCap = getActiveBaseCapital();
     const mt5Margin = Number(ui.data.mt5_margin || 0);
     const algoUsed = Number((ui.data.algo && ui.data.algo.used_valuation) || 0);
 
@@ -109,23 +120,26 @@
     const safeH = Number.isFinite(h) && h > 0 ? h : 0;
     const safeMg = Number.isFinite(mg) && mg > 0 ? mg : 0;
     const tot = Math.round((safeA + safeM + safeInv + safeH + safeMg) * 100) / 100;
-    const free = Math.max(0, Math.round((mt5Bal - tot) * 100) / 100);
+    const free = Math.max(0, Math.round((baseCap - tot) * 100) / 100);
 
     // Live stacked bar preview as user edits
-    const denom = Math.max(mt5Bal, tot, 1);
+    const denom = Math.max(baseCap, tot, 1);
     const algoBarPct = Math.max(0, Math.min(100, (safeA / denom) * 100));
     const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (safeM / denom) * 100));
     const futBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct, ((safeInv + safeH) / denom) * 100));
     const mgBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct - futBarPct, (safeMg / denom) * 100));
-    const utilPct = mt5Bal > 0 ? (tot / mt5Bal) * 100 : (tot > 0 ? 100 : 0);
+    const utilPct = baseCap > 0 ? (tot / baseCap) * 100 : (tot > 0 ? 100 : 0);
 
+    setText('ca-kpi-budgeted', fmtUsd(tot));
+    setText('ca-kpi-util', `${Math.min(999, utilPct).toFixed(1)}% of Base Capital`);
+    setText('ca-kpi-free', fmtUsd(free));
     setText('cap-master-util-pill', `${Math.min(999, utilPct).toFixed(1)}% Budgeted`);
     setText('cap-bar-algo-lbl', fmtUsd(safeA));
     setText('cap-bar-manual-lbl', fmtUsd(safeM));
     setText('cap-bar-future-lbl', fmtUsd(safeInv + safeH));
     setText('cap-bar-margin-lbl', fmtUsd(safeMg));
     setText('cap-bar-avail-lbl', fmtUsd(free));
-    setText('cap-bar-total-lbl', `${fmtUsd(tot)} / ${fmtUsd(mt5Bal)}`);
+    setText('cap-bar-total-lbl', `${fmtUsd(tot)} / ${fmtUsd(baseCap)}`);
 
     const bAlgo = document.getElementById('cap-bar-algo');
     const bMan = document.getElementById('cap-bar-manual');
@@ -154,7 +168,7 @@
       dMgBar.className = `h-full transition-all duration-300 ${barToneCls(mgPct, 'bg-violet-600')}`;
     }
 
-    // Strict Balance & Floor Validation — disable Save when invalid or over Live MT5 Balance
+    // Strict Base Capital & Floor Validation — independent of live MT5 trading PnL fluctuations
     const el = document.getElementById('cap-budget-live-check');
     const saveBtn = document.getElementById('btn-cap-save-budgets');
     let blocked = false;
@@ -171,14 +185,14 @@
         el.textContent = `Algo Budget (${fmtUsd(safeA)}) cannot be lower than active Algo valuation (${fmtUsd(algoUsed)}).`;
         el.className = 'text-[11px] font-mono font-bold text-rose-700';
       }
-    } else if (tot > mt5Bal + 0.01) {
+    } else if (tot > baseCap + 0.01) {
       blocked = true;
       if (el) {
-        el.textContent = `Exceeds Live MT5 Balance by ${fmtUsd(tot - mt5Bal)} (Total ${fmtUsd(tot)} / ${fmtUsd(mt5Bal)}) — reduce allocation to save.`;
+        el.textContent = `Exceeds Base Allocation Capital by ${fmtUsd(tot - baseCap)} (Total ${fmtUsd(tot)} / ${fmtUsd(baseCap)}) — reduce allocation to save.`;
         el.className = 'text-[11px] font-mono font-bold text-rose-700';
       }
     } else if (el) {
-      el.textContent = `Total Budgeted: ${fmtUsd(tot)} / ${fmtUsd(mt5Bal)} · Free Pool: ${fmtUsd(free)}`;
+      el.textContent = `Total Budgeted: ${fmtUsd(tot)} / ${fmtUsd(baseCap)} · Unallocated Pool: ${fmtUsd(free)}`;
       el.className = 'text-[11px] font-mono text-slate-600';
     }
 
@@ -247,36 +261,18 @@
     document.querySelectorAll('[data-cap-updated]').forEach((el) => { el.textContent = updTxt; });
 
     // ---------- 1) Capital Allocation Page ----------
-    const utilPct = mt5Bal > 0 ? Math.min(100, (totalBudgeted / mt5Bal) * 100) : 0;
-    setText('ca-kpi-balance', fmtUsd(mt5Bal));
-    setText('ca-kpi-equity', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
+    const baseCap = Number(d.base_capital_usd ?? b.base_capital_usd ?? Math.max(mt5Bal, totalBudgeted));
+    const baseFreePool = Math.max(0, Math.round((baseCap - totalBudgeted) * 100) / 100);
+    const utilPct = baseCap > 0 ? Math.min(100, (totalBudgeted / baseCap) * 100) : 0;
     setText('ca-kpi-budgeted', fmtUsd(totalBudgeted));
-    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of MT5 Balance`);
-    setText('ca-kpi-free', fmtUsd(freePool));
-
-    const denom = Math.max(mt5Bal, totalBudgeted, 1);
-    const algoBarPct = Math.max(0, Math.min(100, (algoBudget / denom) * 100));
-    const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (manualBudget / denom) * 100));
-    const futBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct, ((invBudget + hedgeBudget) / denom) * 100));
-
-    setText('cap-master-util-pill', `${utilPct.toFixed(1)}% Budgeted`);
-    setText('cap-bar-algo-lbl', fmtUsd(algoBudget));
-    setText('cap-bar-manual-lbl', fmtUsd(manualBudget));
-    setText('cap-bar-future-lbl', fmtUsd(invBudget + hedgeBudget));
-    setText('cap-bar-avail-lbl', fmtUsd(freePool));
-    setText('cap-bar-total-lbl', `${fmtUsd(totalBudgeted)} / ${fmtUsd(mt5Bal)}`);
-
-    const bAlgo = document.getElementById('cap-bar-algo');
-    const bMan = document.getElementById('cap-bar-manual');
-    const bFut = document.getElementById('cap-bar-future');
-    if (bAlgo) bAlgo.style.width = `${algoBarPct.toFixed(2)}%`;
-    if (bMan) bMan.style.width = `${manBarPct.toFixed(2)}%`;
-    if (bFut) bFut.style.width = `${futBarPct.toFixed(2)}%`;
+    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of Base Capital`);
+    setText('ca-kpi-free', fmtUsd(baseFreePool));
 
     const setInp = (id, val) => {
       const el = document.getElementById(id);
       if (el && document.activeElement !== el) el.value = String(val);
     };
+    setInp('ca-base-capital-input', baseCap);
     setInp('cap-budget-algo', algoBudget);
     setInp('cap-budget-manual', manualBudget);
     setInp('cap-budget-investment', invBudget);
@@ -445,12 +441,13 @@
     const gaugesEl = document.getElementById('acc-safety-gauges');
     if (gaugesEl) {
       const freeMarginPct = Number(health.free_margin_pct ?? 100);
-      const budCoverPct = mt5Bal > 0 ? Math.min(100, (totalBudgeted / mt5Bal) * 100) : 0;
+      const baseCapForHealth = Number(d.base_capital_usd ?? b.base_capital_usd ?? mt5Bal);
+      const budCoverPct = baseCapForHealth > 0 ? Math.min(100, (totalBudgeted / baseCapForHealth) * 100) : 0;
       const overBud = Number(health.over_budget_usd || 0) > 0.01;
       const expPct = Math.min(100, Number(health.total_exposure_pct || 0));
       const rows = [
         ['Free Margin Cushion', `${freeMarginPct.toFixed(1)}%`, freeMarginPct, freeMarginPct >= 70 ? 'bg-emerald-600' : freeMarginPct >= 40 ? 'bg-amber-500' : 'bg-rose-600'],
-        ['Budgets / MT5 Balance', overBud ? `OVER (+${fmtUsd(health.over_budget_usd)})` : `${budCoverPct.toFixed(1)}%`, overBud ? 100 : budCoverPct, overBud ? 'bg-rose-600' : 'bg-indigo-600'],
+        ['Budgets / Base Capital', overBud ? `OVER (+${fmtUsd(health.over_budget_usd)})` : `${budCoverPct.toFixed(1)}%`, overBud ? 100 : budCoverPct, overBud ? 'bg-rose-600' : 'bg-indigo-600'],
         ['Active Desk Risk Load', `${Number(health.total_exposure_pct || 0).toFixed(1)}%`, expPct, expPct >= 85 ? 'bg-rose-600' : expPct >= 60 ? 'bg-amber-500' : 'bg-sky-600'],
       ];
       gaugesEl.innerHTML = rows.map(([lbl, valTxt, w, cls]) => `
@@ -799,10 +796,34 @@
       btn.addEventListener('click', () => loadOverview(false));
     });
 
-    ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
+    ['ca-base-capital-input', 'cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', updateBudgetLivePreview);
     });
+
+    const btnSaveBase = document.getElementById('btn-ca-save-base');
+    if (btnSaveBase) {
+      btnSaveBase.addEventListener('click', async () => {
+        const val = parseFloat((document.getElementById('ca-base-capital-input') || {}).value);
+        if (!Number.isFinite(val) || val < 0) {
+          S().showToast('Enter a valid non-negative Base Allocation Capital', true);
+          return;
+        }
+        btnSaveBase.disabled = true;
+        try {
+          const res = await S().api('/capital/base-capital', {
+            method: 'POST',
+            body: { base_capital_usd: Number(val.toFixed(2)) },
+          });
+          S().showToast((res && res.message) || 'Base Allocation Capital updated');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed to update Base Allocation Capital', true);
+        } finally {
+          btnSaveBase.disabled = false;
+        }
+      });
+    }
 
     const budgetForm = document.getElementById('form-cap-budgets');
     if (budgetForm) {
@@ -814,15 +835,15 @@
         const investment = parseFloat((document.getElementById('cap-budget-investment') || {}).value) || 0;
         const hedge = parseFloat((document.getElementById('cap-budget-hedge') || {}).value) || 0;
         const margin = parseFloat((document.getElementById('cap-budget-margin') || {}).value) || 0;
-        const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
+        const baseCap = getActiveBaseCapital();
         const tot = Math.round((algo + manual + investment + hedge + margin) * 100) / 100;
 
         if (!Number.isFinite(algo) || algo < 0 || !Number.isFinite(manual) || manual < 0 || investment < 0 || hedge < 0 || margin < 0) {
           S().showToast('Enter valid non-negative department budgets', true);
           return;
         }
-        if (tot > mt5Bal + 0.01) {
-          S().showToast(`Total Department Budgets (${fmtUsd(tot)}) cannot exceed Live MT5 Balance (${fmtUsd(mt5Bal)})`, true);
+        if (tot > baseCap + 0.01) {
+          S().showToast(`Total Department Budgets (${fmtUsd(tot)}) cannot exceed Base Allocation Capital (${fmtUsd(baseCap)})`, true);
           updateBudgetLivePreview();
           return;
         }
@@ -830,7 +851,7 @@
         try {
           const res = await S().api('/capital/budgets', {
             method: 'POST',
-            body: { algo, manual, investment, hedge, margin },
+            body: { base_capital_usd: baseCap, algo, manual, investment, hedge, margin },
           });
           S().showToast((res && res.message) || 'Department budgets saved');
           await loadOverview(true);
