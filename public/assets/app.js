@@ -143,8 +143,8 @@
         reasonText = 'Cause: Critical Low Battery Shutdown (<=15% on DC)';
         bannerDetail.textContent = `Laptop shut down safely on critical low battery ${fmtLiveTimer(elapsed)} ago. Plug in AC power and turn on manually.`;
       } else if ((raw === 'NIGHT_SLEEP' || sc === 'NIGHT_SLEEP') && elapsed > 25) {
-        headline = '🌙 Night Sleep — Next Wake 12:00 PM BDT';
-        reasonText = 'Cause: Scheduled Night Sleep (9:00 PM – 12:00 PM BDT)';
+        headline = '🌙 Night Sleep — Next Wake 10:00 AM BDT';
+        reasonText = 'Cause: Scheduled Night Sleep (10:00 PM – 10:00 AM BDT)';
       } else if ((raw === 'POWER_CUT_SLEEP' || sc === 'POWER_CUT_SLEEP') && elapsed > 25 && elapsed <= 21600) {
         headline = `🔋 Power-Cut Sleep (${fmtLiveTimer(elapsed)} · 5m RTC Auto-Wake)`;
         reasonText = 'Cause: AC Electricity Outage — Laptop in S3 Sleep on Battery';
@@ -177,24 +177,24 @@
     const cdCard = document.getElementById('sleep-countdown-card');
     const cdText = document.getElementById('sleep-countdown-text');
     const mode = (s.vps_mode || '').toUpperCase();
-    if (mode === 'SCHEDULED_12_21' || mode === 'SCHEDULED_12_20' || mode === 'SCHEDULED_11_20') {
+    if (mode === 'SCHEDULED_10_22' || mode === 'SCHEDULED_12_21' || mode === 'SCHEDULED_12_20' || mode === 'SCHEDULED_11_20') {
       const bdtNow = new Date((serverNow + 21600) * 1000);
       const y = bdtNow.getUTCFullYear();
       const m = bdtNow.getUTCMonth();
       const d = bdtNow.getUTCDate();
       const h = bdtNow.getUTCHours();
 
-      const today12 = Math.floor(Date.UTC(y, m, d, 12, 0, 0) / 1000) - 21600;
-      const today21 = Math.floor(Date.UTC(y, m, d, 21, 0, 0) / 1000) - 21600;
-      const tomorrow12 = today12 + 86400;
+      const today10 = Math.floor(Date.UTC(y, m, d, 10, 0, 0) / 1000) - 21600;
+      const today22 = Math.floor(Date.UTC(y, m, d, 22, 0, 0) / 1000) - 21600;
+      const tomorrow10 = today10 + 86400;
 
-      if (h >= 12 && h < 21) {
-        const rem = Math.max(0, today21 - serverNow);
-        cdText.textContent = `⏳ Sleep at 9 PM · ${fmtLiveTimer(rem)} left`;
+      if (h >= 10 && h < 22) {
+        const rem = Math.max(0, today22 - serverNow);
+        cdText.textContent = `⏳ Sleep at 10 PM · ${fmtLiveTimer(rem)} left`;
       } else {
-        const targetWake = h >= 21 ? tomorrow12 : today12;
+        const targetWake = h >= 22 ? tomorrow10 : today10;
         const rem = Math.max(0, targetWake - serverNow);
-        cdText.textContent = `⏳ Wake at 12 PM · ${fmtLiveTimer(rem)} left`;
+        cdText.textContent = `⏳ Wake at 10 AM · ${fmtLiveTimer(rem)} left`;
       }
       cdCard.classList.remove('hidden');
     } else {
@@ -267,7 +267,7 @@
     }
 
     // 1. Mode buttons
-    const isScheduled = s.vps_mode === 'SCHEDULED_12_21' || s.vps_mode === 'SCHEDULED_12_20' || s.vps_mode === 'SCHEDULED_11_20';
+    const isScheduled = s.vps_mode === 'SCHEDULED_10_22' || s.vps_mode === 'SCHEDULED_12_21' || s.vps_mode === 'SCHEDULED_12_20' || s.vps_mode === 'SCHEDULED_11_20';
     document.getElementById('btn-mode-day').classList.toggle('active-day', isScheduled);
     document.getElementById('btn-mode-247').classList.toggle('active-247', s.vps_mode === 'FULL_24_7');
 

@@ -20,7 +20,7 @@
             <div class="flex flex-col sm:items-start xl:items-end gap-2 shrink-0">
               <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Operating Mode (1-Click)</div>
               <div class="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 w-full sm:w-auto">
-                <button id="btn-mode-day" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="SCHEDULED_12_21">☀️ Fixed (12 PM – 9 PM BDT)</button>
+                <button id="btn-mode-day" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="SCHEDULED_10_22">☀️ Fixed (10 AM – 10 PM BDT)</button>
                 <button id="btn-mode-247" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="FULL_24_7">🔥 24/7 Full VPS</button>
               </div>
               <div id="sleep-countdown-card" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-mono font-semibold text-indigo-700">

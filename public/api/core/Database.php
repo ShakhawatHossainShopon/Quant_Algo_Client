@@ -669,7 +669,7 @@ class Database
             // Classify the gap accurately with human-readable cause
             if ($lastType === 'NIGHT_SLEEP') {
                 $gapType = 'NIGHT_SLEEP';
-                $gapReason = 'Scheduled Night Sleep (9 PM - 12 PM BDT)';
+                $gapReason = 'Scheduled Night Sleep (10 PM - 10 AM BDT)';
             } elseif ($lastType === 'POWER_CUT_SLEEP') {
                 $gapType = 'POWER_CUT_SLEEP';
                 $gapReason = 'AC Power Cut (Battery S3 Sleep)';
@@ -891,7 +891,7 @@ class Database
         $vpsStatus = $fields['vps_status'] ?? ($current['vps_status'] ?? 'ONLINE');
         $stateCode = $fields['state_code'] ?? ($current['state_code'] ?? 'ACTIVE');
         $stateReason = array_key_exists('state_reason', $fields) ? (string)$fields['state_reason'] : (string)($current['state_reason'] ?? '');
-        $vpsMode = $fields['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_12_21');
+        $vpsMode = $fields['vps_mode'] ?? ($current['vps_mode'] ?? 'SCHEDULED_10_22');
         $lidState = $fields['lid_state'] ?? ($current['lid_state'] ?? 'UNKNOWN');
         $lastHeartbeat = $fields['last_heartbeat'] ?? ($current['last_heartbeat'] ?? time());
         $nextWakeIso = array_key_exists('next_wake_iso', $fields) ? $fields['next_wake_iso'] : ($current['next_wake_iso'] ?? null);
