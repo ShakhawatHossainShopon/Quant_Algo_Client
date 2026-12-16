@@ -157,16 +157,22 @@
     const snap = ui.snapshot || {};
     const invBudget = Number(snap.investment_budget_usd || 0);
     const tier = snap.tier_config || { long_term_pct: 50, medium_range_pct: 30, short_term_pct: 20 };
-    const ltAllocated = Number(snap.long_term_allocated_usd || 0);
-    const ltBudget = Number(tier.long_term_budget_usd ?? (invBudget * (Number(tier.long_term_pct || 50) / 100)));
+    const tStatsAll = snap.tier_stats || {};
+    const ltStats = tStatsAll.LONG_TERM || {};
+    const ltAllocated = Number(ltStats.allocated_usd ?? snap.long_term_allocated_usd ?? 0);
+    const ltBudget = Number(ltStats.budget_usd ?? tier.long_term_budget_usd ?? (invBudget * (Number(tier.long_term_pct || 50) / 100)));
     const ltRemaining = Math.max(0, ltBudget - ltAllocated);
+
+    const totalInvAllocated = Number(ltAllocated)
+      + Number((tStatsAll.MID_TERM && tStatsAll.MID_TERM.allocated_usd) || snap.mid_term_allocated_usd || 0)
+      + Number((tStatsAll.SHORT_TERM && tStatsAll.SHORT_TERM.allocated_usd) || snap.short_term_allocated_usd || 0);
 
     setText('inv-last-updated', `Updated ${new Date().toLocaleTimeString()}`);
 
-    // Investment Home Budget Bar
-    const invRem = Math.max(0, invBudget - ltAllocated);
-    const invPct = invBudget > 0 ? Math.min(100, (ltAllocated / invBudget) * 100) : 0;
-    setText('inv-budget-summary', `${fmtUsd(ltAllocated)} Allocated / ${fmtUsd(invBudget)} Investment Budget (${invPct.toFixed(1)}%)`);
+    // Investment Home Budget Bar (across all 3 tiers)
+    const invRem = Math.max(0, invBudget - totalInvAllocated);
+    const invPct = invBudget > 0 ? Math.min(100, (totalInvAllocated / invBudget) * 100) : 0;
+    setText('inv-budget-summary', `${fmtUsd(totalInvAllocated)} Allocated / ${fmtUsd(invBudget)} Investment Budget (${invPct.toFixed(1)}%)`);
     setText('inv-budget-remaining', `${fmtUsd(invRem)} Remaining`);
     const invBar = document.getElementById('inv-budget-bar');
     if (invBar) invBar.style.width = `${invPct.toFixed(1)}%`;
@@ -185,12 +191,24 @@
     renderAssetList(assets);
     renderCorrelationHeatmap(snap.last_correlation || { symbols: [], matrix: [] });
 
-    // Long-Term Page
+    // Long-Term Page Hard Cap Progress & Halt State
     const ltPct = ltBudget > 0 ? Math.min(100, (ltAllocated / ltBudget) * 100) : 0;
-    setText('lt-tier-budget-summary', `Long-Term Allocated: ${fmtUsd(ltAllocated)} / ${fmtUsd(ltBudget)} (${ltPct.toFixed(1)}%)`);
+    const ltHalted = Boolean(ltStats.halted ?? (ltBudget <= 0 || ltRemaining <= 0.01));
+    setText('lt-tier-budget-summary', `Long-Term (${tier.long_term_pct ?? 50}%): ${fmtUsd(ltAllocated)} Used / ${fmtUsd(ltBudget)} Hard Cap (${ltPct.toFixed(1)}%)`);
     setText('lt-tier-budget-remaining', `${fmtUsd(ltRemaining)} Remaining`);
     const ltBar = document.getElementById('lt-tier-budget-bar');
-    if (ltBar) ltBar.style.width = `${ltPct.toFixed(1)}%`;
+    if (ltBar) {
+      ltBar.style.width = `${ltPct.toFixed(1)}%`;
+      ltBar.className = `h-full rounded-full transition-all duration-300 ${ltHalted ? 'bg-rose-600' : 'bg-indigo-600'}`;
+    }
+    const ltHaltPill = document.getElementById('lt-halt-pill');
+    if (ltHaltPill) ltHaltPill.classList.toggle('hidden', !ltHalted);
+    const ltOpenBtn = document.querySelector('#form-lt-open-pos [type="submit"]');
+    if (ltOpenBtn && !ltOpenBtn.dataset.loading) {
+      ltOpenBtn.disabled = ltHalted;
+      ltOpenBtn.classList.toggle('opacity-50', ltHalted);
+      ltOpenBtn.classList.toggle('cursor-not-allowed', ltHalted);
+    }
 
     renderLongTermBaskets(snap);
     renderAnalysisAndBuilder(snap);
@@ -291,46 +309,27 @@
 
   function renderLongTermBaskets(snap) {
     const baskets = Array.isArray(snap.baskets) ? snap.baskets : [];
-    const strip = document.getElementById('lt-baskets-strip');
-    if (strip) {
-      if (!baskets.length) {
-        strip.innerHTML = `<span class="text-slate-400">No Long-Term baskets yet — create your first basket above.</span>`;
-      } else {
-        if (!ui.selectedBasketId || !baskets.some((b) => Number(b.id) === Number(ui.selectedBasketId))) {
-          ui.selectedBasketId = Number(baskets[0].id);
-        }
-        strip.innerHTML = baskets.map((b) => {
-          const active = Number(b.id) === Number(ui.selectedBasketId);
-          return `
-            <div class="inline-flex items-center rounded-lg border ${active ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-700'}">
-              <button type="button" data-lt-select-basket="${esc(b.id)}" class="px-3 py-1.5 text-xs font-bold">${esc(b.name)} (${fmtUsd(b.allocated_budget_usd)})</button>
-              <button type="button" data-lt-del-basket="${esc(b.id)}" class="pr-2 text-rose-500 hover:text-rose-700 text-[11px] font-bold" title="Delete basket">✕</button>
-            </div>`;
-        }).join('');
-      }
-    }
+    const ltBids = new Set(baskets.filter((b) => String(b.tier || 'LONG_TERM').toUpperCase() === 'LONG_TERM').map((b) => Number(b.id)));
+    const firstLt = baskets.find((b) => String(b.tier || 'LONG_TERM').toUpperCase() === 'LONG_TERM');
+    ui.selectedBasketId = firstLt ? Number(firstLt.id) : 0;
 
-    const activeBasket = baskets.find((b) => Number(b.id) === Number(ui.selectedBasketId)) || null;
     const allPos = Array.isArray(snap.positions) ? snap.positions : [];
     const allHedges = Array.isArray(snap.hedges) ? snap.hedges : [];
-    const posList = activeBasket ? allPos.filter((p) => Number(p.basket_id) === Number(activeBasket.id)) : [];
-    const hedgeList = activeBasket ? allHedges.filter((h) => Number(h.basket_id) === Number(activeBasket.id)) : allHedges;
+    const posList = allPos.filter((p) => ltBids.has(Number(p.basket_id)));
+    const hedgeList = allHedges.filter((h) => ltBids.has(Number(h.basket_id)));
 
-    setText('lt-active-basket-title', activeBasket ? `${activeBasket.name} — Active Slots (${posList.length} / 5)` : 'Active Basket Slots (0 / 5)');
-    setText('lt-slots-pill', `${posList.length} / 5 Slots`);
+    setText('lt-active-basket-title', `Active Long-Term Positions (${posList.length})`);
+    setText('lt-slots-pill', `${posList.length} Active`);
 
     const slotsEl = document.getElementById('lt-active-slots');
     if (slotsEl) {
-      if (!activeBasket) {
-        slotsEl.innerHTML = `<div class="py-6 text-slate-400">Create or select a Long-Term basket above.</div>`;
-      } else if (!posList.length) {
-        slotsEl.innerHTML = `<div class="py-6 text-slate-400">0 / 5 slots used. Use Guided Slot Entry on the right to open a position.</div>`;
+      if (!posList.length) {
+        slotsEl.innerHTML = `<div class="py-6 text-slate-400">No active Long-Term positions. Use Guided Slot Entry on the right to open one.</div>`;
       } else {
         const totVal = posList.reduce((acc, p) => acc + Math.max(0, Number(p.current_value_usd || p.allocated_usd || 0)), 0) || 1;
         slotsEl.innerHTML = posList.map((p) => {
           const curVal = Number(p.current_value_usd || p.allocated_usd || 0);
           const curWt = ((curVal / totVal) * 100).toFixed(1);
-          const tgtWt = Number(p.target_weight_pct || 0).toFixed(1);
           const pnl = Number(p.floating_pnl_usd || 0);
           return `
             <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2 text-left">
@@ -343,7 +342,7 @@
                 <strong class="text-xs ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(pnl)} · Swap ${fmtSignedUsd(p.swap_usd || 0)}</strong>
               </div>
               <div class="flex items-center justify-between text-[10px] text-slate-600">
-                <span>Weight: <strong>${curWt}%</strong> vs Target <strong>${tgtWt}%</strong></span>
+                <span>Allocated: <strong>${fmtUsd(p.allocated_usd)}</strong> (${curWt}% of portfolio)</span>
                 <span>Value: ${fmtUsd(curVal)}</span>
               </div>
               <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
@@ -891,10 +890,22 @@
     const rem = Math.max(0, budget - alloc);
     const pct = budget > 0 ? Math.min(100, (alloc / budget) * 100) : 0;
     const label = tierKey === 'MID_TERM' ? `Mid-Term (${tierPct}%)` : `Short-Term (${tierPct}%)`;
-    setText(`${prefix}-tier-budget-summary`, `${label} Allocated: ${fmtUsd(alloc)} / ${fmtUsd(budget)}`);
+    const halted = Boolean(tStats.halted ?? (budget <= 0 || rem <= 0.01));
+    setText(`${prefix}-tier-budget-summary`, `${label}: ${fmtUsd(alloc)} Used / ${fmtUsd(budget)} Hard Cap (${pct.toFixed(1)}%)`);
     setText(`${prefix}-tier-budget-remaining`, `${fmtUsd(rem)} Remaining`);
     const bar = document.getElementById(`${prefix}-tier-budget-bar`);
-    if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+    if (bar) {
+      bar.style.width = `${pct.toFixed(1)}%`;
+      bar.className = `h-full rounded-full transition-all duration-300 ${halted ? 'bg-rose-600' : 'bg-indigo-600'}`;
+    }
+    const haltPill = document.getElementById(`${prefix}-halt-pill`);
+    if (haltPill) haltPill.classList.toggle('hidden', !halted);
+    const openBtn = document.querySelector(`#form-${prefix}-open-pos [type="submit"]`);
+    if (openBtn && !openBtn.dataset.loading) {
+      openBtn.disabled = halted;
+      openBtn.classList.toggle('opacity-50', halted);
+      openBtn.classList.toggle('cursor-not-allowed', halted);
+    }
 
     const brief = (snap.briefings && snap.briefings[tierKey]) || {};
     const bEl = document.getElementById(`${prefix}-briefing-body`);
@@ -915,25 +926,14 @@
       if (cur && assets.some((a) => a.base_symbol === cur)) symSel.value = cur;
     }
 
-    const baskets = (snap.baskets || []).filter((b) => String(b.tier || 'LONG_TERM') === tierKey);
+    const baskets = (snap.baskets || []).filter((b) => String(b.tier || 'LONG_TERM').toUpperCase() === tierKey);
+    const tierBids = new Set(baskets.map((b) => Number(b.id)));
     const stateKey = prefix === 'mt' ? 'mtBasketId' : 'stBasketId';
-    if (!baskets.some((b) => Number(b.id) === Number(extraState[stateKey]))) {
-      extraState[stateKey] = baskets.length ? Number(baskets[0].id) : null;
-    }
-    const strip = document.getElementById(`${prefix}-baskets-strip`);
-    if (strip) {
-      strip.innerHTML = baskets.length
-        ? baskets.map((b) => {
-          const active = Number(b.id) === Number(extraState[stateKey]);
-          return `<button type="button" data-extra-sel="${prefix}:${b.id}" class="px-3 py-1.5 rounded-lg border text-xs font-semibold ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">${esc(b.name)} (${fmtUsd(b.allocated_budget_usd)})</button>`;
-        }).join('')
-        : `No ${label} baskets created yet.`;
-    }
+    extraState[stateKey] = baskets.length ? Number(baskets[0].id) : 0;
 
-    const selId = extraState[stateKey];
-    const pos = (snap.positions || []).filter((p) => Number(p.basket_id) === Number(selId));
-    setText(`${prefix}-active-basket-title`, `Active Basket Slots (${pos.length} / 5)`);
-    setText(`${prefix}-slots-pill`, `${pos.length} / 5 Slots`);
+    const pos = (snap.positions || []).filter((p) => tierBids.has(Number(p.basket_id)));
+    setText(`${prefix}-active-basket-title`, `Active ${tierKey === 'MID_TERM' ? 'Mid-Term' : 'Short-Term'} Positions (${pos.length})`);
+    setText(`${prefix}-slots-pill`, `${pos.length} Active`);
     const slotsEl = document.getElementById(`${prefix}-active-slots`);
     if (slotsEl) {
       slotsEl.innerHTML = pos.length
@@ -950,10 +950,9 @@
             </div>
           `;
         }).join('')
-        : `Select or create a ${label} basket to manage its 5 active slots.`;
+        : `No active ${label} positions yet. Open one using Guided Entry.`;
     }
 
-    const tierBids = new Set(baskets.map((b) => Number(b.id)));
     const hdgs = (snap.hedges || []).filter((h) => tierBids.has(Number(h.basket_id)));
     setText(`${prefix}-hedge-count-pill`, `${hdgs.length} Locked`);
     const hEl = document.getElementById(`${prefix}-hedges-list`);

@@ -34,7 +34,6 @@
       </div>
       <div class="flex items-center gap-2">
         <button type="button" id="btn-inv-load-top5" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700">Load Top-5 Suggestion</button>
-        <button type="button" id="btn-inv-save-as-basket" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save to Long-Term Basket</button>
       </div>
     </div>
 

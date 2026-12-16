@@ -263,9 +263,9 @@ class CapitalController
 
         $invSnap = $this->db->getInvestmentSnapshot();
         $invUsed = 0.0;
-        foreach (($invSnap['baskets'] ?? []) as $b) {
-            if (is_array($b)) {
-                $invUsed += (float)($b['allocated_budget_usd'] ?? 0.0);
+        foreach (($invSnap['positions'] ?? []) as $p) {
+            if (is_array($p)) {
+                $invUsed += (float)($p['allocated_usd'] ?? 0.0);
             }
         }
         $invUsed = round($invUsed, 2);

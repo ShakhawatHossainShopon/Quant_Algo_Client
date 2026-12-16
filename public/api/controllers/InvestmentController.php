@@ -56,15 +56,23 @@ class InvestmentController
         $invSnap['tier_config'] = $tierCfg;
 
         $baskets = is_array($invSnap['baskets'] ?? null) ? $invSnap['baskets'] : [];
+        $positions = is_array($invSnap['positions'] ?? null) ? $invSnap['positions'] : [];
+        $bTierMap = [];
+        foreach ($baskets as $b) {
+            if (is_array($b) && isset($b['id'])) {
+                $bTierMap[(int)$b['id']] = strtoupper((string)($b['tier'] ?? 'LONG_TERM'));
+            }
+        }
         $ltAlloc = 0.0;
         $mrAlloc = 0.0;
         $stAlloc = 0.0;
-        foreach ($baskets as $b) {
-            $bt = strtoupper((string)($b['tier'] ?? 'LONG_TERM'));
-            $ba = (float)($b['allocated_budget_usd'] ?? 0.0);
-            if ($bt === 'MID_TERM') $mrAlloc += $ba;
-            elseif ($bt === 'SHORT_TERM') $stAlloc += $ba;
-            else $ltAlloc += $ba;
+        foreach ($positions as $p) {
+            if (!is_array($p)) continue;
+            $pt = $bTierMap[(int)($p['basket_id'] ?? 0)] ?? 'LONG_TERM';
+            $pa = (float)($p['allocated_usd'] ?? 0.0);
+            if ($pt === 'MID_TERM') $mrAlloc += $pa;
+            elseif ($pt === 'SHORT_TERM') $stAlloc += $pa;
+            else $ltAlloc += $pa;
         }
         $tierStats = is_array($invSnap['tier_stats'] ?? null) ? $invSnap['tier_stats'] : [];
         $tierStats['LONG_TERM'] = array_merge($tierStats['LONG_TERM'] ?? [], [

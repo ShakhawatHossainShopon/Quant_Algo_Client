@@ -34,7 +34,6 @@
       </div>
       <div class="flex items-center gap-2">
         <button type="button" id="btn-mt-load-top5" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700">Load Top-5 Suggestion</button>
-        <button type="button" id="btn-mt-save-basket" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save to Mid-Term Basket</button>
       </div>
     </div>
     <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">

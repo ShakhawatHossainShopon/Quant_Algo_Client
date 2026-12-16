@@ -8,9 +8,9 @@
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Mid-Term Portfolio (W1/D1 · 3M–1Y)</h2>
           <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Magic #830001</span>
-          <span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">30% Tier Target · 20% Dry Powder</span>
+          <span id="mt-halt-pill" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold uppercase">HALTED · CAP REACHED</span>
         </div>
-        <p class="text-xs text-slate-500 mt-0.5">Multi-Basket Macro/Cycle Manager · Max 5 Active Slots/Basket · Human-in-the-Loop Only</p>
+        <p class="text-xs text-slate-500 mt-0.5">Mid-Term Category Portfolio · Unlimited Positions · Hard Capital &amp; Loss Cap Enforced</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <button type="button" data-tier-scan="MID_TERM" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700">Refresh Info Briefing</button>
@@ -35,33 +35,18 @@
     <div id="mt-briefing-body" class="mt-1 text-slate-600 font-mono">Waiting for Mid-Term Quant+ML briefing…</div>
   </section>
 
-  <!-- Multiple Mid-Term Baskets -->
-  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Mid-Term Baskets</h3>
-      <form id="form-mt-create-basket" class="flex flex-wrap items-center gap-2">
-        <input id="mt-new-basket-name" type="text" maxlength="60" required placeholder="Basket Name (e.g. Q2 Cycle)" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900 w-44" />
-        <input id="mt-new-basket-budget" type="number" step="0.01" min="0" required placeholder="Budget $" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 w-24" />
-        <button type="submit" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">+ Create Basket</button>
-      </form>
-    </div>
-    <div id="mt-baskets-strip" class="p-3 flex flex-wrap gap-2 text-xs font-mono text-slate-500">
-      No Mid-Term baskets created yet.
-    </div>
-  </section>
-
-  <!-- Active Slots + Guided Entry -->
+  <!-- Active Positions + Guided Entry -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
     <section class="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
         <div>
-          <h3 id="mt-active-basket-title" class="text-xs sm:text-sm font-extrabold text-slate-900">Active Basket Slots (0 / 5)</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">User decides Add, Trim, Hedge Lock, or Close (GOLD/XAU excluded)</p>
+          <h3 id="mt-active-basket-title" class="text-xs sm:text-sm font-extrabold text-slate-900">Active Mid-Term Positions (0)</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Unlimited positions within Hard Tier Capital Cap (GOLD/XAU excluded)</p>
         </div>
-        <span id="mt-slots-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0 / 5 Slots</span>
+        <span id="mt-slots-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0 Active</span>
       </div>
       <div id="mt-active-slots" class="p-4 space-y-3 text-xs text-slate-400 font-mono text-center">
-        Select or create a Mid-Term basket to manage its 5 active slots.
+        No active Mid-Term positions yet. Open one using Guided Entry.
       </div>
     </section>
 
