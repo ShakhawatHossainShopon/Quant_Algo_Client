@@ -109,6 +109,13 @@
             <input id="mt-open-vol" type="number" step="0.01" min="0.01" value="0.01" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
           </label>
         </div>
+        <div id="mt-drop-suggest-box" class="rounded-lg border border-indigo-200/80 bg-indigo-50/50 px-2.5 py-2 space-y-1 text-[11px] font-mono">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span id="mt-suggest-text" class="text-indigo-900 font-semibold">Suggested for Mid-Term (1M–3M): —</span>
+            <button type="button" id="mt-apply-suggest" data-apply-suggest="mt" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold transition">Apply</button>
+          </div>
+          <div id="mt-eta-readout" class="text-[10px] text-slate-600">Est. Time: —</div>
+        </div>
         <div id="mt-calc-preview" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1 text-[11px] font-mono text-slate-700">
           <div class="flex justify-between"><span>Entry / Trigger:</span><strong id="mt-prev-trigger">—</strong></div>
           <div class="flex justify-between"><span>Risk (Held $):</span><strong id="mt-prev-risk" class="text-amber-700">$0.00</strong></div>

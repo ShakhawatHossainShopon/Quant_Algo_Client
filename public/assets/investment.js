@@ -41,12 +41,20 @@
     if (el) el.textContent = String(txt);
   }
 
+  function parseIsoMs(isoStr) {
+    if (!isoStr) return NaN;
+    let s = String(isoStr).trim();
+    if (!s) return NaN;
+    // Normalize space separator & truncate microseconds (>3 fractional digits) for Safari/WebView compatibility
+    s = s.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1');
+    if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) s += 'Z';
+    return Date.parse(s);
+  }
+
   function fmtElapsedIso(isoStr) {
-    if (!isoStr) return '0s';
-    const ms = Date.now() - Date.parse(isoStr);
-    if (!Number.isFinite(ms) || ms < 0) return '0s';
-    const sec = Math.floor(ms / 1000);
-    if (S().fmtDuration) return S().fmtDuration(sec);
+    const t = parseIsoMs(isoStr);
+    if (!Number.isFinite(t)) return '0s';
+    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
     const d = Math.floor(sec / 86400);
     const h = Math.floor((sec % 86400) / 3600);
     const m = Math.floor((sec % 3600) / 60);
@@ -61,8 +69,61 @@
     document.querySelectorAll('[data-elapsed-since]').forEach((el) => {
       const iso = el.getAttribute('data-elapsed-since');
       const prefix = el.getAttribute('data-elapsed-prefix') || '';
-      el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}` : `${prefix}0s`;
+      const suffix = el.getAttribute('data-elapsed-suffix') || '';
+      el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}${suffix}` : `${prefix}0s${suffix}`;
     });
+  }
+
+  function fmtEtaDays(days) {
+    const d = Number(days || 0);
+    if (!Number.isFinite(d) || d <= 0) return '~1d';
+    if (d < 1.0) return `~${d.toFixed(1)}d`;
+    if (d < 21.0) return `~${Math.round(d)}d`;
+    if (d < 60.0) return `~${(d / 7).toFixed(1)}w`;
+    return `~${(d / 30).toFixed(1)}m`;
+  }
+
+  function interpolateEta(rangeEta, targetPct) {
+    if (!rangeEta || !Array.isArray(rangeEta.eta_curve) || !rangeEta.eta_curve.length) return null;
+    const pct = Math.max(0.1, Number(targetPct || 1.0));
+    const curve = rangeEta.eta_curve;
+    const tr = Math.max(0.1, Number(rangeEta.avg_daily_tr_pct || 1.0));
+    const calPerBar = Math.max(1.0, Number(rangeEta.cal_per_bar || 1.3));
+    if (pct <= Number(curve[0].pct)) {
+      const p0 = curve[0];
+      const r = pct / Math.max(0.1, Number(p0.pct));
+      const f = Math.max(0.5, Number(p0.fast_days) * r);
+      const t = Math.max(f, Number(p0.typical_days) * r);
+      const s = Math.max(t, Number(p0.slow_days) * r);
+      return { fast_days: f, typical_days: t, slow_days: s, hit_count: Number(p0.hit_count || 0), estimated: Boolean(p0.estimated) };
+    }
+    const last = curve[curve.length - 1];
+    if (pct >= Number(last.pct)) {
+      const typ = Math.max(Number(last.typical_days), Math.pow(pct / tr, 1.4) * calPerBar);
+      return { fast_days: Math.max(0.5, typ * 0.55), typical_days: typ, slow_days: typ * 1.65, hit_count: Number(last.hit_count || 0), estimated: true };
+    }
+    for (let i = 0; i < curve.length - 1; i++) {
+      const a = curve[i];
+      const b = curve[i + 1];
+      const pa = Number(a.pct);
+      const pb = Number(b.pct);
+      if (pct >= pa && pct <= pb) {
+        const w = (pct - pa) / Math.max(1e-9, pb - pa);
+        const f = Number(a.fast_days) + w * (Number(b.fast_days) - Number(a.fast_days));
+        const t = Math.max(f, Number(a.typical_days) + w * (Number(b.typical_days) - Number(a.typical_days)));
+        const s = Math.max(t, Number(a.slow_days) + w * (Number(b.slow_days) - Number(a.slow_days)));
+        const hc = Math.round(Number(a.hit_count || 0) * (1 - w) + Number(b.hit_count || 0) * w);
+        return { fast_days: f, typical_days: t, slow_days: s, hit_count: hc, estimated: Boolean(a.estimated || b.estimated) };
+      }
+    }
+    return last;
+  }
+
+  function getAssetRangeEta(symbol) {
+    const sym = String(symbol || '').toUpperCase();
+    const list = (ui.snapshot && Array.isArray(ui.snapshot.assets)) ? ui.snapshot.assets : [];
+    const found = list.find((x) => String(x.base_symbol || '').toUpperCase() === sym);
+    return (found && found.range_eta) || null;
   }
 
   function renderSvgDonut(containerId, slices, centerLabel) {
@@ -336,8 +397,8 @@
 
   function fmtDurationBetween(startIso, endIso) {
     if (!startIso || !endIso) return '0s';
-    const a = new Date(startIso).getTime();
-    const b = new Date(endIso).getTime();
+    const a = parseIsoMs(startIso);
+    const b = parseIsoMs(endIso);
     if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return '0s';
     const sec = Math.floor((b - a) / 1000);
     const d = Math.floor(sec / 86400);
@@ -360,6 +421,7 @@
       if (startedAt) {
         pTimerEl.setAttribute('data-elapsed-since', startedAt);
         pTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
+        pTimerEl.setAttribute('data-elapsed-suffix', '');
         pTimerEl.textContent = `Elapsed: ${fmtElapsedIso(startedAt)}`;
       } else {
         pTimerEl.removeAttribute('data-elapsed-since');
@@ -372,6 +434,7 @@
       if (lastRebalAt) {
         rebalEl.setAttribute('data-elapsed-since', lastRebalAt);
         rebalEl.setAttribute('data-elapsed-prefix', 'Last Rebalance: ');
+        rebalEl.setAttribute('data-elapsed-suffix', ' ago');
         rebalEl.textContent = `Last Rebalance: ${fmtElapsedIso(lastRebalAt)} ago`;
         rebalEl.title = lastSum || '';
       } else {
@@ -425,19 +488,6 @@
     const allHedges = Array.isArray(snap.hedges) ? snap.hedges : [];
     const posList = allPos.filter((p) => ltBids.has(Number(p.basket_id)));
     const hedgeList = allHedges.filter((h) => ltBids.has(Number(h.basket_id)));
-
-    const ltTimerEl = document.getElementById('lt-portfolio-timer');
-    if (ltTimerEl) {
-      const earliest = posList.map((p) => p.opened_at).filter(Boolean).sort()[0] || '';
-      if (earliest) {
-        ltTimerEl.setAttribute('data-elapsed-since', earliest);
-        ltTimerEl.setAttribute('data-elapsed-prefix', 'Elapsed: ');
-        ltTimerEl.textContent = `Elapsed: ${fmtElapsedIso(earliest)}`;
-      } else {
-        ltTimerEl.removeAttribute('data-elapsed-since');
-        ltTimerEl.textContent = 'Elapsed: 0s';
-      }
-    }
 
     setText('lt-active-basket-title', `Active Long-Term Positions (${posList.length})`);
     setText('lt-slots-pill', `${posList.length} Active`);
@@ -505,9 +555,10 @@
         hedgesEl.innerHTML = hedgeList.map((h) => `
           <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-3 flex flex-wrap items-center justify-between gap-2 text-left">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <strong class="text-slate-900">${esc(h.symbol)}</strong>
                 <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">${esc(h.original_direction)} + ${esc(h.hedge_direction)} (${esc(h.volume)}L)</span>
+                <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-bold text-amber-900" data-elapsed-since="${esc(h.hedged_at || '')}" data-elapsed-prefix="⏱ ">⏱ ${esc(fmtElapsedIso(h.hedged_at))}</span>
               </div>
               <div class="text-[10px] text-slate-600 mt-0.5">Locked Loss: <strong class="text-rose-700">${fmtUsd(h.locked_loss_usd)}</strong> · 0 Net Exposure</div>
             </div>
@@ -533,6 +584,11 @@
         grid.innerHTML = assets.map((a) => {
           const sc = Number(a.score || 0);
           const scCls = sc >= 70 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : (sc >= 60 ? 'text-indigo-700 bg-indigo-50 border-indigo-200' : 'text-slate-600 bg-slate-100 border-slate-200');
+          const re = getAssetRangeEta(a.symbol);
+          const sug = (re && re.suggested_drop_pct) || null;
+          const sugHtml = sug
+            ? `<div class="col-span-2 pt-1 border-t border-slate-100 text-slate-600">Sug Drop (S/M/L): <strong class="text-indigo-700">${sug.short_term}% / ${sug.mid_term}% / ${sug.long_term}%</strong> · Daily TR: <strong>${re.avg_daily_tr_pct}%</strong></div>`
+            : '';
           return `
             <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-2 text-left">
               <div class="flex items-center justify-between gap-2">
@@ -547,6 +603,7 @@
                 <div><span class="text-slate-400 block">ML TRENDING</span><strong class="text-indigo-700">${esc(a.trending_prob_pct)}% · Tail ${esc(a.tail_risk_score)}</strong></div>
                 <div><span class="text-slate-400 block">60D MOM / VOL</span><strong class="text-slate-800">${Number(a.momentum_60d_pct) >= 0 ? '+' : ''}${esc(a.momentum_60d_pct)}% · ${esc(a.annual_vol_pct)}%</strong></div>
                 <div><span class="text-slate-400 block">SWAP CARRY</span><strong class="${Number(a.swap_annual_est_pct) >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${esc(a.swap_annual_est_pct)}% / yr</strong></div>
+                ${sugHtml}
               </div>
             </div>`;
         }).join('');
@@ -915,6 +972,11 @@
           const scoreCls = Number(a.score) >= 60 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200';
           const dirCls = a.direction === 'BUY' ? 'text-emerald-700' : (a.direction === 'SELL' ? 'text-rose-700' : 'text-slate-600');
           const reasons = Array.isArray(a.reasons) ? a.reasons.slice(0, 2).join(' · ') : '';
+          const re = getAssetRangeEta(a.symbol);
+          const sug = (re && re.suggested_drop_pct) || null;
+          const sugLine = sug
+            ? `<div class="text-[10px] text-slate-600 font-mono">Sug Drop (S/M/L): <strong class="text-indigo-700">${sug.short_term}% / ${sug.mid_term}% / ${sug.long_term}%</strong> · Daily TR: <strong>${re.avg_daily_tr_pct}%</strong></div>`
+            : '';
           if (prefix === 'mt') {
             return `
               <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
@@ -931,6 +993,7 @@
                   <div><span class="text-slate-400 block">ML ROTATION PROB</span><strong class="text-indigo-700">${Number(a.sector_rotation_prob_pct || a.trending_prob_pct || 50).toFixed(0)}% · Cycle Risk ${Number(a.cycle_drawdown_risk_score || a.tail_risk_score || 50).toFixed(0)}</strong></div>
                   <div><span class="text-slate-400 block">3M-1Y SWAP</span><strong class="${Number(a.swap_annual_est_pct) >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${Number(a.swap_annual_est_pct || 0).toFixed(2)}% / yr</strong></div>
                 </div>
+                ${sugLine}
                 <div class="text-[10px] text-slate-500 border-t border-slate-100 pt-1.5">${esc(reasons)}</div>
               </div>`;
           }
@@ -949,6 +1012,7 @@
                 <div><span class="text-slate-400 block">10D / 25D RS</span><strong class="text-slate-800">${Number(a.momentum_10d_pct || 0).toFixed(1)}% / ${Number(a.momentum_25d_pct || 0).toFixed(1)}%</strong></div>
                 <div><span class="text-slate-400 block">ML SWING / CHOP</span><strong class="text-indigo-700">${Number(a.swing_continuation_prob_pct || a.trending_prob_pct || 50).toFixed(0)}% · Chop ${Number(a.choppy_trap_risk_score || a.tail_risk_score || 50).toFixed(0)}</strong></div>
               </div>
+              ${sugLine}
               <div class="text-[10px] text-slate-500 border-t border-slate-100 pt-1.5">${esc(reasons)}</div>
             </div>`;
         }).join('')
@@ -1043,13 +1107,41 @@
     }
 
     const mEl = document.getElementById(`${prefix}-margin-info`);
-    if (!mEl) return;
-    const mPer001 = Number(calc.aObj.margin_per_001 || 0);
-    const estMargin = mPer001 > 0 ? (mPer001 * (calc.volume / 0.01)) : 0;
-    const freeM = Number(am.margin_free || 0);
-    const usedM = Number(am.margin_used || 0);
-    const lvl = Number(am.margin_level || 0);
-    mEl.innerHTML = `Est. Margin: <strong class="text-slate-900">${estMargin > 0 ? fmtUsd(estMargin) : '—'}</strong> · Free: <strong class="text-emerald-700">${fmtUsd(freeM)}</strong> · Used: <strong>${fmtUsd(usedM)}</strong>${lvl > 0 ? ` (${lvl.toFixed(0)}%)` : ''}`;
+    if (mEl) {
+      const mPer001 = Number(calc.aObj.margin_per_001 || 0);
+      const estMargin = mPer001 > 0 ? (mPer001 * (calc.volume / 0.01)) : 0;
+      const freeM = Number(am.margin_free || 0);
+      const usedM = Number(am.margin_used || 0);
+      const lvl = Number(am.margin_level || 0);
+      mEl.innerHTML = `Est. Margin: <strong class="text-slate-900">${estMargin > 0 ? fmtUsd(estMargin) : '—'}</strong> · Free: <strong class="text-emerald-700">${fmtUsd(freeM)}</strong> · Used: <strong>${fmtUsd(usedM)}</strong>${lvl > 0 ? ` (${lvl.toFixed(0)}%)` : ''}`;
+    }
+
+    // Historical Optimal Drop % Suggestion + Instant 0ms-Lag ETA Readout
+    const re = calc.aObj && calc.aObj.range_eta ? calc.aObj.range_eta : null;
+    const sugTxtEl = document.getElementById(`${prefix}-suggest-text`);
+    const applyBtn = document.getElementById(`${prefix}-apply-suggest`);
+    const etaEl = document.getElementById(`${prefix}-eta-readout`);
+    const tierMeta = prefix === 'lt'
+      ? { key: 'long_term', lbl: 'Long-Term (3M+)' }
+      : (prefix === 'mt' ? { key: 'mid_term', lbl: 'Mid-Term (1M–3M)' } : { key: 'short_term', lbl: 'Short-Term (1W–1M)' });
+    if (re && re.suggested_drop_pct) {
+      const sugVal = Number(re.suggested_drop_pct[tierMeta.key] || 0);
+      const trPct = Number(re.avg_daily_tr_pct || 0);
+      if (sugTxtEl) sugTxtEl.textContent = `Suggested for ${tierMeta.lbl}: ${sugVal.toFixed(1)}% (Daily TR: ${trPct.toFixed(2)}%)`;
+      if (applyBtn) {
+        applyBtn.dataset.suggestVal = sugVal.toFixed(1);
+        applyBtn.classList.remove('hidden');
+      }
+      const eta = interpolateEta(re, calc.dropPct);
+      if (etaEl && eta) {
+        const estTag = eta.estimated ? ' (est.)' : ` · Hit ${eta.hit_count}x`;
+        etaEl.textContent = `Est. Time to ±${calc.dropPct.toFixed(1)}%: Fast ${fmtEtaDays(eta.fast_days)} · Typical ${fmtEtaDays(eta.typical_days)} · Slow ${fmtEtaDays(eta.slow_days)} (ATR14: ${trPct.toFixed(2)}%/day${estTag})`;
+      }
+    } else {
+      if (sugTxtEl) sugTxtEl.textContent = `Suggested for ${tierMeta.lbl}: Syncing D1 history…`;
+      if (applyBtn) applyBtn.classList.add('hidden');
+      if (etaEl) etaEl.textContent = 'Est. Time: Waiting for D1 history…';
+    }
   }
 
   function renderTierDesk(snap, tierKey, prefix) {
@@ -1209,9 +1301,9 @@
     const tcEl = document.getElementById('inv-analytics-tier-cards');
     if (tcEl) {
       const tiersInfo = [
-        ['LONG_TERM', 'Long-Term (MN1/W1)', ltBud, '#4f46e5'],
-        ['MID_TERM', 'Mid-Term (W1/D1)', mtBud, '#0ea5e9'],
-        ['SHORT_TERM', 'Short-Term (D1/H4)', stBud, '#059669'],
+        ['LONG_TERM', 'Long-Term (3M+ / Open-Ended)', ltBud, '#4f46e5'],
+        ['MID_TERM', 'Mid-Term (1M–3M)', mtBud, '#0ea5e9'],
+        ['SHORT_TERM', 'Short-Term (1W–1M)', stBud, '#059669'],
       ];
       tcEl.innerHTML = tiersInfo.map(([tk, lbl, defBud]) => {
         const ts = tStats[tk] || {};
@@ -1468,6 +1560,17 @@
         const el = document.getElementById(`${p}-open-${f}`);
         if (el) el.addEventListener('input', () => updateMarginPreview(p));
       });
+      const apBtn = document.getElementById(`${p}-apply-suggest`);
+      if (apBtn) {
+        apBtn.addEventListener('click', () => {
+          const val = apBtn.dataset.suggestVal;
+          const dropEl = document.getElementById(`${p}-open-drop`);
+          if (val && dropEl) {
+            dropEl.value = val;
+            updateMarginPreview(p);
+          }
+        });
+      }
     });
 
     document.addEventListener('input', (e) => {
@@ -1539,4 +1642,7 @@
       ui.tickTimer = null;
     },
   };
+
+  // Global lightweight 1s ticker so portfolio/position elapsed timers always tick cleanly
+  setInterval(refreshAllElapsedTimers, 1000);
 })();

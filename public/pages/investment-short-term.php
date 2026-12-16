@@ -109,6 +109,13 @@
             <input id="st-open-vol" type="number" step="0.01" min="0.01" value="0.01" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
           </label>
         </div>
+        <div id="st-drop-suggest-box" class="rounded-lg border border-indigo-200/80 bg-indigo-50/50 px-2.5 py-2 space-y-1 text-[11px] font-mono">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span id="st-suggest-text" class="text-indigo-900 font-semibold">Suggested for Short-Term (1W–1M): —</span>
+            <button type="button" id="st-apply-suggest" data-apply-suggest="st" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold transition">Apply</button>
+          </div>
+          <div id="st-eta-readout" class="text-[10px] text-slate-600">Est. Time: —</div>
+        </div>
         <div id="st-calc-preview" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1 text-[11px] font-mono text-slate-700">
           <div class="flex justify-between"><span>Entry / Trigger:</span><strong id="st-prev-trigger">—</strong></div>
           <div class="flex justify-between"><span>Risk (Held $):</span><strong id="st-prev-risk" class="text-amber-700">$0.00</strong></div>

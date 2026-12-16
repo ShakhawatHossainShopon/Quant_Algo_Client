@@ -10,7 +10,7 @@
           <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold uppercase text-indigo-700">Human-in-the-Loop</span>
           <span id="inv-last-updated" class="text-[11px] font-mono text-slate-500">Syncing…</span>
         </div>
-        <p class="text-xs text-slate-500 mt-0.5">Phase 1: Long-Term Portfolio (`MN1/W1`) · Mid-Term &amp; Short-Term tier budgets ready</p>
+        <p class="text-xs text-slate-500 mt-0.5">Long-Term (3M+ / Open-Ended Carry) · Mid-Term (1M–3M) · Short-Term (1W–1M) · GOLD/XAU Excluded</p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <button type="button" data-inv-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
@@ -48,7 +48,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/35 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-extrabold text-slate-900">Long-Term (MN1/W1)</span>
+              <span class="font-extrabold text-slate-900">Long-Term (3M+ Carry)</span>
               <span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-bold">ACTIVE</span>
             </div>
             <div class="flex items-center gap-1.5">
@@ -60,8 +60,8 @@
 
           <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-extrabold text-slate-700">Medium-Range</span>
-              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-400">Phase 2</span>
+              <span class="font-extrabold text-slate-700">Mid-Term (1M–3M)</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold">ACTIVE</span>
             </div>
             <div class="flex items-center gap-1.5">
               <input id="inv-tier-mr" type="number" step="1" min="0" max="100" value="30" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
@@ -72,8 +72,8 @@
 
           <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-1.5">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-extrabold text-slate-700">Short-Term</span>
-              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-400">Phase 3</span>
+              <span class="font-extrabold text-slate-700">Short-Term (1W–1M)</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9px] font-bold">ACTIVE</span>
             </div>
             <div class="flex items-center gap-1.5">
               <input id="inv-tier-st" type="number" step="1" min="0" max="100" value="20" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
@@ -107,7 +107,7 @@
 
       <div class="p-4 space-y-3">
         <form id="form-inv-add-asset" class="flex items-center gap-2">
-          <input id="inv-add-asset-input" type="text" maxlength="24" placeholder="e.g. XAUUSD, EURJPY, US500" required class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold uppercase text-slate-900" />
+          <input id="inv-add-asset-input" type="text" maxlength="24" placeholder="e.g. EURJPY, US500, BTCUSDT (No GOLD)" required class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold uppercase text-slate-900" />
           <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">+ Add Asset</button>
         </form>
         <div id="inv-assets-list" class="max-h-[340px] overflow-y-auto space-y-1.5 text-xs font-mono text-slate-500">
