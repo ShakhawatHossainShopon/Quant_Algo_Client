@@ -261,6 +261,17 @@ class CapitalController
             ];
         }
 
+        $invSnap = $this->db->getInvestmentSnapshot();
+        $invUsed = 0.0;
+        foreach (($invSnap['baskets'] ?? []) as $b) {
+            if (is_array($b)) {
+                $invUsed += (float)($b['allocated_budget_usd'] ?? 0.0);
+            }
+        }
+        $invUsed = round($invUsed, 2);
+        $hedgeSnap = $this->db->getHedgeSnapshot();
+        $hedgeUsed = round((float)($hedgeSnap['allocated_usd'] ?? 0.0), 2);
+
         json_response(true, [
             'mt5_balance_usd' => $mt5Balance,
             'mt5_equity_usd' => $mt5Equity,
@@ -306,13 +317,13 @@ class CapitalController
             ],
             'investment' => [
                 'budget' => $invBudget,
-                'used' => 0.0,
-                'remaining' => $invBudget,
+                'used' => $invUsed,
+                'remaining' => round(max(0.0, $invBudget - $invUsed), 2),
             ],
             'hedge' => [
                 'budget' => $hedgeBudget,
-                'used' => 0.0,
-                'remaining' => $hedgeBudget,
+                'used' => $hedgeUsed,
+                'remaining' => round(max(0.0, $hedgeBudget - $hedgeUsed), 2),
             ],
             'analytics' => [
                 'combined_net_pnl' => $combinedNetPnl,

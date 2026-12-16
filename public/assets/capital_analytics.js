@@ -212,12 +212,16 @@
       dManBar.className = `h-full transition-all duration-300 ${barToneCls(manUsedPct, 'bg-emerald-600')}`;
     }
 
-    setText('cap-dept-inv-sub', `Used: ${fmtUsd(inv.used || 0)} · Rem: ${fmtUsd(inv.remaining ?? invBudget)}`);
+    const invDeptUsed = Number(inv.used || 0);
+    const invDeptPct = invBudget > 0 ? Math.min(100, (invDeptUsed / invBudget) * 100) : 0;
+    setText('cap-dept-inv-sub', `Used: ${fmtUsd(invDeptUsed)} · Rem: ${fmtUsd(inv.remaining ?? Math.max(0, invBudget - invDeptUsed))}`);
     const dInvBar = document.getElementById('cap-dept-inv-bar');
-    if (dInvBar) dInvBar.style.width = mt5Bal > 0 ? `${Math.min(100, (invBudget / mt5Bal) * 100).toFixed(1)}%` : '0%';
-    setText('cap-dept-hedge-sub', `Used: ${fmtUsd(hedge.used || 0)} · Rem: ${fmtUsd(hedge.remaining ?? hedgeBudget)}`);
+    if (dInvBar) dInvBar.style.width = `${invDeptPct.toFixed(1)}%`;
+    const hedgeDeptUsed = Number(hedge.used || 0);
+    const hedgeDeptPct = hedgeBudget > 0 ? Math.min(100, (hedgeDeptUsed / hedgeBudget) * 100) : 0;
+    setText('cap-dept-hedge-sub', `Used: ${fmtUsd(hedgeDeptUsed)} · Rem: ${fmtUsd(hedge.remaining ?? Math.max(0, hedgeBudget - hedgeDeptUsed))}`);
     const dHedgeBar = document.getElementById('cap-dept-hedge-bar');
-    if (dHedgeBar) dHedgeBar.style.width = mt5Bal > 0 ? `${Math.min(100, (hedgeBudget / mt5Bal) * 100).toFixed(1)}%` : '0%';
+    if (dHedgeBar) dHedgeBar.style.width = `${hedgeDeptPct.toFixed(1)}%`;
 
     renderAlgoBreakdown(Array.isArray(algo.clients_breakdown) ? algo.clients_breakdown : []);
 
