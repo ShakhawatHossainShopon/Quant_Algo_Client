@@ -124,7 +124,9 @@ class CapitalController
                     $algoEquityPoints[] = $pt;
                 }
             }
-            $recentAlgoTrades = is_array($tel['recent_trades'] ?? null) ? $tel['recent_trades'] : [];
+            $recentAlgoTrades = is_array($tel['trades'] ?? null)
+                ? $tel['trades']
+                : (is_array($tel['recent_trades'] ?? null) ? $tel['recent_trades'] : []);
             foreach ($recentAlgoTrades as $rt) {
                 if (!is_array($rt)) {
                     continue;
@@ -213,7 +215,7 @@ class CapitalController
 
         $algoAllocated = round($algoAllocated, 2);
         $algoUsedValuation = round($algoUsedValuation, 2);
-        $algoRemaining = round(max(0.0, $algoBudget - $algoUsedValuation), 2);
+        $algoRemaining = round(max(0.0, $algoBudget - $algoAllocated), 2);
         $algoRealizedPnl = round($algoRealizedPnl, 2);
         $algoFloatingPnl = round($algoFloatingPnl, 2);
         $algoNetPnl = round($algoNetPnl, 2);
@@ -448,7 +450,7 @@ class CapitalController
                 'desks' => [
                     'algo' => [
                         'budget' => $algoBudget,
-                        'used' => $algoUsedValuation,
+                        'used' => $algoAllocated,
                         'live_equity' => $algoUsedValuation,
                         'net_pnl' => $algoNetPnl,
                         'active_label' => "{$algoRunningCount} Running",
@@ -583,18 +585,18 @@ class CapitalController
             json_response(false, null, 'All department budgets must be valid non-negative numbers', 400);
         }
 
-        $algoUsed = 0.0;
+        $algoAllocUsed = 0.0;
         foreach ($this->db->listAlgoClients() as $c) {
             if (strtoupper((string)($c['status'] ?? 'STOPPED')) !== 'STOPPED') {
-                $algoUsed += $this->extractClientValuation($c);
+                $algoAllocUsed += max(0.0, (float)($c['allocated_capital'] ?? 0.0));
             }
         }
-        $algoUsed = round($algoUsed, 2);
-        if (($algo + 0.01) < $algoUsed) {
+        $algoAllocUsed = round($algoAllocUsed, 2);
+        if (($algo + 0.01) < $algoAllocUsed) {
             json_response(
                 false,
-                ['algo_used_valuation' => $algoUsed],
-                "Algo Budget ($" . number_format($algo, 2) . ") cannot be lower than active Algo valuation ($" . number_format($algoUsed, 2) . ")",
+                ['algo_allocated_capital' => $algoAllocUsed],
+                "Algo Budget ($" . number_format($algo, 2) . ") cannot be lower than active Algo allocated capital ($" . number_format($algoAllocUsed, 2) . ")",
                 400
             );
         }

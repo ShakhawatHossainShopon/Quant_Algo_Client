@@ -83,6 +83,7 @@ class AlgoClientController
         $totalValuation = $algoValuation + $manualVal;
         return [
             'active_symbols' => array_values(array_unique($activeSymbols)),
+            'algo_allocated_capital' => round($totalStarting, 2),
             'algo_allocated_valuation' => round($algoValuation, 2),
             'manual_desk_valuation' => $manualVal,
             'total_allocated_valuation' => round($totalValuation, 2),
@@ -95,20 +96,22 @@ class AlgoClientController
         $clients = $this->db->listAlgoClients();
         $totals = $this->computeActiveCapitalTotals($clients);
         $totalValuation = $totals['total_allocated_valuation'];
+        $algoAllocated = $totals['algo_allocated_capital'];
         $algoValuation = $totals['algo_allocated_valuation'];
         $totalStarting = $totals['total_starting_allocated'];
         $liveBal = $this->getLiveBalanceUsd();
         $remainingUnallocated = ($liveBal !== null) ? round(max(0.0, $liveBal - $totalValuation), 2) : null;
         $budgets = $this->db->getDepartmentBudgets();
         $algoBudget = round((float)($budgets['algo'] ?? 0.0), 2);
-        $algoBudgetRemaining = round(max(0.0, $algoBudget - $algoValuation), 2);
+        $algoBudgetRemaining = round(max(0.0, $algoBudget - $algoAllocated), 2);
         $mode = $this->db->getSetting('mt5_account_mode', 'UNKNOWN');
 
         json_response(true, [
             'clients' => $clients,
             'active_symbols' => $totals['active_symbols'],
             'algo_budget' => $algoBudget,
-            'algo_budget_used' => $algoValuation,
+            'algo_budget_used' => $algoAllocated,
+            'algo_used_valuation' => $algoValuation,
             'algo_budget_remaining' => $algoBudgetRemaining,
             'total_allocated_valuation' => $totalValuation,
             'total_starting_allocated' => $totalStarting,
@@ -173,7 +176,9 @@ class AlgoClientController
 
             $openPos = is_array($tel['open_positions'] ?? null) ? $tel['open_positions'] : [];
             $eqCurve = is_array($tel['equity_curve'] ?? null) ? $tel['equity_curve'] : [];
-            $recTrades = is_array($tel['recent_trades'] ?? null) ? $tel['recent_trades'] : [];
+            $recTrades = is_array($tel['trades'] ?? null)
+                ? $tel['trades']
+                : (is_array($tel['recent_trades'] ?? null) ? $tel['recent_trades'] : []);
 
             $cGrossW = 0.0;
             $cGrossL = 0.0;
@@ -187,7 +192,7 @@ class AlgoClientController
                 $allTrades[] = [
                     'algo_id' => (int)($c['id'] ?? 0),
                     'algo_name' => (string)($c['name'] ?? ''),
-                    'symbol' => (string)($c['symbol'] ?? ''),
+                    'symbol' => (string)($rt['symbol'] ?? $c['symbol'] ?? ''),
                     'timeframe' => (string)($c['timeframe'] ?? ''),
                     'direction' => strtoupper((string)($rt['direction'] ?? $rt['side'] ?? $rt['type'] ?? '')),
                     'pnl' => $pVal ?? 0.0,
@@ -299,7 +304,7 @@ class AlgoClientController
         $combWr = $totTrades > 0 ? round(($totWins / $totTrades) * 100.0, 1) : 0.0;
         $combPf = $grossLoss > 0 ? round($grossWin / $grossLoss, 2) : ($grossWin > 0 ? 99.0 : 0.0);
         $combRoi = $totAlloc > 0 ? round(($totNet / $totAlloc) * 100.0, 2) : 0.0;
-        $utilPct = $algoBudget > 0 ? round(min(100.0, ($totVal / $algoBudget) * 100.0), 1) : 0.0;
+        $utilPct = $algoBudget > 0 ? round(min(100.0, ($totAlloc / $algoBudget) * 100.0), 1) : 0.0;
 
         $bestAlgo = !empty($perfRows) ? $perfRows[0] : null;
         $worstAlgo = count($perfRows) > 1 ? $perfRows[count($perfRows) - 1] : null;
@@ -307,8 +312,8 @@ class AlgoClientController
         json_response(true, [
             'summary' => [
                 'algo_budget_usd' => $algoBudget,
-                'algo_budget_used_usd' => round($totVal, 2),
-                'algo_budget_remaining_usd' => round(max(0.0, $algoBudget - $totVal), 2),
+                'algo_budget_used_usd' => round($totAlloc, 2),
+                'algo_budget_remaining_usd' => round(max(0.0, $algoBudget - $totAlloc), 2),
                 'utilization_pct' => $utilPct,
                 'total_clients' => count($clients),
                 'running_clients' => $running,
@@ -350,11 +355,12 @@ class AlgoClientController
         $remUnalloc = ($liveBal !== null) ? round(max(0.0, $liveBal - $totals['total_allocated_valuation']), 2) : null;
         $budgets = $this->db->getDepartmentBudgets();
         $algoBudget = round((float)($budgets['algo'] ?? 0.0), 2);
-        $algoUsed = $totals['algo_allocated_valuation'];
+        $algoUsed = $totals['algo_allocated_capital'];
         json_response(true, [
             'client' => $client,
             'algo_budget' => $algoBudget,
             'algo_budget_used' => $algoUsed,
+            'algo_used_valuation' => $totals['algo_allocated_valuation'],
             'algo_budget_remaining' => round(max(0.0, $algoBudget - $algoUsed), 2),
             'total_allocated_valuation' => $totals['total_allocated_valuation'],
             'total_starting_allocated' => $totals['total_starting_allocated'],
@@ -449,7 +455,7 @@ class AlgoClientController
         $liveBal = $this->getLiveBalanceUsd();
         $totals = $this->computeActiveCapitalTotals();
         $existingValuation = $totals['total_allocated_valuation'];
-        $algoUsed = $totals['algo_allocated_valuation'];
+        $algoUsed = $totals['algo_allocated_capital'];
         $budgets = $this->db->getDepartmentBudgets();
         $algoCap = round((float)($budgets['algo'] ?? 0.0), 2);
         if (($algoUsed + $allocated) > ($algoCap + 0.01)) {
@@ -539,9 +545,10 @@ class AlgoClientController
             $liveBal = $this->getLiveBalanceUsd();
             $otherTotals = $this->computeActiveCapitalTotals(null, $id);
             $thisVal = $this->getClientCurrentValuation($client);
+            $thisAlloc = round(max(0.0, (float)($client['allocated_capital'] ?? 0.0)), 2);
             $budgets = $this->db->getDepartmentBudgets();
             $algoCap = round((float)($budgets['algo'] ?? 0.0), 2);
-            if (($otherTotals['algo_allocated_valuation'] + $thisVal) > ($algoCap + 0.01)) {
+            if (($otherTotals['algo_allocated_capital'] + $thisAlloc) > ($algoCap + 0.01)) {
                 json_response(
                     false,
                     null,
@@ -600,7 +607,7 @@ class AlgoClientController
             $thisVal = $this->getClientCurrentValuation($client);
             $budgets = $this->db->getDepartmentBudgets();
             $algoCap = round((float)($budgets['algo'] ?? 0.0), 2);
-            if (($otherTotals['algo_allocated_valuation'] + $allocated) > ($algoCap + 0.01)) {
+            if (($otherTotals['algo_allocated_capital'] + $allocated) > ($algoCap + 0.01)) {
                 json_response(
                     false,
                     null,

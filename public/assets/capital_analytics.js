@@ -90,7 +90,7 @@
     if (!ui.data) return;
     const mt5Bal = Number(ui.data.mt5_balance_usd || 0);
     const mt5Margin = Number(ui.data.mt5_margin || 0);
-    const algoUsed = Number((ui.data.algo && ui.data.algo.used_valuation) || 0);
+    const algoUsed = Number((ui.data.algo && (ui.data.algo.allocated_capital ?? ui.data.algo.used_valuation)) || 0);
 
     const rawA = (document.getElementById('cap-budget-algo') || {}).value;
     const rawM = (document.getElementById('cap-budget-manual') || {}).value;
@@ -170,7 +170,7 @@
     } else if (safeA + 0.01 < algoUsed) {
       blocked = true;
       if (el) {
-        el.textContent = `Algo Budget (${fmtUsd(safeA)}) cannot be lower than active Algo valuation (${fmtUsd(algoUsed)}).`;
+        el.textContent = `Algo Budget (${fmtUsd(safeA)}) cannot be lower than active Algo allocated capital (${fmtUsd(algoUsed)}).`;
         el.className = 'text-[11px] font-mono font-bold text-rose-700';
       }
     } else if (tot > mt5Bal + 0.01) {
@@ -210,7 +210,8 @@
     const freePool = Number(b.unbudgeted_free_pool ?? Math.max(0, mt5Bal - totalBudgeted));
 
     const algo = d.algo || {};
-    const algoUsed = Number(algo.used_valuation || 0);
+    const algoUsed = Number((algo.allocated_capital ?? algo.used_valuation) || 0);
+    const algoVal = Number(algo.used_valuation ?? algoUsed);
     const algoRem = Number(algo.remaining ?? Math.max(0, algoBudget - algoUsed));
     const algoNet = Number(algo.net_pnl || 0);
     const algoReal = Number(algo.realized_pnl || 0);
@@ -288,7 +289,8 @@
 
     const algoUsedPct = algoBudget > 0 ? Math.min(100, (algoUsed / algoBudget) * 100) : 0;
     setText('cap-dept-algo-pct', `${algoUsedPct.toFixed(1)}% used`);
-    setText('cap-dept-algo-sub', `Used: ${fmtUsd(algoUsed)} · Rem: ${fmtUsd(algoRem)}`);
+    const algoEqSuffix = Math.abs(algoVal - algoUsed) > 0.01 ? ` · Eq: ${fmtUsd(algoVal)}` : '';
+    setText('cap-dept-algo-sub', `Used: ${fmtUsd(algoUsed)} · Rem: ${fmtUsd(algoRem)}${algoEqSuffix}`);
     const dAlgoBar = document.getElementById('cap-dept-algo-bar');
     if (dAlgoBar) {
       dAlgoBar.style.width = `${algoUsedPct.toFixed(1)}%`;
