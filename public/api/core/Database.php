@@ -1813,10 +1813,24 @@ class Database
     {
         $config = !empty($row['config_json']) ? json_decode((string)$row['config_json'], true) : [];
         $result = !empty($row['result_json']) ? json_decode((string)$row['result_json'], true) : null;
+        $cfgArr = is_array($config) ? $config : [];
+        $syms = [];
+        if (isset($cfgArr['symbols']) && is_array($cfgArr['symbols'])) {
+            foreach ($cfgArr['symbols'] as $sv) {
+                $st = trim((string)$sv);
+                if ($st !== '') $syms[] = $st;
+            }
+        }
+        if (empty($syms) && !empty($row['symbol'])) {
+            $syms = [(string)$row['symbol']];
+        }
+        $assetMode = (strtolower((string)($cfgArr['asset_mode'] ?? '')) === 'multi' || count($syms) > 1) ? 'multi' : 'single';
         $out = [
             'id' => (int)$row['id'],
             'run_name' => (string)$row['run_name'],
             'symbol' => (string)$row['symbol'],
+            'asset_mode' => $assetMode,
+            'symbols' => $syms,
             'timeframe' => (string)$row['timeframe'],
             'date_from' => (string)$row['date_from'],
             'date_to' => (string)$row['date_to'],
@@ -1827,7 +1841,7 @@ class Database
             'summary' => (is_array($result) && isset($result['summary'])) ? $result['summary'] : null,
         ];
         if ($includeFullResult) {
-            $out['config'] = is_array($config) ? $config : [];
+            $out['config'] = $cfgArr;
             $out['result'] = is_array($result) ? $result : null;
         }
         return $out;
@@ -2054,16 +2068,33 @@ class Database
     {
         $cfg = !empty($row['config_json']) ? json_decode((string)$row['config_json'], true) : [];
         $tel = !empty($row['telemetry_json']) ? json_decode((string)$row['telemetry_json'], true) : null;
+        $cfgArr = is_array($cfg) ? $cfg : [];
+        $telArr = is_array($tel) ? $tel : null;
+        $syms = [];
+        $rawSyms = (is_array($telArr) && isset($telArr['symbols']) && is_array($telArr['symbols']) && !empty($telArr['symbols']))
+            ? $telArr['symbols']
+            : (isset($cfgArr['symbols']) && is_array($cfgArr['symbols']) ? $cfgArr['symbols'] : []);
+        foreach ($rawSyms as $sv) {
+            $st = trim((string)$sv);
+            if ($st !== '') $syms[] = $st;
+        }
+        if (empty($syms) && !empty($row['symbol'])) {
+            $syms = [(string)$row['symbol']];
+        }
+        $rawMode = strtolower((string)(($telArr['asset_mode'] ?? null) ?: ($cfgArr['asset_mode'] ?? '')));
+        $assetMode = ($rawMode === 'multi' || count($syms) > 1) ? 'multi' : 'single';
         return [
             'id' => (int)$row['id'],
             'name' => (string)$row['name'],
             'symbol' => (string)$row['symbol'],
+            'asset_mode' => $assetMode,
+            'symbols' => array_values(array_unique($syms)),
             'timeframe' => (string)$row['timeframe'],
             'magic_number' => (int)$row['magic_number'],
             'status' => (string)$row['status'],
             'allocated_capital' => round((float)$row['allocated_capital'], 2),
-            'config' => is_array($cfg) ? $cfg : [],
-            'telemetry' => is_array($tel) ? $tel : null,
+            'config' => $cfgArr,
+            'telemetry' => $telArr,
             'created_at' => (string)$row['created_at'],
             'updated_at' => (string)$row['updated_at'],
         ];
@@ -2099,19 +2130,18 @@ class Database
     public function getActiveAlgoClientBySymbol(string $symbol, int $excludeId = 0): ?array
     {
         $symUp = strtoupper(trim($symbol));
-        if ($this->isSqlite()) {
-            $stmt = $this->pdo->prepare("
-                SELECT * FROM algo_clients
-                WHERE UPPER(symbol) = :sym AND status != 'STOPPED' AND id != :ex
-                LIMIT 1
-            ");
-            $stmt->execute([':sym' => $symUp, ':ex' => $excludeId]);
-            $row = $stmt->fetch();
-            return $row ? $this->formatAlgoClientRow($row) : null;
+        if ($symUp === '') {
+            return null;
         }
         foreach ($this->listAlgoClients() as $c) {
-            if (strtoupper($c['symbol']) === $symUp && $c['status'] !== 'STOPPED' && $c['id'] !== $excludeId) {
-                return $c;
+            if (strtoupper((string)$c['status']) === 'STOPPED' || (int)$c['id'] === $excludeId) {
+                continue;
+            }
+            $syms = is_array($c['symbols'] ?? null) && !empty($c['symbols']) ? $c['symbols'] : [$c['symbol']];
+            foreach ($syms as $s) {
+                if (strtoupper(trim((string)$s)) === $symUp) {
+                    return $c;
+                }
             }
         }
         return null;

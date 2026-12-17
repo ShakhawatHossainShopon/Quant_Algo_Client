@@ -14,6 +14,9 @@
     strategies: [],
     positionSizers: [],
     jobs: [],
+    wizardMode: 'single', // 'single' | 'multi'
+    multiSymbols: [],
+    activeAssetView: 'ALL', // 'ALL' | specific symbol in Multi-Asset results
     activeJobId: null,
     activeJobData: null,
     tradeFilter: 'ALL',
@@ -243,9 +246,127 @@
     document.getElementById('bt-ps-tolerance').value = c.risk_tolerance ?? 2.0;
   }
 
+  // ---------- Multi-Asset Backtest Wizard Helpers (v10.1) ----------
+  function setWizardAssetMode(mode) {
+    bt.wizardMode = mode === 'multi' ? 'multi' : 'single';
+    const isMulti = bt.wizardMode === 'multi';
+    const btnSingle = document.getElementById('btn-bt-mode-single');
+    const btnMulti = document.getElementById('btn-bt-mode-multi');
+    const singleWrap = document.getElementById('bt-single-symbol-wrap');
+    const multiWrap = document.getElementById('bt-multi-symbol-wrap');
+    const hint = document.getElementById('bt-mode-hint');
+    if (btnSingle && btnMulti) {
+      btnSingle.className = isMulti
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition-colors';
+      btnMulti.className = isMulti
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors';
+    }
+    if (singleWrap) singleWrap.classList.toggle('hidden', isMulti);
+    if (multiWrap) multiWrap.classList.toggle('hidden', !isMulti);
+    if (hint) {
+      hint.textContent = isMulti
+        ? 'Multi-Asset (2–5): Strictly causal chronological bar loop across 2–5 symbols sharing ONE Risk Model & Daily Safeguard.'
+        : 'Single-Asset: Historical simulation on 1 MT5 symbol (classic mode).';
+    }
+    const maxOpenEl = document.getElementById('bt-rm-max-open');
+    if (maxOpenEl) {
+      if (isMulti) {
+        maxOpenEl.max = '5';
+        const cur = parseInt(maxOpenEl.value, 10) || 1;
+        if (cur < 2) maxOpenEl.value = Math.min(5, Math.max(2, bt.multiSymbols.length || 3));
+      } else {
+        maxOpenEl.removeAttribute('max');
+        maxOpenEl.value = 1;
+      }
+    }
+    renderMultiChips();
+    updateReviewStrip();
+  }
+
+  function renderMultiChips() {
+    const esc = shared().esc;
+    const chipsEl = document.getElementById('bt-multi-chips');
+    const badgeEl = document.getElementById('bt-multi-count-badge');
+    if (!chipsEl) return;
+    if (badgeEl) badgeEl.textContent = `${bt.multiSymbols.length} / 5`;
+    if (!bt.multiSymbols.length) {
+      chipsEl.innerHTML = '<span class="text-[11px] text-slate-400 px-1">Select 2 to 5 symbols below...</span>';
+      return;
+    }
+    chipsEl.innerHTML = bt.multiSymbols
+      .map((s) => `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-mono font-bold text-indigo-700">
+          ${esc(s)}
+          <button type="button" data-bt-rm-multi-sym="${esc(s)}" class="text-indigo-500 hover:text-rose-600 font-bold leading-none ml-0.5" aria-label="Remove ${esc(s)}">&times;</button>
+        </span>`)
+      .join('');
+  }
+
+  function addMultiSymbol(sym) {
+    const clean = String(sym || '').trim();
+    if (!clean) return;
+    if (bt.multiSymbols.some((s) => s.toUpperCase() === clean.toUpperCase())) return;
+    if (bt.multiSymbols.length >= 5) {
+      shared().showToast('Maximum 5 unique symbols allowed in Multi-Asset Backtest.', true);
+      return;
+    }
+    bt.multiSymbols.push(clean);
+    renderMultiChips();
+    const maxOpenEl = document.getElementById('bt-rm-max-open');
+    if (maxOpenEl && bt.wizardMode === 'multi') {
+      maxOpenEl.value = Math.min(5, Math.max(1, bt.multiSymbols.length));
+    }
+    updateReviewStrip();
+  }
+
+  function removeMultiSymbol(sym) {
+    const up = String(sym || '').toUpperCase();
+    bt.multiSymbols = bt.multiSymbols.filter((s) => s.toUpperCase() !== up);
+    renderMultiChips();
+    updateReviewStrip();
+  }
+
+  function renderMultiSymbolDropdown(query) {
+    const esc = shared().esc;
+    const dd = document.getElementById('bt-multi-symbol-dropdown');
+    if (!dd) return;
+    const pickedSet = new Set(bt.multiSymbols.map((s) => s.toUpperCase()));
+    const q = (query || '').trim().toLowerCase();
+    const filtered = q
+      ? bt.symbols.filter(
+          (s) =>
+            (s.name || '').toLowerCase().includes(q) ||
+            (s.description || '').toLowerCase().includes(q) ||
+            (s.category || '').toLowerCase().includes(q)
+        )
+      : bt.symbols.slice(0, 40);
+
+    if (!filtered.length) {
+      dd.innerHTML = '<div class="bt-sym-option"><span>No matching MT5 symbols</span></div>';
+    } else {
+      dd.innerHTML = filtered
+        .slice(0, 40)
+        .map((s) => {
+          const picked = pickedSet.has((s.name || '').toUpperCase());
+          return `
+            <div class="bt-sym-option ${picked ? 'ac-sym-disabled' : ''}" ${picked ? '' : `data-bt-pick-multi-sym="${esc(s.name)}"`}>
+              <div><strong>${esc(s.name)}</strong><span class="bt-sym-desc">${esc(s.description || '')}</span></div>
+              ${picked ? '<span class="pill pill-indigo">Added</span>' : s.category ? `<span class="pill pill-neutral">${esc(s.category)}</span>` : ''}
+            </div>`;
+        })
+        .join('');
+    }
+    dd.classList.remove('hidden');
+  }
+
   function updateReviewStrip() {
     const esc = shared().esc;
-    const sym = document.getElementById('bt-symbol-search').value.trim() || '—';
+    const isMulti = bt.wizardMode === 'multi';
+    const sym = isMulti
+      ? (bt.multiSymbols.length ? `Multi (${bt.multiSymbols.length}): ${bt.multiSymbols.join(', ')}` : '—')
+      : (document.getElementById('bt-symbol-search').value.trim() || '—');
     const tf = document.getElementById('bt-timeframe').value;
     const df = document.getElementById('bt-date-from').value;
     const dt = document.getElementById('bt-date-to').value;
@@ -255,7 +376,7 @@
     const tol = parseFloat(document.getElementById('bt-ps-tolerance').value) || 2.0;
     const roll = document.getElementById('bt-auto-rollover').checked ? 'Auto-Rollover' : 'Halt at Target';
     document.getElementById('bt-review-strip').innerHTML = `
-      <div class="rm-summary-chip"><span>Asset</span><strong>${esc(sym)} (${esc(tf)})</strong></div>
+      <div class="rm-summary-chip"><span>${isMulti ? 'Multi-Asset Pool' : 'Asset'}</span><strong>${esc(sym)} (${esc(tf)})</strong></div>
       <div class="rm-summary-chip"><span>Window</span><strong>${esc(df)} &rarr; ${esc(dt)}</strong></div>
       <div class="rm-summary-chip"><span>Capital</span><strong>${esc(shared().fmtMoney(cap))} · ${esc(roll)}</strong></div>
       <div class="rm-summary-chip"><span>R:R / Sizer Tol</span><strong>1:${esc(rr)} · &plusmn;${esc(shared().fmtMoney(tol))}</strong></div>
@@ -286,9 +407,13 @@
 
     const strategyConfig = collectStrategyConfig();
     const rr = Number(strategyConfig.rr_ratio || 1.5);
+    const isMulti = bt.wizardMode === 'multi';
+    const syms = isMulti ? [...bt.multiSymbols] : [document.getElementById('bt-symbol-search').value.trim()].filter(Boolean);
     return {
       run_name: document.getElementById('bt-run-name').value.trim(),
-      symbol: document.getElementById('bt-symbol-search').value.trim(),
+      asset_mode: isMulti ? 'multi' : 'single',
+      symbol: syms[0] || '',
+      symbols: syms,
       timeframe: document.getElementById('bt-timeframe').value,
       date_from: document.getElementById('bt-date-from').value,
       date_to: document.getElementById('bt-date-to').value,
@@ -300,6 +425,7 @@
         terminal_floor: parseFloat(document.getElementById('bt-rm-floor').value),
         rr_ratio: rr,
         max_open_trades: parseInt(document.getElementById('bt-rm-max-open').value, 10),
+        max_open_per_asset: 1,
         profit_tiers: readTiers('profit'),
         dd_tiers: readTiers('dd'),
       },
@@ -333,10 +459,10 @@
     return shifted.toISOString().slice(0, 10);
   }
 
-  function computeDeepAnalytics(job) {
+  function computeDeepAnalytics(job, overrideTrades = null, overrideBlocked = null) {
     const res = job.result || {};
-    const trades = Array.isArray(res.trades) ? res.trades : [];
-    const blocked = Array.isArray(res.blocked_events) ? res.blocked_events : [];
+    const trades = Array.isArray(overrideTrades) ? overrideTrades : (Array.isArray(res.trades) ? res.trades : []);
+    const blocked = Array.isArray(overrideBlocked) ? overrideBlocked : (Array.isArray(res.blocked_events) ? res.blocked_events : []);
     const cfg = job.config || {};
     const ddCfg = cfg.daily_drawdown_config || {};
     const resetHr = Number(ddCfg.reset_hour_bdt ?? 3);
@@ -825,7 +951,12 @@
                       <h4 class="text-[13px] font-extrabold text-slate-900 truncate" title="${esc(j.run_name)}">${esc(j.run_name)}</h4>
                     </div>
                     <div class="flex flex-wrap items-center gap-1 mt-1.5">
-                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-bold text-indigo-700">${esc(j.symbol)} · ${esc(j.timeframe)}</span>
+                      ${
+                        (j.asset_mode === 'multi' || (Array.isArray(j.symbols) && j.symbols.length > 1))
+                          ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-violet-600 text-[10px] font-mono font-bold text-white">MULTI · ${(j.symbols || []).length} Assets · ${esc(j.timeframe)}</span>` +
+                            (j.symbols || []).map((sy) => `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-semibold text-indigo-700">${esc(sy)}</span>`).join('')
+                          : `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-bold text-indigo-700">${esc(j.symbol)} · ${esc(j.timeframe)}</span>`
+                      }
                       <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-[10px] font-mono font-medium text-slate-600">${esc(j.date_from)} &rarr; ${esc(j.date_to)}</span>
                     </div>
                   </div>
@@ -884,11 +1015,60 @@
   }
 
   // ---------- Deep Result Detail View ----------
+  function getActiveJobViewContext(job) {
+    const res = (job && job.result) || {};
+    const cfg = (job && job.config) || {};
+    const syms = (Array.isArray(res.symbols) && res.symbols.length)
+      ? res.symbols
+      : (Array.isArray(job && job.symbols) && job.symbols.length)
+      ? job.symbols
+      : (Array.isArray(cfg.symbols) && cfg.symbols.length)
+      ? cfg.symbols
+      : (job && job.symbol ? [job.symbol] : []);
+    const isMulti = (res.asset_mode === 'multi' || (job && job.asset_mode === 'multi') || syms.length > 1) && res.assets_data && typeof res.assets_data === 'object';
+    if (!isMulti) {
+      return {
+        isMulti: false,
+        syms,
+        selected: 'ALL',
+        summary: res.summary || null,
+        equityCurve: Array.isArray(res.equity_curve) ? res.equity_curve : [],
+        trades: Array.isArray(res.trades) ? res.trades : [],
+        blocked: Array.isArray(res.blocked_events) ? res.blocked_events : [],
+      };
+    }
+    const sel = (bt.activeAssetView && bt.activeAssetView !== 'ALL' && res.assets_data[bt.activeAssetView])
+      ? bt.activeAssetView
+      : 'ALL';
+    if (sel === 'ALL') {
+      return {
+        isMulti: true,
+        syms,
+        selected: 'ALL',
+        summary: res.summary || res.central_summary || null,
+        equityCurve: Array.isArray(res.equity_curve) ? res.equity_curve : [],
+        trades: Array.isArray(res.trades) ? res.trades : [],
+        blocked: Array.isArray(res.blocked_events) ? res.blocked_events : [],
+      };
+    }
+    const ad = res.assets_data[sel] || {};
+    return {
+      isMulti: true,
+      syms,
+      selected: sel,
+      summary: ad.summary || res.summary || null,
+      equityCurve: Array.isArray(ad.equity_curve) ? ad.equity_curve : [],
+      trades: Array.isArray(ad.trades) ? ad.trades : [],
+      blocked: Array.isArray(ad.blocked_events) ? ad.blocked_events : [],
+    };
+  }
+
   function renderFilteredTrades() {
     const esc = shared().esc;
     const fmtMoney = shared().fmtMoney;
     const job = bt.activeJobData;
-    const allTrades = (job && job.result && job.result.trades) || [];
+    const ctx = getActiveJobViewContext(job);
+    const allTrades = ctx.trades || [];
     const tbody = document.getElementById('bt-trades-tbody');
 
     const list = allTrades.filter((t) => {
@@ -900,7 +1080,7 @@
     });
 
     document.getElementById('bt-trades-sub').textContent =
-      `Showing ${list.length} of ${allTrades.length} simulated MT5 trades (exact Bid/Ask fills & real per-bar spread)`;
+      `${ctx.isMulti ? `[${ctx.selected}] ` : ''}Showing ${list.length} of ${allTrades.length} simulated MT5 trades (exact Bid/Ask fills & real per-bar spread)`;
 
     if (!list.length) {
       tbody.innerHTML = '<tr><td colspan="14" class="empty-cell">No trades match this filter</td></tr>';
@@ -914,7 +1094,7 @@
         const outPill = t.outcome === 'WIN' ? 'pill-emerald' : t.outcome === 'LOSS' ? 'pill-rose' : 'pill-neutral';
         return `
           <tr>
-            <td>${esc(t.trade_no)}</td>
+            <td>${esc(t.trade_no)}${ctx.isMulti && t.symbol ? `<div class="text-[10px] font-mono font-bold text-indigo-600">${esc(t.symbol)}</div>` : ''}</td>
             <td>${esc(shared().fmtIsoToBdt(t.entry_time))}</td>
             <td>${esc(shared().fmtIsoToBdt(t.exit_time))}</td>
             <td><span class="pill ${t.direction === 'BUY' ? 'pill-emerald' : 'pill-rose'}">${esc(t.direction)}</span></td>
@@ -926,7 +1106,7 @@
             <td>${esc(t.tier)}</td>
             <td>${esc(fmtMoney(t.risk))}</td>
             <td class="${pCls}"><strong>${p >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(p)))}</strong></td>
-            <td><strong>${esc(fmtMoney(t.equity))}</strong></td>
+            <td><strong>${esc(fmtMoney(ctx.selected !== 'ALL' && t.asset_equity !== undefined ? t.asset_equity : t.equity))}</strong></td>
             <td><span class="pill ${outPill}">${esc(t.outcome)}</span></td>
           </tr>`;
       })
@@ -945,8 +1125,9 @@
     const pill = document.getElementById('bt-res-status-pill');
     pill.textContent = sm.text;
     pill.className = `pill ${sm.cls}`;
+    const jobSyms = Array.isArray(job.symbols) && job.symbols.length > 1 ? `MULTI (${job.symbols.length}): ${job.symbols.join(', ')}` : job.symbol;
     document.getElementById('bt-res-meta').textContent =
-      `${job.symbol} (${job.timeframe}) · ${job.date_from} to ${job.date_to} · Created ${shared().fmtIsoToBdt(job.created_at)}`;
+      `${jobSyms} (${job.timeframe}) · ${job.date_from} to ${job.date_to} · Created ${shared().fmtIsoToBdt(job.created_at)}`;
 
     const isPending = job.status === 'QUEUED' || job.status === 'RUNNING';
     document.getElementById('bt-running-banner').classList.toggle('hidden', !isPending);
@@ -977,8 +1158,67 @@
     exportBtn.classList.remove('hidden');
     compView.classList.remove('hidden');
 
-    const s = job.result.summary;
-    const deep = computeDeepAnalytics(job);
+    const ctx = getActiveJobViewContext(job);
+    const s = ctx.summary || job.result.summary;
+    const deep = computeDeepAnalytics(job, ctx.trades, ctx.blocked);
+
+    // Central Asset Switcher Bar for Multi-Asset Backtest Results
+    const swBar = document.getElementById('bt-asset-switcher-bar');
+    const swPills = document.getElementById('bt-asset-switcher-pills');
+    if (swBar && swPills) {
+      swBar.classList.toggle('hidden', !ctx.isMulti);
+      if (ctx.isMulti) {
+        const cs = job.result.central_summary || {};
+        const perStats = Array.isArray(cs.per_asset_stats) ? cs.per_asset_stats : [];
+        const statBySym = new Map(perStats.map((x) => [x.symbol, x]));
+        const allAct = ctx.selected === 'ALL';
+        const allBtn = `<button type="button" data-bt-pick-asset-view="ALL" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${allAct ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ALL (Central · ${ctx.syms.length})</button>`;
+        const symBtns = ctx.syms
+          .map((sym) => {
+            const st = statBySym.get(sym) || {};
+            const isAct = ctx.selected === sym;
+            const np = Number(st.net_pnl || 0);
+            const pnlBadge = `<span class="text-[10px] font-mono ${isAct ? 'text-indigo-100' : (np >= 0 ? 'text-emerald-600' : 'text-rose-600')}">${np >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(np)))}</span>`;
+            return `<button type="button" data-bt-pick-asset-view="${esc(sym)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-colors ${isAct ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(sym)}${pnlBadge}</button>`;
+          })
+          .join('');
+        swPills.innerHTML = allBtn + symBtns;
+      }
+    }
+
+    // Per-Asset Performance Breakdown Table (Shown in ALL Central mode)
+    const perAssetCard = document.getElementById('bt-multi-per-asset-card');
+    const perAssetTbody = document.getElementById('bt-multi-per-asset-tbody');
+    const poolBadge = document.getElementById('bt-multi-pool-badge');
+    if (perAssetCard && perAssetTbody) {
+      const showPer = ctx.isMulti && ctx.selected === 'ALL';
+      perAssetCard.classList.toggle('hidden', !showPer);
+      if (showPer) {
+        const cs = job.result.central_summary || {};
+        if (poolBadge) {
+          poolBadge.textContent = `${ctx.syms.length} Assets · ${s.total_trades} Total Trades · PF ${s.profit_factor}`;
+        }
+        const rows = Array.isArray(cs.per_asset_stats) ? cs.per_asset_stats : [];
+        perAssetTbody.innerHTML = rows
+          .map((r) => {
+            const np = Number(r.net_pnl || 0);
+            const ret = Number(r.return_pct || 0);
+            return `
+              <tr>
+                <td><strong class="font-mono text-indigo-700">${esc(r.symbol)}</strong></td>
+                <td class="font-mono">${esc(r.trades || 0)}</td>
+                <td class="font-mono">${esc(r.wins || 0)}W / ${esc(r.losses || 0)}L</td>
+                <td class="font-mono">${esc(r.win_rate ?? 0)}%</td>
+                <td class="font-mono font-bold ${np >= 0 ? 'bt-pos' : 'bt-neg'}">${np >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(np)))}</td>
+                <td class="font-mono ${ret >= 0 ? 'bt-pos' : 'bt-neg'}">${ret >= 0 ? '+' : ''}${esc(ret)}%</td>
+                <td class="font-mono">${esc(r.profit_factor ?? 0)}</td>
+                <td class="font-mono text-rose-600">-${esc(fmtMoney(r.max_drawdown || 0))}</td>
+                <td><button type="button" data-bt-pick-asset-view="${esc(r.symbol)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold text-indigo-700">Inspect &rarr;</button></td>
+              </tr>`;
+          })
+          .join('');
+      }
+    }
     const netNum = Number(s.net_pnl || 0);
     const netCls = netNum >= 0 ? 'bt-pos' : 'bt-neg';
     const netSign = netNum >= 0 ? '+' : '-';
@@ -1040,7 +1280,7 @@
       </div>
     `;
 
-    renderEquityChart(job.result.equity_curve || [], s.allocated_capital);
+    renderEquityChart(ctx.equityCurve || [], s.allocated_capital);
 
     // REPORT 1: Day-by-Day & Daily Drawdown Table
     document.getElementById('bt-daily-sub').textContent =
@@ -1156,7 +1396,7 @@
     renderFilteredTrades();
 
     // Blocked Alerts
-    const blocked = job.result.blocked_events || [];
+    const blocked = ctx.blocked || [];
     const blEl = document.getElementById('bt-blocked-list');
     if (!blocked.length) {
       blEl.innerHTML = '<div class="rounded-xl bg-slate-50 border border-slate-200/80 p-6 text-center text-xs text-slate-500">Zero blocked alerts during this backtest run.</div>';
@@ -1178,7 +1418,7 @@
     }
 
     // Sync Live Sub-Tab Count Badges
-    const allTradesCount = Array.isArray(job.result.trades) ? job.result.trades.length : 0;
+    const allTradesCount = Array.isArray(ctx.trades) ? ctx.trades.length : 0;
     updateResTabBadge('bt-tab-badge-daily', deep.dailyRows.length);
     updateResTabBadge('bt-tab-badge-trades', allTradesCount);
     updateResTabBadge('bt-tab-badge-alerts', blocked.length);
@@ -1195,7 +1435,10 @@
     const isSwitchingJob = bt.activeJobId !== jobId || bt.view !== 'detail';
     bt.activeJobId = jobId;
     bt.pollStartedAt = Date.now();
-    if (isSwitchingJob) setResTab('overview');
+    if (isSwitchingJob) {
+      bt.activeAssetView = 'ALL';
+      setResTab('overview');
+    }
     setView('detail');
     stopPollingJob();
     try {
@@ -1330,7 +1573,46 @@
     });
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.bt-symbol-field')) symDd.classList.add('hidden');
+      const mDd = document.getElementById('bt-multi-symbol-dropdown');
+      if (mDd && !e.target.closest('.bt-multi-symbol-field')) mDd.classList.add('hidden');
     });
+
+    // Multi-Asset Backtest Mode Toggle & Multi-Symbol Picker Events (v10.1)
+    document.querySelectorAll('[data-bt-asset-mode]').forEach((b) => {
+      b.addEventListener('click', () => setWizardAssetMode(b.dataset.btAssetMode));
+    });
+    const multiSymInput = document.getElementById('bt-multi-symbol-search');
+    const multiSymDd = document.getElementById('bt-multi-symbol-dropdown');
+    if (multiSymInput && multiSymDd) {
+      multiSymInput.addEventListener('focus', () => renderMultiSymbolDropdown(multiSymInput.value));
+      multiSymInput.addEventListener('input', () => renderMultiSymbolDropdown(multiSymInput.value));
+      multiSymDd.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-bt-pick-multi-sym]');
+        if (!opt) return;
+        addMultiSymbol(opt.dataset.btPickMultiSym);
+        multiSymInput.value = '';
+        renderMultiSymbolDropdown('');
+      });
+    }
+    const multiChips = document.getElementById('bt-multi-chips');
+    if (multiChips) {
+      multiChips.addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-bt-rm-multi-sym]');
+        if (rm) removeMultiSymbol(rm.dataset.btRmMultiSym);
+      });
+    }
+
+    // Central Asset Switcher Bar & Per-Asset Table Click Delegation
+    const handleBtAssetViewPick = (e) => {
+      const btn = e.target.closest('[data-bt-pick-asset-view]');
+      if (!btn || !bt.activeJobData) return;
+      bt.activeAssetView = btn.dataset.btPickAssetView || 'ALL';
+      renderActiveJob(bt.activeJobData);
+    };
+    const btSwPills = document.getElementById('bt-asset-switcher-pills');
+    if (btSwPills) btSwPills.addEventListener('click', handleBtAssetViewPick);
+    const btPerAssetTbody = document.getElementById('bt-multi-per-asset-tbody');
+    if (btPerAssetTbody) btPerAssetTbody.addEventListener('click', handleBtAssetViewPick);
 
     document.getElementById('bt-rm-capital').addEventListener('input', updateAllocatedPctBadge);
     document.getElementById('btn-bt-autoscale').addEventListener('click', autoScaleRiskToCapital);
@@ -1342,6 +1624,8 @@
     document.getElementById('btn-bt-new-wizard').addEventListener('click', async () => {
       await loadBlueprintsAndSymbols();
       document.getElementById('bt-run-name').value = '';
+      bt.multiSymbols = [];
+      setWizardAssetMode('single');
       setStep(1);
       setView('wizard');
     });
@@ -1356,7 +1640,14 @@
     });
 
     function validateWizardPayload(p) {
-      if (!p.symbol) return { step: 1, focusId: 'bt-symbol-search', msg: 'Please select an MT5 Asset symbol.' };
+      if (p.asset_mode === 'multi') {
+        const syms = Array.isArray(p.symbols) ? p.symbols : [];
+        if (syms.length < 2 || syms.length > 5) {
+          return { step: 1, focusId: 'bt-multi-symbol-search', msg: 'Multi-Asset Backtest requires between 2 and 5 unique MT5 symbols.' };
+        }
+      } else if (!p.symbol) {
+        return { step: 1, focusId: 'bt-symbol-search', msg: 'Please select an MT5 Asset symbol.' };
+      }
       if (!p.date_from || !p.date_to) return { step: 1, focusId: 'bt-date-from', msg: 'Please select Date From and Date To.' };
       if (p.date_to < p.date_from) return { step: 1, focusId: 'bt-date-to', msg: 'End Date must be on or after Start Date.' };
 

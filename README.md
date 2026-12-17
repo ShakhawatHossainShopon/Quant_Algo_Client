@@ -1,9 +1,14 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.0.5`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.1`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.0.5` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.1` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.1` (Major Release — Multi-Asset Algo Client & Multi-Asset Backtest):**
+  - Explicit **Single-Asset** vs **Multi-Asset (2–5 Assets)** mode selector in both Algo Client Creation (`/algo-clients`) and Backtest Wizard (`/backtest`).
+  - Shared capital pool + real-time floating open-risk step-down (`FourStepDynamicRiskModel`), two-level `max_open_trades` guard (per-asset max `1` + universal client cap `1..5`), and universal `DailyTradeSafeguard` across all symbols.
+  - **Central Asset Switcher (`ALL (Central) | Asset 1 | ...`)** + **Per-Asset Performance Breakdown** in both Live Algo Supervision (switching Live Chart, MTF Live Tracking, Strategy Gates, Equity Curve, Positions & History per asset) and Backtest Results.
+  - Enforces 1-Asset-1-Active-Algo uniqueness across ALL symbols of multi-asset clients while keeping Single-Asset mode 100% untouched.
 - **`v10.0.5`**: Downloadable Monthly PnL Statements (CSV + Print/PDF), permanent `monthly_pnl_statements` auto-archival + 1st-of-month fresh reset, and live in-app version badge (`VERSION` + `README.md`).
 - **`v10.0.4`**: Added **PnL (Monthly)** time-based section (`/capital-pnl`) inside Capital workspace with Monthly Hero Spotlight, Payout Calculator, Daily Calendar, Weekly/Monthly/Yearly charts & breakdown.
 - **`v10.0.3`**: Updated VPS Fixed schedule to **10:00 AM – 10:00 PM BDT** (`SCHEDULED_10_22`) + guaranteed 1st-of-month VPS auto-rollover & live Monthly Reset Timeline bar.

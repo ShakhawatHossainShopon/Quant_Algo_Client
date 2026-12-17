@@ -114,7 +114,7 @@ $workspaceLabels = [
     'hedge'   => 'Hedge',
     'vps'     => 'VPS',
 ];
-$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.0.5';
+$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.1';
 $activeWorkspace = $tabToWorkspace[$activeTab] ?? 'vps';
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
 $isMoreActive = in_array($activeTab, ['market-analysis', 'risk-models', 'daily-drawdown'], true);
@@ -736,10 +736,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=17"></script>
   <script src="/assets/hedge.js?v=8"></script>
-  <script src="/assets/backtest.js?v=39"></script>
+  <script src="/assets/backtest.js?v=40"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>
   <script src="/assets/manual_trade.js?v=42"></script>
-  <script src="/assets/algo_clients.js?v=43"></script>
+  <script src="/assets/algo_clients.js?v=44"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>
     (function () {

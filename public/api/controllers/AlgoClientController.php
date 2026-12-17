@@ -71,7 +71,10 @@ class AlgoClientController
                 continue;
             }
             if (strtoupper((string)$c['status']) !== 'STOPPED') {
-                $activeSymbols[] = $c['symbol'];
+                $cSyms = (is_array($c['symbols'] ?? null) && !empty($c['symbols'])) ? $c['symbols'] : [$c['symbol']];
+                foreach ($cSyms as $cs) {
+                    $activeSymbols[] = (string)$cs;
+                }
                 $algoValuation += $this->getClientCurrentValuation($c);
                 $totalStarting += (float)$c['allocated_capital'];
             }
@@ -365,34 +368,68 @@ class AlgoClientController
 
     public function create(array $body): void
     {
-        $symbol = trim((string)($body['symbol'] ?? ''));
+        $rawMode = strtolower(trim((string)($body['asset_mode'] ?? 'single')));
+        $rawSymbols = [];
+        if (isset($body['symbols']) && is_array($body['symbols'])) {
+            $seen = [];
+            foreach ($body['symbols'] as $sv) {
+                $st = trim((string)$sv);
+                if ($st !== '' && !isset($seen[strtoupper($st)])) {
+                    $seen[strtoupper($st)] = true;
+                    $rawSymbols[] = $st;
+                }
+            }
+        }
+        $singleSym = trim((string)($body['symbol'] ?? ''));
+        if (empty($rawSymbols) && $singleSym !== '') {
+            $rawSymbols = [$singleSym];
+        }
+        $assetMode = ($rawMode === 'multi' || count($rawSymbols) > 1) ? 'multi' : 'single';
+        if ($assetMode === 'multi') {
+            if (count($rawSymbols) < 2 || count($rawSymbols) > 5) {
+                json_response(false, null, 'Multi-Asset mode requires between 2 and 5 unique MT5 symbols', 400);
+            }
+        } elseif (empty($rawSymbols)) {
+            json_response(false, null, 'MT5 symbol is required', 400);
+        }
+
+        $symbol = $rawSymbols[0];
         $timeframe = strtoupper(trim((string)($body['timeframe'] ?? 'M5')));
         $name = trim((string)($body['name'] ?? ''));
 
-        if ($symbol === '') {
-            json_response(false, null, 'MT5 symbol is required', 400);
-        }
         $allowedTf = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'];
         if (!in_array($timeframe, $allowedTf, true)) {
             json_response(false, null, 'Invalid timeframe. Allowed: ' . implode(', ', $allowedTf), 400);
         }
         if ($name === '') {
-            $name = "{$symbol} {$timeframe} Algo";
+            if ($assetMode === 'multi') {
+                $shortList = implode(', ', array_slice($rawSymbols, 0, 3)) . (count($rawSymbols) > 3 ? ' +' . (count($rawSymbols) - 3) : '');
+                $name = "Multi (" . count($rawSymbols) . "): {$shortList} {$timeframe}";
+            } else {
+                $name = "{$symbol} {$timeframe} Algo";
+            }
         }
         $name = substr($name, 0, 120);
 
-        // HARD GUARD 1: Strict 1 Asset = 1 Active Algo Client
-        $conflict = $this->db->getActiveAlgoClientBySymbol($symbol);
-        if ($conflict) {
-            json_response(
-                false,
-                ['conflict_client_id' => $conflict['id'], 'symbol' => $symbol],
-                "1 Asset = 1 Active Algo Rule: {$symbol} is already active on Algo #{$conflict['id']} ({$conflict['name']}). Stop it first or choose another asset.",
-                409
-            );
+        // HARD GUARD 1: Strict 1 Asset = 1 Active Algo Client (checked across ALL symbols)
+        foreach ($rawSymbols as $chkSym) {
+            $conflict = $this->db->getActiveAlgoClientBySymbol($chkSym);
+            if ($conflict) {
+                json_response(
+                    false,
+                    ['conflict_client_id' => $conflict['id'], 'symbol' => $chkSym],
+                    "1 Asset = 1 Active Algo Rule: {$chkSym} is already active on Algo #{$conflict['id']} ({$conflict['name']}). Stop it first or choose another asset.",
+                    409
+                );
+            }
         }
 
         $riskCfg = is_array($body['risk_config'] ?? null) ? $body['risk_config'] : [];
+        if ($assetMode === 'multi') {
+            $riskCfg['max_open_per_asset'] = 1;
+            $mot = isset($riskCfg['max_open_trades']) ? (int)$riskCfg['max_open_trades'] : count($rawSymbols);
+            $riskCfg['max_open_trades'] = max(1, min(5, $mot));
+        }
         $ddCfg = is_array($body['daily_drawdown_config'] ?? null) ? $body['daily_drawdown_config'] : [];
         $stratCfg = is_array($body['strategy_config'] ?? null) ? $body['strategy_config'] : [];
         $sizerCfg = is_array($body['position_sizer_config'] ?? null) ? $body['position_sizer_config'] : [];
@@ -446,6 +483,8 @@ class AlgoClientController
         $fullConfig = [
             'name' => $name,
             'symbol' => $symbol,
+            'asset_mode' => $assetMode,
+            'symbols' => $rawSymbols,
             'timeframe' => $timeframe,
             'risk_model_id' => trim((string)($body['risk_model_id'] ?? 'four_step_dynamic_risk_model')),
             'risk_config' => $riskCfg,
@@ -490,9 +529,12 @@ class AlgoClientController
         }
 
         if ($act === 'resume' && strtoupper($client['status']) === 'STOPPED') {
-            $conflict = $this->db->getActiveAlgoClientBySymbol($client['symbol'], $id);
-            if ($conflict) {
-                json_response(false, null, "Cannot resume: {$client['symbol']} is currently active on Algo #{$conflict['id']}", 409);
+            $resumeSyms = (is_array($client['symbols'] ?? null) && !empty($client['symbols'])) ? $client['symbols'] : [$client['symbol']];
+            foreach ($resumeSyms as $rsym) {
+                $conflict = $this->db->getActiveAlgoClientBySymbol((string)$rsym, $id);
+                if ($conflict) {
+                    json_response(false, null, "Cannot resume: {$rsym} is currently active on Algo #{$conflict['id']}", 409);
+                }
             }
             $liveBal = $this->getLiveBalanceUsd();
             $otherTotals = $this->computeActiveCapitalTotals(null, $id);

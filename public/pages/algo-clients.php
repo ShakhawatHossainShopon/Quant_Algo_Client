@@ -86,18 +86,42 @@
 
     <form id="ac-wizard-form" novalidate class="space-y-4">
       <!-- STEP 1 -->
-      <div class="ac-step-pane" data-ac-pane="1">
+      <div class="ac-step-pane space-y-4" data-ac-pane="1">
+        <!-- Asset Mode Toggle (v10.1) -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+          <div>
+            <div class="text-xs font-bold text-slate-800">Execution Asset Mode</div>
+            <div id="ac-mode-hint" class="text-[11px] text-slate-500 mt-0.5">Single-Asset: 1 isolated strategy on 1 MT5 symbol (classic mode).</div>
+          </div>
+          <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 shrink-0" role="group" aria-label="Asset Mode">
+            <button type="button" id="btn-ac-mode-single" data-ac-asset-mode="single" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition-colors">Single-Asset</button>
+            <button type="button" id="btn-ac-mode-multi" data-ac-asset-mode="multi" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors">Multi-Asset (2–5)</button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="rm-field">
             <label>Algo Client Name</label>
             <input type="text" id="ac-name" placeholder="e.g. BTC M5 Core Alpha" maxlength="120" />
             <small>Optional (auto-named if blank)</small>
           </div>
-          <div class="rm-field ac-symbol-field relative">
+          <!-- Single-Asset Picker (default) -->
+          <div id="ac-single-symbol-wrap" class="rm-field ac-symbol-field relative">
             <label>MT5 Asset (1 Asset = 1 Active Algo)</label>
             <input type="text" id="ac-symbol-search" autocomplete="off" placeholder="Search available MT5 symbol..." />
             <div id="ac-symbol-dropdown" class="bt-symbol-dropdown hidden"></div>
             <small id="ac-symbol-meta">Active symbols are marked In Use</small>
+          </div>
+          <!-- Multi-Asset Picker (2..5 unique symbols) -->
+          <div id="ac-multi-symbol-wrap" class="rm-field ac-multi-symbol-field relative hidden">
+            <label class="flex items-center justify-between">
+              <span>Selected Assets (2–5 Unique)</span>
+              <span id="ac-multi-count-badge" class="text-[10px] font-mono font-bold text-indigo-600">0 / 5</span>
+            </label>
+            <div id="ac-multi-chips" class="flex flex-wrap gap-1.5 mb-1.5 min-h-[28px] p-1.5 rounded-lg border border-slate-200 bg-slate-50/70"></div>
+            <input type="text" id="ac-multi-symbol-search" autocomplete="off" placeholder="Type to add symbol (up to 5)..." />
+            <div id="ac-multi-symbol-dropdown" class="bt-symbol-dropdown hidden"></div>
+            <small>Shared capital pool · Max 1 open/asset · Universal Daily Safeguard</small>
           </div>
           <div class="rm-field">
             <label>Timeframe</label>
@@ -276,6 +300,15 @@
       </div>
     </div>
 
+    <!-- Central Asset Switcher Bar (Multi-Asset Clients Only — v10.1) -->
+    <div id="ac-asset-switcher-bar" class="hidden bg-white rounded-2xl border border-indigo-200/90 shadow-sm px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">Multi-Asset</span>
+        <span class="text-xs font-bold text-slate-700">Asset View:</span>
+      </div>
+      <div id="ac-asset-switcher-pills" class="flex flex-wrap items-center gap-1.5 flex-1"></div>
+    </div>
+
     <!-- Supervision 9-Tab Bar (Desktop Clean Strip + Mobile Smooth Horizontal Scroll) -->
     <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-1.5">
       <div id="ac-sup-tabs" class="no-scrollbar flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Supervision Sections">
@@ -319,6 +352,34 @@
     <!-- TAB 1: OVERVIEW (KPI Cards: Valuation Balance, Net PnL, Risk Stage, Next Risk, Allocation, Daily Safeguard, Closed Perf, Missed Trades) -->
     <div data-ac-sup-pane="overview" class="space-y-4">
       <div id="ac-sup-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      <!-- Multi-Asset Per-Asset Performance Breakdown Table (Shown in ALL Central Mode) -->
+      <div id="ac-multi-per-asset-card" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3.5">
+          <div>
+            <h4 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Per-Asset Performance Breakdown</h4>
+            <p class="text-xs text-slate-500 mt-0.5">Click any asset row to inspect its isolated Live Chart, MTF Tracking, Equity Curve &amp; Trades</p>
+          </div>
+          <span id="ac-multi-pool-badge" class="pill pill-indigo font-mono">Shared Pool</span>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+          <table class="noc-table w-full">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Trades</th>
+                <th>W / L</th>
+                <th>Win Rate</th>
+                <th>Realized PnL</th>
+                <th>Floating PnL</th>
+                <th>Profit Factor</th>
+                <th>Open Pos</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="ac-multi-per-asset-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 2: LIVE CHART (Dedicated Clean Live MT5 Price & Indicator Chart with Entry/SL/TP Lines) -->

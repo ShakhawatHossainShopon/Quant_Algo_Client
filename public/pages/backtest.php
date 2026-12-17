@@ -61,17 +61,41 @@
     <form id="bt-wizard-form" novalidate class="space-y-4">
       <!-- STEP 1: Basic & Date Range -->
       <div class="bt-step-pane space-y-4" data-bt-pane="1">
+        <!-- Asset Mode Toggle (v10.1) -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+          <div>
+            <div class="text-xs font-bold text-slate-800">Backtest Asset Mode</div>
+            <div id="bt-mode-hint" class="text-[11px] text-slate-500 mt-0.5">Single-Asset: Historical simulation on 1 MT5 symbol (classic mode).</div>
+          </div>
+          <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 shrink-0" role="group" aria-label="Backtest Asset Mode">
+            <button type="button" id="btn-bt-mode-single" data-bt-asset-mode="single" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition-colors">Single-Asset</button>
+            <button type="button" id="btn-bt-mode-multi" data-bt-asset-mode="multi" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors">Multi-Asset (2–5)</button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="rm-field">
             <label>Run Name</label>
             <input type="text" id="bt-run-name" placeholder="e.g. BTCUSDm M5 · 7D Backtest" maxlength="120" />
             <small>Optional label (auto-generated if left blank)</small>
           </div>
-          <div class="rm-field bt-symbol-field relative">
+          <!-- Single-Asset Picker (default) -->
+          <div id="bt-single-symbol-wrap" class="rm-field bt-symbol-field relative">
             <label>MT5 Asset (Searchable)</label>
             <input type="text" id="bt-symbol-search" autocomplete="off" placeholder="Search MT5 symbol (e.g. BTCUSDm, EURUSDm)..." required />
             <div id="bt-symbol-dropdown" class="bt-symbol-dropdown hidden"></div>
             <small id="bt-symbol-meta">Loading live MT5 symbol catalog...</small>
+          </div>
+          <!-- Multi-Asset Picker (2..5 unique symbols) -->
+          <div id="bt-multi-symbol-wrap" class="rm-field bt-multi-symbol-field relative hidden">
+            <label class="flex items-center justify-between">
+              <span>Selected Assets (2–5 Unique)</span>
+              <span id="bt-multi-count-badge" class="text-[10px] font-mono font-bold text-indigo-600">0 / 5</span>
+            </label>
+            <div id="bt-multi-chips" class="flex flex-wrap gap-1.5 mb-1.5 min-h-[28px] p-1.5 rounded-lg border border-slate-200 bg-slate-50/70"></div>
+            <input type="text" id="bt-multi-symbol-search" autocomplete="off" placeholder="Type to add symbol (up to 5)..." />
+            <div id="bt-multi-symbol-dropdown" class="bt-symbol-dropdown hidden"></div>
+            <small>Unified chronological bar loop · Shared risk pool · Max 1 open/asset</small>
           </div>
         </div>
 
@@ -280,6 +304,15 @@
     <!-- Completed Backtest Tabbed Workspace -->
     <div id="bt-completed-view" class="space-y-4 hidden">
 
+      <!-- Central Asset Switcher Bar (Multi-Asset Backtests Only — v10.1) -->
+      <div id="bt-asset-switcher-bar" class="hidden bg-white rounded-2xl border border-indigo-200/90 shadow-sm px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">Multi-Asset</span>
+          <span class="text-xs font-bold text-slate-700">Results View:</span>
+        </div>
+        <div id="bt-asset-switcher-pills" class="flex flex-wrap items-center gap-1.5 flex-1"></div>
+      </div>
+
       <!-- 7-Tab Sub-Navigation (Desktop Clean Strip + Mobile Smooth Horizontal Scroll) -->
       <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-1.5">
         <div id="bt-res-tabs" class="no-scrollbar flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Backtest Result Sections">
@@ -314,6 +347,34 @@
       <div data-bt-res-pane="overview" class="space-y-4">
         <div id="bt-res-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
         <div id="bt-deep-analytics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
+        <!-- Multi-Asset Per-Asset Breakdown Table (Shown in ALL Central Mode) -->
+        <div id="bt-multi-per-asset-card" class="hidden bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3.5">
+            <div>
+              <h4 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Per-Asset Performance Breakdown</h4>
+              <p class="text-xs text-slate-500 mt-0.5">Click any asset to isolate its Equity Contribution Curve, Daily Report, Trades &amp; Blocked Alerts</p>
+            </div>
+            <span id="bt-multi-pool-badge" class="pill pill-indigo font-mono">Unified Pool</span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200/80">
+            <table class="noc-table w-full">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Trades</th>
+                  <th>W / L</th>
+                  <th>Win Rate</th>
+                  <th>Net PnL</th>
+                  <th>Return</th>
+                  <th>Profit Factor</th>
+                  <th>Max DD</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="bt-multi-per-asset-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 2: EQUITY CURVE (Interactive Pure Light-Mode SVG) -->

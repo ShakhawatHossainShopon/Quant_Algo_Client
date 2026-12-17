@@ -23,6 +23,9 @@
     marketAnalysis: [],
     positionSizers: [],
     ltFilters: { showMs: true, showLiq: true, showStrat: true, showTrades: true, showD1: true, showKillZones: false },
+    wizardMode: 'single', // 'single' | 'multi'
+    multiSymbols: [],
+    activeAssetView: 'ALL', // 'ALL' | specific symbol in Multi-Asset detail view
     activeClientId: null,
     activeClientData: null,
     nextCandleCloseUnix: 0,
@@ -413,16 +416,143 @@
     return cfg;
   }
 
+  // ---------- Multi-Asset Wizard Helpers (v10.1) ----------
+  function setWizardAssetMode(mode) {
+    ac.wizardMode = mode === 'multi' ? 'multi' : 'single';
+    const isMulti = ac.wizardMode === 'multi';
+    const btnSingle = document.getElementById('btn-ac-mode-single');
+    const btnMulti = document.getElementById('btn-ac-mode-multi');
+    const singleWrap = document.getElementById('ac-single-symbol-wrap');
+    const multiWrap = document.getElementById('ac-multi-symbol-wrap');
+    const hint = document.getElementById('ac-mode-hint');
+    if (btnSingle && btnMulti) {
+      btnSingle.className = isMulti
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition-colors';
+      btnMulti.className = isMulti
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors';
+    }
+    if (singleWrap) singleWrap.classList.toggle('hidden', isMulti);
+    if (multiWrap) multiWrap.classList.toggle('hidden', !isMulti);
+    if (hint) {
+      hint.textContent = isMulti
+        ? 'Multi-Asset (2–5): 1 strategy & shared capital pool across 2–5 symbols · Max 1 open/asset · Universal Daily Safeguard.'
+        : 'Single-Asset: 1 isolated strategy on 1 MT5 symbol (classic mode).';
+    }
+    const maxOpenEl = document.getElementById('ac-rm-max-open');
+    if (maxOpenEl) {
+      if (isMulti) {
+        maxOpenEl.max = '5';
+        const cur = parseInt(maxOpenEl.value, 10) || 1;
+        if (cur < 2) maxOpenEl.value = Math.min(5, Math.max(2, ac.multiSymbols.length || 3));
+      } else {
+        maxOpenEl.removeAttribute('max');
+        maxOpenEl.value = 1;
+      }
+    }
+    renderMultiChips();
+    updateReviewStrip();
+  }
+
+  function renderMultiChips() {
+    const esc = shared().esc;
+    const chipsEl = document.getElementById('ac-multi-chips');
+    const badgeEl = document.getElementById('ac-multi-count-badge');
+    if (!chipsEl) return;
+    if (badgeEl) badgeEl.textContent = `${ac.multiSymbols.length} / 5`;
+    if (!ac.multiSymbols.length) {
+      chipsEl.innerHTML = '<span class="text-[11px] text-slate-400 px-1">Select 2 to 5 symbols below...</span>';
+      return;
+    }
+    chipsEl.innerHTML = ac.multiSymbols
+      .map((s) => `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-mono font-bold text-indigo-700">
+          ${esc(s)}
+          <button type="button" data-ac-rm-multi-sym="${esc(s)}" class="text-indigo-500 hover:text-rose-600 font-bold leading-none ml-0.5" aria-label="Remove ${esc(s)}">&times;</button>
+        </span>`)
+      .join('');
+  }
+
+  function addMultiSymbol(sym) {
+    const clean = String(sym || '').trim();
+    if (!clean) return;
+    const activeSet = new Set((ac.activeSymbols || []).map((s) => s.toUpperCase()));
+    if (activeSet.has(clean.toUpperCase())) {
+      shared().showToast(`${clean} is already active on another Algo Client.`, true);
+      return;
+    }
+    if (ac.multiSymbols.some((s) => s.toUpperCase() === clean.toUpperCase())) return;
+    if (ac.multiSymbols.length >= 5) {
+      shared().showToast('Maximum 5 unique symbols allowed in Multi-Asset mode.', true);
+      return;
+    }
+    ac.multiSymbols.push(clean);
+    renderMultiChips();
+    const maxOpenEl = document.getElementById('ac-rm-max-open');
+    if (maxOpenEl && ac.wizardMode === 'multi') {
+      maxOpenEl.value = Math.min(5, Math.max(1, ac.multiSymbols.length));
+    }
+    updateReviewStrip();
+  }
+
+  function removeMultiSymbol(sym) {
+    const up = String(sym || '').toUpperCase();
+    ac.multiSymbols = ac.multiSymbols.filter((s) => s.toUpperCase() !== up);
+    renderMultiChips();
+    updateReviewStrip();
+  }
+
+  function renderMultiSymbolDropdown(query) {
+    const esc = shared().esc;
+    const dd = document.getElementById('ac-multi-symbol-dropdown');
+    if (!dd) return;
+    const activeSet = new Set((ac.activeSymbols || []).map((s) => s.toUpperCase()));
+    const pickedSet = new Set(ac.multiSymbols.map((s) => s.toUpperCase()));
+    const q = (query || '').trim().toLowerCase();
+    const filtered = q
+      ? ac.symbols.filter(
+          (s) =>
+            (s.name || '').toLowerCase().includes(q) ||
+            (s.description || '').toLowerCase().includes(q) ||
+            (s.category || '').toLowerCase().includes(q)
+        )
+      : ac.symbols.slice(0, 40);
+
+    if (!filtered.length) {
+      dd.innerHTML = '<div class="bt-sym-option"><span>No matching MT5 symbols</span></div>';
+    } else {
+      dd.innerHTML = filtered
+        .slice(0, 40)
+        .map((s) => {
+          const up = (s.name || '').toUpperCase();
+          const inUse = activeSet.has(up);
+          const picked = pickedSet.has(up);
+          const disabled = inUse || picked;
+          return `
+            <div class="bt-sym-option ${disabled ? 'ac-sym-disabled' : ''}" ${disabled ? '' : `data-ac-pick-multi-sym="${esc(s.name)}"`}>
+              <div><strong>${esc(s.name)}</strong><span class="bt-sym-desc">${esc(s.description || '')}</span></div>
+              ${inUse ? '<span class="pill pill-rose">In Use</span>' : picked ? '<span class="pill pill-indigo">Added</span>' : s.category ? `<span class="pill pill-neutral">${esc(s.category)}</span>` : ''}
+            </div>`;
+        })
+        .join('');
+    }
+    dd.classList.remove('hidden');
+  }
+
   function updateReviewStrip() {
     const esc = shared().esc;
-    const sym = document.getElementById('ac-symbol-search').value.trim() || '—';
+    const isMulti = ac.wizardMode === 'multi';
+    const sym = isMulti
+      ? (ac.multiSymbols.length ? `Multi (${ac.multiSymbols.length}): ${ac.multiSymbols.join(', ')}` : '—')
+      : (document.getElementById('ac-symbol-search').value.trim() || '—');
     const tf = document.getElementById('ac-timeframe').value;
     const cap = parseFloat(document.getElementById('ac-rm-capital').value) || 0;
     const sc = collectAcStrategyConfig();
     const rr = Number(sc.rr_ratio || 2.0);
     const tol = parseFloat(document.getElementById('ac-ps-tolerance').value) || 2.0;
     document.getElementById('ac-review-strip').innerHTML = `
-      <div class="rm-summary-chip"><span>Asset</span><strong>${esc(sym)} (${esc(tf)})</strong></div>
+      <div class="rm-summary-chip"><span>${isMulti ? 'Multi-Asset Pool' : 'Asset'}</span><strong>${esc(sym)} (${esc(tf)})</strong></div>
       <div class="rm-summary-chip"><span>Allocated Capital</span><strong>${esc(shared().fmtMoney(cap))}</strong></div>
       <div class="rm-summary-chip"><span>R:R / Sizer Tol</span><strong>1:${esc(rr)} · &plusmn;${esc(shared().fmtMoney(tol))}</strong></div>
       <div class="rm-summary-chip"><span>Account Mode</span><strong>${esc(ac.accountMode)}</strong></div>
@@ -473,9 +603,13 @@
     const stratCfg = collectAcStrategyConfig();
     const rr = Number(stratCfg.rr_ratio || 2.0);
     const biasMode = document.getElementById('ac-bias-mode')?.value || 'enforce';
+    const isMulti = ac.wizardMode === 'multi';
+    const syms = isMulti ? [...ac.multiSymbols] : [document.getElementById('ac-symbol-search').value.trim()].filter(Boolean);
     return {
       name: document.getElementById('ac-name').value.trim(),
-      symbol: document.getElementById('ac-symbol-search').value.trim(),
+      asset_mode: isMulti ? 'multi' : 'single',
+      symbol: syms[0] || '',
+      symbols: syms,
       timeframe: document.getElementById('ac-timeframe').value,
       risk_model_id: document.getElementById('ac-risk-model-select').value || 'four_step_dynamic_risk_model',
       risk_config: {
@@ -484,6 +618,7 @@
         terminal_floor: parseFloat(document.getElementById('ac-rm-floor').value),
         rr_ratio: rr,
         max_open_trades: parseInt(document.getElementById('ac-rm-max-open').value, 10),
+        max_open_per_asset: 1,
         profit_tiers: readTiers('profit'),
         dd_tiers: readTiers('dd'),
       },
@@ -508,9 +643,21 @@
 
   function validateWizard(p) {
     const activeSet = new Set((ac.activeSymbols || []).map((s) => s.toUpperCase()));
-    if (!p.symbol) return { step: 1, focusId: 'ac-symbol-search', msg: 'Select an MT5 Asset symbol.' };
-    if (activeSet.has(p.symbol.toUpperCase())) {
-      return { step: 1, focusId: 'ac-symbol-search', msg: `1 Asset = 1 Active Algo: ${p.symbol} is already in use.` };
+    if (p.asset_mode === 'multi') {
+      const syms = Array.isArray(p.symbols) ? p.symbols : [];
+      if (syms.length < 2 || syms.length > 5) {
+        return { step: 1, focusId: 'ac-multi-symbol-search', msg: 'Multi-Asset mode requires between 2 and 5 unique MT5 symbols.' };
+      }
+      for (const s of syms) {
+        if (activeSet.has(s.toUpperCase())) {
+          return { step: 1, focusId: 'ac-multi-symbol-search', msg: `1 Asset = 1 Active Algo: ${s} is already in use.` };
+        }
+      }
+    } else {
+      if (!p.symbol) return { step: 1, focusId: 'ac-symbol-search', msg: 'Select an MT5 Asset symbol.' };
+      if (activeSet.has(p.symbol.toUpperCase())) {
+        return { step: 1, focusId: 'ac-symbol-search', msg: `1 Asset = 1 Active Algo: ${p.symbol} is already in use.` };
+      }
     }
     const rc = p.risk_config;
     if (!Number.isFinite(rc.allocated_capital) || rc.allocated_capital <= 0) {
@@ -589,7 +736,12 @@
                       <h4 class="text-[13px] font-extrabold text-slate-900 truncate">${esc(c.name)}</h4>
                     </div>
                     <div class="flex flex-wrap items-center gap-1 mt-1.5">
-                      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-bold text-indigo-700">${esc(c.symbol)} · ${esc(c.timeframe)}</span>
+                      ${
+                        (c.asset_mode === 'multi' || (Array.isArray(c.symbols) && c.symbols.length > 1))
+                          ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-violet-600 text-[10px] font-mono font-bold text-white">MULTI · ${(c.symbols || []).length} Assets · ${esc(c.timeframe)}</span>` +
+                            (c.symbols || []).map((s) => `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-semibold text-indigo-700">${esc(s)}</span>`).join('')
+                          : `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 text-[10px] font-mono font-bold text-indigo-700">${esc(c.symbol)} · ${esc(c.timeframe)}</span>`
+                      }
                       <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-[10px] font-mono font-medium text-slate-600">M#${esc(c.magic_number)}</span>
                       ${missedTot > 0 ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/80 text-[10px] font-mono font-semibold text-amber-700">${esc(missedTot)} Missed</span>` : ''}
                     </div>
@@ -787,9 +939,50 @@
       .join('');
   }
 
+  function getClientSymbols(client) {
+    const t = (client && client.telemetry) || {};
+    const cfg = (client && client.config) || {};
+    const raw = (Array.isArray(t.symbols) && t.symbols.length)
+      ? t.symbols
+      : (Array.isArray(client && client.symbols) && client.symbols.length)
+      ? client.symbols
+      : (Array.isArray(cfg.symbols) && cfg.symbols.length)
+      ? cfg.symbols
+      : (client && client.symbol ? [client.symbol] : []);
+    return raw.filter(Boolean);
+  }
+
+  function isClientMultiAsset(client) {
+    const t = (client && client.telemetry) || {};
+    const syms = getClientSymbols(client);
+    return (client && client.asset_mode === 'multi') || t.asset_mode === 'multi' || syms.length > 1;
+  }
+
+  function getActiveAssetPayload(client) {
+    const t = (client && client.telemetry) || {};
+    const isMulti = isClientMultiAsset(client);
+    const syms = getClientSymbols(client);
+    const assetsData = (t.assets_data && typeof t.assets_data === 'object') ? t.assets_data : {};
+    if (!isMulti) {
+      return { isMulti: false, syms, selected: 'ALL', chartSym: client.symbol, assetData: null };
+    }
+    const sel = (ac.activeAssetView && ac.activeAssetView !== 'ALL' && syms.includes(ac.activeAssetView))
+      ? ac.activeAssetView
+      : 'ALL';
+    const chartSym = sel === 'ALL' ? (syms[0] || client.symbol) : sel;
+    const assetData = assetsData[chartSym] || null;
+    return { isMulti: true, syms, selected: sel, chartSym, assetData };
+  }
+
   function renderLiveTrackingPanel(client) {
     const t = (client && client.telemetry) || {};
-    const lt = t.live_tracking || null;
+    const ctx = getActiveAssetPayload(client);
+    const ad = ctx.assetData;
+    const lt = (ctx.isMulti && ad && ad.live_tracking) ? ad.live_tracking : (t.live_tracking || null);
+    const sup = (ctx.isMulti && ad && ad.strategy_supervision) ? ad.strategy_supervision : (t.strategy_supervision || {});
+    const openPos = (ctx.isMulti && ad && Array.isArray(ad.open_positions)) ? ad.open_positions : (t.open_positions || []);
+    const tradesList = (ctx.isMulti && ad && Array.isArray(ad.trade_history)) ? ad.trade_history : (t.trades || []);
+    const displaySym = ctx.chartSym || client.symbol;
     const esc = shared().esc;
     const biasPill = document.getElementById('ac-lt-bias-pill');
     const pricePill = document.getElementById('ac-lt-price-pill');
@@ -801,7 +994,7 @@
       biasPill.textContent = 'D1 Bias: —';
       biasPill.className = 'pill pill-neutral text-[10px]';
       pricePill.textContent = 'Bid — / Ask —';
-      headEl.textContent = 'Waiting for live MTF market tracking telemetry (syncs every 3s)...';
+      headEl.textContent = `Waiting for live MTF market tracking telemetry for ${displaySym} (syncs every 3s)...`;
       hudEl.innerHTML = '<span class="text-slate-500">Telemetry will populate on the next sync heartbeat.</span>';
       return;
     }
@@ -812,9 +1005,8 @@
     const bStr = String(d1.bias || 'NEUTRAL').toUpperCase();
     biasPill.textContent = `D1 Bias: ${bStr}`;
     biasPill.className = `pill ${bStr === 'BULLISH' ? 'pill-emerald' : bStr === 'BEARISH' ? 'pill-rose' : 'pill-neutral'} text-[10px]`;
-    pricePill.textContent = `Bid ${fmtPx(lt.live_bid)} · Ask ${fmtPx(lt.live_ask)} · Sp ${fmtPx(lt.spread || 0)}`;
-    const sup = t.strategy_supervision || {};
-    headEl.textContent = sup.headline || `${client.symbol} (${client.timeframe}) · ${lt.status_text || 'LIVE'}`;
+    pricePill.textContent = `${displaySym} · Bid ${fmtPx(lt.live_bid)} · Ask ${fmtPx(lt.live_ask)} · Sp ${fmtPx(lt.spread || 0)}`;
+    headEl.textContent = (ctx.isMulti ? `[${displaySym}] ` : '') + (sup.headline || `${displaySym} (${client.timeframe}) · ${lt.status_text || 'LIVE'}`);
 
     const checksHtml = (lt.checks || []).map((c) => {
       const ok = !!c.ok;
@@ -826,7 +1018,7 @@
     hudEl.innerHTML = `${checksHtml}${indHtml ? `<span class="text-slate-300 mx-1">|</span>${indHtml}` : ''}`;
 
     if (ac.supTab === 'tracking' && window.LiveTrackingChart) {
-      window.LiveTrackingChart.render(lt, t.open_positions || [], t.trades || [], ac.ltFilters);
+      window.LiveTrackingChart.render(lt, openPos, tradesList, ac.ltFilters);
     }
   }
 
@@ -1172,8 +1364,44 @@
     mp.className = `pill ${mm.cls}`;
     document.getElementById('ac-sup-magic-pill').textContent = `Magic #${client.magic_number}`;
     const runSuffix = vpsOff ? ' (Frozen — VPS Offline)' : '';
+    const ctx = getActiveAssetPayload(client);
+    const isMulti = ctx.isMulti;
+    const syms = ctx.syms;
+    const selAsset = ctx.selected; // 'ALL' or symbol
+    const chartSym = ctx.chartSym;
+    const ad = ctx.assetData;
+    const symHeadline = isMulti ? `MULTI (${syms.length}): ${syms.join(', ')}` : client.symbol;
     document.getElementById('ac-sup-meta').textContent =
-      `${client.symbol} (${client.timeframe}) · Running: ${shared().fmtLiveTimer(t.active_seconds || 0)}${runSuffix} · Last Sync: ${shared().fmtIsoToBdt(t.updated_at || client.updated_at)}`;
+      `${symHeadline} (${client.timeframe}) · Running: ${shared().fmtLiveTimer(t.active_seconds || 0)}${runSuffix} · Last Sync: ${shared().fmtIsoToBdt(t.updated_at || client.updated_at)}`;
+
+    // Render Central Asset Switcher Bar for Multi-Asset Clients
+    const swBar = document.getElementById('ac-asset-switcher-bar');
+    const swPills = document.getElementById('ac-asset-switcher-pills');
+    if (swBar && swPills) {
+      swBar.classList.toggle('hidden', !isMulti);
+      if (isMulti) {
+        const centralStats = (t.central_summary && Array.isArray(t.central_summary.per_asset_stats))
+          ? t.central_summary.per_asset_stats
+          : [];
+        const statBySym = new Map(centralStats.map((x) => [x.symbol, x]));
+        const allActive = selAsset === 'ALL';
+        const allPill = `<button type="button" data-ac-pick-asset-view="ALL" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${allActive ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">ALL (Central · ${syms.length})</button>`;
+        const symPills = syms
+          .map((sym) => {
+            const st = statBySym.get(sym) || {};
+            const isAct = selAsset === sym;
+            const openCnt = Number(st.open_positions_count || 0);
+            const netV = Number(st.net_pnl || 0);
+            const dot = openCnt > 0 ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : '';
+            const pnlBadge = st.trades || openCnt
+              ? `<span class="text-[10px] font-mono ${isAct ? 'text-indigo-100' : (netV >= 0 ? 'text-emerald-600' : 'text-rose-600')}">${netV >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(netV)))}</span>`
+              : '';
+            return `<button type="button" data-ac-pick-asset-view="${esc(sym)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-colors ${isAct ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${dot}${esc(sym)}${pnlBadge}</button>`;
+          })
+          .join('');
+        swPills.innerHTML = allPill + symPills;
+      }
+    }
 
     const openN = Number(t.open_trades_count || 0);
     const isHalted = status === 'TARGET_HALTED' || status === 'FLOOR_HALTED' || Boolean(t.risk_halted);
@@ -1184,12 +1412,18 @@
     document.getElementById('btn-ac-rollover').classList.toggle('hidden', !isHalted);
     document.getElementById('btn-ac-delete').classList.toggle('hidden', !(status === 'STOPPED' && openN === 0));
 
+    // Context-aware Strategy Gates, Price Chart & Live Tracking (switches per selected Asset!)
+    const activeGatesTel = (isMulti && ad)
+      ? { ...t, strategy_supervision: ad.strategy_supervision || t.strategy_supervision, readiness_gates: ad.readiness_gates || t.readiness_gates }
+      : t;
+    const activePriceChart = (isMulti && ad && ad.price_chart) ? ad.price_chart : (t.price_chart || null);
+
     // Position Sizing Live Alert Banner
     const ls = t.last_sizing || null;
-    const pbLive = t.readiness_gates && t.readiness_gates.position_sizing_band;
+    const pbLive = activeGatesTel.readiness_gates && activeGatesTel.readiness_gates.position_sizing_band;
     const alertBanner = document.getElementById('ac-sizer-alert-banner');
     if (pbLive && pbLive.alert_code === 'RISK_RANGE_NOT_MATCHED') {
-      document.getElementById('ac-sizer-alert-detail').textContent = `${pbLive.message} (Live ATR SL check)`;
+      document.getElementById('ac-sizer-alert-detail').textContent = `${isMulti ? `[${chartSym}] ` : ''}${pbLive.message} (Live ATR SL check)`;
       alertBanner.classList.remove('hidden');
     } else if (ls && ls.alert_code === 'RISK_RANGE_NOT_MATCHED') {
       document.getElementById('ac-sizer-alert-detail').textContent = `${ls.message} (${shared().fmtIsoToBdt(ls.time)})`;
@@ -1199,8 +1433,14 @@
     }
 
     // Step 14.1 Rich Panels: Live Strategy Gates + Live MT5 Price SVG Chart + Live Tracking Candlestick + Broad 4-Step Risk Panel
-    renderStrategyGates(t);
-    renderLivePriceChartSvg(t.price_chart || null, client.symbol, client.timeframe);
+    renderStrategyGates(activeGatesTel);
+    const chartSubEl = document.getElementById('ac-price-chart-sub');
+    if (chartSubEl) {
+      chartSubEl.textContent = isMulti
+        ? `Showing ${chartSym} (${client.timeframe})${selAsset === 'ALL' ? ' — switch any asset pill above to view its chart' : ' — isolated asset view'}`
+        : 'Real MetaTrader 5 closed bars + live tick + Entry / SL / TP overlays (hover for crosshair)';
+    }
+    renderLivePriceChartSvg(activePriceChart, chartSym, client.timeframe);
     renderLiveTrackingPanel(client);
     renderBroadRiskPanel(t.risk_overview || null);
 
@@ -1270,26 +1510,67 @@
       </div>
     `;
 
+    // Multi-Asset Per-Asset Performance Breakdown Table (shown in ALL Central view)
+    const perAssetCard = document.getElementById('ac-multi-per-asset-card');
+    const perAssetTbody = document.getElementById('ac-multi-per-asset-tbody');
+    const poolBadge = document.getElementById('ac-multi-pool-badge');
+    if (perAssetCard && perAssetTbody) {
+      const showPerAsset = isMulti && selAsset === 'ALL';
+      perAssetCard.classList.toggle('hidden', !showPerAsset);
+      if (showPerAsset) {
+        const cs = t.central_summary || {};
+        if (poolBadge) {
+          poolBadge.textContent = `Effective Bal: ${fmtMoney(cs.effective_balance ?? Math.max(0, Number(t.cycle_balance ?? eq) - Number(t.open_risk_amount ?? 0)))} · PF ${cs.profit_factor ?? 0}`;
+        }
+        const rows = Array.isArray(cs.per_asset_stats)
+          ? cs.per_asset_stats
+          : syms.map((s) => ({ symbol: s, trades: 0, wins: 0, losses: 0, win_rate: 0, realized_pnl: 0, floating_pnl: 0, profit_factor: 0, open_positions_count: 0 }));
+        perAssetTbody.innerHTML = rows
+          .map((r) => {
+            const rp = Number(r.realized_pnl || 0);
+            const fp = Number(r.floating_pnl || 0);
+            return `
+              <tr>
+                <td><strong class="font-mono text-indigo-700">${esc(r.symbol)}</strong></td>
+                <td class="font-mono">${esc(r.trades || 0)}</td>
+                <td class="font-mono">${esc(r.wins || 0)}W / ${esc(r.losses || 0)}L</td>
+                <td class="font-mono">${esc(r.win_rate ?? 0)}%</td>
+                <td class="font-mono font-bold ${rp >= 0 ? 'bt-pos' : 'bt-neg'}">${rp >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(rp)))}</td>
+                <td class="font-mono font-bold ${fp >= 0 ? 'bt-pos' : 'bt-neg'}">${fp >= 0 ? '+' : '-'}${esc(fmtMoney(Math.abs(fp)))}</td>
+                <td class="font-mono">${esc(r.profit_factor ?? 0)}</td>
+                <td class="font-mono">${Number(r.open_positions_count || 0) > 0 ? `<span class="pill pill-indigo">${esc(r.open_positions_count)} Open</span>` : '0'}</td>
+                <td><button type="button" data-ac-pick-asset-view="${esc(r.symbol)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold text-indigo-700">Inspect &rarr;</button></td>
+              </tr>`;
+          })
+          .join('');
+      }
+    }
+
     // Step 15: Missed Trades & Causes Scrollable Audit Table
     renderMissedTradesAudit(t);
 
-    // Live Open Positions Table
-    const openPos = Array.isArray(t.open_positions) ? t.open_positions : [];
+    // Live Open Positions Table (filtered when viewing an individual asset in Multi-Asset mode)
+    const allOpenPos = Array.isArray(t.open_positions) ? t.open_positions : [];
+    const openPos = (isMulti && selAsset !== 'ALL' && ad && Array.isArray(ad.open_positions))
+      ? ad.open_positions
+      : allOpenPos;
+    const fltView = (isMulti && selAsset !== 'ALL' && ad && ad.stats) ? Number(ad.stats.floating_pnl || 0) : flt;
+    const riskView = (isMulti && selAsset !== 'ALL' && ad && ad.stats) ? Number(ad.stats.open_risk_usd || 0) : Number(t.open_risk_amount || 0);
     document.getElementById('ac-open-sub').textContent =
-      `${openPos.length} open position(s) · Committed Open Risk: ${fmtMoney(t.open_risk_amount || 0)} · Floating PnL: ${flt >= 0 ? '+' : '-'}${fmtMoney(Math.abs(flt))}`;
+      `${isMulti ? `[${selAsset}] ` : ''}${openPos.length} open position(s) · Committed Open Risk: ${fmtMoney(riskView)} · Floating PnL: ${fltView >= 0 ? '+' : '-'}${fmtMoney(Math.abs(fltView))}`;
     const openTbody = document.getElementById('ac-open-tbody');
     window.__acSnapCtx = window.__acSnapCtx || {};
     window.__acSnapCtx.client = client;
     window.__acSnapCtx.openPos = openPos;
     if (!openPos.length) {
-      openTbody.innerHTML = '<tr><td colspan="10" class="empty-cell">No open positions on MT5 for this Magic Number</td></tr>';
+      openTbody.innerHTML = `<tr><td colspan="10" class="empty-cell">No open positions on MT5${isMulti && selAsset !== 'ALL' ? ` for ${esc(selAsset)}` : ' for this Magic Number'}</td></tr>`;
     } else {
       openTbody.innerHTML = openPos
         .map((p, idx) => {
           const fp = Number(p.floating_pnl || 0);
           return `
             <tr>
-              <td><strong>#${esc(p.ticket)}</strong></td>
+              <td><strong>#${esc(p.ticket)}</strong>${isMulti && p.symbol ? `<div class="text-[10px] font-mono font-bold text-indigo-600">${esc(p.symbol)}</div>` : ''}</td>
               <td><span class="pill ${p.direction === 'BUY' ? 'pill-emerald' : 'pill-rose'}">${esc(p.direction)}</span></td>
               <td>${esc(p.lot)}</td>
               <td>${esc(p.entry_price)}</td>
@@ -1330,11 +1611,11 @@
       });
     }
 
-    // Live Strategy & Market Brain
-    const mk = t.market || {};
-    const dec = t.last_decision || {};
+    // Live Strategy & Market Brain (context-aware per asset)
+    const mk = (isMulti && ad && ad.market) ? ad.market : (t.market || {});
+    const dec = (isMulti && ad && ad.last_decision && Object.keys(ad.last_decision).length) ? ad.last_decision : (t.last_decision || {});
     const trendPill = document.getElementById('ac-brain-trend-pill');
-    trendPill.textContent = mk.trend ? `Trend: ${mk.trend}` : 'Waiting for bar...';
+    trendPill.textContent = mk.trend ? `${isMulti ? `${chartSym} · ` : ''}Trend: ${mk.trend}` : 'Waiting for bar...';
     trendPill.className = `pill ${mk.trend === 'BULLISH' ? 'pill-emerald' : mk.trend === 'BEARISH' ? 'pill-rose' : 'pill-neutral'}`;
     document.getElementById('ac-brain-grid').innerHTML = `
       <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3">
@@ -1355,23 +1636,28 @@
       </div>
     `;
 
-    // Equity Curve
-    renderLiveEquitySvg(t.equity_curve || [], t.allocated_capital ?? client.allocated_capital);
+    // Equity Curve (combined in ALL mode, per-asset contribution in Asset mode)
+    const eqPoints = (isMulti && selAsset !== 'ALL' && ad && Array.isArray(ad.equity_curve))
+      ? ad.equity_curve
+      : (t.equity_curve || []);
+    renderLiveEquitySvg(eqPoints, t.allocated_capital ?? client.allocated_capital);
 
-    // Reconciled Trade History
-    const trades = Array.isArray(t.trades) ? t.trades : [];
+    // Reconciled Trade History (combined in ALL mode, filtered per-asset in Asset mode)
+    const trades = (isMulti && selAsset !== 'ALL' && ad && Array.isArray(ad.trade_history))
+      ? ad.trade_history
+      : (Array.isArray(t.trades) ? t.trades : []);
     const trTbody = document.getElementById('ac-trades-tbody');
     window.__acSnapCtx = window.__acSnapCtx || {};
     window.__acSnapCtx.trades = trades;
     if (!trades.length) {
-      trTbody.innerHTML = '<tr><td colspan="9" class="empty-cell">No closed trades reconciled yet</td></tr>';
+      trTbody.innerHTML = `<tr><td colspan="9" class="empty-cell">No closed trades reconciled yet${isMulti && selAsset !== 'ALL' ? ` for ${esc(selAsset)}` : ''}</td></tr>`;
     } else {
       trTbody.innerHTML = trades
         .map((tr, idx) => {
           const p = Number(tr.pnl || 0);
           return `
             <tr>
-              <td>#${esc(tr.deal_ticket)}</td>
+              <td>#${esc(tr.deal_ticket)}${isMulti && tr.symbol ? `<div class="text-[10px] font-mono font-bold text-indigo-600">${esc(tr.symbol)}</div>` : ''}</td>
               <td>${esc(shared().fmtIsoToBdt(tr.closed_at))}</td>
               <td><span class="pill ${tr.direction === 'BUY' ? 'pill-emerald' : 'pill-rose'}">${esc(tr.direction)}</span></td>
               <td>${esc(tr.lot)}</td>
@@ -1507,7 +1793,10 @@
   async function openSupervision(clientId) {
     const isSwitchingClient = ac.activeClientId !== clientId || ac.view !== 'detail';
     ac.activeClientId = clientId;
-    if (isSwitchingClient) setSupTab('overview');
+    if (isSwitchingClient) {
+      ac.activeAssetView = 'ALL';
+      setSupTab('overview');
+    }
     setView('detail');
     stopPolling();
     await ensureVpsHealthLoaded();
@@ -1647,7 +1936,46 @@
     });
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.ac-symbol-field')) symDd.classList.add('hidden');
+      const mDd = document.getElementById('ac-multi-symbol-dropdown');
+      if (mDd && !e.target.closest('.ac-multi-symbol-field')) mDd.classList.add('hidden');
     });
+
+    // Multi-Asset Mode Toggle & Multi-Symbol Picker Events (v10.1)
+    document.querySelectorAll('[data-ac-asset-mode]').forEach((b) => {
+      b.addEventListener('click', () => setWizardAssetMode(b.dataset.acAssetMode));
+    });
+    const multiSymInput = document.getElementById('ac-multi-symbol-search');
+    const multiSymDd = document.getElementById('ac-multi-symbol-dropdown');
+    if (multiSymInput && multiSymDd) {
+      multiSymInput.addEventListener('focus', () => renderMultiSymbolDropdown(multiSymInput.value));
+      multiSymInput.addEventListener('input', () => renderMultiSymbolDropdown(multiSymInput.value));
+      multiSymDd.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-ac-pick-multi-sym]');
+        if (!opt) return;
+        addMultiSymbol(opt.dataset.acPickMultiSym);
+        multiSymInput.value = '';
+        renderMultiSymbolDropdown('');
+      });
+    }
+    const multiChips = document.getElementById('ac-multi-chips');
+    if (multiChips) {
+      multiChips.addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-ac-rm-multi-sym]');
+        if (rm) removeMultiSymbol(rm.dataset.acRmMultiSym);
+      });
+    }
+
+    // Central Asset Switcher Bar & Per-Asset Table Click Delegation
+    const handleAssetViewPick = (e) => {
+      const btn = e.target.closest('[data-ac-pick-asset-view]');
+      if (!btn || !ac.activeClientData) return;
+      ac.activeAssetView = btn.dataset.acPickAssetView || 'ALL';
+      renderSupervision(ac.activeClientData);
+    };
+    const swPillsEl = document.getElementById('ac-asset-switcher-pills');
+    if (swPillsEl) swPillsEl.addEventListener('click', handleAssetViewPick);
+    const perAssetTbodyEl = document.getElementById('ac-multi-per-asset-tbody');
+    if (perAssetTbodyEl) perAssetTbodyEl.addEventListener('click', handleAssetViewPick);
 
     document.getElementById('ac-rm-capital').addEventListener('input', updateAllocBadge);
     document.getElementById('btn-ac-autoscale').addEventListener('click', () => autoScaleToCapital(false));
@@ -1679,6 +2007,8 @@
       await loadClients();
       await loadBlueprintsAndSymbols();
       document.getElementById('ac-name').value = '';
+      ac.multiSymbols = [];
+      setWizardAssetMode('single');
       setStep(1);
       setView('wizard');
     });

@@ -30,16 +30,38 @@ class BacktestController
 
     public function createJob(array $body): void
     {
-        $symbol = trim((string)($body['symbol'] ?? ''));
+        $rawMode = strtolower(trim((string)($body['asset_mode'] ?? 'single')));
+        $rawSymbols = [];
+        if (isset($body['symbols']) && is_array($body['symbols'])) {
+            $seen = [];
+            foreach ($body['symbols'] as $sv) {
+                $st = trim((string)$sv);
+                if ($st !== '' && !isset($seen[strtoupper($st)])) {
+                    $seen[strtoupper($st)] = true;
+                    $rawSymbols[] = $st;
+                }
+            }
+        }
+        $singleSym = trim((string)($body['symbol'] ?? ''));
+        if (empty($rawSymbols) && $singleSym !== '') {
+            $rawSymbols = [$singleSym];
+        }
+        $assetMode = ($rawMode === 'multi' || count($rawSymbols) > 1) ? 'multi' : 'single';
+        if ($assetMode === 'multi') {
+            if (count($rawSymbols) < 2 || count($rawSymbols) > 5) {
+                json_response(false, null, 'Multi-Asset Backtest requires between 2 and 5 unique MT5 symbols', 400);
+            }
+        } elseif (empty($rawSymbols)) {
+            json_response(false, null, 'MT5 symbol is required', 400);
+        }
+
+        $symbol = $rawSymbols[0];
         $timeframe = strtoupper(trim((string)($body['timeframe'] ?? 'M5')));
         $dateFrom = trim((string)($body['date_from'] ?? ''));
         $dateTo = trim((string)($body['date_to'] ?? ''));
         $runName = trim((string)($body['run_name'] ?? ''));
         $autoRollover = !empty($body['auto_rollover']);
 
-        if ($symbol === '') {
-            json_response(false, null, 'MT5 symbol is required', 400);
-        }
         $allowedTf = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'];
         if (!in_array($timeframe, $allowedTf, true)) {
             json_response(false, null, 'Invalid timeframe. Allowed: ' . implode(', ', $allowedTf), 400);
@@ -52,7 +74,12 @@ class BacktestController
         }
 
         if ($runName === '') {
-            $runName = "{$symbol} {$timeframe} ({$dateFrom} to {$dateTo})";
+            if ($assetMode === 'multi') {
+                $shortList = implode(', ', array_slice($rawSymbols, 0, 3)) . (count($rawSymbols) > 3 ? ' +' . (count($rawSymbols) - 3) : '');
+                $runName = "Multi (" . count($rawSymbols) . "): {$shortList} {$timeframe} ({$dateFrom} to {$dateTo})";
+            } else {
+                $runName = "{$symbol} {$timeframe} ({$dateFrom} to {$dateTo})";
+            }
         }
         $runName = substr($runName, 0, 120);
 
@@ -78,9 +105,17 @@ class BacktestController
             }
         }
 
+        if ($assetMode === 'multi') {
+            $riskCfg['max_open_per_asset'] = 1;
+            $mot = isset($riskCfg['max_open_trades']) ? (int)$riskCfg['max_open_trades'] : count($rawSymbols);
+            $riskCfg['max_open_trades'] = max(1, min(5, $mot));
+        }
+
         $fullConfig = [
             'run_name' => $runName,
             'symbol' => $symbol,
+            'asset_mode' => $assetMode,
+            'symbols' => $rawSymbols,
             'timeframe' => $timeframe,
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
