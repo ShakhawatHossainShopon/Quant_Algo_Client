@@ -303,6 +303,20 @@ class Database
             );
             CREATE INDEX IF NOT EXISTS idx_algo_commands_status ON algo_commands(status, id);
 
+            CREATE TABLE IF NOT EXISTS algo_trade_archive (
+                deal_ticket INTEGER PRIMARY KEY,
+                client_id INTEGER NOT NULL,
+                client_name TEXT NOT NULL DEFAULT '',
+                symbol TEXT NOT NULL DEFAULT '',
+                timeframe TEXT NOT NULL DEFAULT '',
+                direction TEXT NOT NULL DEFAULT '',
+                lot REAL NOT NULL DEFAULT 0,
+                pnl REAL NOT NULL,
+                closed_at TEXT NOT NULL,
+                archived_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_algo_trade_archive_closed ON algo_trade_archive(closed_at);
+
             CREATE TABLE IF NOT EXISTS manual_commands (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 action TEXT NOT NULL,
@@ -2302,6 +2316,7 @@ class Database
                 } else {
                     $stmtFull->execute([':st' => $st, ':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
                 }
+                $this->archiveAlgoTradesFromSnapshot($snap);
             }
             return;
         }
@@ -2324,8 +2339,113 @@ class Database
         $this->saveJson($data);
     }
 
+    public function archiveAlgoTradesFromSnapshot(array $snap, ?array $clientMeta = null): int
+    {
+        $trades = is_array($snap['trades'] ?? null)
+            ? $snap['trades']
+            : (is_array($snap['recent_trades'] ?? null) ? $snap['recent_trades'] : []);
+        if (empty($trades)) {
+            return 0;
+        }
+        $cid = (int)($snap['client_id'] ?? ($clientMeta['id'] ?? 0));
+        $cname = (string)($snap['name'] ?? ($clientMeta['name'] ?? ''));
+        $defSym = (string)($snap['symbol'] ?? ($clientMeta['symbol'] ?? ''));
+        $tf = (string)($snap['timeframe'] ?? ($clientMeta['timeframe'] ?? ''));
+        $nowIso = gmdate('c');
+        $saved = 0;
+
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                INSERT OR IGNORE INTO algo_trade_archive (
+                    deal_ticket, client_id, client_name, symbol, timeframe, direction, lot, pnl, closed_at, archived_at
+                ) VALUES (:dt, :cid, :cn, :sy, :tf, :dir, :lot, :pnl, :ca, :aa)
+            ");
+            foreach ($trades as $tr) {
+                if (!is_array($tr)) continue;
+                $ticket = (int)($tr['deal_ticket'] ?? 0);
+                if ($ticket <= 0 || !isset($tr['pnl']) || !is_numeric($tr['pnl'])) continue;
+                $closedAt = (string)($tr['closed_at'] ?? $tr['time'] ?? '');
+                if ($closedAt === '') continue;
+                $stmt->execute([
+                    ':dt' => $ticket,
+                    ':cid' => $cid,
+                    ':cn' => $cname,
+                    ':sy' => (string)($tr['symbol'] ?? $defSym),
+                    ':tf' => $tf,
+                    ':dir' => strtoupper((string)($tr['direction'] ?? $tr['side'] ?? '')),
+                    ':lot' => round((float)($tr['lot'] ?? 0), 4),
+                    ':pnl' => round((float)$tr['pnl'], 2),
+                    ':ca' => $closedAt,
+                    ':aa' => $nowIso,
+                ]);
+                if ($stmt->rowCount() > 0) $saved++;
+            }
+            return $saved;
+        }
+
+        $data = $this->loadJson();
+        $arch = is_array($data['algo_trade_archive'] ?? null) ? $data['algo_trade_archive'] : [];
+        $seen = [];
+        foreach ($arch as $a) {
+            if (!empty($a['deal_ticket'])) $seen[(int)$a['deal_ticket']] = true;
+        }
+        foreach ($trades as $tr) {
+            if (!is_array($tr)) continue;
+            $ticket = (int)($tr['deal_ticket'] ?? 0);
+            if ($ticket <= 0 || isset($seen[$ticket]) || !isset($tr['pnl']) || !is_numeric($tr['pnl'])) continue;
+            $closedAt = (string)($tr['closed_at'] ?? $tr['time'] ?? '');
+            if ($closedAt === '') continue;
+            $arch[] = [
+                'deal_ticket' => $ticket,
+                'client_id' => $cid,
+                'client_name' => $cname,
+                'symbol' => (string)($tr['symbol'] ?? $defSym),
+                'timeframe' => $tf,
+                'direction' => strtoupper((string)($tr['direction'] ?? $tr['side'] ?? '')),
+                'lot' => round((float)($tr['lot'] ?? 0), 4),
+                'pnl' => round((float)$tr['pnl'], 2),
+                'closed_at' => $closedAt,
+                'archived_at' => $nowIso,
+            ];
+            $seen[$ticket] = true;
+            $saved++;
+        }
+        if ($saved > 0) {
+            $data['algo_trade_archive'] = $arch;
+            $this->saveJson($data);
+        }
+        return $saved;
+    }
+
+    public function listArchivedAlgoTrades(): array
+    {
+        if ($this->isSqlite()) {
+            $rows = $this->pdo->query("SELECT * FROM algo_trade_archive ORDER BY closed_at ASC")->fetchAll();
+            return array_map(static function ($r) {
+                return [
+                    'deal_ticket' => (int)$r['deal_ticket'],
+                    'client_id' => (int)$r['client_id'],
+                    'client_name' => (string)$r['client_name'],
+                    'symbol' => (string)$r['symbol'],
+                    'timeframe' => (string)$r['timeframe'],
+                    'direction' => (string)$r['direction'],
+                    'lot' => (float)$r['lot'],
+                    'pnl' => round((float)$r['pnl'], 2),
+                    'closed_at' => (string)$r['closed_at'],
+                    'archived_at' => (string)$r['archived_at'],
+                ];
+            }, $rows);
+        }
+        $data = $this->loadJson();
+        return is_array($data['algo_trade_archive'] ?? null) ? $data['algo_trade_archive'] : [];
+    }
+
     public function deleteAlgoClient(int $id): bool
     {
+        $existing = $this->getAlgoClient($id);
+        if ($existing && is_array($existing['telemetry'] ?? null)) {
+            $this->archiveAlgoTradesFromSnapshot($existing['telemetry'], $existing);
+        }
         if ($this->isSqlite()) {
             $stmt = $this->pdo->prepare("DELETE FROM algo_clients WHERE id = :id");
             $stmt->execute([':id' => $id]);

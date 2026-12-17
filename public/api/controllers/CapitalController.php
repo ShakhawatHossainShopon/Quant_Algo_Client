@@ -90,6 +90,7 @@ class CapitalController
         $algoBreakdown = [];
         $algoEquityPoints = [];
         $rawTradeEvents = [];
+        $seenAlgoTickets = [];
 
         foreach ($clients as $c) {
             $status = strtoupper((string)($c['status'] ?? 'STOPPED'));
@@ -131,6 +132,10 @@ class CapitalController
                 if (!is_array($rt)) {
                     continue;
                 }
+                $tk = (int)($rt['deal_ticket'] ?? 0);
+                if ($tk > 0) {
+                    $seenAlgoTickets[$tk] = true;
+                }
                 $ts = strtotime((string)($rt['closed_at'] ?? $rt['time'] ?? ''));
                 if ($ts !== false && isset($rt['pnl'])) {
                     $rawTradeEvents[] = [
@@ -156,6 +161,32 @@ class CapitalController
                 'wins' => $wins,
                 'win_rate_pct' => $wr,
             ];
+        }
+
+        // Preserve realized PnL & trade events from deleted/archived Algo Clients so Capital PnL never loses history
+        foreach ($this->db->listArchivedAlgoTrades() as $archTr) {
+            $tk = (int)($archTr['deal_ticket'] ?? 0);
+            if ($tk > 0 && isset($seenAlgoTickets[$tk])) {
+                continue;
+            }
+            if ($tk > 0) {
+                $seenAlgoTickets[$tk] = true;
+            }
+            $apnl = (float)($archTr['pnl'] ?? 0.0);
+            $algoRealizedPnl += $apnl;
+            $algoNetPnl += $apnl;
+            $algoTotalTrades++;
+            if ($apnl > 0) {
+                $algoWins++;
+            }
+            $ts = strtotime((string)($archTr['closed_at'] ?? ''));
+            if ($ts !== false) {
+                $rawTradeEvents[] = [
+                    'ts' => $ts,
+                    'pnl' => $apnl,
+                    'source' => 'ALGO',
+                ];
+            }
         }
 
         // Manual Trade Desk Aggregation

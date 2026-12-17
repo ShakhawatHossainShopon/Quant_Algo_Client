@@ -1,9 +1,11 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.1.1`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.1.2`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.1.1` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.1.2` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.1.2` (Patch):**
+  - Added permanent `algo_trade_archive` table in `Database.php` (auto-archived on every telemetry sync & before `deleteAlgoClient()`), ensuring closed Algo trades & realized PnL are **never lost** from **Capital → PnL**, **Account Analytics**, or **Account Health** even after an Algo Client is stopped and deleted.
 - **`v10.1.1` (Patch):**
   - Fixed **Algo Department Budget** calculation so `Used` tracks active `allocated_capital` (e.g., `$200 + $200 = $400 Used / $100 Remaining`) instead of letting realized profits consume the department budget, while displaying live equity valuation separately (`Eq: $457.62`).
   - Fixed **Capital → PnL (`/capital-pnl`) & Algo Analytics** missing Algo closed trades by reading `$tel['trades']` (with fallback to `$tel['recent_trades']`), so Algo realized PnL flows immediately into Daily/Weekly/Monthly/Yearly PnL, Payout Calculator, and Growth Curves.
