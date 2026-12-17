@@ -2963,6 +2963,52 @@ class Database
         $this->setSetting('department_budgets_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
     }
 
+    // ---------- Account Baseline & Fresh Start Reset (v10.1.3) ----------
+    public function getAccountBaseline(): array
+    {
+        $raw = $this->getSetting('account_baseline_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            return [
+                'baseline_balance_usd' => null,
+                'baseline_set_at' => null,
+                'reset_cutoff_at' => null,
+            ];
+        }
+        return [
+            'baseline_balance_usd' => isset($decoded['baseline_balance_usd']) && is_numeric($decoded['baseline_balance_usd'])
+                ? round(max(0.0, (float)$decoded['baseline_balance_usd']), 2)
+                : null,
+            'baseline_set_at' => !empty($decoded['baseline_set_at']) ? (string)$decoded['baseline_set_at'] : null,
+            'reset_cutoff_at' => !empty($decoded['reset_cutoff_at']) ? (string)$decoded['reset_cutoff_at'] : null,
+        ];
+    }
+
+    public function saveAccountBaseline(float $balanceUsd, bool $freshReset = false): array
+    {
+        $cur = $this->getAccountBaseline();
+        $nowIso = gmdate('c');
+        $next = [
+            'baseline_balance_usd' => round(max(0.0, $balanceUsd), 2),
+            'baseline_set_at' => $nowIso,
+            'reset_cutoff_at' => $freshReset ? $nowIso : ($cur['reset_cutoff_at'] ?? null),
+        ];
+        $this->setSetting('account_baseline_json', json_encode($next, JSON_UNESCAPED_SLASHES));
+
+        if ($freshReset) {
+            if ($this->isSqlite()) {
+                $this->pdo->exec("DELETE FROM algo_trade_archive");
+                $this->pdo->exec("DELETE FROM capital_ledger");
+            } else {
+                $data = $this->loadJson();
+                $data['algo_trade_archive'] = [];
+                $data['capital_ledger'] = [];
+                $this->saveJson($data);
+            }
+        }
+        return $next;
+    }
+
     // ---------- Portfolio Investment Module (Snapshots & Command Queue) ----------
     public function saveInvestmentSnapshot(array $snapshot): void
     {

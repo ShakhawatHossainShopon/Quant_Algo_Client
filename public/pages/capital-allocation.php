@@ -29,6 +29,22 @@
         <div class="mt-1 text-xs font-mono text-slate-500">Available to allocate</div>
       </div>
     </div>
+
+    <!-- Starting Balance Anchor & Fresh Start Reset Strip (v10.1.3) -->
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/70">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold text-slate-700">Starting Balance:</span>
+        <div class="relative w-32">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+          <input id="ca-baseline-input" type="number" step="0.01" min="0" placeholder="2500.00" class="w-full pl-6 pr-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="button" id="btn-ca-set-baseline" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 transition">Set Baseline</button>
+        <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-[11px] font-bold text-slate-600">Aligned PnL: Set starting balance</span>
+      </div>
+      <button type="button" id="btn-ca-fresh-reset" class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900 transition" title="Lock current Live MT5 Balance as new Starting Baseline and reset PnL & ledger to $0.00">
+        &#8635; Start Fresh (Use Live Balance)
+      </button>
+    </div>
   </section>
 
   <!-- Master Department Budget Allocator -->

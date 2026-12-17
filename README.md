@@ -1,9 +1,11 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.1.2`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.1.3`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.1.2` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.1.3` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.1.3` (Patch):**
+  - Added **Account Starting Baseline & 1-Click Fresh Start Reset** (`POST /capital/baseline`) in **Capital Allocation** & **Capital → PnL**, keeping **Actual MT5 PnL** (`Live Equity + Payouts - Deposits - Baseline`) 100% aligned with Live MT5 Balance and letting the user start fresh from current Live MT5 Balance at any time.
 - **`v10.1.2` (Patch):**
   - Added permanent `algo_trade_archive` table in `Database.php` (auto-archived on every telemetry sync & before `deleteAlgoClient()`), ensuring closed Algo trades & realized PnL are **never lost** from **Capital → PnL**, **Account Analytics**, or **Account Health** even after an Algo Client is stopped and deleted.
 - **`v10.1.1` (Patch):**

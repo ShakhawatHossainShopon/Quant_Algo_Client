@@ -51,6 +51,10 @@
           </div>
           <div id="pnl-hero-reset-note" class="text-[10px] font-mono text-indigo-600/90">Auto-saves completed month statement &amp; starts fresh at $0.00 on 1st of next month (00:00 BDT)</div>
         </div>
+        <div id="pnl-baseline-strip" class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 text-[11px] font-mono">
+          <span id="pnl-baseline-summary" class="text-slate-600">Baseline: Not set · Set Starting Balance in Capital Allocation to align with MT5</span>
+          <button type="button" id="btn-pnl-fresh-reset" class="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-300 hover:bg-amber-100 text-[10px] font-extrabold text-amber-900 transition">&#8635; Start Fresh at Live Balance</button>
+        </div>
       </div>
 
       <!-- Right: Monthly Payout Extraction Box -->

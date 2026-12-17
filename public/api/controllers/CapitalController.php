@@ -252,18 +252,57 @@ class CapitalController
         $algoNetPnl = round($algoNetPnl, 2);
         $combinedNetPnl = round($algoNetPnl + $manualNet, 2);
 
-        // Payouts & Deposits Ledger
+        // Payouts & Deposits Ledger (filtered by fresh-reset cutoff if active)
+        $baselineCfg = $this->db->getAccountBaseline();
+        $baselineBal = $baselineCfg['baseline_balance_usd'];
+        $resetCutoffAt = $baselineCfg['reset_cutoff_at'];
+        $resetCutoffTs = $resetCutoffAt ? (strtotime((string)$resetCutoffAt) ?: 0) : 0;
+
+        if ($resetCutoffTs > 0) {
+            $rawTradeEvents = array_values(array_filter($rawTradeEvents, static fn($ev) => ((int)($ev['ts'] ?? 0)) >= $resetCutoffTs));
+        }
+
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
         $entries = $this->db->listCapitalLedger(50);
-        $totalDeposited = (float)$ledgerTotals['total_deposited'];
-        $totalPayouts = (float)$ledgerTotals['total_payouts'];
-        $netPrincipal = (float)$ledgerTotals['net_principal'];
-        $hasLedgerActivity = ((int)$ledgerTotals['entry_count']) > 0;
-        $trueGrowth = ($hasLedgerActivity && $totalDeposited > 0)
-            ? round($mt5Equity + $totalPayouts - $totalDeposited, 2)
-            : $combinedNetPnl;
+        if ($resetCutoffTs > 0) {
+            $entries = array_values(array_filter($entries, static function ($le) use ($resetCutoffTs) {
+                $ts = strtotime((string)($le['recorded_at'] ?? $le['created_at'] ?? ''));
+                return $ts !== false && $ts >= $resetCutoffTs;
+            }));
+            $totalDeposited = 0.0;
+            $totalPayouts = 0.0;
+            foreach ($entries as $le) {
+                $amt = round((float)($le['amount_usd'] ?? 0.0), 2);
+                if (strtoupper((string)($le['entry_type'] ?? '')) === 'PAYOUT') $totalPayouts += $amt;
+                elseif (strtoupper((string)($le['entry_type'] ?? '')) === 'DEPOSIT') $totalDeposited += $amt;
+            }
+            $totalDeposited = round($totalDeposited, 2);
+            $totalPayouts = round($totalPayouts, 2);
+            $netPrincipal = round($totalDeposited - $totalPayouts, 2);
+            $hasLedgerActivity = count($entries) > 0;
+        } else {
+            $totalDeposited = (float)$ledgerTotals['total_deposited'];
+            $totalPayouts = (float)$ledgerTotals['total_payouts'];
+            $netPrincipal = (float)$ledgerTotals['net_principal'];
+            $hasLedgerActivity = ((int)$ledgerTotals['entry_count']) > 0;
+        }
 
-        $baseCapital = $totalDeposited > 0 ? $totalDeposited : max(1.0, $totalBudgeted, $mt5Balance);
+        $alignedMt5Pnl = $baselineBal !== null
+            ? round($mt5Equity + $totalPayouts - $totalDeposited - $baselineBal, 2)
+            : null;
+        $alignedRealizedPnl = $baselineBal !== null
+            ? round($mt5Balance + $totalPayouts - $totalDeposited - $baselineBal, 2)
+            : null;
+
+        $trueGrowth = $alignedMt5Pnl !== null
+            ? $alignedMt5Pnl
+            : (($hasLedgerActivity && $totalDeposited > 0)
+                ? round($mt5Equity + $totalPayouts - $totalDeposited, 2)
+                : $combinedNetPnl);
+
+        $baseCapital = $baselineBal !== null && $baselineBal > 0
+            ? $baselineBal
+            : ($totalDeposited > 0 ? $totalDeposited : max(1.0, $totalBudgeted, $mt5Balance));
         $combinedReturnPct = $baseCapital > 0 ? round(($combinedNetPnl / $baseCapital) * 100.0, 2) : 0.0;
         $trueGrowthPct = $baseCapital > 0 ? round(($trueGrowth / $baseCapital) * 100.0, 2) : 0.0;
         $combinedTrades = $algoTotalTrades + $manualTotalTrades;
@@ -588,6 +627,16 @@ class CapitalController
                 'true_growth_pct' => $trueGrowthPct,
                 'growth_series' => $growthSeries,
             ],
+            'baseline' => [
+                'balance_usd' => $baselineBal,
+                'set_at' => $baselineCfg['baseline_set_at'],
+                'reset_cutoff_at' => $resetCutoffAt,
+                'aligned_mt5_pnl_usd' => $alignedMt5Pnl,
+                'aligned_realized_pnl_usd' => $alignedRealizedPnl,
+                'untracked_mt5_delta_usd' => $alignedRealizedPnl !== null
+                    ? round($alignedRealizedPnl - ($algoRealizedPnl + $manualRealized + $invRealized + $hedgeRealized), 2)
+                    : 0.0,
+            ],
             'pnl_timeline' => $pnlTimeline,
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
@@ -599,6 +648,28 @@ class CapitalController
             ],
             'entries' => $entries,
         ], 'Capital overview retrieved');
+    }
+
+    public function setBaseline(array $body): void
+    {
+        $mt5 = $this->readMt5AccountDetails();
+        $mt5Balance = $mt5['balance'];
+        $freshReset = !empty($body['fresh_reset']);
+
+        if (isset($body['baseline_balance_usd']) && is_numeric($body['baseline_balance_usd'])) {
+            $bal = round((float)$body['baseline_balance_usd'], 2);
+            if ($bal < 0) {
+                json_response(false, null, 'Baseline balance must be >= 0', 400);
+            }
+        } else {
+            $bal = $mt5Balance;
+        }
+
+        $saved = $this->db->saveAccountBaseline($bal, $freshReset);
+        $msg = $freshReset
+            ? "Fresh Start complete! Baseline locked at $" . number_format($bal, 2) . " (PnL & ledger reset to $0.00)"
+            : "Account Starting Baseline set to $" . number_format($bal, 2);
+        json_response(true, ['baseline' => $saved], $msg);
     }
 
     public function saveBudgets(array $body): void

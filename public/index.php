@@ -114,7 +114,7 @@ $workspaceLabels = [
     'hedge'   => 'Hedge',
     'vps'     => 'VPS',
 ];
-$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.1.2';
+$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.1.3';
 $activeWorkspace = $tabToWorkspace[$activeTab] ?? 'vps';
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
 $isMoreActive = in_array($activeTab, ['market-analysis', 'risk-models', 'daily-drawdown'], true);
@@ -732,7 +732,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=54"></script>
-  <script src="/assets/capital_analytics.js?v=11"></script>
+  <script src="/assets/capital_analytics.js?v=12"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=17"></script>
   <script src="/assets/hedge.js?v=8"></script>

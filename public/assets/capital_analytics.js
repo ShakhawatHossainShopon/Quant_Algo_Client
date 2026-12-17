@@ -257,6 +257,27 @@
     setText('ca-kpi-util', `${utilPct.toFixed(1)}% of MT5 Balance`);
     setText('ca-kpi-free', fmtUsd(freePool));
 
+    // Starting Balance Baseline & Balance-Aligned MT5 PnL (v10.1.3)
+    const bl = d.baseline || {};
+    const blBal = bl.balance_usd !== null && bl.balance_usd !== undefined ? Number(bl.balance_usd) : null;
+    const blInp = document.getElementById('ca-baseline-input');
+    if (blInp && document.activeElement !== blInp && blBal !== null) {
+      blInp.value = String(blBal);
+    }
+    const blBadge = document.getElementById('ca-aligned-pnl-badge');
+    if (blBadge) {
+      if (blBal !== null && bl.aligned_mt5_pnl_usd !== null && bl.aligned_mt5_pnl_usd !== undefined) {
+        const ap = Number(bl.aligned_mt5_pnl_usd);
+        const unt = Number(bl.untracked_mt5_delta_usd || 0);
+        const untStr = Math.abs(unt) >= 0.01 ? ` · Untracked MT5: ${fmtSignedUsd(unt)}` : '';
+        blBadge.textContent = `Actual MT5 PnL: ${fmtSignedUsd(ap)} (vs ${fmtUsd(blBal)})${untStr}`;
+        blBadge.className = `px-2.5 py-1 rounded-lg border font-mono text-[11px] font-bold ${ap >= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'}`;
+      } else {
+        blBadge.textContent = 'Actual MT5 PnL: Enter Starting Balance (e.g. $2500) & click Set Baseline';
+        blBadge.className = 'px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-[11px] font-bold text-slate-600';
+      }
+    }
+
     const denom = Math.max(mt5Bal, totalBudgeted, 1);
     const algoBarPct = Math.max(0, Math.min(100, (algoBudget / denom) * 100));
     const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (manualBudget / denom) * 100));
@@ -471,6 +492,18 @@
     if (dlCurBtn) dlCurBtn.dataset.monthKey = hero.month_key || '';
     const prCurBtn = document.getElementById('btn-pnl-print-cur');
     if (prCurBtn) prCurBtn.dataset.monthKey = hero.month_key || '';
+
+    const bl = d.baseline || {};
+    const pnlBlEl = document.getElementById('pnl-baseline-summary');
+    if (pnlBlEl) {
+      if (bl.balance_usd !== null && bl.balance_usd !== undefined && bl.aligned_mt5_pnl_usd !== null && bl.aligned_mt5_pnl_usd !== undefined) {
+        const ap = Number(bl.aligned_mt5_pnl_usd);
+        const unt = Number(bl.untracked_mt5_delta_usd || 0);
+        pnlBlEl.innerHTML = `Baseline: <strong>${esc(fmtUsd(bl.balance_usd))}</strong> · MT5 Aligned PnL: <strong class="${pnlTextCls(ap)}">${esc(fmtSignedUsd(ap))}</strong>${Math.abs(unt) >= 0.01 ? ` <span class="text-slate-400">(Desk ${esc(fmtSignedUsd(heroNet))} / MT5 Direct ${esc(fmtSignedUsd(unt))})</span>` : ''}`;
+      } else {
+        pnlBlEl.textContent = 'Baseline: Not set · Set Starting Balance in Capital Allocation to align with MT5';
+      }
+    }
 
     // Monthly Payout Calculator Box
     const payTaken = Number(hero.payouts_taken || 0);
@@ -1227,6 +1260,56 @@
     if (prCurBtn) {
       prCurBtn.addEventListener('click', () => printMonthlyStatement(prCurBtn.dataset.monthKey || ''));
     }
+
+    // Starting Balance Anchor & Fresh Start Reset Handlers (v10.1.3)
+    const setBaselineBtn = document.getElementById('btn-ca-set-baseline');
+    if (setBaselineBtn) {
+      setBaselineBtn.addEventListener('click', async () => {
+        const inp = document.getElementById('ca-baseline-input');
+        const val = parseFloat((inp && inp.value) || '');
+        if (!Number.isFinite(val) || val < 0) {
+          S().showToast('Enter a valid starting balance ($0 or higher)', true);
+          return;
+        }
+        setBaselineBtn.disabled = true;
+        try {
+          const res = await S().api('/capital/baseline', {
+            method: 'POST',
+            body: { baseline_balance_usd: Number(val.toFixed(2)), fresh_reset: false },
+          });
+          S().showToast((res && res.message) || 'Starting baseline updated');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed to set starting baseline', true);
+        } finally {
+          setBaselineBtn.disabled = false;
+        }
+      });
+    }
+
+    const runFreshReset = async (btn) => {
+      const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
+      if (!confirm(`Start Fresh from current Live MT5 Balance (${fmtUsd(mt5Bal)})?\n\nThis locks ${fmtUsd(mt5Bal)} as your new Starting Baseline and resets PnL & Payout Ledger to $0.00 from now.`)) {
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const res = await S().api('/capital/baseline', {
+          method: 'POST',
+          body: { fresh_reset: true },
+        });
+        S().showToast((res && res.message) || 'Fresh start complete');
+        await loadOverview(true);
+      } catch (err) {
+        S().showToast(err.message || 'Failed fresh reset', true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+    const caFreshBtn = document.getElementById('btn-ca-fresh-reset');
+    if (caFreshBtn) caFreshBtn.addEventListener('click', () => runFreshReset(caFreshBtn));
+    const pnlFreshBtn = document.getElementById('btn-pnl-fresh-reset');
+    if (pnlFreshBtn) pnlFreshBtn.addEventListener('click', () => runFreshReset(pnlFreshBtn));
     const pnlTblWrap = document.getElementById('pnl-period-table');
     if (pnlTblWrap) {
       pnlTblWrap.addEventListener('click', (e) => {
