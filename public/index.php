@@ -114,7 +114,7 @@ $workspaceLabels = [
     'hedge'   => 'Hedge',
     'vps'     => 'VPS',
 ];
-$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.1.3';
+$appVersion = trim((string)@file_get_contents(__DIR__ . '/VERSION')) ?: '10.1.4';
 $activeWorkspace = $tabToWorkspace[$activeTab] ?? 'vps';
 $activeTitle = $tabTitles[$activeTab] ?? 'VPS Overview';
 $isMoreActive = in_array($activeTab, ['market-analysis', 'risk-models', 'daily-drawdown'], true);

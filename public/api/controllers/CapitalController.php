@@ -261,6 +261,14 @@ class CapitalController
         if ($resetCutoffTs > 0) {
             $rawTradeEvents = array_values(array_filter($rawTradeEvents, static fn($ev) => ((int)($ev['ts'] ?? 0)) >= $resetCutoffTs));
         }
+        $deskRealizedSinceCutoff = 0.0;
+        foreach ($rawTradeEvents as $ev) {
+            $deskRealizedSinceCutoff += (float)($ev['pnl'] ?? 0.0);
+        }
+        $deskRealizedSinceCutoff = round($deskRealizedSinceCutoff, 2);
+        if ($resetCutoffTs > 0) {
+            $combinedNetPnl = round($deskRealizedSinceCutoff + $algoFloatingPnl + $manualFloating, 2);
+        }
 
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
         $entries = $this->db->listCapitalLedger(50);
@@ -634,7 +642,7 @@ class CapitalController
                 'aligned_mt5_pnl_usd' => $alignedMt5Pnl,
                 'aligned_realized_pnl_usd' => $alignedRealizedPnl,
                 'untracked_mt5_delta_usd' => $alignedRealizedPnl !== null
-                    ? round($alignedRealizedPnl - ($algoRealizedPnl + $manualRealized + $invRealized + $hedgeRealized), 2)
+                    ? round($alignedRealizedPnl - $deskRealizedSinceCutoff, 2)
                     : 0.0,
             ],
             'pnl_timeline' => $pnlTimeline,
