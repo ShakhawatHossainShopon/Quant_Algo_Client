@@ -527,6 +527,68 @@
           </table>
         </div>`;
     }
+
+    // 8. Core-VPS Services & Agents + Trading Engine Details (v10.2.0 Dual-Tab)
+    const core = s.core_vps || null;
+    const hdrPill = document.getElementById('core-vps-header-pill');
+    const svcSummary = document.getElementById('core-services-summary');
+    const svcTbody = document.getElementById('core-services-tbody');
+    if (hdrPill) {
+      if (core && core.core_version) {
+        hdrPill.textContent = `Core-VPS v${core.core_version} · ${core.core_status || 'ONLINE'} · ${core.services_running || 0}/${core.services_total || 0} Running`;
+      } else {
+        hdrPill.textContent = 'Core-VPS: Bridge Standby';
+      }
+    }
+    if (svcSummary) {
+      const rCnt = core ? Number(core.services_running || 0) : 0;
+      const tCnt = core ? Number(core.services_total || 0) : 0;
+      svcSummary.textContent = `${rCnt} / ${tCnt} Running`;
+    }
+    if (svcTbody) {
+      const svcs = (core && Array.isArray(core.services)) ? core.services : [];
+      if (svcs.length === 0) {
+        svcTbody.innerHTML = '<tr><td colspan="7" class="py-5 text-center text-slate-400">Waiting for Core-VPS telemetry...</td></tr>';
+      } else {
+        svcTbody.innerHTML = svcs.map((sv) => {
+          const st = String(sv.status || 'STOPPED').toUpperCase();
+          const stCls = st === 'RUNNING' ? 'pill-emerald' : (st === 'DISABLED' ? 'pill-neutral' : 'pill-amber');
+          const hBadge = sv.health_ok === true
+            ? '<span class="pill pill-emerald">OK</span>'
+            : (sv.health_ok === false ? '<span class="pill pill-rose">Down</span>' : '<span class="pill pill-neutral">—</span>');
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-2.5 pr-3 font-semibold text-slate-900">${esc(sv.display_name || sv.service_id)} <span class="font-mono text-[11px] text-slate-400">(${esc(sv.service_id)})</span></td>
+              <td class="py-2.5 px-3">${esc(sv.owner_app || '—')}</td>
+              <td class="py-2.5 px-3"><span class="pill ${stCls}">${esc(st)}</span></td>
+              <td class="py-2.5 px-3 font-mono-num">${sv.local_port ? esc(sv.local_port) : '—'}</td>
+              <td class="py-2.5 px-3 font-mono-num">${sv.pid ? esc(sv.pid) : '—'}</td>
+              <td class="py-2.5 px-3">${hBadge}</td>
+              <td class="py-2.5 pl-3 font-mono-num">${sv.uptime_seconds ? esc(fmtDuration(sv.uptime_seconds)) : '—'}</td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    const te = s.trading_engine_details || null;
+    const teMt5El = document.getElementById('te-mt5-proc');
+    if (teMt5El) {
+      const mt5Ok = te ? Boolean(te.mt5_process_running) : Boolean(h.mt5_process_running);
+      teMt5El.textContent = mt5Ok ? 'Running' : 'Not Running';
+      teMt5El.className = mt5Ok ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700';
+    }
+    const teModeEl = document.getElementById('te-account-mode');
+    if (teModeEl) teModeEl.textContent = (te && te.mt5_account_mode) ? String(te.mt5_account_mode).toUpperCase() : (mc.is_cent ? 'CENT' : (mc.is_cent === false ? 'STANDARD' : '—'));
+    const teAlgoEl = document.getElementById('te-algo-summary');
+    if (teAlgoEl) teAlgoEl.textContent = te ? `${Number(te.algo_running_count || 0)} Running / ${Number(te.algo_clients_count || 0)} Total` : '—';
+    const teManualEl = document.getElementById('te-manual-status');
+    if (teManualEl) teManualEl.textContent = te ? (te.manual_desk_active ? 'Active' : 'Idle') : '—';
+    const teInvEl = document.getElementById('te-invest-status');
+    if (teInvEl) teInvEl.textContent = te ? (te.investment_active ? 'Active' : 'Idle') : '—';
+    const teHdgEl = document.getElementById('te-hedge-status');
+    if (teHdgEl) teHdgEl.textContent = te ? (te.hedge_active ? 'Active' : 'Idle') : '—';
+    const teSyncEl = document.getElementById('te-sync-status');
+    if (teSyncEl && te) teSyncEl.textContent = `:${te.api_port || 5000} · v${te.engine_version || '10.2.0'}`;
   }
 
   // ---------- Polling ----------
@@ -1655,6 +1717,28 @@
       showToast(err.message, true);
     }
   });
+
+  // ---------- VPS Dual-Tab Switcher (Core VPS vs Trading Engine) ----------
+  function switchVpsSubtab(subtab) {
+    const corePane = document.getElementById('vps-subtab-core');
+    const tradingPane = document.getElementById('vps-subtab-trading');
+    const coreBtn = document.getElementById('vps-subtab-btn-core');
+    const tradingBtn = document.getElementById('vps-subtab-btn-trading');
+    if (!corePane || !tradingPane || !coreBtn || !tradingBtn) return;
+    const isCore = subtab !== 'trading';
+    corePane.classList.toggle('hidden', !isCore);
+    tradingPane.classList.toggle('hidden', isCore);
+    coreBtn.className = isCore
+      ? 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200/80 transition'
+      : 'px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 border border-transparent transition';
+    tradingBtn.className = !isCore
+      ? 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200/80 transition'
+      : 'px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 border border-transparent transition';
+  }
+  const vpsCoreTabBtn = document.getElementById('vps-subtab-btn-core');
+  const vpsTradingTabBtn = document.getElementById('vps-subtab-btn-trading');
+  if (vpsCoreTabBtn) vpsCoreTabBtn.addEventListener('click', () => switchVpsSubtab('core'));
+  if (vpsTradingTabBtn) vpsTradingTabBtn.addEventListener('click', () => switchVpsSubtab('trading'));
 
   // ---------- Boot ----------
   (async function init() {

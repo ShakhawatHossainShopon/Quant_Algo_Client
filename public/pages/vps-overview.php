@@ -1,6 +1,23 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-noc" class="space-y-5<?= ($activeTab === 'noc' ? '' : ' hidden') ?>">
 
+        <!-- Dual-Tab Switcher: Core VPS Details vs Trading Engine Details -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+            <button id="vps-subtab-btn-core" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm border border-slate-200/80 transition">
+              Core VPS Details
+            </button>
+            <button id="vps-subtab-btn-trading" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 border border-transparent transition">
+              Trading Engine Details
+            </button>
+          </div>
+          <div id="core-vps-header-pill" class="px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-600">
+            Core-VPS: —
+          </div>
+        </div>
+
+        <div id="vps-subtab-core" class="space-y-5">
+
         <!-- 1. Executive Live Status & Operating Mode Command Bar -->
         <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
           <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
@@ -302,10 +319,10 @@
           </div>
         </section>
 
-        <!-- 5. Laptop State Time Breakdown + MT5 Terminal Link -->
+        <!-- 5. Laptop State Time Breakdown -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- State Time Breakdown (7 cols) -->
-          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <!-- State Time Breakdown (12 cols) -->
+          <div class="lg:col-span-12 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
             <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
               <div>
                 <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Laptop State Time Breakdown</h2>
@@ -359,43 +376,34 @@
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- MT5 Terminal Link Card (5 cols) -->
-          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
-            <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-              <div>
-                <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">MT5 Terminal Link</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Broker bridge connectivity &amp; live balance</p>
-              </div>
-              <div class="skel-wrap shrink-0">
-                <div class="skeleton skel-pill"></div>
-                <span id="mt5-conn-pill" class="pill pill-neutral real-content">Checking...</span>
-              </div>
+        <!-- Registered Core Services & Agents -->
+        <section id="core-services-card" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Registered Core Services &amp; Agents</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Hosted by Core-VPS Supervisor (<span class="font-mono">127.0.0.1:5050</span>)</p>
             </div>
-
-            <div class="p-4 sm:p-5 flex-1 skel-wrap">
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="skeleton skel-row"></div>
-              <div class="real-content space-y-3 text-xs">
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
-                  <span class="text-slate-500">Account Number</span>
-                  <strong id="mt5-login" class="font-mono-num font-semibold text-slate-900">—</strong>
-                </div>
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
-                  <span class="text-slate-500">Broker Server</span>
-                  <strong id="mt5-server" class="font-mono-num font-semibold text-slate-900">—</strong>
-                </div>
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
-                  <span class="text-slate-500">Account Type</span>
-                  <span id="mt5-type-pill" class="pill pill-neutral">—</span>
-                </div>
-                <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-3 flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Live Balance</span>
-                  <strong id="mt5-balance" class="text-lg font-extrabold font-mono-num text-slate-900">—</strong>
-                </div>
-              </div>
-            </div>
+            <span id="core-services-summary" class="pill pill-indigo font-mono-num shrink-0">0 / 0 Running</span>
+          </div>
+          <div class="p-4 sm:p-5 overflow-x-auto">
+            <table class="noc-table w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="pb-2.5 pr-3">Service / Agent</th>
+                  <th class="pb-2.5 px-3">App</th>
+                  <th class="pb-2.5 px-3">Status</th>
+                  <th class="pb-2.5 px-3">Port</th>
+                  <th class="pb-2.5 px-3">PID</th>
+                  <th class="pb-2.5 px-3">Health</th>
+                  <th class="pb-2.5 pl-3">Uptime</th>
+                </tr>
+              </thead>
+              <tbody id="core-services-tbody" class="divide-y divide-slate-100 text-slate-700">
+                <tr><td colspan="7" class="py-5 text-center text-slate-400">Waiting for Core-VPS telemetry...</td></tr>
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -449,4 +457,86 @@
             </div>
           </div>
         </section>
+        </div><!-- /#vps-subtab-core -->
+
+        <!-- TAB 2: Trading Engine Details -->
+        <div id="vps-subtab-trading" class="space-y-5 hidden">
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- MT5 Terminal Link Card (5 cols) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+              <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">MT5 Terminal Link</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Broker bridge connectivity &amp; live balance</p>
+                </div>
+                <div class="skel-wrap shrink-0">
+                  <div class="skeleton skel-pill"></div>
+                  <span id="mt5-conn-pill" class="pill pill-neutral real-content">Checking...</span>
+                </div>
+              </div>
+
+              <div class="p-4 sm:p-5 flex-1 skel-wrap">
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="skeleton skel-row"></div>
+                <div class="real-content space-y-3 text-xs">
+                  <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                    <span class="text-slate-500">Account Number</span>
+                    <strong id="mt5-login" class="font-mono-num font-semibold text-slate-900">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                    <span class="text-slate-500">Broker Server</span>
+                    <strong id="mt5-server" class="font-mono-num font-semibold text-slate-900">—</strong>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">
+                    <span class="text-slate-500">Account Type</span>
+                    <span id="mt5-type-pill" class="pill pill-neutral">—</span>
+                  </div>
+                  <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-3 flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Live Balance</span>
+                    <strong id="mt5-balance" class="text-lg font-extrabold font-mono-num text-slate-900">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Trading Engine Runtime Summary (7 cols) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+              <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight">Trading Engine Runtime</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Pure Trading Agent (<span class="font-mono">C:\mt5-vps</span>) supervised by Core-VPS</p>
+                </div>
+                <span id="te-sync-status" class="pill pill-indigo font-mono-num shrink-0">:5000 · v10.2.0</span>
+              </div>
+
+              <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
+                  <span class="text-slate-500">MT5 Process</span>
+                  <strong id="te-mt5-proc" class="font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
+                  <span class="text-slate-500">Account Mode</span>
+                  <strong id="te-account-mode" class="font-mono-num font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
+                  <span class="text-slate-500">Live Algo Clients</span>
+                  <strong id="te-algo-summary" class="font-mono-num font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
+                  <span class="text-slate-500">Manual Desk (820001)</span>
+                  <strong id="te-manual-status" class="font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
+                  <span class="text-slate-500">Investment Engine (830001)</span>
+                  <strong id="te-invest-status" class="font-semibold text-slate-900">—</strong>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-center justify-between">
+                  <span class="text-slate-500">Hedge Engine (840001)</span>
+                  <strong id="te-hedge-status" class="font-semibold text-slate-900">—</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div><!-- /#vps-subtab-trading -->
       </div>

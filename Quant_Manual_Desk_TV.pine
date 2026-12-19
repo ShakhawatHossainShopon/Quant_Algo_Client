@@ -1,0 +1,777 @@
+//@version=5
+indicator("Quant Manual Desk Suite (BOS · iBOS · B.X/S.X · Channel · KZ)", shorttitle="Quant Desk Suite", overlay=true, max_lines_count=500, max_labels_count=500, max_boxes_count=200)
+
+// ============================================================================
+// 1. INPUT TOGGLES (Matches Manual Trade Desk Controls)
+// ============================================================================
+grpExt  = "External Market Structure"
+showBos     = input.bool(true,  "Show BOS / CHoCH", group=grpExt)
+showHhLl    = input.bool(true,  "Show HH / LL", group=grpExt)
+extSwingR   = input.int(2,      "External Swing Radius (r)", minval=1, maxval=5, group=grpExt)
+extConfirm  = input.int(3,      "Break Confirmation Bars (Sweep Filter)", minval=1, maxval=6, group=grpExt)
+colBullBos  = input.color(#059669, "Bull BOS / CHoCH / LL", group=grpExt)
+colBearBos  = input.color(#e11d48, "Bear BOS / CHoCH / HH", group=grpExt)
+
+grpInt  = "Internal Market Structure"
+showIBos    = input.bool(true,  "Show iBOS / iCHoCH", group=grpInt)
+showIHhLl   = input.bool(true,  "Show iHH / iLL", group=grpInt)
+colIBull    = input.color(#0284c7, "Internal Bull (iBOS / iCHoCH / iLL)", group=grpInt)
+colIBear    = input.color(#a21caf, "Internal Bear (iBOS / iCHoCH / iHH)", group=grpInt)
+
+grpLiq  = "Liquidity Marking (B.X & S.X — Exact Desk Method)"
+showBX      = input.bool(true,  "Show B.X (Buyside Liquidity — Highs / Bear FVG)", group=grpLiq)
+showSX      = input.bool(true,  "Show S.X (Sellside Liquidity — Lows / Bull FVG)", group=grpLiq)
+liqSwingR   = input.int(2,      "Liquidity Swing Radius", minval=1, maxval=5, group=grpLiq)
+swPromMult  = input.float(0.25, "Swing Prominence (x Local Range)", step=0.05, minval=0.05, group=grpLiq)
+fvgGapMult  = input.float(0.20, "FVG Min Gap (x Local Range)", step=0.05, minval=0.05, group=grpLiq)
+maxLiqPools = input.int(40,     "Max Active Pools per Side", minval=10, maxval=80, group=grpLiq)
+colBX       = input.color(#059669, "B.X Color (Buyside)", group=grpLiq)
+colSX       = input.color(#e11d48, "S.X Color (Sellside)", group=grpLiq)
+
+grpChan = "Trade Channel"
+showChannel = input.bool(true,  "Show Trade Channel", group=grpChan)
+chanLen     = input.int(50,     "Channel Lookback Bars", minval=15, maxval=200, group=grpChan)
+chanMult    = input.float(2.0,  "Channel Width (StdDev)", step=0.1, minval=0.5, maxval=4.0, group=grpChan)
+colChanEdge = input.color(color.new(#2563eb, 20), "Channel Upper / Lower", group=grpChan)
+colChanMid  = input.color(color.new(#64748b, 45), "Channel Midline", group=grpChan)
+colChanFill = input.color(color.new(#2563eb, 92), "Channel Fill", group=grpChan)
+
+grpKz   = "Kill Zones (NY Time) & Prev H/L"
+showKZ      = input.bool(false, "Show NY Kill Zones (M5 / M15 / H1)", group=grpKz)
+showPDHL    = input.bool(false, "Show Previous Day High / Low (PDH / PDL)", group=grpKz)
+
+// ============================================================================
+// HELPERS: Drawing Ring Buffers (prevents hitting TV object limits)
+// ============================================================================
+var line[]  extLines  = array.new_line()
+var label[] extLabels = array.new_label()
+var line[]  intLines  = array.new_line()
+var label[] intLabels = array.new_label()
+
+f_push_line(line[] arr, line ln, int cap) =>
+    array.push(arr, ln)
+    if array.size(arr) > cap
+        line.delete(array.shift(arr))
+
+f_push_label(label[] arr, label lb, int cap) =>
+    array.push(arr, lb)
+    if array.size(arr) > cap
+        label.delete(array.shift(arr))
+
+f_draw_event(line[] lArr, label[] tArr, int x1, int x2, float px, string txt, color col, string st, int cap, string sz) =>
+    ln = line.new(x1, px, x2, px, xloc=xloc.bar_index, color=col, width=1, style=st)
+    xm = int(math.round((x1 + x2) * 0.5))
+    lb = label.new(xm, px, txt, xloc=xloc.bar_index, style=label.style_label_center, color=color.new(color.white, 100), textcolor=col, size=sz)
+    f_push_line(lArr, ln, cap)
+    f_push_label(tArr, lb, cap)
+
+// ============================================================================
+// 2. EXTERNAL MARKET STRUCTURE (CleanMarketStructure — Causal + Sweep Filter)
+// ============================================================================
+atr14 = ta.atr(14)
+
+f_is_sh(int r) =>
+    bool ok = bar_index >= r * 2
+    if ok
+        float piv = high[r]
+        for k = 0 to r * 2
+            if k != r
+                if k > r
+                    if high[k] >= piv
+                        ok := false
+                else
+                    if high[k] > piv
+                        ok := false
+    ok
+
+f_is_sl(int r) =>
+    bool ok = bar_index >= r * 2
+    if ok
+        float piv = low[r]
+        for k = 0 to r * 2
+            if k != r
+                if k > r
+                    if low[k] <= piv
+                        ok := false
+                else
+                    if low[k] < piv
+                        ok := false
+    ok
+
+isExtSh = f_is_sh(extSwingR)
+isExtSl = f_is_sl(extSwingR)
+
+var int   extTrend    = 0 // 1=BULL, -1=BEAR, 0=INIT
+var float protHi      = na
+var int   protHiBar   = na
+var line  protHiLine  = na
+var label protHiLbl   = na
+var float protLo      = na
+var int   protLoBar   = na
+var line  protLoLine  = na
+var label protLoLbl   = na
+
+var float candHi      = na
+var int   candHiBar   = na
+var bool  candHiPb    = false
+var line  candHiLine  = na
+var label candHiLbl   = na
+var float candLo      = na
+var int   candLoBar   = na
+var bool  candLoPb    = false
+var line  candLoLine  = na
+var label candLoLbl   = na
+
+// Pending break state (Multi-candle sweep filter)
+var bool   hasPend     = false
+var string pendKind    = ""
+var int    pendDir     = 0
+var float  pendLvl     = na
+var int    pendSrcBar  = na
+var int    pendStart   = na
+var float  pendExt     = na
+var int    pendExtBar  = na
+var bool   pendStrong  = false
+
+f_start_prot_hi(float px, int bIdx) =>
+    line  ln = na
+    label lb = na
+    if showHhLl
+        ln := line.new(bIdx, px, bar_index, px, color=colBearBos, width=1, style=line.style_solid)
+        lb := label.new(bar_index, px, "HH", style=label.style_label_left, color=color.new(color.white, 100), textcolor=colBearBos, size=size.tiny)
+    [ln, lb]
+
+f_start_prot_lo(float px, int bIdx) =>
+    line  ln = na
+    label lb = na
+    if showHhLl
+        ln := line.new(bIdx, px, bar_index, px, color=colBullBos, width=1, style=line.style_solid)
+        lb := label.new(bar_index, px, "LL", style=label.style_label_left, color=color.new(color.white, 100), textcolor=colBullBos, size=size.tiny)
+    [ln, lb]
+
+f_find_lowest(int fromBar) =>
+    int span = math.max(0, math.min(bar_index - fromBar, 300))
+    float bestPx = low[0]
+    int   bestBar = bar_index
+    for k = 0 to span
+        if low[k] < bestPx
+            bestPx := low[k]
+            bestBar := bar_index - k
+    [bestPx, bestBar]
+
+f_find_highest(int fromBar) =>
+    int span = math.max(0, math.min(bar_index - fromBar, 300))
+    float bestPx = high[0]
+    int   bestBar = bar_index
+    for k = 0 to span
+        if high[k] > bestPx
+            bestPx := high[k]
+            bestBar := bar_index - k
+    [bestPx, bestBar]
+
+// Extend active HH / LL lines live
+if not na(protHiLine)
+    line.set_x2(protHiLine, bar_index)
+    if not na(protHiLbl)
+        label.set_x(protHiLbl, bar_index)
+if not na(protLoLine)
+    line.set_x2(protLoLine, bar_index)
+    if not na(protLoLbl)
+        label.set_x(protLoLbl, bar_index)
+if not na(candHiLine)
+    line.set_x2(candHiLine, bar_index)
+    if not na(candHiLbl)
+        label.set_x(candHiLbl, bar_index)
+if not na(candLoLine)
+    line.set_x2(candLoLine, bar_index)
+    if not na(candLoLbl)
+        label.set_x(candLoLbl, bar_index)
+
+if extTrend == 0
+    if isExtSh and na(protHi)
+        protHi := high[extSwingR]
+        protHiBar := bar_index - extSwingR
+        [ln, lb] = f_start_prot_hi(protHi, protHiBar)
+        protHiLine := ln
+        protHiLbl  := lb
+    if isExtSl and na(protLo)
+        protLo := low[extSwingR]
+        protLoBar := bar_index - extSwingR
+        [ln, lb] = f_start_prot_lo(protLo, protLoBar)
+        protLoLine := ln
+        protLoLbl  := lb
+    if not na(protHi) and close > protHi
+        if not na(protHiLine)
+            line.delete(protHiLine)
+            label.delete(protHiLbl)
+            protHiLine := na
+            protHiLbl  := na
+        if showBos
+            f_draw_event(extLines, extLabels, protHiBar, bar_index, protHi, "BOS", colBullBos, line.style_solid, 140, size.tiny)
+        [loPx, loB] = f_find_lowest(nz(protLoBar, math.max(0, bar_index - 20)))
+        protLo := loPx
+        protLoBar := loB
+        if not na(protLoLine)
+            line.delete(protLoLine)
+            label.delete(protLoLbl)
+        [ln, lb] = f_start_prot_lo(protLo, protLoBar)
+        protLoLine := ln
+        protLoLbl  := lb
+        extTrend := 1
+    else if not na(protLo) and close < protLo
+        if not na(protLoLine)
+            line.delete(protLoLine)
+            label.delete(protLoLbl)
+            protLoLine := na
+            protLoLbl  := na
+        if showBos
+            f_draw_event(extLines, extLabels, protLoBar, bar_index, protLo, "BOS", colBearBos, line.style_solid, 140, size.tiny)
+        [hiPx, hiB] = f_find_highest(nz(protHiBar, math.max(0, bar_index - 20)))
+        protHi := hiPx
+        protHiBar := hiB
+        if not na(protHiLine)
+            line.delete(protHiLine)
+            label.delete(protHiLbl)
+        [ln, lb] = f_start_prot_hi(protHi, protHiBar)
+        protHiLine := ln
+        protHiLbl  := lb
+        extTrend := -1
+else
+    bool handledPend = false
+    if hasPend
+        int waitBars = pendStrong ? 1 : extConfirm
+        if pendDir == 1
+            if high > pendExt
+                pendExt := high
+                pendExtBar := bar_index
+            if close <= pendLvl
+                // Sweep!
+                if pendKind == "CHoCH"
+                    if not na(protHiLine)
+                        line.delete(protHiLine)
+                        label.delete(protHiLbl)
+                    if showBX
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "X", colBX, line.style_dotted, 140, size.tiny)
+                    protHi := pendExt
+                    protHiBar := pendExtBar
+                    [ln, lb] = f_start_prot_hi(protHi, protHiBar)
+                    protHiLine := ln
+                    protHiLbl  := lb
+                else
+                    if not na(candHiLine)
+                        line.delete(candHiLine)
+                        label.delete(candHiLbl)
+                    if showBX
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "X", colBX, line.style_dotted, 140, size.tiny)
+                    [loPx, loB] = f_find_lowest(pendSrcBar + 1)
+                    if na(protLo) or loPx > protLo
+                        if not na(protLoLine)
+                            line.delete(protLoLine)
+                            label.delete(protLoLbl)
+                        protLo := loPx
+                        protLoBar := loB
+                        [lnL, lbL] = f_start_prot_lo(protLo, protLoBar)
+                        protLoLine := lnL
+                        protLoLbl  := lbL
+                    candHi := pendExt
+                    candHiBar := pendExtBar
+                    candHiPb := true
+                    [lnC, lbC] = f_start_prot_hi(candHi, candHiBar)
+                    candHiLine := lnC
+                    candHiLbl  := lbC
+                hasPend := false
+                handledPend := true
+            else if bar_index - pendStart >= waitBars
+                if pendKind == "CHoCH"
+                    if not na(protHiLine)
+                        line.delete(protHiLine)
+                        label.delete(protHiLbl)
+                        protHiLine := na
+                        protHiLbl  := na
+                    if not na(candLoLine)
+                        line.delete(candLoLine)
+                        label.delete(candLoLbl)
+                        candLoLine := na
+                        candLoLbl  := na
+                    if not na(candHiLine)
+                        line.delete(candHiLine)
+                        label.delete(candHiLbl)
+                        candHiLine := na
+                        candHiLbl  := na
+                    if showBos
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "CHoCH", colBullBos, line.style_solid, 140, size.tiny)
+                    [loPx, loB] = f_find_lowest(pendSrcBar)
+                    if not na(protLoLine)
+                        line.delete(protLoLine)
+                        label.delete(protLoLbl)
+                    protLo := loPx
+                    protLoBar := loB
+                    [lnL, lbL] = f_start_prot_lo(protLo, protLoBar)
+                    protLoLine := lnL
+                    protLoLbl  := lbL
+                    extTrend := 1
+                    candLo := na
+                    candLoPb := false
+                    candHi := na
+                    candHiPb := false
+                else
+                    if not na(candHiLine)
+                        line.delete(candHiLine)
+                        label.delete(candHiLbl)
+                        candHiLine := na
+                        candHiLbl  := na
+                    if showBos
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "BOS", colBullBos, line.style_solid, 140, size.tiny)
+                    [loPx, loB] = f_find_lowest(pendSrcBar + 1)
+                    if not na(protLoLine)
+                        line.delete(protLoLine)
+                        label.delete(protLoLbl)
+                    protLo := loPx
+                    protLoBar := loB
+                    [lnL, lbL] = f_start_prot_lo(protLo, protLoBar)
+                    protLoLine := lnL
+                    protLoLbl  := lbL
+                    candHi := na
+                    candHiPb := false
+                hasPend := false
+                handledPend := true
+        else
+            if low < pendExt
+                pendExt := low
+                pendExtBar := bar_index
+            if close >= pendLvl
+                if pendKind == "CHoCH"
+                    if not na(protLoLine)
+                        line.delete(protLoLine)
+                        label.delete(protLoLbl)
+                    if showSX
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "X", colSX, line.style_dotted, 140, size.tiny)
+                    protLo := pendExt
+                    protLoBar := pendExtBar
+                    [ln, lb] = f_start_prot_lo(protLo, protLoBar)
+                    protLoLine := ln
+                    protLoLbl  := lb
+                else
+                    if not na(candLoLine)
+                        line.delete(candLoLine)
+                        label.delete(candLoLbl)
+                    if showSX
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "X", colSX, line.style_dotted, 140, size.tiny)
+                    [hiPx, hiB] = f_find_highest(pendSrcBar + 1)
+                    if na(protHi) or hiPx < protHi
+                        if not na(protHiLine)
+                            line.delete(protHiLine)
+                            label.delete(protHiLbl)
+                        protHi := hiPx
+                        protHiBar := hiB
+                        [lnH, lbH] = f_start_prot_hi(protHi, protHiBar)
+                        protHiLine := lnH
+                        protHiLbl  := lbH
+                    candLo := pendExt
+                    candLoBar := pendExtBar
+                    candLoPb := true
+                    [lnC, lbC] = f_start_prot_lo(candLo, candLoBar)
+                    candLoLine := lnC
+                    candLoLbl  := lbC
+                hasPend := false
+                handledPend := true
+            else if bar_index - pendStart >= waitBars
+                if pendKind == "CHoCH"
+                    if not na(protLoLine)
+                        line.delete(protLoLine)
+                        label.delete(protLoLbl)
+                        protLoLine := na
+                        protLoLbl  := na
+                    if not na(candHiLine)
+                        line.delete(candHiLine)
+                        label.delete(candHiLbl)
+                        candHiLine := na
+                        candHiLbl  := na
+                    if not na(candLoLine)
+                        line.delete(candLoLine)
+                        label.delete(candLoLbl)
+                        candLoLine := na
+                        candLoLbl  := na
+                    if showBos
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "CHoCH", colBearBos, line.style_solid, 140, size.tiny)
+                    [hiPx, hiB] = f_find_highest(pendSrcBar)
+                    if not na(protHiLine)
+                        line.delete(protHiLine)
+                        label.delete(protHiLbl)
+                    protHi := hiPx
+                    protHiBar := hiB
+                    [lnH, lbH] = f_start_prot_hi(protHi, protHiBar)
+                    protHiLine := lnH
+                    protHiLbl  := lbH
+                    extTrend := -1
+                    candHi := na
+                    candHiPb := false
+                    candLo := na
+                    candLoPb := false
+                else
+                    if not na(candLoLine)
+                        line.delete(candLoLine)
+                        label.delete(candLoLbl)
+                        candLoLine := na
+                        candLoLbl  := na
+                    if showBos
+                        f_draw_event(extLines, extLabels, pendSrcBar, bar_index, pendLvl, "BOS", colBearBos, line.style_solid, 140, size.tiny)
+                    [hiPx, hiB] = f_find_highest(pendSrcBar + 1)
+                    if not na(protHiLine)
+                        line.delete(protHiLine)
+                        label.delete(protHiLbl)
+                    protHi := hiPx
+                    protHiBar := hiB
+                    [lnH, lbH] = f_start_prot_hi(protHi, protHiBar)
+                    protHiLine := lnH
+                    protHiLbl  := lbH
+                    candLo := na
+                    candLoPb := false
+                hasPend := false
+                handledPend := true
+
+    if not handledPend and not hasPend
+        if extTrend == 1
+            if isExtSh and (na(candHi) or high[extSwingR] > candHi)
+                candHi := high[extSwingR]
+                candHiBar := bar_index - extSwingR
+                candHiPb := false
+                if not na(candHiLine)
+                    line.delete(candHiLine)
+                    label.delete(candHiLbl)
+                [lnC, lbC] = f_start_prot_hi(candHi, candHiBar)
+                candHiLine := lnC
+                candHiLbl  := lbC
+            if not na(candHi) and isExtSl and (bar_index - extSwingR) > candHiBar
+                candHiPb := true
+
+            if not na(protLo) and close < protLo
+                hasPend := true
+                pendKind := "CHoCH"
+                pendDir := -1
+                pendLvl := protLo
+                pendSrcBar := protLoBar
+                pendStart := bar_index
+                pendExt := low
+                pendExtBar := bar_index
+                pendStrong := atr14 > 0 and (protLo - close) >= 0.45 * atr14
+            else if not na(candHi) and candHiPb and close > candHi
+                hasPend := true
+                pendKind := "BOS"
+                pendDir := 1
+                pendLvl := candHi
+                pendSrcBar := candHiBar
+                pendStart := bar_index
+                pendExt := high
+                pendExtBar := bar_index
+                pendStrong := atr14 > 0 and (close - candHi) >= 0.45 * atr14
+        else if extTrend == -1
+            if isExtSl and (na(candLo) or low[extSwingR] < candLo)
+                candLo := low[extSwingR]
+                candLoBar := bar_index - extSwingR
+                candLoPb := false
+                if not na(candLoLine)
+                    line.delete(candLoLine)
+                    label.delete(candLoLbl)
+                [lnC, lbC] = f_start_prot_lo(candLo, candLoBar)
+                candLoLine := lnC
+                candLoLbl  := lbC
+            if not na(candLo) and isExtSh and (bar_index - extSwingR) > candLoBar
+                candLoPb := true
+
+            if not na(protHi) and close > protHi
+                hasPend := true
+                pendKind := "CHoCH"
+                pendDir := 1
+                pendLvl := protHi
+                pendSrcBar := protHiBar
+                pendStart := bar_index
+                pendExt := high
+                pendExtBar := bar_index
+                pendStrong := atr14 > 0 and (close - protHi) >= 0.45 * atr14
+            else if not na(candLo) and candLoPb and close < candLo
+                hasPend := true
+                pendKind := "BOS"
+                pendDir := -1
+                pendLvl := candLo
+                pendSrcBar := candLoBar
+                pendStart := bar_index
+                pendExt := low
+                pendExtBar := bar_index
+                pendStrong := atr14 > 0 and (candLo - close) >= 0.45 * atr14
+
+// ============================================================================
+// 3. INTERNAL MARKET STRUCTURE (Causal 2-bar Pivots: iBOS / iCHoCH / iHH / iLL)
+// ============================================================================
+var int   intDir     = 0
+var float intSh      = na
+var int   intShBar   = na
+var float intSl      = na
+var int   intSlBar   = na
+var line  iHhLine    = na
+var label iHhLbl     = na
+var line  iLlLine    = na
+var label iLlLbl     = na
+
+if not na(iHhLine)
+    line.set_x2(iHhLine, bar_index)
+    if not na(iHhLbl)
+        label.set_x(iHhLbl, bar_index)
+if not na(iLlLine)
+    line.set_x2(iLlLine, bar_index)
+    if not na(iLlLbl)
+        label.set_x(iLlLbl, bar_index)
+
+bool intBrokeUp = not na(intSh) and close > intSh
+bool intBrokeDn = not na(intSl) and close < intSl
+
+if intBrokeUp and (not intBrokeDn or (close - intSh) >= (intSl - close))
+    string iLbl = intDir == -1 ? "iCHoCH" : "iBOS"
+    intDir := 1
+    if showIBos
+        f_draw_event(intLines, intLabels, intShBar, bar_index, intSh, iLbl, colIBull, line.style_dashed, 120, size.tiny)
+    intSh := na
+    if not na(iHhLine)
+        line.delete(iHhLine)
+        label.delete(iHhLbl)
+        iHhLine := na
+        iHhLbl  := na
+else if intBrokeDn
+    string iLbl = intDir == 1 ? "iCHoCH" : "iBOS"
+    intDir := -1
+    if showIBos
+        f_draw_event(intLines, intLabels, intSlBar, bar_index, intSl, iLbl, colIBear, line.style_dashed, 120, size.tiny)
+    intSl := na
+    if not na(iLlLine)
+        line.delete(iLlLine)
+        label.delete(iLlLbl)
+        iLlLine := na
+        iLlLbl  := na
+
+if bar_index >= 4
+    bool pivSh = high[2] >= high[3] and high[2] >= high[4] and high[2] > high[1] and high[2] > high[0]
+    bool pivSl = low[2]  <= low[3]  and low[2]  <= low[4]  and low[2]  < low[1]  and low[2]  < low[0]
+    if pivSh
+        intSh := high[2]
+        intShBar := bar_index - 2
+        if showIHhLl
+            if not na(iHhLine)
+                line.delete(iHhLine)
+                label.delete(iHhLbl)
+            iHhLine := line.new(intShBar, intSh, bar_index, intSh, color=color.new(colIBear, 30), width=1, style=line.style_dotted)
+            iHhLbl  := label.new(bar_index, intSh, "iHH", style=label.style_label_left, color=color.new(color.white, 100), textcolor=colIBear, size=size.tiny)
+    if pivSl
+        intSl := low[2]
+        intSlBar := bar_index - 2
+        if showIHhLl
+            if not na(iLlLine)
+                line.delete(iLlLine)
+                label.delete(iLlLbl)
+            iLlLine := line.new(intSlBar, intSl, bar_index, intSl, color=color.new(colIBull, 30), width=1, style=line.style_dotted)
+            iLlLbl  := label.new(bar_index, intSl, "iLL", style=label.style_label_left, color=color.new(color.white, 100), textcolor=colIBull, size=size.tiny)
+
+// ============================================================================
+// 4. DUAL LIQUIDITY MARKING (B.X & S.X — Exact Desk Swing + Strong FVG Method)
+// ============================================================================
+var float[] bxPx   = array.new_float()
+var int[]   bxBar  = array.new_int()
+var line[]  bxLn   = array.new_line()
+var label[] bxLbl  = array.new_label()
+
+var float[] sxPx   = array.new_float()
+var int[]   sxBar  = array.new_int()
+var line[]  sxLn   = array.new_line()
+var label[] sxLbl  = array.new_label()
+
+float localRng = ta.sma(high - low, 14)
+float minProm  = nz(localRng, 0.0) * swPromMult
+float minGap   = nz(localRng, 0.0) * fvgGapMult
+
+// Sweep check + live extension for B.X (Buyside)
+if array.size(bxPx) > 0
+    for j = array.size(bxPx) - 1 to 0
+        float px = array.get(bxPx, j)
+        line  ln = array.get(bxLn, j)
+        label lb = array.get(bxLbl, j)
+        if high > px
+            line.set_x2(ln, bar_index)
+            label.set_x(lb, int(math.round((array.get(bxBar, j) + bar_index) * 0.5)))
+            array.remove(bxPx, j)
+            array.remove(bxBar, j)
+            array.remove(bxLn, j)
+            array.remove(bxLbl, j)
+        else
+            line.set_x2(ln, bar_index)
+            label.set_x(lb, int(math.round((array.get(bxBar, j) + bar_index) * 0.5)))
+
+// Sweep check + live extension for S.X (Sellside)
+if array.size(sxPx) > 0
+    for j = array.size(sxPx) - 1 to 0
+        float px = array.get(sxPx, j)
+        line  ln = array.get(sxLn, j)
+        label lb = array.get(sxLbl, j)
+        if low < px
+            line.set_x2(ln, bar_index)
+            label.set_x(lb, int(math.round((array.get(sxBar, j) + bar_index) * 0.5)))
+            array.remove(sxPx, j)
+            array.remove(sxBar, j)
+            array.remove(sxLn, j)
+            array.remove(sxLbl, j)
+        else
+            line.set_x2(ln, bar_index)
+            label.set_x(lb, int(math.round((array.get(sxBar, j) + bar_index) * 0.5)))
+
+f_add_liq(bool isBsl, float px, int srcBar) =>
+    float[] pArr = isBsl ? bxPx  : sxPx
+    int[]   bArr = isBsl ? bxBar : sxBar
+    line[]  lArr = isBsl ? bxLn  : sxLn
+    label[] tArr = isBsl ? bxLbl : sxLbl
+    color   col  = isBsl ? colBX : colSX
+    bool    vis  = isBsl ? showBX : showSX
+    if vis and not na(px)
+        bool dup = false
+        float tol = math.max(syminfo.mintick * 2, px * 0.00005)
+        if array.size(pArr) > 0
+            for k = 0 to array.size(pArr) - 1
+                if math.abs(array.get(pArr, k) - px) <= tol
+                    dup := true
+                    break
+        if not dup
+            line  ln = line.new(srcBar, px, bar_index, px, color=color.new(col, 35), width=1, style=line.style_dotted)
+            label lb = label.new(int(math.round((srcBar + bar_index) * 0.5)), px, "X", style=label.style_label_center, color=color.new(color.white, 100), textcolor=col, size=size.tiny)
+            array.push(pArr, px)
+            array.push(bArr, srcBar)
+            array.push(lArr, ln)
+            array.push(tArr, lb)
+            if array.size(pArr) > maxLiqPools
+                array.shift(pArr)
+                array.shift(bArr)
+                line.delete(array.shift(lArr))
+                label.delete(array.shift(tArr))
+
+// Current leg bounds
+float legLo = not na(protLo) ? protLo : (not na(candLo) ? candLo : ta.lowest(low, 30))
+float legHi = not na(protHi) ? protHi : (not na(candHi) ? candHi : ta.highest(high, 30))
+
+// Swing High -> B.X, Swing Low -> S.X (with prominence)
+bool liqIsSh = f_is_sh(liqSwingR)
+bool liqIsSl = f_is_sl(liqSwingR)
+if liqIsSh and bar_index >= liqSwingR * 2
+    float pivH = high[liqSwingR]
+    float leftMin  = low[liqSwingR]
+    float rightMin = low[liqSwingR]
+    for k = liqSwingR to liqSwingR * 2
+        leftMin := math.min(leftMin, low[k])
+    for k = 0 to liqSwingR
+        rightMin := math.min(rightMin, low[k])
+    if (pivH - math.max(leftMin, rightMin)) >= minProm and pivH > legLo and pivH < legHi
+        f_add_liq(true, pivH, bar_index - liqSwingR)
+
+if liqIsSl and bar_index >= liqSwingR * 2
+    float pivL = low[liqSwingR]
+    float leftMax  = high[liqSwingR]
+    float rightMax = high[liqSwingR]
+    for k = liqSwingR to liqSwingR * 2
+        leftMax := math.max(leftMax, high[k])
+    for k = 0 to liqSwingR
+        rightMax := math.max(rightMax, high[k])
+    if (math.min(leftMax, rightMax) - pivL) >= minProm and pivL > legLo and pivL < legHi
+        f_add_liq(false, pivL, bar_index - liqSwingR)
+
+// Strong FVG edges -> Bullish FVG = S.X, Bearish FVG = B.X
+if bar_index >= 2 and not na(localRng) and localRng > 0
+    float midBody = math.abs(close[1] - open[1])
+    if midBody >= localRng * 0.95
+        if close[1] > open[1] and (low - high[2]) >= minGap
+            if low > legLo and low < legHi
+                f_add_liq(false, low, bar_index)
+            if high[2] > legLo and high[2] < legHi
+                f_add_liq(false, high[2], bar_index - 2)
+        else if close[1] < open[1] and (low[2] - high) >= minGap
+            if high > legLo and high < legHi
+                f_add_liq(true, high, bar_index)
+            if low[2] > legLo and low[2] < legHi
+                f_add_liq(true, low[2], bar_index - 2)
+
+// ============================================================================
+// 5. TRADE CHANNEL (Parallel Regression Channel)
+// ============================================================================
+var line chanUp  = na
+var line chanMid = na
+var line chanDn  = na
+var linefill chanFill = na
+
+float lrEnd   = ta.linreg(close, chanLen, 0)
+float lrStart = ta.linreg(close, chanLen, chanLen - 1)
+float slope   = (lrEnd - lrStart) / math.max(1, chanLen - 1)
+
+if showChannel and barstate.islast and bar_index >= chanLen
+    float sumSq = 0.0
+    for k = 0 to chanLen - 1
+        float expected = lrEnd - slope * k
+        float diff = close[k] - expected
+        sumSq += diff * diff
+    float dev = math.sqrt(sumSq / chanLen) * chanMult
+    int x1 = bar_index - (chanLen - 1)
+    int x2 = bar_index
+    line.delete(chanUp)
+    line.delete(chanMid)
+    line.delete(chanDn)
+    linefill.delete(chanFill)
+    chanUp   := line.new(x1, lrStart + dev, x2, lrEnd + dev, color=colChanEdge, width=2, style=line.style_solid)
+    chanMid  := line.new(x1, lrStart,       x2, lrEnd,       color=colChanMid,  width=1, style=line.style_dashed)
+    chanDn   := line.new(x1, lrStart - dev, x2, lrEnd - dev, color=colChanEdge, width=2, style=line.style_solid)
+    chanFill := linefill.new(chanUp, chanDn, colChanFill)
+
+// ============================================================================
+// 6. NY KILL ZONES (19-00 Asian, 02-05 London, 07-10 NY, 10-12 Ldn Close)
+// ============================================================================
+bool kzTfOk = timeframe.isminutes and (timeframe.multiplier == 5 or timeframe.multiplier == 15 or timeframe.multiplier == 60)
+
+f_kz_track(bool active, string title, color bgCol, color borderCol) =>
+    var box   b   = na
+    var float hi  = na
+    var float lo  = na
+    var int   sB  = na
+    if showKZ and kzTfOk
+        if active and not active[1]
+            hi := high
+            lo := low
+            sB := bar_index
+            b  := box.new(sB, hi, bar_index, lo, border_color=borderCol, border_style=line.style_dashed, bgcolor=bgCol, text=title, text_color=borderCol, text_size=size.tiny, text_halign=text.align_center, text_valign=text.align_top)
+        else if active and not na(b)
+            hi := math.max(hi, high)
+            lo := math.min(lo, low)
+            box.set_top(b, hi)
+            box.set_bottom(b, lo)
+            box.set_right(b, bar_index)
+
+inAsian  = not na(time(timeframe.period, "1900-0000", "America/New_York"))
+inLondon = not na(time(timeframe.period, "0200-0500", "America/New_York"))
+inNY     = not na(time(timeframe.period, "0700-1000", "America/New_York"))
+inLdnCls = not na(time(timeframe.period, "1000-1200", "America/New_York"))
+
+f_kz_track(inAsian,  "Asian",        color.new(#6366f1, 93), color.new(#6366f1, 45))
+f_kz_track(inLondon, "London",       color.new(#0ea5e9, 93), color.new(#0ea5e9, 45))
+f_kz_track(inNY,     "New York",     color.new(#f59e0b, 93), color.new(#d97706, 45))
+f_kz_track(inLdnCls, "London Close", color.new(#ec4899, 93), color.new(#db2777, 45))
+
+// ============================================================================
+// 7. PREVIOUS DAY HIGH / LOW (PDH / PDL)
+// ============================================================================
+[pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead=barmerge.lookahead_on)
+var line  pdhLn  = na
+var line  pdlLn  = na
+var label pdhLbl = na
+var label pdlLbl = na
+
+if showPDHL and barstate.islast and not na(pdh) and not na(pdl)
+    line.delete(pdhLn)
+    line.delete(pdlLn)
+    label.delete(pdhLbl)
+    label.delete(pdlLbl)
+    int xStart = math.max(0, bar_index - 80)
+    pdhLn  := line.new(xStart, pdh, bar_index, pdh, color=color.new(#e11d48, 30), width=1, style=line.style_dashed)
+    pdlLn  := line.new(xStart, pdl, bar_index, pdl, color=color.new(#059669, 30), width=1, style=line.style_dashed)
+    pdhLbl := label.new(bar_index, pdh, "PDH", style=label.style_label_left, color=color.new(color.white, 100), textcolor=#e11d48, size=size.tiny)
+    pdlLbl := label.new(bar_index, pdl, "PDL", style=label.style_label_left, color=color.new(color.white, 100), textcolor=#059669, size=size.tiny)

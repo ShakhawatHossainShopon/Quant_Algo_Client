@@ -177,6 +177,13 @@ class VpsController
 
         $this->db->upsertSnapshot($update);
 
+        if (isset($body['core_vps']) && is_array($body['core_vps'])) {
+            $this->db->setSetting('core_vps_json', json_encode($body['core_vps']));
+        }
+        if (isset($body['trading_engine_details']) && is_array($body['trading_engine_details'])) {
+            $this->db->setSetting('trading_engine_details_json', json_encode($body['trading_engine_details']));
+        }
+
         // Record state interval + automatic monthly rollover
         $cpu = isset($body['system_health']['cpu_percent']) ? (float)$body['system_health']['cpu_percent']
             : (isset($body['power']['cpu_percent']) ? (float)$body['power']['cpu_percent'] : null);
@@ -485,6 +492,11 @@ class VpsController
             'updated_at' => is_array($decodedLogs) ? ($decodedLogs['updated_at'] ?? null) : null,
         ];
 
+        $rawCoreVpsJson = $this->db->getSetting('core_vps_json', '');
+        $coreVps = $rawCoreVpsJson ? json_decode($rawCoreVpsJson, true) : null;
+        $rawTradingDetailsJson = $this->db->getSetting('trading_engine_details_json', '');
+        $tradingEngineDetails = $rawTradingDetailsJson ? json_decode($rawTradingDetailsJson, true) : null;
+
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
             'php_version' => PHP_VERSION,
@@ -508,6 +520,8 @@ class VpsController
             'energy' => $energyPayload,
             'power' => $power,
             'system_health' => $systemHealth,
+            'core_vps' => is_array($coreVps) ? $coreVps : null,
+            'trading_engine_details' => is_array($tradingEngineDetails) ? $tradingEngineDetails : null,
             'gaps_and_uptime' => [
                 'today' => [
                     'active_sec' => $todayAgg['active_sec'],
