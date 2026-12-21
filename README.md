@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.3`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.4`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.3` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.4` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.4` (Patch):** Bumped cache-busting query string for `capital_analytics.js` (`?v=14`) in `public/index.php` and added `change` + `input` dirty-state listeners so browsers immediately pick up the `v10.2.3` polling-overwrite fix and `v10.2.2` Margin Guard pill without manual cache clearing.
 - **`v10.2.3` (Patch):** Fixed Capital Allocation budget inputs (`Algo`, `Manual`, `Investment`, `Hedge`, `Margin`) getting overwritten by background polling while unsaved (`data-dirty="1"` guard in `public/assets/capital_analytics.js`).
 - **`v10.2.2` (Patch):** Added live **Margin Guard** status pill (`Margin Guard: ACTIVE ($Used / $Budget)` / `MARGIN FULL — New Entries Paused`) in Capital Allocation (`public/pages/capital-allocation.php`, `public/assets/capital_analytics.js`), synced with `VPS-Quantitative-research` `v10.2.1` Live MT5 Margin Budget Hard-Guard.
 - **`v10.2.1` (Patch):** Manual Trade **Split Mode (`splitMtf`)** now defaults to **OFF** on page load (`public/assets/manual_trade.js`); users can toggle `⊞ Split` ON manually anytime while Algo Client remains unchanged.

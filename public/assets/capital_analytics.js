@@ -1343,10 +1343,12 @@
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
-        el.addEventListener('input', () => {
+        const markDirty = () => {
           el.dataset.dirty = '1';
           updateBudgetLivePreview();
-        });
+        };
+        el.addEventListener('input', markDirty);
+        el.addEventListener('change', markDirty);
       }
     });
 
