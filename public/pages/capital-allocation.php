@@ -54,7 +54,10 @@
         <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Master Department Budget Allocator</h3>
         <p class="text-[11px] text-slate-500 mt-0.5">Set top-level capital ceilings for Algo, Manual, Investment, Hedge &amp; Margin departments (Total &le; Live MT5 Balance)</p>
       </div>
-      <span id="cap-master-util-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0% Budgeted</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="cap-margin-guard-pill" class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Margin Guard: OFF ($0)</span>
+        <span id="cap-master-util-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">0% Budgeted</span>
+      </div>
     </div>
 
     <form id="form-cap-budgets" class="p-4 space-y-4">

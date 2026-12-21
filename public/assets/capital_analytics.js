@@ -155,6 +155,19 @@
       dMgBar.style.width = `${Math.max(0, Math.min(100, mgPct)).toFixed(1)}%`;
       dMgBar.className = `h-full transition-all duration-300 ${barToneCls(mgPct, 'bg-violet-600')}`;
     }
+    const mgGuardPill = document.getElementById('cap-margin-guard-pill');
+    if (mgGuardPill) {
+      if (safeMg <= 0) {
+        mgGuardPill.textContent = 'Margin Guard: OFF ($0)';
+        mgGuardPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
+      } else if (mt5Margin >= safeMg) {
+        mgGuardPill.textContent = `MARGIN FULL — New Entries Paused (${fmtUsd(mt5Margin)} / ${fmtUsd(safeMg)})`;
+        mgGuardPill.className = 'px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-300 font-mono text-[10px] font-bold text-rose-700';
+      } else {
+        mgGuardPill.textContent = `Margin Guard: ACTIVE (${fmtUsd(mt5Margin)} / ${fmtUsd(safeMg)})`;
+        mgGuardPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
+      }
+    }
 
     // Strict Balance & Floor Validation — disable Save when invalid or over Live MT5 Balance
     const el = document.getElementById('cap-budget-live-check');
