@@ -102,7 +102,7 @@
           <span id="prop-hyp-dd-rem" class="font-bold text-emerald-700">10.00% Left</span>
         </div>
         <div class="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden">
-          <div id="prop-hyp-dd-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+          <div id="prop-hyp-dd-bar" class="h-full bg-rose-600 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
     </div>

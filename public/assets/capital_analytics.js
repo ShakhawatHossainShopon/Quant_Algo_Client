@@ -406,7 +406,7 @@
     if (propDdBar) {
       const barPct = propDdPct > 0 ? Math.min(100, (propMaxDdPct / propDdPct) * 100) : 0;
       propDdBar.style.width = `${barPct.toFixed(1)}%`;
-      propDdBar.className = `h-full transition-all duration-300 ${prop.breached || barPct >= 85 ? 'bg-rose-600' : barPct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+      propDdBar.className = 'h-full bg-rose-600 transition-all duration-300';
     }
     const pDepts = prop.departments || {};
     ['algo', 'manual', 'investment', 'hedge', 'margin'].forEach((k) => {
