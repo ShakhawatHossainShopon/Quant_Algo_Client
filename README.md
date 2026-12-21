@@ -1,9 +1,12 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.15`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.16`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.15` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.16` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.16` (Patch):**
+  - Added dynamic **Asset Filter pills** (`All Assets`, `BTCUSDTm`, `XAUUSDm`, etc.) in **Manual Analytics** (`/manual-analytics`) filtering Open Positions, Pending Orders, Equity & Stats, Daily Drawdown trades, and History (`manual_trade.js?v=43`).
+  - Ultra-compacted **Manual Trade** (`/manual-trade`) by merging the Watchlist + Mode + Bias + Quote bar into a single line, slimming `manual-budget-strip` and `<main>` padding (`public/index.php`, `manual-trade.php`) so the page fits cleanly without scrollbars while keeping the chart size unchanged.
 - **`v10.2.15` (Patch):** Compacted Manual Trade header, budget strip, watchlist/mode toolbar, and `MANUAL DESK #820001` ticker padding (`public/pages/manual-trade.php`, `public/index.php`) to eliminate vertical/horizontal scrollbars while keeping the chart size unchanged.
 - **`v10.2.14` (Patch):** Added **Asset Scanner & Type Filter** (`All`, `Forex`, `Metals`, `Crypto`, `Indices`, `Commodities / Other` + symbol search + clickable asset condition card) in **Market Analysis** (`public/pages/market-analysis.php`, `public/assets/app.js?v=57`).
 - **`v10.2.13` (Patch):** Moved the Manual Desk Analytics, Equity Curve, 4-Step Risk, Daily Drawdown, History, Logs & AI Profile dock into its own dedicated page `/manual-analytics` (`public/pages/manual-analytics.php`) with a sidebar link under Manual Trade and a `Analytics & Logs ↗` shortcut in `MANUAL DESK #820001` (`app.js?v=56`), preserving 100% of existing functionalities.

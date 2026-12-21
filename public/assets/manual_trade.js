@@ -11,6 +11,7 @@
     switchSeq: 0,
     paneCache: {},        // key "SYM|mode" -> { timeframes, bias_state, panes, symbol_spec }
     blotterTab: 'open',   // 'open' | 'equity' | 'risk' | 'drawdown' | 'history' | 'logs'
+    analyticsAssetFilter: 'ALL',
 
     // EA v4.10 controls state
     orderMode: 'instant', // 'instant' | 'pending'
@@ -2219,7 +2220,9 @@
     const esc = S().esc || ((x) => String(x ?? ''));
     const snap = ui.snapshot || {};
     const sum = snap.desk_summary || {};
-    const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const allTrades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const fSym = String(ui.analyticsAssetFilter || 'ALL').toUpperCase();
+    const trades = fSym === 'ALL' ? allTrades : allTrades.filter((t) => String((t && t.symbol) || '').toUpperCase() === fSym);
     const chron = [...trades].sort((a, b) => Number(a.deal_ticket || 0) - Number(b.deal_ticket || 0));
 
     const alloc = Number(sum.allocated_capital ?? 200);
@@ -2535,7 +2538,9 @@
     const snap = ui.snapshot || {};
     const sum = snap.desk_summary || {};
     const sg = sum.daily_safeguard || {};
-    const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const allTrades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const fSym = String(ui.analyticsAssetFilter || 'ALL').toUpperCase();
+    const trades = fSym === 'ALL' ? allTrades : allTrades.filter((t) => String((t && t.symbol) || '').toUpperCase() === fSym);
 
     const allowed = sg.allowed !== false;
     const tToday = Number(sg.trades_today || 0);
@@ -2728,13 +2733,48 @@
       </div>`;
   }
 
+  function renderAnalyticsAssetFilter(openPos, pendOrd, trades) {
+    const pillsEl = document.getElementById('ma-desk-asset-pills');
+    if (!pillsEl) return;
+    const esc = S().esc || ((x) => String(x ?? ''));
+    const symSet = new Set();
+    const wl = Array.isArray(ui.snapshot && ui.snapshot.watchlist) ? ui.snapshot.watchlist : [];
+    wl.forEach((s) => { if (s) symSet.add(String(s)); });
+    openPos.forEach((p) => { if (p && p.symbol) symSet.add(String(p.symbol)); });
+    pendOrd.forEach((o) => { if (o && o.symbol) symSet.add(String(o.symbol)); });
+    trades.forEach((t) => { if (t && t.symbol) symSet.add(String(t.symbol)); });
+    const syms = ['ALL', ...Array.from(symSet)];
+    if (!syms.includes(ui.analyticsAssetFilter)) ui.analyticsAssetFilter = 'ALL';
+
+    pillsEl.innerHTML = syms.map((s) => {
+      const isAct = s === ui.analyticsAssetFilter;
+      const lbl = s === 'ALL' ? 'All Assets' : s;
+      return `<button type="button" data-ma-desk-asset="${esc(s)}" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-bold transition ${isAct ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(lbl)}</button>`;
+    }).join('');
+
+    pillsEl.querySelectorAll('[data-ma-desk-asset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.analyticsAssetFilter = btn.getAttribute('data-ma-desk-asset') || 'ALL';
+        renderBlotter();
+        renderEquityAndStats();
+      });
+    });
+  }
+
   function renderBlotter() {
     const esc = S().esc || ((x) => String(x ?? ''));
     const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
-    const openPos = Array.isArray(sum.open_positions) ? sum.open_positions : [];
-    const pendOrd = Array.isArray(sum.pending_orders) ? sum.pending_orders : [];
-    const trades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
+    const allOpenPos = Array.isArray(sum.open_positions) ? sum.open_positions : [];
+    const allPendOrd = Array.isArray(sum.pending_orders) ? sum.pending_orders : [];
+    const allTrades = Array.isArray(sum.recent_trades) ? sum.recent_trades : [];
     const events = Array.isArray(sum.events) ? sum.events : [];
+
+    renderAnalyticsAssetFilter(allOpenPos, allPendOrd, allTrades);
+    const fSym = String(ui.analyticsAssetFilter || 'ALL').toUpperCase();
+    const matchSym = (row) => fSym === 'ALL' || String((row && row.symbol) || '').toUpperCase() === fSym;
+    const openPos = allOpenPos.filter(matchSym);
+    const pendOrd = allPendOrd.filter(matchSym);
+    const trades = allTrades.filter(matchSym);
 
     const cOpen = document.getElementById('mt-cnt-open');
     const cPend = document.getElementById('mt-cnt-pending');

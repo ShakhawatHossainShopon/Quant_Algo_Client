@@ -1,40 +1,34 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-manual-trade" class="space-y-1 max-w-full overflow-x-hidden no-scrollbar<?= ($activeTab === 'manual-trade' ? '' : ' hidden') ?>">
 
-  <!-- 2. COMPACT WATCHLIST + 3-MODE + BIAS + QUOTE TOOLBAR -->
-  <section class="bg-white rounded-lg border border-slate-200 px-2 py-1 space-y-1">
-    <div class="flex items-center justify-between gap-1.5">
-      <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1" id="mt-watchlist-bar">
-        <span class="text-[11px] text-slate-400 font-mono">Loading…</span>
+  <!-- 2. SINGLE-LINE COMPACT WATCHLIST + 3-MODE + BIAS + QUOTE TOOLBAR -->
+  <section class="bg-white rounded-lg border border-slate-200 px-2 py-1">
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <div class="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0" id="mt-watchlist-bar">
+          <span class="text-[11px] text-slate-400 font-mono">Loading…</span>
+        </div>
+        <button type="button" id="btn-mt-add-symbol" class="mt-touch-btn mt-raw-btn border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 shrink-0">+ Asset</button>
       </div>
-      <button type="button" id="btn-mt-add-symbol" class="mt-touch-btn mt-raw-btn border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 shrink-0">+ Asset</button>
-    </div>
 
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1 pt-1 border-t border-slate-100">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <div class="grid grid-cols-3 gap-0.5 sm:inline-flex bg-slate-100 p-0.5 rounded-md border border-slate-200 flex-1 sm:flex-initial" id="mt-mode-switcher">
-          <button type="button" data-mt-mode="swing" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <div class="inline-flex bg-slate-100 p-0.5 rounded-md border border-slate-200" id="mt-mode-switcher">
+          <button type="button" data-mt-mode="swing" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition" title="MN1·1D·1H·15M">
             <span class="text-[10px] font-extrabold block leading-none">Swing</span>
-            <span class="text-[8px] font-mono opacity-75 block leading-tight">MN1·1D·1H·15M</span>
           </button>
-          <button type="button" data-mt-mode="intraday" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition">
+          <button type="button" data-mt-mode="intraday" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition" title="1W·4H·15M·3M">
             <span class="text-[10px] font-extrabold block leading-none">Intraday</span>
-            <span class="text-[8px] font-mono opacity-75 block leading-tight">1W·4H·15M·3M</span>
           </button>
-          <button type="button" data-mt-mode="scalp" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition">
+          <button type="button" data-mt-mode="scalp" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition" title="1D·1H·5M·1M">
             <span class="text-[10px] font-extrabold block leading-none">Scalp</span>
-            <span class="text-[8px] font-mono opacity-75 block leading-tight">1D·1H·5M·1M</span>
           </button>
         </div>
-        <span id="mt-switch-spinner" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-mono font-bold text-indigo-700 shrink-0">
+        <span id="mt-switch-spinner" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-mono font-bold text-indigo-700 shrink-0">
           <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-ping"></span>Sync
         </span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-1 text-[10px] font-mono">
-        <span id="mt-bias-badge" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-bold text-slate-700">Bias: —</span>
-        <span id="mt-bias-levels" class="px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-700">PDH — · PDL —</span>
-        <span id="mt-quote-strip" class="px-2 py-0.5 rounded bg-slate-900 text-white font-semibold">Bid — · Ask —</span>
+        <span id="mt-bias-badge" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Bias: —</span>
+        <span id="mt-bias-levels" class="hidden xl:inline-block px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-[10px] text-slate-700">PDH — · PDL —</span>
+        <span id="mt-quote-strip" class="px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] font-semibold">Bid — · Ask —</span>
       </div>
     </div>
   </section>

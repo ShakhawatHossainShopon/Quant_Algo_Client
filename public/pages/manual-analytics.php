@@ -1,13 +1,21 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-manual-analytics" class="space-y-3 max-w-full overflow-x-hidden<?= ($activeTab === 'manual-analytics' ? '' : ' hidden') ?>">
-  <section class="bg-white rounded-lg border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex flex-wrap items-center gap-2">
-      <h2 class="text-xs sm:text-sm font-extrabold tracking-tight text-slate-900">Manual Desk Analytics &amp; Supervision</h2>
-      <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">#820001</span>
-      <span class="text-[11px] font-mono text-slate-500">Positions, Equity Curve, 4-Step Risk, Daily Drawdown, History, Logs &amp; AI Profile</span>
+  <section class="bg-white rounded-lg border border-slate-200 px-3 py-2.5 space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-xs sm:text-sm font-extrabold tracking-tight text-slate-900">Manual Desk Analytics &amp; Supervision</h2>
+        <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">#820001</span>
+        <span class="text-[11px] font-mono text-slate-500">Positions, Equity Curve, 4-Step Risk, Daily Drawdown, History, Logs &amp; AI Profile</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="window.QuantApp && window.QuantApp.switchTab('manual-trade')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 transition">&larr; Back to Manual Trade</button>
+      </div>
     </div>
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" onclick="window.QuantApp && window.QuantApp.switchTab('manual-trade')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 transition">&larr; Back to Manual Trade</button>
+    <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Asset Filter:</span>
+      <div id="ma-desk-asset-pills" class="flex flex-wrap items-center gap-1">
+        <button type="button" data-ma-desk-asset="ALL" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-900 text-white transition">All Assets</button>
+      </div>
     </div>
   </section>
 
