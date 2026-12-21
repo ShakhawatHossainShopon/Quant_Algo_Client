@@ -20,6 +20,10 @@
     strategiesLoaded: false,
     marketAnalysis: [],
     marketAnalysisLoaded: false,
+    maAssets: [],
+    maAssetType: 'ALL',
+    maAssetSearch: '',
+    maSelectedSymbol: '',
     dailyDrawdown: [],
     dailyDrawdownLoaded: false,
     serverOffsetSec: 0,
@@ -1087,6 +1091,119 @@
     }).join('')}</div>`;
   }
 
+  function classifyMaAssetType(item) {
+    const sym = String((item && (item.symbol || item.name)) || '').toUpperCase();
+    const path = String((item && (item.path || item.category || item.description)) || '').toUpperCase();
+    if (path.includes('CRYPTO') || /^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|DOT|AVAX)/.test(sym)) return 'CRYPTO';
+    if (path.includes('METAL') || /^(XAU|XAG|XPT|XPD)/.test(sym)) return 'METALS';
+    if (path.includes('IND') || /^(US30|US100|US500|USTEC|NAS100|SPX|UK100|GER40|DE40|JP225|HK50|AUS200)/.test(sym)) return 'INDICES';
+    if (path.includes('FOREX') || /^(EUR|GBP|USD|JPY|AUD|NZD|CAD|CHF){2}/.test(sym.replace(/[MC]$/i, ''))) return 'FOREX';
+    return 'OTHER';
+  }
+
+  function renderMaAssetDetail(symObj) {
+    const box = document.getElementById('ma-asset-detail');
+    if (!box) return;
+    if (!symObj) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const sym = String(symObj.symbol || symObj.name || '');
+    const typ = classifyMaAssetType(symObj);
+    const desc = String(symObj.description || symObj.path || symObj.category || 'MT5 Symbol');
+    const bid = symObj.bid != null ? Number(symObj.bid) : null;
+    const ask = symObj.ask != null ? Number(symObj.ask) : null;
+    const spread = symObj.spread != null ? Number(symObj.spread) : null;
+    const digits = symObj.digits != null ? Number(symObj.digits) : '—';
+    const runningClients = (state.clients || []).filter((c) => {
+      const syms = Array.isArray(c.symbols) && c.symbols.length ? c.symbols : [c.symbol];
+      return String(c.status || '').toUpperCase() === 'RUNNING' && syms.some((s) => String(s || '').toUpperCase() === sym.toUpperCase());
+    });
+    const statusBadge = runningClients.length > 0
+      ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800">Algo Running (${runningClients.length})</span>`
+      : `<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Idle / Ready</span>`;
+
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-indigo-200/70">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-extrabold font-mono text-slate-900">${esc(sym)}</span>
+          <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono text-[10px] font-bold">${esc(typ)}</span>
+          ${statusBadge}
+        </div>
+        <span class="text-[11px] font-mono text-slate-500">${esc(desc)}</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2.5 text-xs font-mono">
+        <div><span class="text-[10px] text-slate-400 font-sans block">Bid</span><strong class="text-slate-900">${bid != null ? bid : '—'}</strong></div>
+        <div><span class="text-[10px] text-slate-400 font-sans block">Ask</span><strong class="text-slate-900">${ask != null ? ask : '—'}</strong></div>
+        <div><span class="text-[10px] text-slate-400 font-sans block">Spread</span><strong class="text-slate-900">${spread != null ? spread : '—'}</strong></div>
+        <div><span class="text-[10px] text-slate-400 font-sans block">Digits</span><strong class="text-slate-900">${esc(digits)}</strong></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pt-3 mt-2.5 border-t border-indigo-100">
+        <button type="button" onclick="window.QuantApp && window.QuantApp.switchTab('manual-trade')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition">Open in Manual Trade &rarr;</button>
+        <button type="button" onclick="window.QuantApp && window.QuantApp.switchTab('algo-clients')" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[11px] font-bold transition">View Algo Clients &rarr;</button>
+      </div>
+    `;
+  }
+
+  function renderMaAssets() {
+    const listEl = document.getElementById('ma-asset-list');
+    const countPill = document.getElementById('ma-asset-count-pill');
+    const tabsEl = document.getElementById('ma-asset-type-tabs');
+    if (!listEl) return;
+
+    const all = Array.isArray(state.maAssets) ? state.maAssets : [];
+    const q = String(state.maAssetSearch || '').trim().toUpperCase();
+    const activeType = state.maAssetType || 'ALL';
+
+    if (tabsEl) {
+      tabsEl.querySelectorAll('[data-ma-asset-type]').forEach((btn) => {
+        const t = btn.getAttribute('data-ma-asset-type');
+        const isAct = t === activeType;
+        btn.className = isAct
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      });
+    }
+
+    const filtered = all.filter((item) => {
+      const sym = String(item.symbol || item.name || '').toUpperCase();
+      if (!sym) return false;
+      if (activeType !== 'ALL' && classifyMaAssetType(item) !== activeType) return false;
+      if (q && !sym.includes(q) && !String(item.description || '').toUpperCase().includes(q)) return false;
+      return true;
+    });
+
+    if (countPill) countPill.textContent = `${filtered.length} Asset${filtered.length === 1 ? '' : 's'}`;
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="text-xs font-mono text-slate-400 py-2">No matching assets found for this filter.</div>';
+      renderMaAssetDetail(null);
+      return;
+    }
+
+    if (!state.maSelectedSymbol || !filtered.some((x) => String(x.symbol || x.name) === state.maSelectedSymbol)) {
+      state.maSelectedSymbol = String(filtered[0].symbol || filtered[0].name);
+    }
+
+    listEl.innerHTML = filtered.map((item) => {
+      const sym = String(item.symbol || item.name);
+      const isSel = sym === state.maSelectedSymbol;
+      return `<button type="button" data-ma-select-sym="${esc(sym)}" class="px-2.5 py-1.5 rounded-lg border font-mono text-xs font-bold transition ${isSel ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">${esc(sym)}</button>`;
+    }).join('');
+
+    listEl.querySelectorAll('[data-ma-select-sym]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.maSelectedSymbol = btn.getAttribute('data-ma-select-sym') || '';
+        renderMaAssets();
+      });
+    });
+
+    const selObj = filtered.find((x) => String(x.symbol || x.name) === state.maSelectedSymbol) || filtered[0];
+    renderMaAssetDetail(selObj);
+  }
+
   async function loadMarketAnalysis() {
     const loader = document.getElementById('market-analysis-loading');
     const listEl = document.getElementById('market-analysis-list');
@@ -1094,9 +1211,14 @@
     loader.classList.remove('hidden');
     if (!state.marketAnalysisLoaded) listEl.classList.add('hidden');
     try {
-      const res = await api('/market-analysis');
+      const [res, symRes] = await Promise.all([
+        api('/market-analysis'),
+        api('/mt5/symbols').catch(() => ({ data: [] })),
+      ]);
       state.marketAnalysis = Array.isArray(res.data) ? res.data : [];
+      state.maAssets = Array.isArray(symRes.data) ? symRes.data : [];
       state.marketAnalysisLoaded = true;
+      renderMaAssets();
       renderMarketAnalysis();
     } catch (err) {
       showToast(err.message || 'Failed to load Market Analysis templates', true);
@@ -1614,6 +1736,22 @@
   document.getElementById('btn-refresh-daily-drawdown').addEventListener('click', () => loadDailyDrawdown());
   const btnRefreshMa = document.getElementById('btn-refresh-market-analysis');
   if (btnRefreshMa) btnRefreshMa.addEventListener('click', () => loadMarketAnalysis());
+  const maTypeTabs = document.getElementById('ma-asset-type-tabs');
+  if (maTypeTabs) {
+    maTypeTabs.querySelectorAll('[data-ma-asset-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.maAssetType = btn.getAttribute('data-ma-asset-type') || 'ALL';
+        renderMaAssets();
+      });
+    });
+  }
+  const maAssetSearch = document.getElementById('ma-asset-search');
+  if (maAssetSearch) {
+    maAssetSearch.addEventListener('input', () => {
+      state.maAssetSearch = maAssetSearch.value || '';
+      renderMaAssets();
+    });
+  }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-open-live-tracking-tab]')) {
       switchToTab('algo-clients');
