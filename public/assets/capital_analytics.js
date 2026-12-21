@@ -312,7 +312,9 @@
 
     const setInp = (id, val) => {
       const el = document.getElementById(id);
-      if (el && document.activeElement !== el) el.value = String(val);
+      if (el && document.activeElement !== el && el.dataset.dirty !== '1') {
+        el.value = String(val);
+      }
     };
     setInp('cap-budget-algo', algoBudget);
     setInp('cap-budget-manual', manualBudget);
@@ -1340,7 +1342,12 @@
 
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('input', updateBudgetLivePreview);
+      if (el) {
+        el.addEventListener('input', () => {
+          el.dataset.dirty = '1';
+          updateBudgetLivePreview();
+        });
+      }
     });
 
     const budgetForm = document.getElementById('form-cap-budgets');
@@ -1370,6 +1377,10 @@
           const res = await S().api('/capital/budgets', {
             method: 'POST',
             body: { algo, manual, investment, hedge, margin },
+          });
+          ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.dataset.dirty = '';
           });
           S().showToast((res && res.message) || 'Department budgets saved');
           await loadOverview(true);
