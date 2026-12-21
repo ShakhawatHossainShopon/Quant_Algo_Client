@@ -657,9 +657,11 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
             <span id="manual-budget-equity" class="text-slate-600">Desk Equity: —</span>
           </div>
           <div class="flex items-center gap-2">
-            <div class="hidden sm:block w-24 h-1 rounded-full bg-slate-100 overflow-hidden"><div id="manual-budget-bar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div></div>
             <button type="button" data-go-capital class="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Adjust in Capital &rarr;</button>
           </div>
+        </div>
+        <div class="mt-0.5 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div id="manual-budget-bar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
       <?php require __DIR__ . '/pages/manual-trade.php'; ?>
