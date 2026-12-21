@@ -648,8 +648,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/hedge-analytics.php'; ?>
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <!-- Read-Only Manual Department Budget Strip (shown above Manual Trade without modifying manual-trade.php) -->
-      <div id="manual-budget-strip" class="<?= ($activeTab === 'manual-trade' ? '' : 'hidden ') ?>mb-1 rounded-md border border-emerald-200/80 bg-white px-2.5 py-0.5 shadow-xs">
-        <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+      <div id="manual-budget-strip" class="<?= ($activeTab === 'manual-trade' ? '' : 'hidden ') ?>mb-1.5 rounded-lg border border-emerald-200/80 bg-white px-3 py-1.5 shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div class="flex flex-wrap items-center gap-1.5 font-mono">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
             <strong id="manual-budget-summary" class="text-slate-900">Manual Budget: —</strong>
@@ -660,7 +660,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
             <button type="button" data-go-capital class="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Adjust in Capital &rarr;</button>
           </div>
         </div>
-        <div class="mt-0.5 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
+        <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
           <div id="manual-budget-bar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
@@ -748,7 +748,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="/assets/hedge.js?v=8"></script>
   <script src="/assets/backtest.js?v=40"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>
-  <script src="/assets/manual_trade.js?v=43"></script>
+  <script src="/assets/manual_trade.js?v=44"></script>
   <script src="/assets/algo_clients.js?v=44"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>

@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.17`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.18`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.17` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.18` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.18` (Patch):** Made `#mt-bias-badge` compact (`text-[9px] max-w-[140px] truncate` in `manual_trade.js?v=44`) and added clean breathing padding (`px-3 py-1.5`, `mt-1.5 h-1.5`) to `manual-budget-strip` (`public/index.php`).
 - **`v10.2.17` (Patch):** Added `manual-analytics` clean URL rewrite rule to `public/.htaccess` (fixes 404 on reload) and restored the full-width slim Manual Budget progress bar inside `manual-budget-strip` (`public/index.php`).
 - **`v10.2.16` (Patch):**
   - Added dynamic **Asset Filter pills** (`All Assets`, `BTCUSDTm`, `XAUUSDm`, etc.) in **Manual Analytics** (`/manual-analytics`) filtering Open Positions, Pending Orders, Equity & Stats, Daily Drawdown trades, and History (`manual_trade.js?v=43`).

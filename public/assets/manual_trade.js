@@ -495,8 +495,10 @@
         : bias === 'BEARISH'
           ? 'bg-rose-50 border-rose-200 text-rose-700'
           : 'bg-slate-100 border-slate-200 text-slate-700';
-      biasEl.className = `px-1.5 py-0.5 rounded border font-bold ${cls}`;
-      biasEl.textContent = `${bs.bias_tf || 'D1'} ${bias}${bs.reason ? ' · ' + bs.reason : ''}`;
+      const fullTxt = `${bs.bias_tf || 'D1'} ${bias}${bs.reason ? ' · ' + bs.reason : ''}`;
+      biasEl.className = `px-1.5 py-0.5 rounded border font-bold text-[9px] leading-tight max-w-[140px] truncate ${cls}`;
+      biasEl.textContent = fullTxt;
+      biasEl.title = fullTxt;
     }
 
     const digits = getDigits();
