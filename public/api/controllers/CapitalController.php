@@ -677,7 +677,8 @@ class CapitalController
                 $hedge90 = round($dLim * 0.90, 2);
                 $todayRealized = (float)($pnlTimeline['periods']['today']['realized_pnl'] ?? 0.0);
                 $dailyNet = round($todayRealized + $mt5Floating, 2);
-                $dailyLoss = round(max(0.0, -$dailyNet), 2);
+                $floatLoss = round(max(0.0, -$mt5Floating), 2);
+                $dailyLoss = round(max(0.0, -$dailyNet, $floatLoss), 2);
                 $mOpenRisk = 0.0;
                 foreach (($mSum['open_positions'] ?? []) as $mp) {
                     $mOpenRisk += max(0.0, (float)($mp['open_risk_usd'] ?? $mp['risk_usd'] ?? 0.0));
@@ -693,6 +694,8 @@ class CapitalController
                 return [
                     'config' => $cfg,
                     'live_equity_usd' => round($mt5Equity, 2),
+                    'live_floating_usd' => round($mt5Floating, 2),
+                    'today_realized_usd' => round($todayRealized, 2),
                     'universal_hit' => (!empty($cfg['universal_enabled']) && ($mt5Equity <= 0.0 || $mt5Balance <= 0.0)),
                     'daily_net_usd' => $dailyNet,
                     'daily_loss_usd' => $dailyLoss,

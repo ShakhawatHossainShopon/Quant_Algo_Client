@@ -461,6 +461,7 @@
     const dLoss = Number(dc.daily_loss_usd || 0);
     const d90 = Number(dc.hedge_90_usd ?? dLim * 0.9);
     const dNet = Number(dc.daily_net_usd || 0);
+    const dFloat = Number(dc.live_floating_usd ?? mt5Float);
     const dRealLoss = Number(dc.today_am_realized_loss_usd || 0);
     const dOpenRisk = Number(dc.open_sl_risk_usd || 0);
     const pct80 = d80 > 0 ? Math.min(100, (dRiskTaken / d80) * 100) : 0;
@@ -493,6 +494,11 @@
     setText('dc-daily-loss', `-${fmtUsd(dLoss)} / -${fmtUsd(d90)}`);
     setText('dc-90-pct', `(${pct90.toFixed(0)}%)`);
     setText('dc-90-rem', `${fmtUsd(Math.max(0, d90 - dLoss))} buffer`);
+    const floatEl = document.getElementById('dc-live-float');
+    if (floatEl) {
+      floatEl.textContent = `${dFloat >= 0 ? '+' : '-'}${fmtUsd(Math.abs(dFloat))}`;
+      floatEl.className = dFloat < 0 ? 'text-rose-700' : 'text-emerald-700';
+    }
     setText('dc-daily-net', `${dNet >= 0 ? '+' : '-'}${fmtUsd(Math.abs(dNet))}`);
     setText('dc-100-cap', fmtUsd(dLim));
     const b90 = document.getElementById('dc-90-bar');

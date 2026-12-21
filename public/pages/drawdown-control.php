@@ -115,13 +115,17 @@
               <div id="dc-90-bar" class="h-full bg-amber-500 transition-all duration-300 rounded-full" style="width:0%"></div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 pt-0.5 text-[11px] font-mono">
+            <div class="grid grid-cols-3 gap-2 pt-0.5 text-[11px] font-mono">
               <div class="rounded-lg bg-white border border-amber-200/80 px-2.5 py-1.5">
-                <span class="text-[10px] font-sans text-slate-500 block">Today Net PnL (Real+Float)</span>
+                <span class="text-[10px] font-sans text-slate-500 block">Live Floating PnL</span>
+                <strong id="dc-live-float" class="text-slate-800">$0.00</strong>
+              </div>
+              <div class="rounded-lg bg-white border border-amber-200/80 px-2.5 py-1.5">
+                <span class="text-[10px] font-sans text-slate-500 block">Today Net (Real+Float)</span>
                 <strong id="dc-daily-net" class="text-slate-800">$0.00</strong>
               </div>
               <div class="rounded-lg bg-white border border-amber-200/80 px-2.5 py-1.5">
-                <span class="text-[10px] font-sans text-slate-500 block">100% Daily Hard Cap</span>
+                <span class="text-[10px] font-sans text-slate-500 block">100% Daily Cap</span>
                 <strong id="dc-100-cap" class="text-slate-800">$100.00</strong>
               </div>
             </div>
