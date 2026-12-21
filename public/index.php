@@ -744,7 +744,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="/assets/app.js?v=57"></script>
   <script src="/assets/capital_analytics.js?v=22"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
-  <script src="/assets/investment.js?v=17"></script>
+  <script src="/assets/investment.js?v=18"></script>
   <script src="/assets/hedge.js?v=8"></script>
   <script src="/assets/backtest.js?v=40"></script>
   <script src="/assets/live_tracking_chart.js?v=23"></script>

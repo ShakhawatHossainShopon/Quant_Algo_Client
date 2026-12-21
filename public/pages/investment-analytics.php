@@ -52,8 +52,14 @@
     </section>
 
     <section class="lg:col-span-8 bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-      <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Active Positions Breakdown (All Tiers)</h3>
+      <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">All Active Positions by Tier &amp; Dividends / Swap</h3>
+        <div id="inv-an-tier-pills" class="flex flex-wrap items-center gap-1">
+          <button type="button" data-inv-an-tier="ALL" class="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-900 text-white transition">All (0)</button>
+          <button type="button" data-inv-an-tier="LONG_TERM" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Long-Term (0)</button>
+          <button type="button" data-inv-an-tier="MID_TERM" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Mid-Term (0)</button>
+          <button type="button" data-inv-an-tier="SHORT_TERM" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Short-Term (0)</button>
+        </div>
       </div>
       <div id="inv-analytics-leaderboard" class="p-4 overflow-x-auto text-xs font-mono text-slate-500">
         No active positions across Long-Term, Mid-Term, or Short-Term yet.

@@ -1526,12 +1526,88 @@
     }
 
     const lbEl = document.getElementById('inv-analytics-leaderboard');
+    const pillsWrap = document.getElementById('inv-an-tier-pills');
+    const activeTierFilter = ui.analyticsTierFilter || 'ALL';
+    const getPosTier = (p) => String(p.tier || bTierMap[Number(p.basket_id)] || 'LONG_TERM').toUpperCase();
+    const groups = {
+      LONG_TERM: positions.filter((p) => getPosTier(p) === 'LONG_TERM'),
+      MID_TERM: positions.filter((p) => getPosTier(p) === 'MID_TERM'),
+      SHORT_TERM: positions.filter((p) => getPosTier(p) === 'SHORT_TERM'),
+    };
+    if (pillsWrap) {
+      const lbls = [
+        ['ALL', `All (${positions.length})`],
+        ['LONG_TERM', `Long-Term (${groups.LONG_TERM.length})`],
+        ['MID_TERM', `Mid-Term (${groups.MID_TERM.length})`],
+        ['SHORT_TERM', `Short-Term (${groups.SHORT_TERM.length})`],
+      ];
+      pillsWrap.innerHTML = lbls.map(([k, txt]) => {
+        const isAct = activeTierFilter === k;
+        return `<button type="button" data-inv-an-tier="${k}" class="px-2 py-1 rounded-md text-[10px] font-bold transition ${isAct ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(txt)}</button>`;
+      }).join('');
+      pillsWrap.querySelectorAll('[data-inv-an-tier]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.analyticsTierFilter = btn.getAttribute('data-inv-an-tier') || 'ALL';
+          renderAnalytics(snap);
+        });
+      });
+    }
     if (lbEl) {
-      lbEl.innerHTML = positions.length
-        ? `<table class="w-full text-left border-collapse"><thead><tr class="border-b border-slate-200 text-slate-500"><th class="py-1.5">Symbol</th><th>Tier</th><th>Side / Lot</th><th>Alloc</th><th>PnL</th><th>Swap</th></tr></thead><tbody>${
-          positions.map((p) => `<tr class="border-b border-slate-100"><td class="py-1.5 font-bold">${esc(p.symbol)}</td><td>${esc(bTierMap[Number(p.basket_id)] || 'LONG_TERM')}</td><td>${esc(p.direction)} ${p.volume}L</td><td>${fmtUsd(p.allocated_usd)}</td><td class="${Number(p.floating_pnl_usd) >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtUsd(p.floating_pnl_usd)}</td><td>${fmtUsd(p.swap_usd || 0)}</td></tr>`).join('')
-        }</tbody></table>`
-        : 'No active positions across Long-Term, Mid-Term, or Short-Term yet.';
+      const tierMeta = [
+        ['LONG_TERM', 'Long-Term Positions', 'bg-indigo-50 text-indigo-800 border-indigo-200'],
+        ['MID_TERM', 'Mid-Term Positions', 'bg-sky-50 text-sky-800 border-sky-200'],
+        ['SHORT_TERM', 'Short-Term Positions', 'bg-amber-50 text-amber-800 border-amber-200'],
+      ].filter(([k]) => activeTierFilter === 'ALL' || activeTierFilter === k);
+
+      const sectionsHtml = tierMeta.map(([k, title, badgeCls]) => {
+        const list = groups[k] || [];
+        if (activeTierFilter === 'ALL' && !list.length) return '';
+        const sumAlloc = list.reduce((a, p) => a + Number(p.allocated_usd || 0), 0);
+        const sumPnl = list.reduce((a, p) => a + Number(p.floating_pnl_usd || 0), 0);
+        const sumSwap = list.reduce((a, p) => a + Number(p.swap_usd || 0), 0);
+        return `
+          <div class="mb-4 last:mb-0 rounded-lg border border-slate-200/90 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200/80">
+              <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${badgeCls}">${esc(title)} (${list.length})</span>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+                <span>Alloc: <strong class="text-slate-900">${fmtUsd(sumAlloc)}</strong></span>
+                <span>PnL: <strong class="${sumPnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(sumPnl)}</strong></span>
+                <span>Swap/Div: <strong class="${sumSwap >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${fmtSignedUsd(sumSwap)}</strong></span>
+              </div>
+            </div>
+            ${list.length ? `
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 text-[10px] uppercase">
+                    <th class="py-1.5 px-2.5">Symbol</th>
+                    <th class="py-1.5 px-2">Side / Lot</th>
+                    <th class="py-1.5 px-2">Entry</th>
+                    <th class="py-1.5 px-2">Alloc</th>
+                    <th class="py-1.5 px-2">Floating PnL</th>
+                    <th class="py-1.5 px-2">Swap / Dividends</th>
+                    <th class="py-1.5 px-2.5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${list.map((p) => {
+                    const pnl = Number(p.floating_pnl_usd || 0);
+                    const swp = Number(p.swap_usd || 0);
+                    return `<tr class="border-b border-slate-100 hover:bg-slate-50/70">
+                      <td class="py-1.5 px-2.5 font-bold text-slate-900">${esc(p.symbol)}</td>
+                      <td class="py-1.5 px-2">${esc(p.direction)} ${esc(p.volume)}L</td>
+                      <td class="py-1.5 px-2 text-slate-600">${esc(p.entry_price ?? '—')}</td>
+                      <td class="py-1.5 px-2 font-semibold">${fmtUsd(p.allocated_usd)}</td>
+                      <td class="py-1.5 px-2 font-bold ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${fmtSignedUsd(pnl)}</td>
+                      <td class="py-1.5 px-2 font-semibold ${swp >= 0 ? 'text-emerald-700' : 'text-amber-700'}">${fmtSignedUsd(swp)}</td>
+                      <td class="py-1.5 px-2.5 text-right"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700">${esc(p.status || 'OPEN')}</span></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>` : '<div class="p-3 text-center text-slate-400">No active positions in this tier.</div>'}
+          </div>`;
+      }).join('');
+
+      lbEl.innerHTML = sectionsHtml || 'No active positions across Long-Term, Mid-Term, or Short-Term yet.';
     }
   }
 
