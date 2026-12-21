@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.27`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.28`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.27` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.28` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.28` (Fix — Prop-Firm Intraday Peak & Gross Loss Drawdown):** Updated `CapitalController.php` `drawdown_control` to count gross Algo/Manual losing trades (`80% Gate`) and Prop-Firm Intraday Peak Drawdown (`90% Gate`, `peak - currentNet`) since `03:00 AM BDT`, synced with `VPS-Quantitative-research v10.2.4` so earlier winning trades never mask subsequent losses.
 - **`v10.2.27` (UI/UX — Neutral Drawdown Control Sidebar Icon):** Replaced the red warning triangle icon on the `Drawdown Control` sidebar link with a clean neutral `text-slate-400` sliders control icon matching the rest of the Capital navigation (`public/index.php`).
 - **`v10.2.26` (Fix — Live Floating PnL on 90% Gauge):** Added dedicated **`Live Floating PnL`** readout on the `90% Gate` card and updated `daily_loss_usd` to reflect live floating drawdown (`max(0, -dailyNet, -mt5Floating)`) so the 90% progress bar moves live in sync with VPS (`CapitalController.php`, `drawdown-control.php`, `capital_analytics.js?v=29`).
 - **`v10.2.25` (Fix — Live Manual `open_risk_usd` + 3:00 AM BDT Countdown):** Fixed `CapitalController.php` reading `open_risk_usd` (instead of `risk_usd`) for Manual Desk open SL risk on `/drawdown-control`, and added a live 1-second ticking `Resets in HHh MMm SSs (03:00 AM BDT)` countdown badge (`drawdown-control.php`, `capital_analytics.js?v=28`).

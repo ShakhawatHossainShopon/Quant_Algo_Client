@@ -670,15 +670,35 @@ class CapitalController
                     : 0.0,
             ],
             'pnl_timeline' => $pnlTimeline,
-            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $pnlTimeline, $algoSnap, $mSum) {
+            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $pnlTimeline, $algoSnap, $mSum, $rawTradeEvents) {
                 $cfg = $this->db->getDrawdownControlConfig();
                 $dLim = (float)$cfg['daily_limit_usd'];
                 $entry80 = round($dLim * 0.80, 2);
                 $hedge90 = round($dLim * 0.90, 2);
-                $todayRealized = (float)($pnlTimeline['periods']['today']['realized_pnl'] ?? 0.0);
-                $dailyNet = round($todayRealized + $mt5Floating, 2);
-                $floatLoss = round(max(0.0, -$mt5Floating), 2);
-                $dailyLoss = round(max(0.0, -$dailyNet, $floatLoss), 2);
+                $bdtShift = time() + 10800; // 03:00 AM BDT == 21:00 UTC
+                $dayStartUtc = gmmktime(0, 0, 0, (int)gmdate('n', $bdtShift), (int)gmdate('j', $bdtShift), (int)gmdate('Y', $bdtShift)) - 10800;
+                $todayEvents = array_values(array_filter($rawTradeEvents, static function ($ev) use ($dayStartUtc) {
+                    return is_array($ev) && isset($ev['ts']) && ((int)$ev['ts'] >= $dayStartUtc);
+                }));
+                usort($todayEvents, static function ($a, $b) {
+                    return ((int)($a['ts'] ?? 0)) <=> ((int)($b['ts'] ?? 0));
+                });
+                $running = 0.0;
+                $peak = 0.0;
+                $todayAmGrossLoss = 0.0;
+                foreach ($todayEvents as $ev) {
+                    $pnl = (float)($ev['pnl'] ?? 0.0);
+                    $src = strtolower((string)($ev['source'] ?? 'manual'));
+                    $running += $pnl;
+                    if ($running > $peak) {
+                        $peak = $running;
+                    }
+                    if ($pnl < 0.0 && ($src === 'algo' || $src === 'manual')) {
+                        $todayAmGrossLoss += abs($pnl);
+                    }
+                }
+                $dailyNet = round($running + $mt5Floating, 2);
+                $dailyLoss = round(max(0.0, $peak - $dailyNet), 2);
                 $mOpenRisk = 0.0;
                 foreach (($mSum['open_positions'] ?? []) as $mp) {
                     $mOpenRisk += max(0.0, (float)($mp['open_risk_usd'] ?? $mp['risk_usd'] ?? 0.0));
@@ -688,18 +708,16 @@ class CapitalController
                     $tel = is_array($ac['telemetry'] ?? null) ? $ac['telemetry'] : [];
                     $aOpenRisk += max(0.0, (float)($tel['open_risk_amount'] ?? 0.0));
                 }
-                $todayAmReal = (float)($pnlTimeline['periods']['today']['by_desk']['algo'] ?? 0.0)
-                    + (float)($pnlTimeline['periods']['today']['by_desk']['manual'] ?? 0.0);
-                $riskTaken = round(max(0.0, -$todayAmReal) + $mOpenRisk + $aOpenRisk, 2);
+                $riskTaken = round($todayAmGrossLoss + $mOpenRisk + $aOpenRisk, 2);
                 return [
                     'config' => $cfg,
                     'live_equity_usd' => round($mt5Equity, 2),
                     'live_floating_usd' => round($mt5Floating, 2),
-                    'today_realized_usd' => round($todayRealized, 2),
+                    'today_realized_usd' => round($running, 2),
                     'universal_hit' => (!empty($cfg['universal_enabled']) && ($mt5Equity <= 0.0 || $mt5Balance <= 0.0)),
                     'daily_net_usd' => $dailyNet,
                     'daily_loss_usd' => $dailyLoss,
-                    'today_am_realized_loss_usd' => round(max(0.0, -$todayAmReal), 2),
+                    'today_am_realized_loss_usd' => round($todayAmGrossLoss, 2),
                     'open_sl_risk_usd' => round($mOpenRisk + $aOpenRisk, 2),
                     'algo_manual_risk_taken_usd' => $riskTaken,
                     'entry_80_usd' => $entry80,
