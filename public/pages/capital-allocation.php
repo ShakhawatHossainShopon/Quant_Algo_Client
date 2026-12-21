@@ -26,7 +26,7 @@
       <div class="p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Unbudgeted Free Reserve Pool</div>
         <div id="ca-kpi-free" class="mt-1 text-xl font-extrabold font-mono text-emerald-700 tabular-nums">$0.00</div>
-        <div class="mt-1 text-xs font-mono text-slate-500">Available to allocate</div>
+        <div id="ca-kpi-free-prop" class="mt-1 text-xs font-mono text-slate-500">Available to allocate</div>
       </div>
     </div>
 
@@ -44,6 +44,46 @@
       <button type="button" id="btn-ca-fresh-reset" class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900 transition" title="Lock current Live MT5 Balance as new Starting Baseline and reset PnL & ledger to $0.00">
         &#8635; Start Fresh (Use Live Balance)
       </button>
+    </div>
+  </section>
+
+  <!-- Prop-Firm Hypothesis Mode (Theory of Drawdown) -->
+  <section class="bg-white rounded-xl border border-indigo-200/90 shadow-xs overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-indigo-100 bg-indigo-50/50">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Prop-Firm Hypothesis Mode</h3>
+        <span id="prop-hyp-status-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">10% DD Model</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+          <input id="prop-hyp-enabled" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>Active</span>
+        </label>
+        <div class="flex items-center gap-1">
+          <span class="text-[11px] font-mono text-slate-500">Max DD %:</span>
+          <input id="prop-hyp-dd-pct" type="number" step="0.5" min="1" max="100" value="10" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="button" id="btn-prop-hyp-save" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Apply</button>
+      </div>
+    </div>
+    <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Real Balance (Max DD Pool)</div>
+        <div id="prop-hyp-real" class="mt-0.5 text-lg font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Virtual Prop Account Size</div>
+        <div id="prop-hyp-virtual" class="mt-0.5 text-lg font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span id="prop-hyp-dd-label" class="font-bold text-slate-700">DD Used: 0.00%</span>
+          <span id="prop-hyp-dd-rem" class="font-bold text-emerald-700">10.00% Left</span>
+        </div>
+        <div class="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden">
+          <div id="prop-hyp-dd-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -94,6 +134,7 @@
             <div id="cap-dept-algo-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-algo-sub" class="text-[10px] font-mono text-slate-500">Used: $0.00 · Rem: $0.00</div>
+          <div id="cap-prop-pct-algo" class="text-[10px] font-mono font-semibold text-indigo-600">Prop: 0.00%</div>
         </div>
 
         <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-3 space-y-2">
@@ -109,6 +150,7 @@
             <div id="cap-dept-manual-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-manual-sub" class="text-[10px] font-mono text-slate-500">Desk Eq: $0.00 · Tier: —</div>
+          <div id="cap-prop-pct-manual" class="text-[10px] font-mono font-semibold text-emerald-700">Prop: 0.00%</div>
         </div>
 
         <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-2">
@@ -124,6 +166,7 @@
             <div id="cap-dept-inv-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-inv-sub" class="text-[10px] font-mono text-slate-500">Used: $0.00 · Rem: $0.00</div>
+          <div id="cap-prop-pct-investment" class="text-[10px] font-mono font-semibold text-amber-700">Prop: 0.00%</div>
         </div>
 
         <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-2">
@@ -139,6 +182,7 @@
             <div id="cap-dept-hedge-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-hedge-sub" class="text-[10px] font-mono text-slate-500">Used: $0.00 · Rem: $0.00</div>
+          <div id="cap-prop-pct-hedge" class="text-[10px] font-mono font-semibold text-amber-700">Prop: 0.00%</div>
         </div>
 
         <div class="rounded-xl border border-violet-200/80 bg-violet-50/30 p-3 space-y-2">
@@ -154,6 +198,7 @@
             <div id="cap-dept-margin-bar" class="h-full bg-violet-600 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-margin-sub" class="text-[10px] font-mono text-slate-500">Cur Margin: $0.00 · Rem: $0.00</div>
+          <div id="cap-prop-pct-margin" class="text-[10px] font-mono font-semibold text-violet-700">Prop: 0.00%</div>
         </div>
       </div>
 

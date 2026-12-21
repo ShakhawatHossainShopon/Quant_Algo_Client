@@ -2963,6 +2963,38 @@ class Database
         $this->setSetting('department_budgets_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
     }
 
+    // ---------- Prop-Firm Hypothesis Mode (Drawdown-Backed Virtual Size) ----------
+    public function getPropHypothesisSettings(): array
+    {
+        $raw = $this->getSetting('prop_hypothesis_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            return [
+                'enabled' => true,
+                'dd_pct' => 10.0,
+            ];
+        }
+        $dd = isset($decoded['dd_pct']) && is_numeric($decoded['dd_pct']) ? (float)$decoded['dd_pct'] : 10.0;
+        if ($dd < 1.0 || $dd > 100.0) {
+            $dd = 10.0;
+        }
+        return [
+            'enabled' => array_key_exists('enabled', $decoded) ? (bool)$decoded['enabled'] : true,
+            'dd_pct' => round($dd, 2),
+        ];
+    }
+
+    public function savePropHypothesisSettings(bool $enabled, float $ddPct): array
+    {
+        $dd = round(max(1.0, min(100.0, $ddPct)), 2);
+        $clean = [
+            'enabled' => $enabled,
+            'dd_pct' => $dd,
+        ];
+        $this->setSetting('prop_hypothesis_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
+        return $clean;
+    }
+
     // ---------- Account Baseline & Fresh Start Reset (v10.1.3) ----------
     public function getAccountBaseline(): array
     {

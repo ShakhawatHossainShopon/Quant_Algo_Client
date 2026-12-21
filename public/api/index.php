@@ -288,6 +288,9 @@ try {
         case 'POST /capital/baseline':
             require_admin($db, $body);
             $capitalCtrl->setBaseline($body);
+        case 'POST /capital/prop-hypothesis':
+            require_admin($db, $body);
+            $capitalCtrl->savePropHypothesis($body);
         case 'POST /capital/ledger':
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);

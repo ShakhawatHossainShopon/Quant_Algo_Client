@@ -423,7 +423,11 @@ class CapitalController
                 ];
             }
         }
-        $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, $algoFloatingPnl + $manualFloating + $invFloating + $hedgeFloating, $mt5Balance);
+        $propCfg = $this->db->getPropHypothesisSettings();
+        $propDdPct = (float)($propCfg['dd_pct'] ?? 10.0);
+        $realCapitalForProp = ($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance;
+        $virtualAccountSize = $propDdPct > 0 ? round($realCapitalForProp / ($propDdPct / 100.0), 2) : 0.0;
+        $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, $algoFloatingPnl + $manualFloating + $invFloating + $hedgeFloating, $mt5Balance, $virtualAccountSize);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
         $hedgeRealized = round($hedgeRealized, 2);
@@ -505,6 +509,26 @@ class CapitalController
         foreach ($algoBreakdown as $ab) {
             if (($ab['status'] ?? '') === 'RUNNING') $algoRunningCount++;
         }
+
+        $propNetPnlUsd = $alignedMt5Pnl !== null ? (float)$alignedMt5Pnl : (float)$combinedNetPnl;
+        $propRealizedUsd = round($propNetPnlUsd - $mt5Floating, 2);
+        $propPctOf = static function (float $usd, float $base): float {
+            return $base > 0 ? round(($usd / $base) * 100.0, 2) : 0.0;
+        };
+        $propDdUsedUsd = round(max(0.0, -$propNetPnlUsd), 2);
+        $propMaxDdUsedPct = $propPctOf($propDdUsedUsd, $virtualAccountSize);
+        $propRemDdPct = round(max(0.0, $propDdPct - $propMaxDdUsedPct), 2);
+        $propRemDdUsd = round(max(0.0, $realCapitalForProp - $propDdUsedUsd), 2);
+        $propDeptRow = static function (float $budgetUsd, float $netPnlUsd) use ($virtualAccountSize, $realCapitalForProp, $propPctOf): array {
+            return [
+                'budget_usd' => round($budgetUsd, 2),
+                'net_pnl_usd' => round($netPnlUsd, 2),
+                'budget_virtual_pct' => $propPctOf($budgetUsd, $virtualAccountSize),
+                'budget_real_pct' => $propPctOf($budgetUsd, $realCapitalForProp),
+                'pnl_virtual_pct' => $propPctOf($netPnlUsd, $virtualAccountSize),
+                'pnl_real_pct' => $propPctOf($netPnlUsd, $realCapitalForProp),
+            ];
+        };
 
         json_response(true, [
             'mt5_balance_usd' => $mt5Balance,
@@ -646,6 +670,34 @@ class CapitalController
                     : 0.0,
             ],
             'pnl_timeline' => $pnlTimeline,
+            'prop_hypothesis' => [
+                'enabled' => (bool)$propCfg['enabled'],
+                'dd_pct' => $propDdPct,
+                'real_capital_usd' => round($realCapitalForProp, 2),
+                'virtual_account_size' => $virtualAccountSize,
+                'virtual_equity' => round($virtualAccountSize + $propNetPnlUsd, 2),
+                'realized_pnl_usd' => $propRealizedUsd,
+                'floating_pnl_usd' => round($mt5Floating, 2),
+                'net_pnl_usd' => round($propNetPnlUsd, 2),
+                'realized_pnl_pct' => $propPctOf($propRealizedUsd, $virtualAccountSize),
+                'floating_pnl_pct' => $propPctOf($mt5Floating, $virtualAccountSize),
+                'net_pnl_pct' => $propPctOf($propNetPnlUsd, $virtualAccountSize),
+                'real_roi_pct' => $propPctOf($propNetPnlUsd, $realCapitalForProp),
+                'current_dd_usd' => $propDdUsedUsd,
+                'current_dd_pct' => $propMaxDdUsedPct,
+                'max_dd_used_pct' => $propMaxDdUsedPct,
+                'remaining_dd_pct' => $propRemDdPct,
+                'remaining_dd_usd' => $propRemDdUsd,
+                'breached' => ($propDdPct > 0 && $propMaxDdUsedPct >= $propDdPct),
+                'departments' => [
+                    'algo' => $propDeptRow($algoBudget, $algoNetPnl),
+                    'manual' => $propDeptRow($manualBudget, $manualNet),
+                    'investment' => $propDeptRow($invBudget, $invNetPnl),
+                    'hedge' => $propDeptRow($hedgeBudget, $hedgeNetPnl),
+                    'margin' => $propDeptRow($marginBudget, 0.0),
+                    'reserve' => $propDeptRow($unbudgetedFreePool, 0.0),
+                ],
+            ],
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
                 'total_payouts' => $totalPayouts,
@@ -678,6 +730,17 @@ class CapitalController
             ? "Fresh Start complete! Baseline locked at $" . number_format($bal, 2) . " (PnL & ledger reset to $0.00)"
             : "Account Starting Baseline set to $" . number_format($bal, 2);
         json_response(true, ['baseline' => $saved], $msg);
+    }
+
+    public function savePropHypothesis(array $body): void
+    {
+        $enabled = array_key_exists('enabled', $body) ? (bool)$body['enabled'] : true;
+        $ddPct = isset($body['dd_pct']) && is_numeric($body['dd_pct']) ? (float)$body['dd_pct'] : 10.0;
+        if ($ddPct < 1.0 || $ddPct > 100.0) {
+            json_response(false, null, 'Hypothesis Max DD % must be between 1% and 100%', 400);
+        }
+        $saved = $this->db->savePropHypothesisSettings($enabled, $ddPct);
+        json_response(true, ['prop_hypothesis' => $saved], 'Prop-Firm Hypothesis settings saved');
     }
 
     public function saveBudgets(array $body): void
@@ -829,7 +892,7 @@ class CapitalController
         ];
     }
 
-    private function buildTimeBasedPnl(array $tradeEvents, array $ledgerEntries, float $totalFloatingPnl, float $mt5Balance): array
+    private function buildTimeBasedPnl(array $tradeEvents, array $ledgerEntries, float $totalFloatingPnl, float $mt5Balance, float $virtualAccountSize = 0.0): array
     {
         $nowUnix = time();
         $bdtNow = $nowUnix + 21600;
@@ -920,18 +983,26 @@ class CapitalController
         krsort($monthlyMap);
         krsort($yearlyMap);
 
+        $toPropPct = static function (float $usd) use ($virtualAccountSize): float {
+            return $virtualAccountSize > 0 ? round(($usd / $virtualAccountSize) * 100.0, 2) : 0.0;
+        };
+
         $dailyRows = [];
         foreach (array_slice($dailyMap, 0, 60, true) as $dk => $b) {
             $ts = strtotime($dk . ' 12:00:00 UTC') ?: $bdtNow;
-            $dailyRows[] = array_merge(['key' => $dk, 'label' => gmdate('d M Y', $ts)], $this->finalizePnlBucket($b));
+            $finD = $this->finalizePnlBucket($b);
+            $finD['prop_pnl_pct'] = $toPropPct((float)$finD['realized_pnl']);
+            $dailyRows[] = array_merge(['key' => $dk, 'label' => gmdate('d M Y', $ts)], $finD);
         }
 
         $weeklyRows = [];
         foreach (array_slice($weeklyMap, 0, 26, true) as $wk => $b) {
+            $finW = $this->finalizePnlBucket($b);
+            $finW['prop_pnl_pct'] = $toPropPct((float)$finW['realized_pnl']);
             $weeklyRows[] = array_merge([
                 'key' => $wk,
                 'label' => ($weekLabels[$wk] ?? $wk) . " ({$wk})",
-            ], $this->finalizePnlBucket($b));
+            ], $finW);
         }
 
         // Group daily rows by month_key so each monthly statement carries its exact daily ledger
@@ -1025,6 +1096,7 @@ class CapitalController
                 'is_today' => ($d === $curDay),
                 'is_future' => ($d > $curDay),
                 'pnl' => $pnl,
+                'prop_pnl_pct' => $toPropPct((float)$pnl),
                 'trades' => $fin['trades'],
                 'wins' => $fin['wins'],
             ];
@@ -1034,6 +1106,18 @@ class CapitalController
         $curDayFin = $this->finalizePnlBucket($dailyMap[$curDayKey]);
         $curWeekFin = $this->finalizePnlBucket($weeklyMap[$curWeekKey]);
         $curYearFin = $this->finalizePnlBucket($yearlyMap[$curYearKey]);
+        $curMonthFin['prop_pnl_pct'] = $toPropPct((float)$curMonthFin['realized_pnl']);
+        $curDayFin['prop_pnl_pct'] = $toPropPct((float)$curDayFin['realized_pnl']);
+        $curWeekFin['prop_pnl_pct'] = $toPropPct((float)$curWeekFin['realized_pnl']);
+        $curYearFin['prop_pnl_pct'] = $toPropPct((float)$curYearFin['realized_pnl']);
+        foreach ($monthlyRows as &$mr) {
+            $mr['prop_pnl_pct'] = $toPropPct((float)($mr['realized_pnl'] ?? 0.0));
+        }
+        unset($mr);
+        foreach ($yearlyRows as &$yr) {
+            $yr['prop_pnl_pct'] = $toPropPct((float)($yr['realized_pnl'] ?? 0.0));
+        }
+        unset($yr);
 
         $curMonthNet = round($curMonthFin['realized_pnl'] + $totalFloatingPnl, 2);
         $curMonthRoi = $mt5Balance > 0 ? round(($curMonthFin['realized_pnl'] / $mt5Balance) * 100.0, 2) : 0.0;
@@ -1048,6 +1132,7 @@ class CapitalController
                 'month_progress_pct' => round(($curDay / max(1, $daysInMonth)) * 100.0, 1),
                 'floating_pnl' => round($totalFloatingPnl, 2),
                 'net_pnl' => $curMonthNet,
+                'prop_net_pct' => $toPropPct($curMonthNet),
                 'roi_pct' => $curMonthRoi,
                 'green_days' => $greenDays,
                 'red_days' => $redDays,

@@ -23,7 +23,10 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div id="pnl-hero-month-lbl" class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Current Month Realized PnL</div>
-            <div id="pnl-hero-realized" class="mt-1 text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-slate-900 tabular-nums">$0.00</div>
+            <div class="mt-1 flex flex-wrap items-baseline gap-2.5">
+              <div id="pnl-hero-realized" class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-slate-900 tabular-nums">$0.00</div>
+              <span id="pnl-hero-prop-pct" class="px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 font-mono text-xs font-extrabold text-indigo-700">+0.00% Prop</span>
+            </div>
             <div id="pnl-hero-sub" class="mt-1 text-xs font-mono text-slate-500">Net (incl. Floating): $0.00 · ROI: 0.00%</div>
           </div>
           <div class="text-right font-mono text-xs space-y-1">

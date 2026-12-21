@@ -353,6 +353,49 @@
     const dHedgeBar = document.getElementById('cap-dept-hedge-bar');
     if (dHedgeBar) dHedgeBar.style.width = `${hedgeDeptPct.toFixed(1)}%`;
 
+    // Prop-Firm Hypothesis (Theory of Drawdown) Card & Department % Badges
+    const prop = d.prop_hypothesis || {};
+    const propEnabled = prop.enabled !== false;
+    const propDdPct = Number(prop.dd_pct || 10);
+    const propReal = Number(prop.real_capital_usd ?? mt5Bal);
+    const propVirtual = Number(prop.virtual_account_size || 0);
+    const propNetPct = Number(prop.net_pnl_pct || 0);
+    const propMaxDdPct = Number(prop.max_dd_used_pct || 0);
+    const propRemDdPct = Number(prop.remaining_dd_pct ?? propDdPct);
+    const propRemDdUsd = Number(prop.remaining_dd_usd ?? propReal);
+
+    const propEnEl = document.getElementById('prop-hyp-enabled');
+    if (propEnEl && document.activeElement !== propEnEl) propEnEl.checked = propEnabled;
+    const propDdInp = document.getElementById('prop-hyp-dd-pct');
+    if (propDdInp && document.activeElement !== propDdInp && propDdInp.dataset.dirty !== '1') {
+      propDdInp.value = String(propDdPct);
+    }
+    setText('prop-hyp-status-pill', propEnabled ? `${propDdPct}% DD Model` : 'Paused');
+    setText('prop-hyp-real', fmtUsd(propReal));
+    setText('prop-hyp-virtual', fmtUsd(propVirtual));
+    setText('prop-hyp-dd-label', `DD Used: ${propMaxDdPct.toFixed(2)}%`);
+    setText('prop-hyp-dd-rem', prop.breached ? 'BREACHED' : `${propRemDdPct.toFixed(2)}% Left ($${propRemDdUsd.toFixed(0)})`);
+    const propDdBar = document.getElementById('prop-hyp-dd-bar');
+    if (propDdBar) {
+      const barPct = propDdPct > 0 ? Math.min(100, (propMaxDdPct / propDdPct) * 100) : 0;
+      propDdBar.style.width = `${barPct.toFixed(1)}%`;
+      propDdBar.className = `h-full transition-all duration-300 ${prop.breached || barPct >= 85 ? 'bg-rose-600' : barPct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+    }
+    const pDepts = prop.departments || {};
+    ['algo', 'manual', 'investment', 'hedge', 'margin'].forEach((k) => {
+      const info = pDepts[k] || {};
+      const bPct = Number(info.budget_virtual_pct || 0).toFixed(2);
+      const rPct = Number(info.budget_real_pct || 0).toFixed(1);
+      setText(`cap-prop-pct-${k}`, propEnabled ? `Prop: ${bPct}% (${rPct}% Real)` : `Real: ${rPct}%`);
+    });
+    const resInfo = pDepts.reserve || {};
+    setText(
+      'ca-kpi-free-prop',
+      propEnabled && propVirtual > 0
+        ? `Available (${Number(resInfo.budget_virtual_pct || 0).toFixed(2)}% Prop)`
+        : 'Available to allocate'
+    );
+
     renderAlgoBreakdown(Array.isArray(algo.clients_breakdown) ? algo.clients_breakdown : []);
 
     // ---------- 2) Profit & Payouts Page ----------
@@ -398,6 +441,19 @@
     setText('acc-free-margin-pct', `${freeMarginPct.toFixed(1)}% Cushion`);
     setText('acc-total-exposure', fmtUsd(totExpUsd));
     setText('acc-total-exposure-sub', `${totExpPct.toFixed(1)}% of Live Equity`);
+
+    // Prop-Firm Hypothesis Strip on Account Health
+    setText('acc-prop-virtual-eq', fmtUsd(Number(prop.virtual_equity ?? propVirtual)));
+    const accPropRet = document.getElementById('acc-prop-ret-pct');
+    if (accPropRet) {
+      accPropRet.textContent = `${propNetPct >= 0 ? '+' : ''}${propNetPct.toFixed(2)}% (vs ${Number(prop.real_roi_pct || 0).toFixed(1)}% Real)`;
+      accPropRet.className = `text-sm font-extrabold mt-0.5 ${pnlTextCls(propNetPct)}`;
+    }
+    const accPropRem = document.getElementById('acc-prop-rem-dd');
+    if (accPropRem) {
+      accPropRem.textContent = prop.breached ? 'BREACHED (0.00% Left)' : `${propRemDdPct.toFixed(2)}% (${fmtUsd(propRemDdUsd)})`;
+      accPropRem.className = `text-sm font-extrabold mt-0.5 ${prop.breached ? 'text-rose-700' : 'text-emerald-700'}`;
+    }
 
     setText('acc-rec-dep', fmtUsd(totalDep));
     setText('acc-rec-pay', fmtUsd(totalPay));
@@ -473,7 +529,16 @@
     const heroRealEl = document.getElementById('pnl-hero-realized');
     if (heroRealEl) {
       heroRealEl.textContent = fmtSignedUsd(heroReal);
-      heroRealEl.className = `mt-1 text-3xl sm:text-4xl font-extrabold font-mono tracking-tight tabular-nums ${pnlTextCls(heroReal)}`;
+      heroRealEl.className = `text-3xl sm:text-4xl font-extrabold font-mono tracking-tight tabular-nums ${pnlTextCls(heroReal)}`;
+    }
+    const heroPropPct = Number(hero.prop_pnl_pct || 0);
+    const heroPropEl = document.getElementById('pnl-hero-prop-pct');
+    if (heroPropEl) {
+      const propInfo = d.prop_hypothesis || {};
+      heroPropEl.textContent = `${heroPropPct >= 0 ? '+' : ''}${heroPropPct.toFixed(2)}% Prop`;
+      heroPropEl.className = `px-2.5 py-0.5 rounded-full border font-mono text-xs font-extrabold ${heroPropPct >= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'}`;
+      if (propInfo.enabled === false) heroPropEl.classList.add('hidden');
+      else heroPropEl.classList.remove('hidden');
     }
     setText('pnl-hero-sub', `Net (incl. Floating ${fmtSignedUsd(heroFlt)}): ${fmtSignedUsd(heroNet)} · ROI: ${heroRoi >= 0 ? '+' : ''}${heroRoi.toFixed(2)}%`);
     setText('pnl-hero-wr', `${Number(hero.win_rate_pct || 0).toFixed(1)}% WR (${hero.trades || 0}T · ${hero.wins || 0}W/${hero.losses || 0}L)`);
@@ -578,13 +643,16 @@
         }
         const todayRing = cd.is_today ? 'ring-2 ring-indigo-500 ring-offset-1' : '';
         const valTxt = tr > 0 ? `${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(0)}` : '—';
+        const cdPct = Number(cd.prop_pnl_pct || 0);
+        const pctTxt = tr > 0 ? `${cdPct >= 0 ? '+' : ''}${cdPct.toFixed(2)}%` : '';
         return `
-          <div class="rounded-lg border p-1.5 min-h-[48px] flex flex-col justify-between ${cls} ${todayRing}" title="${esc(cd.date)}: ${fmtSignedUsd(pnl)} (${tr} trades)">
+          <div class="rounded-lg border p-1.5 min-h-[48px] flex flex-col justify-between ${cls} ${todayRing}" title="${esc(cd.date)}: ${fmtSignedUsd(pnl)} (${pctTxt}) · ${tr} trades">
             <div class="flex items-center justify-between text-[9px]">
               <span class="font-bold">${cd.day}</span>
               ${tr > 0 ? `<span class="opacity-70">${tr}T</span>` : ''}
             </div>
             <div class="text-[10px] font-extrabold text-center truncate">${esc(valTxt)}</div>
+            ${pctTxt ? `<div class="text-[8px] font-mono text-center opacity-80 truncate">${esc(pctTxt)}</div>` : ''}
           </div>`;
       }).join('');
       calEl.innerHTML = blanks + cells;
@@ -689,7 +757,7 @@
                 return `
                   <tr class="border-b border-slate-100 ${rowBg}">
                     <td class="py-2 pr-3 font-bold text-slate-900">${esc(r.label || r.key)}${statusTag}</td>
-                    <td class="py-2 pr-3 font-extrabold ${pnlTextCls(pnl)}">${fmtSignedUsd(pnl)}</td>
+                    <td class="py-2 pr-3 font-extrabold ${pnlTextCls(pnl)}">${fmtSignedUsd(pnl)} <span class="text-[10px] opacity-75">(${Number(r.prop_pnl_pct || 0) >= 0 ? '+' : ''}${Number(r.prop_pnl_pct || 0).toFixed(2)}%)</span></td>
                     <td class="py-2 pr-3 text-amber-700">${fmtUsd(pay)}</td>
                     <td class="py-2 pr-3 font-bold text-emerald-700">${fmtUsd(elig)}</td>
                     <td class="py-2 pr-3 ${pnlTextCls(bd.algo)}">${fmtSignedUsd(bd.algo || 0)}</td>
@@ -1029,6 +1097,12 @@
     const container = document.getElementById('cap-growth-chart');
     if (!container || typeof window.LightweightCharts === 'undefined') return;
     setText('an-chart-points-pill', `${seriesPts.length} pts`);
+    const prop = (ui.data && ui.data.prop_hypothesis) || {};
+    const pRet = Number(prop.net_pnl_pct || 0);
+    const pDd = Number(prop.max_dd_used_pct || 0);
+    const pLim = Number(prop.dd_pct || 10);
+    setText('an-prop-ret-pill', `Prop: ${pRet >= 0 ? '+' : ''}${pRet.toFixed(2)}%`);
+    setText('an-prop-dd-pill', `DD: ${pDd.toFixed(2)}% / ${pLim}%`);
 
     if (!ui.chart) {
       ui.chart = window.LightweightCharts.createChart(container, {
@@ -1339,6 +1413,42 @@
         }
       });
     }
+
+    const propDdEl = document.getElementById('prop-hyp-dd-pct');
+    if (propDdEl) {
+      const markPropDirty = () => { propDdEl.dataset.dirty = '1'; };
+      propDdEl.addEventListener('input', markPropDirty);
+      propDdEl.addEventListener('change', markPropDirty);
+    }
+    const savePropHyp = async () => {
+      const enEl = document.getElementById('prop-hyp-enabled');
+      const ddEl = document.getElementById('prop-hyp-dd-pct');
+      const btn = document.getElementById('btn-prop-hyp-save');
+      const enabled = enEl ? !!enEl.checked : true;
+      const ddPct = parseFloat(ddEl ? ddEl.value : '10') || 10;
+      if (ddPct < 1 || ddPct > 100) {
+        S().showToast('Hypothesis Max DD % must be between 1% and 100%', true);
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const res = await S().api('/capital/prop-hypothesis', {
+          method: 'POST',
+          body: { enabled, dd_pct: ddPct },
+        });
+        if (ddEl) ddEl.dataset.dirty = '';
+        S().showToast((res && res.message) || 'Prop-Firm Hypothesis settings saved');
+        await loadOverview(true);
+      } catch (err) {
+        S().showToast(err.message || 'Failed to save Prop-Firm Hypothesis settings', true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+    const btnPropSave = document.getElementById('btn-prop-hyp-save');
+    if (btnPropSave) btnPropSave.addEventListener('click', savePropHyp);
+    const propEnChk = document.getElementById('prop-hyp-enabled');
+    if (propEnChk) propEnChk.addEventListener('change', savePropHyp);
 
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);

@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.4`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.5`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.4` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.5` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.5` (Feature — Prop-Firm Hypothesis Mode):** Added Drawdown-Backed Virtual Account Size (`real_capital / (dd_pct / 100)`) across Capital backend (`POST /capital/prop-hypothesis`, `prop_hypothesis` in `GET /capital/overview`, `prop_pnl_pct` in `buildTimeBasedPnl`) and all 4 Capital pages (`capital-allocation`, `capital-account`, `capital-pnl`, `capital-analytics`) with `?v=15` cache-buster.
 - **`v10.2.4` (Patch):** Bumped cache-busting query string for `capital_analytics.js` (`?v=14`) in `public/index.php` and added `change` + `input` dirty-state listeners so browsers immediately pick up the `v10.2.3` polling-overwrite fix and `v10.2.2` Margin Guard pill without manual cache clearing.
 - **`v10.2.3` (Patch):** Fixed Capital Allocation budget inputs (`Algo`, `Manual`, `Investment`, `Hedge`, `Margin`) getting overwritten by background polling while unsaved (`data-dirty="1"` guard in `public/assets/capital_analytics.js`).
 - **`v10.2.2` (Patch):** Added live **Margin Guard** status pill (`Margin Guard: ACTIVE ($Used / $Budget)` / `MARGIN FULL — New Entries Paused`) in Capital Allocation (`public/pages/capital-allocation.php`, `public/assets/capital_analytics.js`), synced with `VPS-Quantitative-research` `v10.2.1` Live MT5 Margin Budget Hard-Guard.
