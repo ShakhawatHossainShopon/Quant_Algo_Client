@@ -382,12 +382,8 @@
       propDdInp.value = String(propDdPct);
     }
     setText('prop-hyp-status-pill', propEnabled ? `${propDdPct}% Max DD Cap` : 'Paused');
-    const target10Usd = propVirtual * 0.10;
-    const target10RealPct = propReal > 0 ? (target10Usd / propReal) * 100 : 0;
-    setText(
-      'prop-hyp-target-badge',
-      `10% Target: +${fmtUsd(target10Usd)} (+${target10RealPct.toFixed(0)}% Real)`
-    );
+    const target5Usd = propVirtual * 0.05;
+    setText('prop-hyp-target-badge', `5% Target: +${fmtUsd(target5Usd)}`);
     setText('prop-hyp-real', fmtUsd(propReal));
     setText('prop-hyp-virtual', fmtUsd(propVirtual));
     setText('prop-hyp-dd-label', `DD Used: ${propMaxDdPct.toFixed(2)}%`);
