@@ -1701,6 +1701,23 @@
       });
     }
 
+    const updateDcResetCountdown = () => {
+      const el = document.getElementById('dc-reset-countdown');
+      if (!el) return;
+      const nowMs = Date.now();
+      const bdtMs = nowMs + 6 * 3600 * 1000;
+      const bdtDate = new Date(bdtMs);
+      let nextResetBdtMs = Date.UTC(bdtDate.getUTCFullYear(), bdtDate.getUTCMonth(), bdtDate.getUTCDate(), 3, 0, 0, 0);
+      if (bdtMs >= nextResetBdtMs) nextResetBdtMs += 86400 * 1000;
+      const diffSec = Math.max(0, Math.floor((nextResetBdtMs - bdtMs) / 1000));
+      const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(diffSec % 60).padStart(2, '0');
+      el.textContent = `Resets in ${hh}h ${mm}m ${ss}s (03:00 AM BDT)`;
+    };
+    updateDcResetCountdown();
+    setInterval(updateDcResetCountdown, 1000);
+
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {

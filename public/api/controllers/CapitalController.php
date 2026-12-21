@@ -680,7 +680,7 @@ class CapitalController
                 $dailyLoss = round(max(0.0, -$dailyNet), 2);
                 $mOpenRisk = 0.0;
                 foreach (($mSum['open_positions'] ?? []) as $mp) {
-                    $mOpenRisk += max(0.0, (float)($mp['risk_usd'] ?? 0.0));
+                    $mOpenRisk += max(0.0, (float)($mp['open_risk_usd'] ?? $mp['risk_usd'] ?? 0.0));
                 }
                 $aOpenRisk = 0.0;
                 foreach (($algoSnap['clients'] ?? []) as $ac) {

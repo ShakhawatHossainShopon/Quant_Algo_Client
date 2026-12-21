@@ -39,7 +39,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">2. Daily Drawdown Protection</h3>
-            <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold">Resets 03:00 AM BDT</span>
+            <span id="dc-reset-countdown" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold">Resets in --h --m --s (03:00 AM BDT)</span>
           </div>
           <p class="text-[11px] text-slate-500 mt-0.5">Two-stage smart shield inside one Daily Limit: <strong class="text-slate-700">80%</strong> stops new Algo/Manual risk, <strong class="text-amber-700">90%</strong> auto-hedges Investment.</p>
         </div>

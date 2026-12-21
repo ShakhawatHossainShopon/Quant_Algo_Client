@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.24`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.25`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.24` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.25` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.25` (Fix — Live Manual `open_risk_usd` + 3:00 AM BDT Countdown):** Fixed `CapitalController.php` reading `open_risk_usd` (instead of `risk_usd`) for Manual Desk open SL risk on `/drawdown-control`, and added a live 1-second ticking `Resets in HHh MMm SSs (03:00 AM BDT)` countdown badge (`drawdown-control.php`, `capital_analytics.js?v=28`).
 - **`v10.2.24` (UI/UX — Collapsible Daily Limit Input):** Collapsed `Daily Limit ($)`, `Enable 90% Auto-Hedge`, and `Save Settings` by default behind a clean **`Configure ▾`** toggle (`drawdown-control.php`, `capital_analytics.js?v=27`).
 - **`v10.2.23` (Patch — Explicit 80% & 90% Dollar Labels):** Added explicit dollar amounts in both Daily Drawdown gate headers (`($80.00)` / `(-$90.00)`) and clearer `80% Entry Stop` / `90% Auto-Hedge` threshold badges (`drawdown-control.php`, `capital_analytics.js?v=26`).
 - **`v10.2.22` (UI/UX — Explanatory Daily Drawdown Gauges):** Upgraded `/drawdown-control` with dual visual gauges (`80%` Risk-Taken meter showing Realized Loss + Open SL Risk & `ENTRIES OPEN/BLOCKED` indicator; `90%` Equity DD meter showing Today Net PnL, `100%` cap & `MONITORING/HEDGED` indicator), live `80%`/`90%` threshold previews, and clear inline rule explanations (`drawdown-control.php`, `capital_analytics.js?v=25`).
