@@ -15,44 +15,33 @@
   <!-- Simple 2-Card Control Form -->
   <form id="form-dd-control" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-    <!-- 1. Universal Drawdown (Account Balance Protection) -->
+    <!-- 1. Universal Drawdown (Default Zero-Balance Safety Gate) -->
     <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col justify-between">
       <div>
         <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
           <div>
             <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">1. Universal Drawdown</h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">Account-level limit — closes ALL open positions if hit</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Default zero-balance gate — closes ALL positions if Equity/Balance hits $0.00</p>
           </div>
           <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer">
-            <input id="dc-univ-enabled" type="checkbox" class="rounded border-slate-300 text-slate-900 focus:ring-slate-500" />
+            <input id="dc-univ-enabled" type="checkbox" checked class="rounded border-slate-300 text-slate-900 focus:ring-slate-500" />
             <span>ON</span>
           </label>
         </div>
 
         <div class="p-4 space-y-3">
-          <div class="flex items-center justify-between text-xs font-mono bg-slate-50 rounded-lg border border-slate-200/80 px-3 py-2">
-            <span class="text-slate-600">Current Loss: <strong id="dc-univ-loss" class="text-rose-700">-$0.00</strong></span>
-            <span id="dc-univ-anchor-lbl" class="text-slate-500">Anchor: $0.00</span>
-          </div>
-          <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-            <div id="dc-univ-bar" class="h-full bg-rose-600 transition-all duration-300" style="width:0%"></div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Universal Limit ($)</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
-                <input id="dc-univ-limit" type="number" step="1" min="0" value="0" placeholder="500" class="w-full pl-7 pr-3 py-2 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500" />
-              </div>
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2">
+              <span class="text-[10px] font-sans text-slate-500 block">Live Account Equity</span>
+              <strong id="dc-univ-equity" class="text-slate-900">$0.00</strong>
             </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Anchor Balance ($ · 0 = Auto)</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
-                <input id="dc-univ-anchor" type="number" step="1" min="0" value="0" placeholder="0" class="w-full pl-7 pr-3 py-2 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-500" />
-              </div>
+            <div class="rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2">
+              <span class="text-[10px] font-sans text-slate-500 block">Zero-Floor Gate</span>
+              <strong class="text-rose-700">$0.00 (Auto)</strong>
             </div>
+          </div>
+          <div class="rounded-lg border border-slate-200/70 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-600">
+            No manual limit needed. If the broker fails to stop out at <span class="font-mono font-bold text-slate-800">$0.00</span>, the VPS immediately closes all open positions and blocks new entries.
           </div>
         </div>
       </div>

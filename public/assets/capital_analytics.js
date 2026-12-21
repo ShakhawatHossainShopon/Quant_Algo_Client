@@ -434,27 +434,22 @@
     setText('cap-ledger-count-pill', `${ls.entry_count || entries.length} Entr${(ls.entry_count || entries.length) === 1 ? 'y' : 'ies'}`);
     renderLedgerList(entries);
 
-    // ---------- 2b) Drawdown Control (Universal + 80%/90% Daily DD) ----------
+    // ---------- 2b) Drawdown Control (Universal Zero-Floor + 80%/90% Daily DD) ----------
     const dc = d.drawdown_control || {};
     const dcCfg = dc.config || {};
-    const uEn = !!dcCfg.universal_enabled;
-    const uLim = Number(dcCfg.universal_limit_usd || 0);
-    const uAnc = Number(dc.universal_anchor_usd || dcCfg.universal_anchor_usd || mt5Bal);
-    const uLoss = Number(dc.universal_loss_usd || 0);
-    setText('dc-univ-loss', `-${fmtUsd(uLoss)}`);
-    setText('dc-univ-anchor-lbl', `Anchor: ${fmtUsd(uAnc)}`);
-    const uBar = document.getElementById('dc-univ-bar');
-    if (uBar) uBar.style.width = `${(uLim > 0 ? Math.min(100, (uLoss / uLim) * 100) : 0).toFixed(1)}%`;
+    const uEn = dcCfg.universal_enabled !== false;
+    const uEq = Number(dc.live_equity_usd ?? mt5Eq);
+    setText('dc-univ-equity', fmtUsd(uEq));
     const uPill = document.getElementById('dc-univ-pill');
     if (uPill) {
-      if (!uEn || uLim <= 0) {
+      if (!uEn) {
         uPill.textContent = 'Universal: OFF';
         uPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
       } else if (dc.universal_hit) {
-        uPill.textContent = `UNIVERSAL HIT (-${fmtUsd(uLoss)} / -${fmtUsd(uLim)})`;
+        uPill.textContent = 'UNIVERSAL HIT (Equity ≤ $0)';
         uPill.className = 'px-2.5 py-0.5 rounded-full bg-rose-600 border border-rose-700 font-mono text-[10px] font-bold text-white';
       } else {
-        uPill.textContent = `Universal: -${fmtUsd(uLoss)} / -${fmtUsd(uLim)}`;
+        uPill.textContent = 'Universal: ARMED (Floor $0)';
         uPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[10px] font-bold text-slate-800';
       }
     }
@@ -493,8 +488,6 @@
       else el.value = String(val);
     };
     setDcVal('dc-univ-enabled', uEn, true);
-    setDcVal('dc-univ-limit', uLim, false);
-    setDcVal('dc-univ-anchor', Number(dcCfg.universal_anchor_usd || 0), false);
     setDcVal('dc-daily-enabled', dEn, true);
     setDcVal('dc-daily-limit', dLim, false);
     setDcVal('dc-daily-hedge-90', dcCfg.daily_hedge_90_enabled !== false, true);
@@ -1595,7 +1588,7 @@
     const propEnChk = document.getElementById('prop-hyp-enabled');
     if (propEnChk) propEnChk.addEventListener('change', savePropHyp);
 
-    ['dc-univ-enabled', 'dc-univ-limit', 'dc-univ-anchor', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
+    ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         const markDirty = () => { el.dataset.dirty = '1'; };
@@ -1610,8 +1603,6 @@
         const btn = document.getElementById('btn-dc-save');
         const body = {
           universal_enabled: !!(document.getElementById('dc-univ-enabled') || {}).checked,
-          universal_limit_usd: parseFloat((document.getElementById('dc-univ-limit') || {}).value) || 0,
-          universal_anchor_usd: parseFloat((document.getElementById('dc-univ-anchor') || {}).value) || 0,
           daily_enabled: !!(document.getElementById('dc-daily-enabled') || {}).checked,
           daily_limit_usd: parseFloat((document.getElementById('dc-daily-limit') || {}).value) || 100,
           daily_hedge_90_enabled: !!(document.getElementById('dc-daily-hedge-90') || {}).checked,
@@ -1619,7 +1610,7 @@
         if (btn) btn.disabled = true;
         try {
           const res = await S().api('/capital/drawdown-control', { method: 'POST', body });
-          ['dc-univ-enabled', 'dc-univ-limit', 'dc-univ-anchor', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
+          ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.dataset.dirty = '';
           });

@@ -670,14 +670,8 @@ class CapitalController
                     : 0.0,
             ],
             'pnl_timeline' => $pnlTimeline,
-            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $baselineBal, $pnlTimeline, $algoSnap, $mSum) {
+            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $pnlTimeline, $algoSnap, $mSum) {
                 $cfg = $this->db->getDrawdownControlConfig();
-                $anchor = (float)$cfg['universal_anchor_usd'];
-                if ($anchor <= 0.0) {
-                    $anchor = ($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance;
-                }
-                $univLoss = round(max(0.0, $anchor - $mt5Equity), 2);
-                $univLim = (float)$cfg['universal_limit_usd'];
                 $dLim = (float)$cfg['daily_limit_usd'];
                 $entry80 = round($dLim * 0.80, 2);
                 $hedge90 = round($dLim * 0.90, 2);
@@ -698,9 +692,8 @@ class CapitalController
                 $riskTaken = round(max(0.0, -$todayAmReal) + $mOpenRisk + $aOpenRisk, 2);
                 return [
                     'config' => $cfg,
-                    'universal_anchor_usd' => round($anchor, 2),
-                    'universal_loss_usd' => $univLoss,
-                    'universal_hit' => (!empty($cfg['universal_enabled']) && $univLim > 0 && $univLoss >= $univLim),
+                    'live_equity_usd' => round($mt5Equity, 2),
+                    'universal_hit' => (!empty($cfg['universal_enabled']) && ($mt5Equity <= 0.0 || $mt5Balance <= 0.0)),
                     'daily_loss_usd' => $dailyLoss,
                     'algo_manual_risk_taken_usd' => $riskTaken,
                     'entry_80_usd' => $entry80,
@@ -789,16 +782,12 @@ class CapitalController
 
     public function saveDrawdownControl(array $body): void
     {
-        $uLim = isset($body['universal_limit_usd']) && is_numeric($body['universal_limit_usd']) ? (float)$body['universal_limit_usd'] : 0.0;
-        $uAnc = isset($body['universal_anchor_usd']) && is_numeric($body['universal_anchor_usd']) ? (float)$body['universal_anchor_usd'] : 0.0;
         $dLim = isset($body['daily_limit_usd']) && is_numeric($body['daily_limit_usd']) ? (float)$body['daily_limit_usd'] : 100.0;
-        if ($uLim < 0 || $uAnc < 0 || $dLim < 0) {
-            json_response(false, null, 'Drawdown limits must be >= $0', 400);
+        if ($dLim < 0) {
+            json_response(false, null, 'Daily drawdown limit must be >= $0', 400);
         }
         $saved = $this->db->saveDrawdownControlConfig([
-            'universal_enabled' => !empty($body['universal_enabled']),
-            'universal_limit_usd' => $uLim,
-            'universal_anchor_usd' => $uAnc,
+            'universal_enabled' => array_key_exists('universal_enabled', $body) ? !empty($body['universal_enabled']) : true,
             'daily_enabled' => array_key_exists('daily_enabled', $body) ? !empty($body['daily_enabled']) : true,
             'daily_limit_usd' => $dLim,
             'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $body) ? !empty($body['daily_hedge_90_enabled']) : true,
