@@ -1,8 +1,8 @@
 <?php declare(strict_types=1); ?>
-<div id="tab-manual-trade" class="space-y-2 max-w-full overflow-x-hidden<?= ($activeTab === 'manual-trade' ? '' : ' hidden') ?>">
+<div id="tab-manual-trade" class="space-y-1 max-w-full overflow-x-hidden no-scrollbar<?= ($activeTab === 'manual-trade' ? '' : ' hidden') ?>">
 
   <!-- 2. COMPACT WATCHLIST + 3-MODE + BIAS + QUOTE TOOLBAR -->
-  <section class="bg-white rounded-lg border border-slate-200 px-2.5 py-1.5 space-y-1.5">
+  <section class="bg-white rounded-lg border border-slate-200 px-2 py-1 space-y-1">
     <div class="flex items-center justify-between gap-1.5">
       <div class="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1" id="mt-watchlist-bar">
         <span class="text-[11px] text-slate-400 font-mono">Loading…</span>
@@ -10,20 +10,20 @@
       <button type="button" id="btn-mt-add-symbol" class="mt-touch-btn mt-raw-btn border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 shrink-0">+ Asset</button>
     </div>
 
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1 pt-1 border-t border-slate-100">
       <div class="flex items-center gap-1.5 min-w-0">
         <div class="grid grid-cols-3 gap-0.5 sm:inline-flex bg-slate-100 p-0.5 rounded-md border border-slate-200 flex-1 sm:flex-initial" id="mt-mode-switcher">
-          <button type="button" data-mt-mode="swing" class="mt-mode-btn mt-touch-btn px-2 py-1 rounded text-center transition">
-            <span class="text-[11px] font-extrabold block leading-none">Swing</span>
-            <span class="text-[9px] font-mono opacity-75 block leading-tight mt-0.5">MN1·1D·1H·15M</span>
+          <button type="button" data-mt-mode="swing" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition">
+            <span class="text-[10px] font-extrabold block leading-none">Swing</span>
+            <span class="text-[8px] font-mono opacity-75 block leading-tight">MN1·1D·1H·15M</span>
           </button>
-          <button type="button" data-mt-mode="intraday" class="mt-mode-btn mt-touch-btn px-2 py-1 rounded text-center transition">
-            <span class="text-[11px] font-extrabold block leading-none">Intraday</span>
-            <span class="text-[9px] font-mono opacity-75 block leading-tight mt-0.5">1W·4H·15M·3M</span>
+          <button type="button" data-mt-mode="intraday" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition">
+            <span class="text-[10px] font-extrabold block leading-none">Intraday</span>
+            <span class="text-[8px] font-mono opacity-75 block leading-tight">1W·4H·15M·3M</span>
           </button>
-          <button type="button" data-mt-mode="scalp" class="mt-mode-btn mt-touch-btn px-2 py-1 rounded text-center transition">
-            <span class="text-[11px] font-extrabold block leading-none">Scalp</span>
-            <span class="text-[9px] font-mono opacity-75 block leading-tight mt-0.5">1D·1H·5M·1M</span>
+          <button type="button" data-mt-mode="scalp" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition">
+            <span class="text-[10px] font-extrabold block leading-none">Scalp</span>
+            <span class="text-[8px] font-mono opacity-75 block leading-tight">1D·1H·5M·1M</span>
           </button>
         </div>
         <span id="mt-switch-spinner" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-mono font-bold text-indigo-700 shrink-0">
@@ -362,9 +362,9 @@
 
   <!-- 1. COMPACT RAW TERMINAL HEADER & HAIRLINE KPI TICKER -->
   <section class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/70">
+    <div class="flex flex-wrap items-center justify-between gap-1 px-2 py-1 border-b border-slate-200 bg-slate-50/70">
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-        <h2 class="text-xs sm:text-[13px] font-extrabold tracking-tight text-slate-900">MANUAL DESK</h2>
+        <h2 class="text-xs font-extrabold tracking-tight text-slate-900">MANUAL DESK</h2>
         <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">#820001</span>
         <span id="mt-account-mode-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">MT5: …</span>
         <span id="mt-vps-state-pill" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Sync…</span>
@@ -377,36 +377,36 @@
     </div>
 
     <!-- Tight 6-Cell Hairline Ticker Grid -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 divide-x divide-slate-200 bg-white text-[11px]">
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Alloc / Equity</div>
-        <div id="mt-kpi-alloc" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-netpnl" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Net: —</div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 divide-x divide-slate-200 bg-white text-[10px]">
+      <div class="px-2 py-1 min-w-0">
+        <div class="text-[8px] font-bold uppercase tracking-wider text-slate-400 truncate">Alloc / Equity</div>
+        <div id="mt-kpi-alloc" class="font-extrabold font-mono text-slate-900 truncate leading-tight">—</div>
+        <div id="mt-kpi-netpnl" class="text-[9px] font-mono text-slate-500 truncate leading-tight">Net: —</div>
       </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Risk Stage</div>
-        <div id="mt-kpi-tier" class="font-extrabold text-indigo-700 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-cycle" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Cycle #1</div>
+      <div class="px-2 py-1 min-w-0">
+        <div class="text-[8px] font-bold uppercase tracking-wider text-slate-400 truncate">Risk Stage</div>
+        <div id="mt-kpi-tier" class="font-extrabold text-indigo-700 truncate leading-tight">—</div>
+        <div id="mt-kpi-cycle" class="text-[9px] font-mono text-slate-500 truncate leading-tight">Cycle #1</div>
       </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Next Risk</div>
-        <div id="mt-kpi-risk" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-band" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Band: —</div>
+      <div class="px-2 py-1 min-w-0">
+        <div class="text-[8px] font-bold uppercase tracking-wider text-slate-400 truncate">Next Risk</div>
+        <div id="mt-kpi-risk" class="font-extrabold font-mono text-slate-900 truncate leading-tight">—</div>
+        <div id="mt-kpi-band" class="text-[9px] font-mono text-slate-500 truncate leading-tight">Band: —</div>
       </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Daily Guard</div>
-        <div id="mt-kpi-safeguard" class="font-extrabold font-mono text-emerald-700 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-safeguard-sub" class="text-[10px] font-mono text-slate-500 truncate leading-tight">—</div>
+      <div class="px-2 py-1 min-w-0">
+        <div class="text-[8px] font-bold uppercase tracking-wider text-slate-400 truncate">Daily Guard</div>
+        <div id="mt-kpi-safeguard" class="font-extrabold font-mono text-emerald-700 truncate leading-tight">—</div>
+        <div id="mt-kpi-safeguard-sub" class="text-[9px] font-mono text-slate-500 truncate leading-tight">—</div>
       </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Open / Pend</div>
-        <div id="mt-kpi-open" class="font-extrabold font-mono text-slate-900 leading-tight mt-0.5">0 / 0</div>
-        <div id="mt-kpi-float" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Float: $0.00</div>
+      <div class="px-2 py-1 min-w-0">
+        <div class="text-[8px] font-bold uppercase tracking-wider text-slate-400 truncate">Open / Pend</div>
+        <div id="mt-kpi-open" class="font-extrabold font-mono text-slate-900 leading-tight">0 / 0</div>
+        <div id="mt-kpi-float" class="text-[9px] font-mono text-slate-500 truncate leading-tight">Float: $0.00</div>
       </div>
-      <div class="px-2.5 py-1.5 min-w-0">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate">Free Pool</div>
-        <div id="mt-kpi-pool" class="font-extrabold font-mono text-slate-900 truncate leading-tight mt-0.5">—</div>
-        <div id="mt-kpi-pool-sub" class="text-[10px] font-mono text-slate-500 truncate leading-tight">Live: —</div>
+      <div class="px-2 py-1 min-w-0">
+        <div class="text-[8px] font-bold uppercase tracking-wider text-slate-400 truncate">Free Pool</div>
+        <div id="mt-kpi-pool" class="font-extrabold font-mono text-slate-900 truncate leading-tight">—</div>
+        <div id="mt-kpi-pool-sub" class="text-[9px] font-mono text-slate-500 truncate leading-tight">Live: —</div>
       </div>
     </div>
   </section>

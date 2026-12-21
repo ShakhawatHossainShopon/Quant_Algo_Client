@@ -648,17 +648,17 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/hedge-analytics.php'; ?>
       <?php require __DIR__ . '/pages/vps-overview.php'; ?>
       <!-- Read-Only Manual Department Budget Strip (shown above Manual Trade without modifying manual-trade.php) -->
-      <div id="manual-budget-strip" class="<?= ($activeTab === 'manual-trade' ? '' : 'hidden ') ?>mb-3 rounded-xl border border-emerald-200/80 bg-white px-3.5 py-2.5 shadow-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2 font-mono">
-            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+      <div id="manual-budget-strip" class="<?= ($activeTab === 'manual-trade' ? '' : 'hidden ') ?>mb-1.5 rounded-lg border border-emerald-200/80 bg-white px-2.5 py-1 shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+          <div class="flex flex-wrap items-center gap-1.5 font-mono">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
             <strong id="manual-budget-summary" class="text-slate-900">Manual Budget: —</strong>
             <span class="text-slate-300">·</span>
             <span id="manual-budget-equity" class="text-slate-600">Desk Equity: —</span>
           </div>
-          <button type="button" data-go-capital class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Adjust in Capital &rarr;</button>
+          <button type="button" data-go-capital class="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">Adjust in Capital &rarr;</button>
         </div>
-        <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+        <div class="mt-1 h-1 w-full rounded-full bg-slate-100 overflow-hidden">
           <div id="manual-budget-bar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
