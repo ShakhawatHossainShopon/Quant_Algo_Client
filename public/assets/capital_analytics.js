@@ -142,6 +142,13 @@
     if (bHedge) bHedge.style.width = `${hedgeBarPct.toFixed(2)}%`;
     if (bMg) bMg.style.width = `${mgBarPct.toFixed(2)}%`;
 
+    const realPctStr = (val) => `${(mt5Bal > 0 ? (val / mt5Bal) * 100 : 0).toFixed(1)}% of Balance`;
+    setText('cap-prop-pct-algo', realPctStr(safeA));
+    setText('cap-prop-pct-manual', realPctStr(safeM));
+    setText('cap-prop-pct-investment', realPctStr(safeInv));
+    setText('cap-prop-pct-hedge', realPctStr(safeH));
+    setText('cap-prop-pct-margin', realPctStr(safeMg));
+
     // Live Margin Department progress bar preview
     const mgPct = safeMg > 0 ? (mt5Margin / safeMg) * 100 : (mt5Margin > 0 ? 100 : 0);
     const mgRem = Math.max(0, safeMg - mt5Margin);
@@ -388,9 +395,10 @@
     const pDepts = prop.departments || {};
     ['algo', 'manual', 'investment', 'hedge', 'margin'].forEach((k) => {
       const info = pDepts[k] || {};
-      const bPct = Number(info.budget_virtual_pct || 0).toFixed(2);
-      const rPct = Number(info.budget_real_pct || 0).toFixed(1);
-      setText(`cap-prop-pct-${k}`, propEnabled ? `Scaled: ${bPct}% (${rPct}% Real)` : `Real: ${rPct}%`);
+      const rPct = mt5Bal > 0
+        ? ((Number(info.budget_usd || 0) / mt5Bal) * 100).toFixed(1)
+        : Number(info.budget_real_pct || 0).toFixed(1);
+      setText(`cap-prop-pct-${k}`, `${rPct}% of Balance`);
     });
     const resInfo = pDepts.reserve || {};
     setText(
