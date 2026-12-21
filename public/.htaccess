@@ -22,5 +22,5 @@ Options -Indexes
     # Clean page-wise URL routes (so reload stays on the active page!)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^(capital-allocation|capital-pnl|capital-profit-payout|capital-account|capital-analytics|investment-home|investment-long-term|investment-analysis-long|investment-mid-term|investment-analysis-mid|investment-short-term|investment-analysis-short|investment-analytics|investment-history|hedge-home|hedge-strategies|hedge-analytics|vps-overview|manual-trade|manual-analytics|trigger-radar|algo-clients|algo-analytics|backtest|strategies|market-analysis|risk-models|daily-drawdown|console|admins)/?$ index.php?page=$1 [QSA,L]
+    RewriteRule ^(capital-allocation|capital-pnl|capital-profit-payout|capital-account|capital-analytics|drawdown-control|investment-home|investment-long-term|investment-analysis-long|investment-mid-term|investment-analysis-mid|investment-short-term|investment-analysis-short|investment-analytics|investment-history|hedge-home|hedge-strategies|hedge-analytics|vps-overview|manual-trade|manual-analytics|trigger-radar|algo-clients|algo-analytics|backtest|strategies|market-analysis|risk-models|daily-drawdown|console|admins)/?$ index.php?page=$1 [QSA,L]
 </IfModule>

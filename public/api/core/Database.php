@@ -3002,6 +3002,45 @@ class Database
         return $clean;
     }
 
+    // ---------- Drawdown Control (Universal + 80%/90% Daily DD) ----------
+    public function getDrawdownControlConfig(): array
+    {
+        $raw = $this->getSetting('drawdown_control_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            return [
+                'universal_enabled' => false,
+                'universal_limit_usd' => 0.0,
+                'universal_anchor_usd' => 0.0,
+                'daily_enabled' => true,
+                'daily_limit_usd' => 100.0,
+                'daily_hedge_90_enabled' => true,
+            ];
+        }
+        return [
+            'universal_enabled' => !empty($decoded['universal_enabled']),
+            'universal_limit_usd' => round(max(0.0, (float)($decoded['universal_limit_usd'] ?? 0.0)), 2),
+            'universal_anchor_usd' => round(max(0.0, (float)($decoded['universal_anchor_usd'] ?? 0.0)), 2),
+            'daily_enabled' => array_key_exists('daily_enabled', $decoded) ? !empty($decoded['daily_enabled']) : true,
+            'daily_limit_usd' => round(max(0.0, (float)($decoded['daily_limit_usd'] ?? 100.0)), 2),
+            'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $decoded) ? !empty($decoded['daily_hedge_90_enabled']) : true,
+        ];
+    }
+
+    public function saveDrawdownControlConfig(array $cfg): array
+    {
+        $clean = [
+            'universal_enabled' => !empty($cfg['universal_enabled']),
+            'universal_limit_usd' => round(max(0.0, (float)($cfg['universal_limit_usd'] ?? 0.0)), 2),
+            'universal_anchor_usd' => round(max(0.0, (float)($cfg['universal_anchor_usd'] ?? 0.0)), 2),
+            'daily_enabled' => array_key_exists('daily_enabled', $cfg) ? !empty($cfg['daily_enabled']) : true,
+            'daily_limit_usd' => round(max(0.0, (float)($cfg['daily_limit_usd'] ?? 100.0)), 2),
+            'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $cfg) ? !empty($cfg['daily_hedge_90_enabled']) : true,
+        ];
+        $this->setSetting('drawdown_control_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
+        return $clean;
+    }
+
     // ---------- Account Baseline & Fresh Start Reset (v10.1.3) ----------
     public function getAccountBaseline(): array
     {

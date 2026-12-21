@@ -434,6 +434,71 @@
     setText('cap-ledger-count-pill', `${ls.entry_count || entries.length} Entr${(ls.entry_count || entries.length) === 1 ? 'y' : 'ies'}`);
     renderLedgerList(entries);
 
+    // ---------- 2b) Drawdown Control (Universal + 80%/90% Daily DD) ----------
+    const dc = d.drawdown_control || {};
+    const dcCfg = dc.config || {};
+    const uEn = !!dcCfg.universal_enabled;
+    const uLim = Number(dcCfg.universal_limit_usd || 0);
+    const uAnc = Number(dc.universal_anchor_usd || dcCfg.universal_anchor_usd || mt5Bal);
+    const uLoss = Number(dc.universal_loss_usd || 0);
+    setText('dc-univ-loss', `-${fmtUsd(uLoss)}`);
+    setText('dc-univ-anchor-lbl', `Anchor: ${fmtUsd(uAnc)}`);
+    const uBar = document.getElementById('dc-univ-bar');
+    if (uBar) uBar.style.width = `${(uLim > 0 ? Math.min(100, (uLoss / uLim) * 100) : 0).toFixed(1)}%`;
+    const uPill = document.getElementById('dc-univ-pill');
+    if (uPill) {
+      if (!uEn || uLim <= 0) {
+        uPill.textContent = 'Universal: OFF';
+        uPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
+      } else if (dc.universal_hit) {
+        uPill.textContent = `UNIVERSAL HIT (-${fmtUsd(uLoss)} / -${fmtUsd(uLim)})`;
+        uPill.className = 'px-2.5 py-0.5 rounded-full bg-rose-600 border border-rose-700 font-mono text-[10px] font-bold text-white';
+      } else {
+        uPill.textContent = `Universal: -${fmtUsd(uLoss)} / -${fmtUsd(uLim)}`;
+        uPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[10px] font-bold text-slate-800';
+      }
+    }
+
+    const dEn = dcCfg.daily_enabled !== false;
+    const dLim = Number(dcCfg.daily_limit_usd ?? 100);
+    const dRiskTaken = Number(dc.algo_manual_risk_taken_usd || 0);
+    const d80 = Number(dc.entry_80_usd ?? dLim * 0.8);
+    const dLoss = Number(dc.daily_loss_usd || 0);
+    const d90 = Number(dc.hedge_90_usd ?? dLim * 0.9);
+    setText('dc-daily-risk-taken', `${fmtUsd(dRiskTaken)} / ${fmtUsd(d80)}`);
+    setText('dc-daily-loss', `-${fmtUsd(dLoss)} / -${fmtUsd(d90)}`);
+    const dBar = document.getElementById('dc-daily-bar');
+    if (dBar) dBar.style.width = `${(dLim > 0 ? Math.min(100, (Math.max(dRiskTaken, dLoss) / dLim) * 100) : 0).toFixed(1)}%`;
+    const dPill = document.getElementById('dc-daily-pill');
+    if (dPill) {
+      if (!dEn || dLim <= 0) {
+        dPill.textContent = 'Daily: OFF';
+        dPill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
+      } else if (dc.hit_90) {
+        dPill.textContent = `90% HEDGED (-${fmtUsd(dLoss)} / -${fmtUsd(d90)})`;
+        dPill.className = 'px-2.5 py-0.5 rounded-full bg-amber-500 border border-amber-600 font-mono text-[10px] font-bold text-white';
+      } else if (dc.hit_80) {
+        dPill.textContent = `80% ENTRIES PAUSED (${fmtUsd(dRiskTaken)} / ${fmtUsd(d80)})`;
+        dPill.className = 'px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-300 font-mono text-[10px] font-bold text-rose-700';
+      } else {
+        dPill.textContent = `Daily: OK ($${dLim.toFixed(0)} Limit)`;
+        dPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
+      }
+    }
+
+    const setDcVal = (id, val, isChk) => {
+      const el = document.getElementById(id);
+      if (!el || document.activeElement === el || el.dataset.dirty === '1') return;
+      if (isChk) el.checked = !!val;
+      else el.value = String(val);
+    };
+    setDcVal('dc-univ-enabled', uEn, true);
+    setDcVal('dc-univ-limit', uLim, false);
+    setDcVal('dc-univ-anchor', Number(dcCfg.universal_anchor_usd || 0), false);
+    setDcVal('dc-daily-enabled', dEn, true);
+    setDcVal('dc-daily-limit', dLim, false);
+    setDcVal('dc-daily-hedge-90', dcCfg.daily_hedge_90_enabled !== false, true);
+
     // ---------- 3) Account & Balance Health Page ----------
     const health = d.health || {};
     const hScore = Number(health.score ?? 100);
@@ -1529,6 +1594,44 @@
     if (btnPropSave) btnPropSave.addEventListener('click', savePropHyp);
     const propEnChk = document.getElementById('prop-hyp-enabled');
     if (propEnChk) propEnChk.addEventListener('change', savePropHyp);
+
+    ['dc-univ-enabled', 'dc-univ-limit', 'dc-univ-anchor', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        const markDirty = () => { el.dataset.dirty = '1'; };
+        el.addEventListener('input', markDirty);
+        el.addEventListener('change', markDirty);
+      }
+    });
+    const dcForm = document.getElementById('form-dd-control');
+    if (dcForm) {
+      dcForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-dc-save');
+        const body = {
+          universal_enabled: !!(document.getElementById('dc-univ-enabled') || {}).checked,
+          universal_limit_usd: parseFloat((document.getElementById('dc-univ-limit') || {}).value) || 0,
+          universal_anchor_usd: parseFloat((document.getElementById('dc-univ-anchor') || {}).value) || 0,
+          daily_enabled: !!(document.getElementById('dc-daily-enabled') || {}).checked,
+          daily_limit_usd: parseFloat((document.getElementById('dc-daily-limit') || {}).value) || 100,
+          daily_hedge_90_enabled: !!(document.getElementById('dc-daily-hedge-90') || {}).checked,
+        };
+        if (btn) btn.disabled = true;
+        try {
+          const res = await S().api('/capital/drawdown-control', { method: 'POST', body });
+          ['dc-univ-enabled', 'dc-univ-limit', 'dc-univ-anchor', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.dataset.dirty = '';
+          });
+          S().showToast((res && res.message) || 'Drawdown Control settings saved');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed to save Drawdown Control settings', true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
 
     ['cap-budget-algo', 'cap-budget-manual', 'cap-budget-investment', 'cap-budget-hedge', 'cap-budget-margin'].forEach((id) => {
       const el = document.getElementById(id);

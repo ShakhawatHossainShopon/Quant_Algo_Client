@@ -291,6 +291,9 @@ try {
         case 'POST /capital/prop-hypothesis':
             require_admin($db, $body);
             $capitalCtrl->savePropHypothesis($body);
+        case 'POST /capital/drawdown-control':
+            require_admin($db, $body);
+            $capitalCtrl->saveDrawdownControl($body);
         case 'POST /capital/ledger':
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);

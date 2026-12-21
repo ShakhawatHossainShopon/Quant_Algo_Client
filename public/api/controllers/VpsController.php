@@ -273,6 +273,16 @@ class VpsController
             'pending_investment_commands' => $pendingInvestmentCommands,
             'pending_hedge_commands' => $pendingHedgeCommands,
             'department_budgets' => $this->db->getDepartmentBudgets(),
+            'drawdown_control_config' => (function () {
+                $cfg = $this->db->getDrawdownControlConfig();
+                if ((float)($cfg['universal_anchor_usd'] ?? 0.0) <= 0.0) {
+                    $bl = $this->db->getAccountBaseline();
+                    if (!empty($bl['balance_usd']) && (float)$bl['balance_usd'] > 0.0) {
+                        $cfg['universal_anchor_usd'] = (float)$bl['balance_usd'];
+                    }
+                }
+                return $cfg;
+            })(),
         ], 'Snapshot synced');
     }
 

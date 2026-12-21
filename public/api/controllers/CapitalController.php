@@ -670,6 +670,45 @@ class CapitalController
                     : 0.0,
             ],
             'pnl_timeline' => $pnlTimeline,
+            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $baselineBal, $pnlTimeline, $algoSnap, $mSum) {
+                $cfg = $this->db->getDrawdownControlConfig();
+                $anchor = (float)$cfg['universal_anchor_usd'];
+                if ($anchor <= 0.0) {
+                    $anchor = ($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance;
+                }
+                $univLoss = round(max(0.0, $anchor - $mt5Equity), 2);
+                $univLim = (float)$cfg['universal_limit_usd'];
+                $dLim = (float)$cfg['daily_limit_usd'];
+                $entry80 = round($dLim * 0.80, 2);
+                $hedge90 = round($dLim * 0.90, 2);
+                $todayRealized = (float)($pnlTimeline['periods']['today']['realized_pnl'] ?? 0.0);
+                $dailyNet = round($todayRealized + $mt5Floating, 2);
+                $dailyLoss = round(max(0.0, -$dailyNet), 2);
+                $mOpenRisk = 0.0;
+                foreach (($mSum['open_positions'] ?? []) as $mp) {
+                    $mOpenRisk += max(0.0, (float)($mp['risk_usd'] ?? 0.0));
+                }
+                $aOpenRisk = 0.0;
+                foreach (($algoSnap['clients'] ?? []) as $ac) {
+                    $tel = is_array($ac['telemetry'] ?? null) ? $ac['telemetry'] : [];
+                    $aOpenRisk += max(0.0, (float)($tel['open_risk_amount'] ?? 0.0));
+                }
+                $todayAmReal = (float)($pnlTimeline['periods']['today']['by_desk']['algo'] ?? 0.0)
+                    + (float)($pnlTimeline['periods']['today']['by_desk']['manual'] ?? 0.0);
+                $riskTaken = round(max(0.0, -$todayAmReal) + $mOpenRisk + $aOpenRisk, 2);
+                return [
+                    'config' => $cfg,
+                    'universal_anchor_usd' => round($anchor, 2),
+                    'universal_loss_usd' => $univLoss,
+                    'universal_hit' => (!empty($cfg['universal_enabled']) && $univLim > 0 && $univLoss >= $univLim),
+                    'daily_loss_usd' => $dailyLoss,
+                    'algo_manual_risk_taken_usd' => $riskTaken,
+                    'entry_80_usd' => $entry80,
+                    'hedge_90_usd' => $hedge90,
+                    'hit_80' => (!empty($cfg['daily_enabled']) && $dLim > 0 && $riskTaken >= $entry80),
+                    'hit_90' => (!empty($cfg['daily_enabled']) && !empty($cfg['daily_hedge_90_enabled']) && $dLim > 0 && $dailyLoss >= $hedge90),
+                ];
+            })(),
             'prop_hypothesis' => [
                 'enabled' => (bool)$propCfg['enabled'],
                 'dd_pct' => $propDdPct,
@@ -746,6 +785,25 @@ class CapitalController
         }
         $saved = $this->db->savePropHypothesisSettings($enabled, $ddPct, $minWd);
         json_response(true, ['prop_hypothesis' => $saved], 'Capital scaling settings saved');
+    }
+
+    public function saveDrawdownControl(array $body): void
+    {
+        $uLim = isset($body['universal_limit_usd']) && is_numeric($body['universal_limit_usd']) ? (float)$body['universal_limit_usd'] : 0.0;
+        $uAnc = isset($body['universal_anchor_usd']) && is_numeric($body['universal_anchor_usd']) ? (float)$body['universal_anchor_usd'] : 0.0;
+        $dLim = isset($body['daily_limit_usd']) && is_numeric($body['daily_limit_usd']) ? (float)$body['daily_limit_usd'] : 100.0;
+        if ($uLim < 0 || $uAnc < 0 || $dLim < 0) {
+            json_response(false, null, 'Drawdown limits must be >= $0', 400);
+        }
+        $saved = $this->db->saveDrawdownControlConfig([
+            'universal_enabled' => !empty($body['universal_enabled']),
+            'universal_limit_usd' => $uLim,
+            'universal_anchor_usd' => $uAnc,
+            'daily_enabled' => array_key_exists('daily_enabled', $body) ? !empty($body['daily_enabled']) : true,
+            'daily_limit_usd' => $dLim,
+            'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $body) ? !empty($body['daily_hedge_90_enabled']) : true,
+        ]);
+        json_response(true, ['drawdown_control_config' => $saved], 'Drawdown Control settings saved');
     }
 
     public function saveBudgets(array $body): void

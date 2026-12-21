@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.19`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.20`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.19` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.20` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.20` (Feature — Drawdown Control Panel):** Added clean, simple 2-card **`Drawdown Control`** (`/drawdown-control`) in Capital workspace: **Universal Drawdown** (closes ALL positions on hit) and **Daily Drawdown** (`3:00 AM BDT` daily reset, single `$` limit auto-computing `80%` Algo/Manual Risk-Taken entry stop + `90%` Auto-Hedge Investment `ON/OFF` toggle, synced with `VPS-Quantitative-research v10.2.2`).
 - **`v10.2.19` (Patch):** Upgraded **Investment Analytics** (`/investment-analytics`) to show ALL active positions grouped by **Long-Term**, **Mid-Term**, and **Short-Term** with tier filter pills, subtotals, Entry price, Floating PnL, and **Swap / Dividends** (`investment-analytics.php`, `investment.js?v=18`).
 - **`v10.2.18` (Patch):** Made `#mt-bias-badge` compact (`text-[9px] max-w-[140px] truncate` in `manual_trade.js?v=44`) and added clean breathing padding (`px-3 py-1.5`, `mt-1.5 h-1.5`) to `manual-budget-strip` (`public/index.php`).
 - **`v10.2.17` (Patch):** Added `manual-analytics` clean URL rewrite rule to `public/.htaccess` (fixes 404 on reload) and restored the full-width slim Manual Budget progress bar inside `manual-budget-strip` (`public/index.php`).

@@ -8,6 +8,7 @@ $routeToTab = [
     'capital-profit-payout' => 'capital-profit-payout',
     'capital-account'       => 'capital-account',
     'capital-analytics'        => 'capital-analytics',
+    'drawdown-control'         => 'drawdown-control',
     'investment-home'           => 'investment-home',
     'investment-long-term'      => 'investment-long-term',
     'investment-analysis-long'  => 'investment-analysis-long',
@@ -51,6 +52,7 @@ $tabTitles = [
     'capital-profit-payout' => 'Profit & Payouts',
     'capital-account'       => 'Account & Balance Health',
     'capital-analytics'        => 'Account Analytics',
+    'drawdown-control'         => 'Drawdown Control',
     'investment-home'           => 'Investment Home',
     'investment-long-term'      => 'Long-Term Portfolio',
     'investment-analysis-long'  => 'Long-Term Analysis & Simulator',
@@ -83,6 +85,7 @@ $tabToWorkspace = [
     'capital-profit-payout' => 'capital',
     'capital-account'       => 'capital',
     'capital-analytics'     => 'capital',
+    'drawdown-control'      => 'capital',
     'algo-clients'          => 'algo',
     'algo-analytics'        => 'algo',
     'backtest'              => 'algo',
@@ -207,6 +210,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-analytics">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" /></svg>
             <span>Account Analytics</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('drawdown-control') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="drawdown-control">
+            <svg class="w-4 h-4 text-rose-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
+            <span>Drawdown Control</span>
           </button>
         </div>
       </div>
@@ -634,6 +641,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/capital-profit-payout.php'; ?>
       <?php require __DIR__ . '/pages/capital-account.php'; ?>
       <?php require __DIR__ . '/pages/capital-analytics.php'; ?>
+      <?php require __DIR__ . '/pages/drawdown-control.php'; ?>
       <?php require __DIR__ . '/pages/investment-home.php'; ?>
       <?php require __DIR__ . '/pages/investment-long-term.php'; ?>
       <?php require __DIR__ . '/pages/investment-analysis-long.php'; ?>
@@ -741,8 +749,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=57"></script>
-  <script src="/assets/capital_analytics.js?v=22"></script>
+  <script src="/assets/app.js?v=58"></script>
+  <script src="/assets/capital_analytics.js?v=23"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=18"></script>
   <script src="/assets/hedge.js?v=8"></script>
