@@ -460,10 +460,62 @@
     const d80 = Number(dc.entry_80_usd ?? dLim * 0.8);
     const dLoss = Number(dc.daily_loss_usd || 0);
     const d90 = Number(dc.hedge_90_usd ?? dLim * 0.9);
+    const dNet = Number(dc.daily_net_usd || 0);
+    const dRealLoss = Number(dc.today_am_realized_loss_usd || 0);
+    const dOpenRisk = Number(dc.open_sl_risk_usd || 0);
+    const pct80 = d80 > 0 ? Math.min(100, (dRiskTaken / d80) * 100) : 0;
+    const pct90 = d90 > 0 ? Math.min(100, (dLoss / d90) * 100) : 0;
+
     setText('dc-daily-risk-taken', `${fmtUsd(dRiskTaken)} / ${fmtUsd(d80)}`);
+    setText('dc-80-pct', `(${pct80.toFixed(0)}%)`);
+    setText('dc-80-rem', `${fmtUsd(Math.max(0, d80 - dRiskTaken))} left`);
+    setText('dc-am-realized-loss', fmtUsd(dRealLoss));
+    setText('dc-am-open-risk', fmtUsd(dOpenRisk));
+    const b80 = document.getElementById('dc-80-bar');
+    if (b80) {
+      b80.style.width = `${pct80.toFixed(1)}%`;
+      b80.className = `h-full transition-all duration-300 rounded-full ${dc.hit_80 ? 'bg-rose-600' : 'bg-indigo-600'}`;
+    }
+    const badge80 = document.getElementById('dc-80-status-badge');
+    if (badge80) {
+      if (!dEn || dLim <= 0) {
+        badge80.textContent = 'OFF';
+        badge80.className = 'px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
+      } else if (dc.hit_80) {
+        badge80.textContent = 'ENTRIES BLOCKED';
+        badge80.className = 'px-2 py-0.5 rounded-full bg-rose-600 border border-rose-700 font-mono text-[10px] font-bold text-white';
+      } else {
+        badge80.textContent = 'ENTRIES OPEN';
+        badge80.className = 'px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
+      }
+    }
+
     setText('dc-daily-loss', `-${fmtUsd(dLoss)} / -${fmtUsd(d90)}`);
-    const dBar = document.getElementById('dc-daily-bar');
-    if (dBar) dBar.style.width = `${(dLim > 0 ? Math.min(100, (Math.max(dRiskTaken, dLoss) / dLim) * 100) : 0).toFixed(1)}%`;
+    setText('dc-90-pct', `(${pct90.toFixed(0)}%)`);
+    setText('dc-90-rem', `${fmtUsd(Math.max(0, d90 - dLoss))} buffer`);
+    setText('dc-daily-net', `${dNet >= 0 ? '+' : '-'}${fmtUsd(Math.abs(dNet))}`);
+    setText('dc-100-cap', fmtUsd(dLim));
+    const b90 = document.getElementById('dc-90-bar');
+    if (b90) {
+      b90.style.width = `${pct90.toFixed(1)}%`;
+      b90.className = `h-full transition-all duration-300 rounded-full ${dc.hit_90 ? 'bg-rose-600' : 'bg-amber-500'}`;
+    }
+    const badge90 = document.getElementById('dc-90-status-badge');
+    if (badge90) {
+      if (!dEn || dLim <= 0 || dcCfg.daily_hedge_90_enabled === false) {
+        badge90.textContent = 'HEDGE OFF';
+        badge90.className = 'px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
+      } else if (dc.hit_90) {
+        badge90.textContent = '90% HEDGED';
+        badge90.className = 'px-2 py-0.5 rounded-full bg-amber-500 border border-amber-600 font-mono text-[10px] font-bold text-white';
+      } else {
+        badge90.textContent = 'MONITORING';
+        badge90.className = 'px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
+      }
+    }
+    setText('dc-preview-80', fmtUsd(d80));
+    setText('dc-preview-90', fmtUsd(d90));
+
     const dPill = document.getElementById('dc-daily-pill');
     if (dPill) {
       if (!dEn || dLim <= 0) {
@@ -1591,7 +1643,14 @@
     ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
-        const markDirty = () => { el.dataset.dirty = '1'; };
+        const markDirty = () => {
+          el.dataset.dirty = '1';
+          if (id === 'dc-daily-limit') {
+            const v = Math.max(0, parseFloat(el.value) || 0);
+            setText('dc-preview-80', fmtUsd(v * 0.8));
+            setText('dc-preview-90', fmtUsd(v * 0.9));
+          }
+        };
         el.addEventListener('input', markDirty);
         el.addEventListener('change', markDirty);
       }
