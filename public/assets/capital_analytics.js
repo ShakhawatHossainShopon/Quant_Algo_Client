@@ -1657,6 +1657,14 @@
         el.addEventListener('change', markDirty);
       }
     });
+    const dcToggleBtn = document.getElementById('btn-dc-toggle-cfg');
+    const dcCfgPanel = document.getElementById('dc-cfg-panel');
+    if (dcToggleBtn && dcCfgPanel) {
+      dcToggleBtn.addEventListener('click', () => {
+        const isHidden = dcCfgPanel.classList.toggle('hidden');
+        dcToggleBtn.textContent = isHidden ? 'Configure ▾' : 'Configure ▴';
+      });
+    }
     const dcForm = document.getElementById('form-dd-control');
     if (dcForm) {
       dcForm.addEventListener('submit', async (e) => {
@@ -1675,6 +1683,10 @@
             const el = document.getElementById(id);
             if (el) el.dataset.dirty = '';
           });
+          if (dcCfgPanel && !dcCfgPanel.classList.contains('hidden')) {
+            dcCfgPanel.classList.add('hidden');
+            if (dcToggleBtn) dcToggleBtn.textContent = 'Configure ▾';
+          }
           S().showToast((res && res.message) || 'Drawdown Control settings saved');
           await loadOverview(true);
         } catch (err) {
@@ -1682,6 +1694,10 @@
         } finally {
           if (btn) btn.disabled = false;
         }
+      });
+      ['dc-univ-enabled', 'dc-daily-enabled'].forEach((id) => {
+        const chk = document.getElementById(id);
+        if (chk) chk.addEventListener('change', () => dcForm.requestSubmit());
       });
     }
 

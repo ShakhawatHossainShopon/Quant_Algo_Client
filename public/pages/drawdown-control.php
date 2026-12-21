@@ -133,29 +133,35 @@
 
         </div>
 
-        <!-- Settings Bar -->
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-end justify-between gap-3">
-          <div class="flex flex-wrap items-end gap-3">
-            <div class="w-40">
-              <label class="block text-[11px] font-bold text-slate-700 mb-1">Daily Limit ($)</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
-                <input id="dc-daily-limit" type="number" step="1" min="0" value="100" placeholder="100" class="w-full pl-7 pr-3 py-2 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              </div>
-            </div>
-            <div class="flex items-center gap-2 pb-1.5 text-[11px] font-mono text-slate-600">
+        <!-- Summary Strip + Collapsible Configure Bar -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-600">
               <span class="px-2.5 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold">80% Entry Stop: <strong id="dc-preview-80">$80.00</strong></span>
               <span class="px-2.5 py-1 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">90% Auto-Hedge: <strong id="dc-preview-90">$90.00</strong></span>
             </div>
-            <label class="rounded-lg border border-amber-200/90 bg-white px-3 py-2 flex items-center gap-2.5 cursor-pointer">
-              <input id="dc-daily-hedge-90" type="checkbox" checked class="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500 shrink-0" />
-              <div>
-                <div class="text-xs font-extrabold text-amber-900">Enable 90% Auto-Hedge</div>
-                <div class="text-[10px] text-amber-700">Lock Investment via INV|HDG</div>
-              </div>
-            </label>
+            <button type="button" id="btn-dc-toggle-cfg" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 transition">Configure ▾</button>
           </div>
-          <button type="submit" id="btn-dc-save" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition">Save Settings</button>
+
+          <div id="dc-cfg-panel" class="hidden pt-2.5 border-t border-slate-200/80 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="w-40">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Daily Limit ($)</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
+                  <input id="dc-daily-limit" type="number" step="1" min="0" value="100" placeholder="100" class="w-full pl-7 pr-3 py-2 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <label class="rounded-lg border border-amber-200/90 bg-white px-3 py-2 flex items-center gap-2.5 cursor-pointer">
+                <input id="dc-daily-hedge-90" type="checkbox" checked class="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500 shrink-0" />
+                <div>
+                  <div class="text-xs font-extrabold text-amber-900">Enable 90% Auto-Hedge</div>
+                  <div class="text-[10px] text-amber-700">Lock Investment via INV|HDG</div>
+                </div>
+              </label>
+            </div>
+            <button type="submit" id="btn-dc-save" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition">Save Settings</button>
+          </div>
         </div>
 
       </div>
