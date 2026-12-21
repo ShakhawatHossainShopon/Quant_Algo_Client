@@ -44,8 +44,8 @@
         <p class="text-[11px] text-slate-500 mt-0.5">Time-ordered performance across Algo Clients &amp; Manual Trade Desk</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <span id="an-prop-ret-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Prop: 0.00%</span>
-        <span id="an-prop-dd-pill" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">DD: 0.00% / 10%</span>
+        <span id="an-prop-ret-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Scaled: 0.00%</span>
+        <span id="an-prop-dd-pill" class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">Max DD: 0.00% / 10%</span>
         <span id="an-chart-points-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">0 pts</span>
       </div>
     </div>

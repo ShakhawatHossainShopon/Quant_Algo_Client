@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.6`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.7`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.6` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.7` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.7` (Patch):** Polished institutional terminology (**Drawdown-Backed Capital Scaling**, **Risk Capital**, **Notional Account Size**, **Notional Equity**, **Remaining Drawdown Allowance**, `Scaled %`) across all 4 Capital pages, and made the **Account Baseline & Reset** strip collapsible (hidden by default) in `capital-allocation.php` (`capital_analytics.js?v=17`).
 - **`v10.2.6` (Patch):** Separated **Investment** (Sky Blue `#0ea5e9` / `bg-sky-500`) and **Hedge** (Amber `#f59e0b` / `bg-amber-500`) into distinct bars, legends, and department card colors in Capital Allocation (`public/pages/capital-allocation.php`, `public/assets/capital_analytics.js?v=16`) matching Account Health.
 - **`v10.2.5` (Feature — Prop-Firm Hypothesis Mode):** Added Drawdown-Backed Virtual Account Size (`real_capital / (dd_pct / 100)`) across Capital backend (`POST /capital/prop-hypothesis`, `prop_hypothesis` in `GET /capital/overview`, `prop_pnl_pct` in `buildTimeBasedPnl`) and all 4 Capital pages (`capital-allocation`, `capital-account`, `capital-pnl`, `capital-analytics`) with `?v=15` cache-buster.
 - **`v10.2.4` (Patch):** Bumped cache-busting query string for `capital_analytics.js` (`?v=14`) in `public/index.php` and added `change` + `input` dirty-state listeners so browsers immediately pick up the `v10.2.3` polling-overwrite fix and `v10.2.2` Margin Guard pill without manual cache clearing.

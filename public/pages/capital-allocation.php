@@ -30,8 +30,18 @@
       </div>
     </div>
 
-    <!-- Starting Balance Anchor & Fresh Start Reset Strip (v10.1.3) -->
-    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/70">
+    <!-- Collapsible Account Baseline & Fresh Start Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-t border-slate-100 bg-slate-50/70">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-ca-toggle-baseline" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">
+          <span>Account Baseline &amp; Reset</span>
+          <span id="ca-baseline-chevron" class="text-[10px]">&#9662;</span>
+        </button>
+        <span id="ca-aligned-pnl-badge" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Aligned PnL: —</span>
+      </div>
+      <span class="text-[10px] font-mono text-slate-400">Click to adjust starting equity</span>
+    </div>
+    <div id="ca-baseline-panel" class="hidden flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/90">
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <span class="font-bold text-slate-700">Starting Balance:</span>
         <div class="relative w-32">
@@ -39,7 +49,6 @@
           <input id="ca-baseline-input" type="number" step="0.01" min="0" placeholder="2500.00" class="w-full pl-6 pr-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <button type="button" id="btn-ca-set-baseline" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 transition">Set Baseline</button>
-        <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-[11px] font-bold text-slate-600">Aligned PnL: Set starting balance</span>
       </div>
       <button type="button" id="btn-ca-fresh-reset" class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900 transition" title="Lock current Live MT5 Balance as new Starting Baseline and reset PnL & ledger to $0.00">
         &#8635; Start Fresh (Use Live Balance)
@@ -47,12 +56,12 @@
     </div>
   </section>
 
-  <!-- Prop-Firm Hypothesis Mode (Theory of Drawdown) -->
+  <!-- Drawdown-Backed Capital Scaling -->
   <section class="bg-white rounded-xl border border-indigo-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-indigo-100 bg-indigo-50/50">
       <div class="flex flex-wrap items-center gap-2">
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Prop-Firm Hypothesis Mode</h3>
-        <span id="prop-hyp-status-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">10% DD Model</span>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Drawdown-Backed Capital Scaling</h3>
+        <span id="prop-hyp-status-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">10% Max DD Cap</span>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
@@ -60,7 +69,7 @@
           <span>Active</span>
         </label>
         <div class="flex items-center gap-1">
-          <span class="text-[11px] font-mono text-slate-500">Max DD %:</span>
+          <span class="text-[11px] font-mono text-slate-500">Max DD Limit %:</span>
           <input id="prop-hyp-dd-pct" type="number" step="0.5" min="1" max="100" value="10" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <button type="button" id="btn-prop-hyp-save" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Apply</button>
@@ -68,11 +77,11 @@
     </div>
     <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
       <div>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Real Balance (Max DD Pool)</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Risk Capital (Max DD Pool)</div>
         <div id="prop-hyp-real" class="mt-0.5 text-lg font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
       </div>
       <div>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Virtual Prop Account Size</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Notional Account Size</div>
         <div id="prop-hyp-virtual" class="mt-0.5 text-lg font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
       </div>
       <div class="space-y-1.5">

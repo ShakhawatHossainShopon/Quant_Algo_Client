@@ -42,18 +42,18 @@
       </div>
     </div>
 
-    <!-- Prop-Firm Hypothesis Virtual Account Readout -->
+    <!-- Drawdown-Backed Notional Account Readout -->
     <div id="acc-prop-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-3 px-4 py-3 border-t border-indigo-100 bg-indigo-50/40 text-xs font-mono">
       <div class="flex items-center justify-between sm:block">
-        <span class="text-[10px] font-sans font-bold uppercase tracking-wider text-indigo-600">Virtual Prop Equity</span>
+        <span class="text-[10px] font-sans font-bold uppercase tracking-wider text-indigo-600">Notional Equity</span>
         <div id="acc-prop-virtual-eq" class="text-sm font-extrabold text-slate-900 mt-0.5">$0.00</div>
       </div>
       <div class="flex items-center justify-between sm:block">
-        <span class="text-[10px] font-sans font-bold uppercase tracking-wider text-indigo-600">Hypothesis Return %</span>
+        <span class="text-[10px] font-sans font-bold uppercase tracking-wider text-indigo-600">Notional Return %</span>
         <div id="acc-prop-ret-pct" class="text-sm font-extrabold text-slate-900 mt-0.5">0.00%</div>
       </div>
       <div class="flex items-center justify-between sm:block">
-        <span class="text-[10px] font-sans font-bold uppercase tracking-wider text-indigo-600">Remaining Prop Drawdown</span>
+        <span class="text-[10px] font-sans font-bold uppercase tracking-wider text-indigo-600">Remaining Drawdown Allowance</span>
         <div id="acc-prop-rem-dd" class="text-sm font-extrabold text-emerald-700 mt-0.5">10.00% ($0.00)</div>
       </div>
     </div>

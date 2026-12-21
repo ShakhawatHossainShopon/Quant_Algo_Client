@@ -374,7 +374,7 @@
     if (propDdInp && document.activeElement !== propDdInp && propDdInp.dataset.dirty !== '1') {
       propDdInp.value = String(propDdPct);
     }
-    setText('prop-hyp-status-pill', propEnabled ? `${propDdPct}% DD Model` : 'Paused');
+    setText('prop-hyp-status-pill', propEnabled ? `${propDdPct}% Max DD Cap` : 'Paused');
     setText('prop-hyp-real', fmtUsd(propReal));
     setText('prop-hyp-virtual', fmtUsd(propVirtual));
     setText('prop-hyp-dd-label', `DD Used: ${propMaxDdPct.toFixed(2)}%`);
@@ -390,13 +390,13 @@
       const info = pDepts[k] || {};
       const bPct = Number(info.budget_virtual_pct || 0).toFixed(2);
       const rPct = Number(info.budget_real_pct || 0).toFixed(1);
-      setText(`cap-prop-pct-${k}`, propEnabled ? `Prop: ${bPct}% (${rPct}% Real)` : `Real: ${rPct}%`);
+      setText(`cap-prop-pct-${k}`, propEnabled ? `Scaled: ${bPct}% (${rPct}% Real)` : `Real: ${rPct}%`);
     });
     const resInfo = pDepts.reserve || {};
     setText(
       'ca-kpi-free-prop',
       propEnabled && propVirtual > 0
-        ? `Available (${Number(resInfo.budget_virtual_pct || 0).toFixed(2)}% Prop)`
+        ? `Available (${Number(resInfo.budget_virtual_pct || 0).toFixed(2)}% Scaled)`
         : 'Available to allocate'
     );
 
@@ -539,7 +539,7 @@
     const heroPropEl = document.getElementById('pnl-hero-prop-pct');
     if (heroPropEl) {
       const propInfo = d.prop_hypothesis || {};
-      heroPropEl.textContent = `${heroPropPct >= 0 ? '+' : ''}${heroPropPct.toFixed(2)}% Prop`;
+      heroPropEl.textContent = `${heroPropPct >= 0 ? '+' : ''}${heroPropPct.toFixed(2)}% Scaled`;
       heroPropEl.className = `px-2.5 py-0.5 rounded-full border font-mono text-xs font-extrabold ${heroPropPct >= 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'}`;
       if (propInfo.enabled === false) heroPropEl.classList.add('hidden');
       else heroPropEl.classList.remove('hidden');
@@ -1105,8 +1105,8 @@
     const pRet = Number(prop.net_pnl_pct || 0);
     const pDd = Number(prop.max_dd_used_pct || 0);
     const pLim = Number(prop.dd_pct || 10);
-    setText('an-prop-ret-pill', `Prop: ${pRet >= 0 ? '+' : ''}${pRet.toFixed(2)}%`);
-    setText('an-prop-dd-pill', `DD: ${pDd.toFixed(2)}% / ${pLim}%`);
+    setText('an-prop-ret-pill', `Scaled: ${pRet >= 0 ? '+' : ''}${pRet.toFixed(2)}%`);
+    setText('an-prop-dd-pill', `Max DD: ${pDd.toFixed(2)}% / ${pLim}%`);
 
     if (!ui.chart) {
       ui.chart = window.LightweightCharts.createChart(container, {
@@ -1414,6 +1414,24 @@
         const prBtn = e.target.closest('[data-pnl-print-month]');
         if (prBtn) {
           printMonthlyStatement(prBtn.dataset.pnlPrintMonth || '');
+        }
+      });
+    }
+
+    const btnToggleBl = document.getElementById('btn-ca-toggle-baseline');
+    const blPanel = document.getElementById('ca-baseline-panel');
+    const blChev = document.getElementById('ca-baseline-chevron');
+    if (btnToggleBl && blPanel) {
+      btnToggleBl.addEventListener('click', () => {
+        const isHidden = blPanel.classList.contains('hidden');
+        if (isHidden) {
+          blPanel.classList.remove('hidden');
+          blPanel.classList.add('flex');
+          if (blChev) blChev.innerHTML = '&#9652;';
+        } else {
+          blPanel.classList.add('hidden');
+          blPanel.classList.remove('flex');
+          if (blChev) blChev.innerHTML = '&#9662;';
         }
       });
     }
