@@ -602,7 +602,7 @@
         }
         renderDashboard();
       }
-      if ((state.activeTab === 'manual-trade' || state.activeTab === 'trigger-radar') && window.ManualTradeUI && typeof window.ManualTradeUI.onTick === 'function') {
+      if ((state.activeTab === 'manual-trade' || state.activeTab === 'manual-analytics' || state.activeTab === 'trigger-radar') && window.ManualTradeUI && typeof window.ManualTradeUI.onTick === 'function') {
         window.ManualTradeUI.onTick();
       }
     } catch (err) {
@@ -1220,7 +1220,7 @@
     manual: {
       label: 'Manual',
       primaryTab: 'manual-trade',
-      tabs: ['manual-trade', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
+      tabs: ['manual-trade', 'manual-analytics', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
       sheetTabs: ['trigger-radar', 'risk-models', 'daily-drawdown'],
     },
     invest: {
@@ -1263,6 +1263,7 @@
     'hedge-analytics': '/hedge-analytics',
     'noc': '/',
     'manual-trade': '/manual-trade',
+    'manual-analytics': '/manual-analytics',
     'trigger-radar': '/trigger-radar',
     'algo-clients': '/algo-clients',
     'algo-analytics': '/algo-analytics',
@@ -1294,6 +1295,7 @@
     'hedge-analytics': 'Hedge Analytics',
     'noc': 'VPS Overview',
     'manual-trade': 'Manual Trade',
+    'manual-analytics': 'Manual Analytics',
     'trigger-radar': 'Trigger Radar',
     'algo-clients': 'Algo Clients',
     'algo-analytics': 'Algo Analytics',
@@ -1416,7 +1418,7 @@
     if (HEDGE_TABS.has(tab) && window.HedgeUI && typeof window.HedgeUI.onOpen === 'function') {
       window.HedgeUI.onOpen(tab);
     }
-    if (tab === 'manual-trade') {
+    if (tab === 'manual-trade' || tab === 'manual-analytics') {
       if (window.ManualTradeUI) window.ManualTradeUI.onOpen();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualOpen === 'function') window.CapitalAnalyticsUI.onManualOpen();
     }
@@ -1463,6 +1465,8 @@
     document.getElementById('tab-noc').classList.toggle('hidden', validTab !== 'noc');
     const mtTabEl = document.getElementById('tab-manual-trade');
     if (mtTabEl) mtTabEl.classList.toggle('hidden', validTab !== 'manual-trade');
+    const mtaTabEl = document.getElementById('tab-manual-analytics');
+    if (mtaTabEl) mtaTabEl.classList.toggle('hidden', validTab !== 'manual-analytics');
     const trTabEl = document.getElementById('tab-trigger-radar');
     if (trTabEl) trTabEl.classList.toggle('hidden', validTab !== 'trigger-radar');
     document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
@@ -1479,7 +1483,7 @@
     if (!CAPITAL_LIKE_TABS.has(validTab) && window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onLeave === 'function') window.CapitalAnalyticsUI.onLeave();
     if (!INVEST_TABS.has(validTab) && window.InvestmentUI && typeof window.InvestmentUI.onLeave === 'function') window.InvestmentUI.onLeave();
     if (!HEDGE_TABS.has(validTab) && window.HedgeUI && typeof window.HedgeUI.onLeave === 'function') window.HedgeUI.onLeave();
-    if (validTab !== 'manual-trade') {
+    if (validTab !== 'manual-trade' && validTab !== 'manual-analytics') {
       if (window.ManualTradeUI) window.ManualTradeUI.onLeave();
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualLeave === 'function') window.CapitalAnalyticsUI.onManualLeave();
     }

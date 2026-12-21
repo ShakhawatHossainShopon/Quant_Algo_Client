@@ -23,6 +23,7 @@ $routeToTab = [
     'vps-overview'          => 'noc',
     'noc'                   => 'noc',
     'manual-trade'          => 'manual-trade',
+    'manual-analytics'      => 'manual-analytics',
     'trigger-radar'         => 'trigger-radar',
     'algo-clients'          => 'algo-clients',
     'algo-analytics'        => 'algo-analytics',
@@ -64,6 +65,7 @@ $tabTitles = [
     'hedge-analytics'           => 'Hedge Analytics',
     'noc'                   => 'VPS Overview',
     'manual-trade'          => 'Manual Trade',
+    'manual-analytics'      => 'Manual Analytics',
     'trigger-radar'         => 'Trigger Radar',
     'algo-clients'          => 'Algo Clients',
     'algo-analytics'        => 'Algo Analytics',
@@ -89,6 +91,7 @@ $tabToWorkspace = [
     'risk-models'           => 'algo',
     'daily-drawdown'        => 'algo',
     'manual-trade'             => 'manual',
+    'manual-analytics'         => 'manual',
     'trigger-radar'            => 'manual',
     'investment-home'           => 'invest',
     'investment-long-term'      => 'invest',
@@ -290,6 +293,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-trade') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-trade">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
             <span>Manual Trade</span>
+          </button>
+          <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-analytics">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6" /></svg>
+            <span>Manual Analytics</span>
           </button>
           <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('trigger-radar') ?> w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="trigger-radar">
             <span class="flex items-center gap-2.5 min-w-0">
@@ -656,6 +663,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         </div>
       </div>
       <?php require __DIR__ . '/pages/manual-trade.php'; ?>
+      <?php require __DIR__ . '/pages/manual-analytics.php'; ?>
       <?php require __DIR__ . '/pages/trigger-radar.php'; ?>
       <?php require __DIR__ . '/pages/algo-clients.php'; ?>
       <?php require __DIR__ . '/pages/algo-analytics.php'; ?>
@@ -731,7 +739,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=55"></script>
+  <script src="/assets/app.js?v=56"></script>
   <script src="/assets/capital_analytics.js?v=22"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=17"></script>
