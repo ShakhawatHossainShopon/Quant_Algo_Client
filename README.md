@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.10`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.11`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.10` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.11` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.11` (Patch):** Added dynamic **Min Withdraw ($)** setting (`min_withdraw_usd` in `Database.php` / `CapitalController.php` + Monthly Payout button status) and moved `Active`, `Max DD Limit %`, and `Min Withdraw ($)` into a collapsible `Configure ▾` panel hidden by default (`capital-allocation.php`, `capital_analytics.js?v=21`).
 - **`v10.2.10` (Patch):** Simplified the target badge to `5% Target: +$X.XX` (removed `(+Y% Real)` suffix; `capital-allocation.php`, `capital_analytics.js?v=20`).
 - **`v10.2.9` (Patch):** Added a compact dynamic **10% Target Profit** estimation badge (`10% Target: +$X (+Y% Real)`) in **Drawdown-Backed Capital Scaling** (`capital-allocation.php`, `capital_analytics.js?v=19`).
 - **`v10.2.8` (Patch):** Displayed clean live **Real Balance %** (`X.X% of Balance`) under each Department Budget card (`Algo`, `Manual`, `Investment`, `Hedge`, `Margin`) in Capital Allocation (`public/assets/capital_analytics.js?v=18`).

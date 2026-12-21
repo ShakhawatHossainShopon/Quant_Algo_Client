@@ -63,18 +63,29 @@
         <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Drawdown-Backed Capital Scaling</h3>
         <span id="prop-hyp-status-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">10% Max DD Cap</span>
         <span id="prop-hyp-target-badge" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">5% Target: +$0.00</span>
+        <span id="prop-hyp-min-wd-pill" class="hidden px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-800">Min Withdraw: $0</span>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs">
+      <button type="button" id="btn-prop-hyp-toggle" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-[11px] font-bold text-indigo-700 transition">
+        <span>Configure</span>
+        <span id="prop-hyp-chevron" class="text-[10px]">&#9662;</span>
+      </button>
+    </div>
+    <div id="prop-hyp-settings-panel" class="hidden flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-indigo-100 bg-indigo-50/30 text-xs">
+      <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
           <input id="prop-hyp-enabled" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
           <span>Active</span>
         </label>
-        <div class="flex items-center gap-1">
-          <span class="text-[11px] font-mono text-slate-500">Max DD Limit %:</span>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-mono text-slate-600">Max DD Limit %:</span>
           <input id="prop-hyp-dd-pct" type="number" step="0.5" min="1" max="100" value="10" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
-        <button type="button" id="btn-prop-hyp-save" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Apply</button>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-mono text-slate-600">Min Withdraw ($):</span>
+          <input id="prop-hyp-min-withdraw" type="number" step="1" min="0" value="0" placeholder="0" class="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
       </div>
+      <button type="button" id="btn-prop-hyp-save" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Apply</button>
     </div>
     <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
       <div>

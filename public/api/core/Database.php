@@ -2972,24 +2972,31 @@ class Database
             return [
                 'enabled' => true,
                 'dd_pct' => 10.0,
+                'min_withdraw_usd' => 0.0,
             ];
         }
         $dd = isset($decoded['dd_pct']) && is_numeric($decoded['dd_pct']) ? (float)$decoded['dd_pct'] : 10.0;
         if ($dd < 1.0 || $dd > 100.0) {
             $dd = 10.0;
         }
+        $minWd = isset($decoded['min_withdraw_usd']) && is_numeric($decoded['min_withdraw_usd'])
+            ? round(max(0.0, (float)$decoded['min_withdraw_usd']), 2)
+            : 0.0;
         return [
             'enabled' => array_key_exists('enabled', $decoded) ? (bool)$decoded['enabled'] : true,
             'dd_pct' => round($dd, 2),
+            'min_withdraw_usd' => $minWd,
         ];
     }
 
-    public function savePropHypothesisSettings(bool $enabled, float $ddPct): array
+    public function savePropHypothesisSettings(bool $enabled, float $ddPct, float $minWithdrawUsd = 0.0): array
     {
         $dd = round(max(1.0, min(100.0, $ddPct)), 2);
+        $minWd = round(max(0.0, $minWithdrawUsd), 2);
         $clean = [
             'enabled' => $enabled,
             'dd_pct' => $dd,
+            'min_withdraw_usd' => $minWd,
         ];
         $this->setSetting('prop_hypothesis_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
         return $clean;

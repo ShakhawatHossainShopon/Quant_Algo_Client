@@ -381,6 +381,20 @@
     if (propDdInp && document.activeElement !== propDdInp && propDdInp.dataset.dirty !== '1') {
       propDdInp.value = String(propDdPct);
     }
+    const propMinWd = Number(prop.min_withdraw_usd || 0);
+    const propMinWdInp = document.getElementById('prop-hyp-min-withdraw');
+    if (propMinWdInp && document.activeElement !== propMinWdInp && propMinWdInp.dataset.dirty !== '1') {
+      propMinWdInp.value = String(propMinWd);
+    }
+    const propMinWdPill = document.getElementById('prop-hyp-min-wd-pill');
+    if (propMinWdPill) {
+      if (propMinWd > 0) {
+        propMinWdPill.textContent = `Min Withdraw: ${fmtUsd(propMinWd)}`;
+        propMinWdPill.classList.remove('hidden');
+      } else {
+        propMinWdPill.classList.add('hidden');
+      }
+    }
     setText('prop-hyp-status-pill', propEnabled ? `${propDdPct}% Max DD Cap` : 'Paused');
     const target5Usd = propVirtual * 0.05;
     setText('prop-hyp-target-badge', `5% Target: +${fmtUsd(target5Usd)}`);
@@ -613,6 +627,12 @@
     if (goBtn) {
       goBtn.dataset.payoutEligible = payElig.toFixed(2);
       goBtn.dataset.monthLabel = hero.month_label || '';
+      const minWd = Number(((d.prop_hypothesis || {}).min_withdraw_usd) || 0);
+      if (minWd > 0 && payElig < minWd) {
+        goBtn.textContent = `Min Withdraw ${fmtUsd(minWd)} (${fmtUsd(minWd - payElig)} left)`;
+      } else {
+        goBtn.textContent = 'Record Monthly Payout \u2192';
+      }
     }
 
     // 2) 4 Time-Based Summary Cards
@@ -1446,33 +1466,61 @@
       });
     }
 
-    const propDdEl = document.getElementById('prop-hyp-dd-pct');
-    if (propDdEl) {
-      const markPropDirty = () => { propDdEl.dataset.dirty = '1'; };
-      propDdEl.addEventListener('input', markPropDirty);
-      propDdEl.addEventListener('change', markPropDirty);
+    const btnToggleProp = document.getElementById('btn-prop-hyp-toggle');
+    const propPanel = document.getElementById('prop-hyp-settings-panel');
+    const propChev = document.getElementById('prop-hyp-chevron');
+    if (btnToggleProp && propPanel) {
+      btnToggleProp.addEventListener('click', () => {
+        const isHidden = propPanel.classList.contains('hidden');
+        if (isHidden) {
+          propPanel.classList.remove('hidden');
+          propPanel.classList.add('flex');
+          if (propChev) propChev.innerHTML = '&#9652;';
+        } else {
+          propPanel.classList.add('hidden');
+          propPanel.classList.remove('flex');
+          if (propChev) propChev.innerHTML = '&#9662;';
+        }
+      });
     }
+
+    const propDdEl = document.getElementById('prop-hyp-dd-pct');
+    const propMinWdEl = document.getElementById('prop-hyp-min-withdraw');
+    [propDdEl, propMinWdEl].forEach((el) => {
+      if (el) {
+        const markDirty = () => { el.dataset.dirty = '1'; };
+        el.addEventListener('input', markDirty);
+        el.addEventListener('change', markDirty);
+      }
+    });
     const savePropHyp = async () => {
       const enEl = document.getElementById('prop-hyp-enabled');
       const ddEl = document.getElementById('prop-hyp-dd-pct');
+      const minWdEl = document.getElementById('prop-hyp-min-withdraw');
       const btn = document.getElementById('btn-prop-hyp-save');
       const enabled = enEl ? !!enEl.checked : true;
       const ddPct = parseFloat(ddEl ? ddEl.value : '10') || 10;
+      const minWd = parseFloat(minWdEl ? minWdEl.value : '0') || 0;
       if (ddPct < 1 || ddPct > 100) {
-        S().showToast('Hypothesis Max DD % must be between 1% and 100%', true);
+        S().showToast('Max DD Limit % must be between 1% and 100%', true);
+        return;
+      }
+      if (minWd < 0) {
+        S().showToast('Min Withdraw Amount must be >= $0', true);
         return;
       }
       if (btn) btn.disabled = true;
       try {
         const res = await S().api('/capital/prop-hypothesis', {
           method: 'POST',
-          body: { enabled, dd_pct: ddPct },
+          body: { enabled, dd_pct: ddPct, min_withdraw_usd: minWd },
         });
         if (ddEl) ddEl.dataset.dirty = '';
-        S().showToast((res && res.message) || 'Prop-Firm Hypothesis settings saved');
+        if (minWdEl) minWdEl.dataset.dirty = '';
+        S().showToast((res && res.message) || 'Capital scaling settings saved');
         await loadOverview(true);
       } catch (err) {
-        S().showToast(err.message || 'Failed to save Prop-Firm Hypothesis settings', true);
+        S().showToast(err.message || 'Failed to save capital scaling settings', true);
       } finally {
         if (btn) btn.disabled = false;
       }

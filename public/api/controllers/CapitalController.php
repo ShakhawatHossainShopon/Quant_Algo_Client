@@ -673,6 +673,7 @@ class CapitalController
             'prop_hypothesis' => [
                 'enabled' => (bool)$propCfg['enabled'],
                 'dd_pct' => $propDdPct,
+                'min_withdraw_usd' => (float)($propCfg['min_withdraw_usd'] ?? 0.0),
                 'real_capital_usd' => round($realCapitalForProp, 2),
                 'virtual_account_size' => $virtualAccountSize,
                 'virtual_equity' => round($virtualAccountSize + $propNetPnlUsd, 2),
@@ -736,11 +737,15 @@ class CapitalController
     {
         $enabled = array_key_exists('enabled', $body) ? (bool)$body['enabled'] : true;
         $ddPct = isset($body['dd_pct']) && is_numeric($body['dd_pct']) ? (float)$body['dd_pct'] : 10.0;
+        $minWd = isset($body['min_withdraw_usd']) && is_numeric($body['min_withdraw_usd']) ? (float)$body['min_withdraw_usd'] : 0.0;
         if ($ddPct < 1.0 || $ddPct > 100.0) {
-            json_response(false, null, 'Hypothesis Max DD % must be between 1% and 100%', 400);
+            json_response(false, null, 'Max DD Limit % must be between 1% and 100%', 400);
         }
-        $saved = $this->db->savePropHypothesisSettings($enabled, $ddPct);
-        json_response(true, ['prop_hypothesis' => $saved], 'Prop-Firm Hypothesis settings saved');
+        if ($minWd < 0.0) {
+            json_response(false, null, 'Min Withdraw Amount must be >= $0', 400);
+        }
+        $saved = $this->db->savePropHypothesisSettings($enabled, $ddPct, $minWd);
+        json_response(true, ['prop_hypothesis' => $saved], 'Capital scaling settings saved');
     }
 
     public function saveBudgets(array $body): void
