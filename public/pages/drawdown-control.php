@@ -59,7 +59,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 rounded bg-indigo-600 text-white font-mono text-[10px] font-extrabold">80% GATE</span>
-                <span class="text-xs font-extrabold text-slate-900">Algo + Manual Risk Taken</span>
+                <span class="text-xs font-extrabold text-slate-900">Algo + Manual Risk <span id="dc-80-limit-lbl" class="font-mono text-indigo-700">($80.00)</span></span>
               </div>
               <span id="dc-80-status-badge" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">ENTRIES OPEN</span>
             </div>
@@ -98,7 +98,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 rounded bg-amber-500 text-white font-mono text-[10px] font-extrabold">90% GATE</span>
-                <span class="text-xs font-extrabold text-slate-900">Today Equity Drawdown</span>
+                <span class="text-xs font-extrabold text-slate-900">Today Equity DD <span id="dc-90-limit-lbl" class="font-mono text-amber-800">(-$90.00)</span></span>
               </div>
               <span id="dc-90-status-badge" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">MONITORING</span>
             </div>
@@ -144,8 +144,8 @@
               </div>
             </div>
             <div class="flex items-center gap-2 pb-1.5 text-[11px] font-mono text-slate-600">
-              <span class="px-2 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold">80% = <strong id="dc-preview-80">$80</strong></span>
-              <span class="px-2 py-1 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">90% = <strong id="dc-preview-90">$90</strong></span>
+              <span class="px-2.5 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold">80% Entry Stop: <strong id="dc-preview-80">$80.00</strong></span>
+              <span class="px-2.5 py-1 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">90% Auto-Hedge: <strong id="dc-preview-90">$90.00</strong></span>
             </div>
             <label class="rounded-lg border border-amber-200/90 bg-white px-3 py-2 flex items-center gap-2.5 cursor-pointer">
               <input id="dc-daily-hedge-90" type="checkbox" checked class="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500 shrink-0" />

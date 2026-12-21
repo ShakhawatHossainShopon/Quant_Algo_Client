@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.22`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.23`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.22` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.23` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.23` (Patch — Explicit 80% & 90% Dollar Labels):** Added explicit dollar amounts in both Daily Drawdown gate headers (`($80.00)` / `(-$90.00)`) and clearer `80% Entry Stop` / `90% Auto-Hedge` threshold badges (`drawdown-control.php`, `capital_analytics.js?v=26`).
 - **`v10.2.22` (UI/UX — Explanatory Daily Drawdown Gauges):** Upgraded `/drawdown-control` with dual visual gauges (`80%` Risk-Taken meter showing Realized Loss + Open SL Risk & `ENTRIES OPEN/BLOCKED` indicator; `90%` Equity DD meter showing Today Net PnL, `100%` cap & `MONITORING/HEDGED` indicator), live `80%`/`90%` threshold previews, and clear inline rule explanations (`drawdown-control.php`, `capital_analytics.js?v=25`).
 - **`v10.2.21` (Patch — Universal Drawdown Zero-Balance Gate):** Removed manual Limit & Anchor inputs from Card 1 (`Universal Drawdown`); it now acts as a default `ON` zero-balance/zero-equity (`$0.00`) broker-failover safety gate, synced with `VPS-Quantitative-research v10.2.3`.
 - **`v10.2.20` (Feature — Drawdown Control Panel):** Added clean, simple 2-card **`Drawdown Control`** (`/drawdown-control`) in Capital workspace: **Universal Drawdown** (closes ALL positions on hit) and **Daily Drawdown** (`3:00 AM BDT` daily reset, single `$` limit auto-computing `80%` Algo/Manual Risk-Taken entry stop + `90%` Auto-Hedge Investment `ON/OFF` toggle, synced with `VPS-Quantitative-research v10.2.2`).

@@ -513,6 +513,8 @@
         badge90.className = 'px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
       }
     }
+    setText('dc-80-limit-lbl', `(${fmtUsd(d80)})`);
+    setText('dc-90-limit-lbl', `(-${fmtUsd(d90)})`);
     setText('dc-preview-80', fmtUsd(d80));
     setText('dc-preview-90', fmtUsd(d90));
 
