@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.8`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.9`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.8` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.9` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.9` (Patch):** Added a compact dynamic **10% Target Profit** estimation badge (`10% Target: +$X (+Y% Real)`) in **Drawdown-Backed Capital Scaling** (`capital-allocation.php`, `capital_analytics.js?v=19`).
 - **`v10.2.8` (Patch):** Displayed clean live **Real Balance %** (`X.X% of Balance`) under each Department Budget card (`Algo`, `Manual`, `Investment`, `Hedge`, `Margin`) in Capital Allocation (`public/assets/capital_analytics.js?v=18`).
 - **`v10.2.7` (Patch):** Polished institutional terminology (**Drawdown-Backed Capital Scaling**, **Risk Capital**, **Notional Account Size**, **Notional Equity**, **Remaining Drawdown Allowance**, `Scaled %`) across all 4 Capital pages, and made the **Account Baseline & Reset** strip collapsible (hidden by default) in `capital-allocation.php` (`capital_analytics.js?v=17`).
 - **`v10.2.6` (Patch):** Separated **Investment** (Sky Blue `#0ea5e9` / `bg-sky-500`) and **Hedge** (Amber `#f59e0b` / `bg-amber-500`) into distinct bars, legends, and department card colors in Capital Allocation (`public/pages/capital-allocation.php`, `public/assets/capital_analytics.js?v=16`) matching Account Health.

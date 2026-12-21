@@ -62,6 +62,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Drawdown-Backed Capital Scaling</h3>
         <span id="prop-hyp-status-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">10% Max DD Cap</span>
+        <span id="prop-hyp-target-badge" class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">10% Target: +$0.00 (+0.0% Real)</span>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
