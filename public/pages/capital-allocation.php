@@ -106,7 +106,8 @@
           <div class="flex flex-wrap items-center gap-3">
             <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span>Algo: <strong id="cap-bar-algo-lbl">$0.00</strong></span>
             <span class="inline-flex items-center gap-1.5 text-slate-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600"></span>Manual: <strong id="cap-bar-manual-lbl">$0.00</strong></span>
-            <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Inv/Hedge: <strong id="cap-bar-future-lbl">$0.00</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-sky-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Invest: <strong id="cap-bar-inv-lbl">$0.00</strong></span>
+            <span class="inline-flex items-center gap-1.5 text-amber-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Hedge: <strong id="cap-bar-hedge-lbl">$0.00</strong></span>
             <span class="inline-flex items-center gap-1.5 text-violet-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-violet-600"></span>Margin: <strong id="cap-bar-margin-lbl">$0.00</strong></span>
             <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200 border border-slate-300"></span>Free: <strong id="cap-bar-avail-lbl">$0.00</strong></span>
           </div>
@@ -115,7 +116,8 @@
         <div class="w-full h-3 rounded-full bg-slate-100 border border-slate-200/80 overflow-hidden flex">
           <div id="cap-bar-algo" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
           <div id="cap-bar-manual" class="h-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
-          <div id="cap-bar-future" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+          <div id="cap-bar-inv" class="h-full bg-sky-500 transition-all duration-300" style="width:0%"></div>
+          <div id="cap-bar-hedge" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
           <div id="cap-bar-margin" class="h-full bg-violet-600 transition-all duration-300" style="width:0%"></div>
         </div>
       </div>
@@ -153,30 +155,30 @@
           <div id="cap-prop-pct-manual" class="text-[10px] font-mono font-semibold text-emerald-700">Prop: 0.00%</div>
         </div>
 
-        <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-2">
+        <div class="rounded-xl border border-sky-200/80 bg-sky-50/30 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-800">Investment Budget</span>
-            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold uppercase text-slate-400">Ready</span>
+            <span class="text-xs font-extrabold text-slate-900">Investment Budget</span>
+            <span class="px-1.5 py-0.5 rounded bg-white border border-sky-200 text-[9px] font-bold uppercase text-sky-600">Ready</span>
           </div>
           <div class="relative">
             <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
-            <input id="cap-budget-investment" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="cap-budget-investment" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
           </div>
           <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
-            <div id="cap-dept-inv-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+            <div id="cap-dept-inv-bar" class="h-full bg-sky-500 transition-all duration-300" style="width:0%"></div>
           </div>
           <div id="cap-dept-inv-sub" class="text-[10px] font-mono text-slate-500">Used: $0.00 · Rem: $0.00</div>
-          <div id="cap-prop-pct-investment" class="text-[10px] font-mono font-semibold text-amber-700">Prop: 0.00%</div>
+          <div id="cap-prop-pct-investment" class="text-[10px] font-mono font-semibold text-sky-700">Prop: 0.00%</div>
         </div>
 
-        <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 space-y-2">
+        <div class="rounded-xl border border-amber-200/80 bg-amber-50/30 p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-800">Hedge Budget</span>
-            <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold uppercase text-slate-400">Ready</span>
+            <span class="text-xs font-extrabold text-slate-900">Hedge Budget</span>
+            <span class="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-[9px] font-bold uppercase text-amber-600">Ready</span>
           </div>
           <div class="relative">
             <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">$</span>
-            <input id="cap-budget-hedge" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="cap-budget-hedge" type="number" step="0.01" min="0" class="w-full pl-6 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
           <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
             <div id="cap-dept-hedge-bar" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>

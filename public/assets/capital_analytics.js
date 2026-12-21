@@ -117,25 +117,29 @@
     const denom = Math.max(mt5Bal, tot, 1);
     const algoBarPct = Math.max(0, Math.min(100, (safeA / denom) * 100));
     const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (safeM / denom) * 100));
-    const futBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct, ((safeInv + safeH) / denom) * 100));
-    const mgBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct - futBarPct, (safeMg / denom) * 100));
+    const invBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct, (safeInv / denom) * 100));
+    const hedgeBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct - invBarPct, (safeH / denom) * 100));
+    const mgBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct - invBarPct - hedgeBarPct, (safeMg / denom) * 100));
     const utilPct = mt5Bal > 0 ? (tot / mt5Bal) * 100 : (tot > 0 ? 100 : 0);
 
     setText('cap-master-util-pill', `${Math.min(999, utilPct).toFixed(1)}% Budgeted`);
     setText('cap-bar-algo-lbl', fmtUsd(safeA));
     setText('cap-bar-manual-lbl', fmtUsd(safeM));
-    setText('cap-bar-future-lbl', fmtUsd(safeInv + safeH));
+    setText('cap-bar-inv-lbl', fmtUsd(safeInv));
+    setText('cap-bar-hedge-lbl', fmtUsd(safeH));
     setText('cap-bar-margin-lbl', fmtUsd(safeMg));
     setText('cap-bar-avail-lbl', fmtUsd(free));
     setText('cap-bar-total-lbl', `${fmtUsd(tot)} / ${fmtUsd(mt5Bal)}`);
 
     const bAlgo = document.getElementById('cap-bar-algo');
     const bMan = document.getElementById('cap-bar-manual');
-    const bFut = document.getElementById('cap-bar-future');
+    const bInv = document.getElementById('cap-bar-inv');
+    const bHedge = document.getElementById('cap-bar-hedge');
     const bMg = document.getElementById('cap-bar-margin');
     if (bAlgo) bAlgo.style.width = `${algoBarPct.toFixed(2)}%`;
     if (bMan) bMan.style.width = `${manBarPct.toFixed(2)}%`;
-    if (bFut) bFut.style.width = `${futBarPct.toFixed(2)}%`;
+    if (bInv) bInv.style.width = `${invBarPct.toFixed(2)}%`;
+    if (bHedge) bHedge.style.width = `${hedgeBarPct.toFixed(2)}%`;
     if (bMg) bMg.style.width = `${mgBarPct.toFixed(2)}%`;
 
     // Live Margin Department progress bar preview
