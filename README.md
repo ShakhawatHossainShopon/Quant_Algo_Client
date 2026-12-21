@@ -1,9 +1,11 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.1.4`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.1`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.1.4` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.1` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.1` (Patch):** Manual Trade **Split Mode (`splitMtf`)** now defaults to **OFF** on page load (`public/assets/manual_trade.js`); users can toggle `⊞ Split` ON manually anytime while Algo Client remains unchanged.
+- **`v10.2.0` (Minor):** Dual-Tab VPS Overview (`Core VPS Details` + `Trading Engine Details`) decoupled from `Core-VPS` (`:5050`).
 - **`v10.1.4` (Patch):** Fixed `untracked_mt5_delta_usd` and `combined_net_pnl` after **Start Fresh** so pre-reset Manual Desk realized PnL never shows as a false `Untracked MT5` offset (`$0.00` clean reset).
 - **`v10.1.3` (Patch):**
   - Added **Account Starting Baseline & 1-Click Fresh Start Reset** (`POST /capital/baseline`) in **Capital Allocation** & **Capital → PnL**, keeping **Actual MT5 PnL** (`Live Equity + Payouts - Deposits - Baseline`) 100% aligned with Live MT5 Balance and letting the user start fresh from current Live MT5 Balance at any time.

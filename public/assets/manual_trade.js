@@ -21,7 +21,7 @@
     linesVisible: true,   // BTN_LINES ON/OFF
     fullscreen: false,
     fsAssetsOpen: false,
-    splitMtf: (function () { try { return localStorage.getItem('quant_mt_split_v1') === '1'; } catch (_) { return false; } })(),
+    splitMtf: false,
     drawerOpen: false,
     layersOpen: false,
     mobileDockOpen: true,
