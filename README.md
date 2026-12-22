@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.28`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.29`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.28` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.29` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.29` (Fix — Asset-Filtered AI Profile in Manual Analytics):** Fixed `renderDailyProfile()` in `manual_trade.js?v=45` to filter by `analyticsAssetFilter` (so selecting `US30m` shows `US30m`'s AI Profile instead of `BTCUSDTm`, and `All Assets` shows a clickable multi-asset overview strip across all synced `daily_profiles` from `VPS v10.2.5`).
 - **`v10.2.28` (Fix — Prop-Firm Intraday Peak & Gross Loss Drawdown):** Updated `CapitalController.php` `drawdown_control` to count gross Algo/Manual losing trades (`80% Gate`) and Prop-Firm Intraday Peak Drawdown (`90% Gate`, `peak - currentNet`) since `03:00 AM BDT`, synced with `VPS-Quantitative-research v10.2.4` so earlier winning trades never mask subsequent losses.
 - **`v10.2.27` (UI/UX — Neutral Drawdown Control Sidebar Icon):** Replaced the red warning triangle icon on the `Drawdown Control` sidebar link with a clean neutral `text-slate-400` sliders control icon matching the rest of the Capital navigation (`public/index.php`).
 - **`v10.2.26` (Fix — Live Floating PnL on 90% Gauge):** Added dedicated **`Live Floating PnL`** readout on the `90% Gate` card and updated `daily_loss_usd` to reflect live floating drawdown (`max(0, -dailyNet, -mt5Floating)`) so the 90% progress bar moves live in sync with VPS (`CapitalController.php`, `drawdown-control.php`, `capital_analytics.js?v=29`).

@@ -2661,17 +2661,58 @@
   // ---------- Render: Open Positions, Pending Orders, Closed History & Event Logs ----------
   function renderDailyProfile() {
     const esc = S().esc || ((x) => String(x ?? ''));
-    const dp = ui.snapshot && ui.snapshot.daily_profile;
+    const snap = ui.snapshot || {};
+    const rawDp = snap.daily_profile;
+    const rawDps = (snap.daily_profiles && typeof snap.daily_profiles === 'object') ? snap.daily_profiles : {};
+    const dps = { ...rawDps };
+    if (rawDp && rawDp.symbol && !dps[rawDp.symbol]) dps[rawDp.symbol] = rawDp;
+
     const badge = document.getElementById('mt-profile-tab-badge');
     const box = document.getElementById('mt-blotter-profile');
+    const fSym = String(ui.analyticsAssetFilter || 'ALL').toUpperCase();
+    const keys = Object.keys(dps).filter((k) => dps[k] && dps[k].top_case);
+
+    let dp = null;
+    if (fSym === 'ALL') {
+      const actSym = String(snap.active_symbol || '').toUpperCase();
+      const matchKey = keys.find((k) => k.toUpperCase() === actSym) || keys[0];
+      dp = matchKey ? dps[matchKey] : null;
+    } else {
+      const matchKey = keys.find((k) => k.toUpperCase() === fSym);
+      dp = matchKey ? dps[matchKey] : null;
+    }
+
     if (!dp || !dp.top_case) {
       if (badge) badge.textContent = '—';
-      if (box) box.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">Waiting for live NY-session bars for ${esc((ui.snapshot && ui.snapshot.active_symbol) || 'asset')}…</div>`;
+      const targetLbl = fSym === 'ALL' ? (snap.active_symbol || 'asset') : ui.analyticsAssetFilter;
+      if (box) box.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">Waiting for live NY-session bars for ${esc(targetLbl)}…</div>`;
       return;
     }
     const top = dp.top_case;
-    if (badge) badge.textContent = `#${top.id} ${top.score}%`;
+    if (badge) {
+      badge.textContent = (fSym === 'ALL' && keys.length > 1)
+        ? `${keys.length} Assets`
+        : `#${top.id} ${top.score}%`;
+    }
     if (!box) return;
+
+    const allStrip = (fSym === 'ALL' && keys.length > 1) ? `
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        ${keys.map((k) => {
+          const item = dps[k];
+          const t = item.top_case || {};
+          const isCur = item.symbol === dp.symbol;
+          return `
+            <button type="button" data-ma-prof-sym="${esc(item.symbol)}" class="text-left rounded-md border ${isCur ? 'border-indigo-400 bg-indigo-50/70' : 'border-slate-200 bg-white hover:bg-slate-50'} p-2 transition">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-mono font-extrabold">${esc(item.symbol)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-mono font-extrabold">${esc(t.score)}%</span>
+              </div>
+              <div class="text-[11px] font-extrabold text-slate-900 truncate mt-1">#${esc(t.id)} ${esc(t.name)}</div>
+              <div class="text-[10px] text-slate-500 truncate">${esc(t.ny || '')}</div>
+            </button>`;
+        }).join('')}
+      </div>` : '';
 
     const si = dp.session_inputs || {};
     const ar = dp.asian_range || {};
@@ -2689,6 +2730,7 @@
     };
 
     box.innerHTML = `
+      ${allStrip}
       <div class="rounded-md border border-indigo-200 bg-indigo-50/70 p-2.5 flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -2733,6 +2775,13 @@
             </div>`;
         }).join('')}
       </div>`;
+    box.querySelectorAll('[data-ma-prof-sym]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.analyticsAssetFilter = btn.getAttribute('data-ma-prof-sym') || 'ALL';
+        renderBlotter();
+        renderEquityAndStats();
+      });
+    });
   }
 
   function renderAnalyticsAssetFilter(openPos, pendOrd, trades) {
