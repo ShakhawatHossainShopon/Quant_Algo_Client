@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.29`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.30`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.29` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.30` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.30` (UI/UX — Bengali AI Profile / Killzone Segment):** Translated the entire AI Profile / Killzone segment in Manual Analytics (tab label, Top Profile header, NY Outlook, Asian/London ranges, session pills, bias actions, and all 9 Daily Profile cases) into clear Bengali (`manual-analytics.php`, `manual_trade.js?v=46`).
 - **`v10.2.29` (Fix — Asset-Filtered AI Profile in Manual Analytics):** Fixed `renderDailyProfile()` in `manual_trade.js?v=45` to filter by `analyticsAssetFilter` (so selecting `US30m` shows `US30m`'s AI Profile instead of `BTCUSDTm`, and `All Assets` shows a clickable multi-asset overview strip across all synced `daily_profiles` from `VPS v10.2.5`).
 - **`v10.2.28` (Fix — Prop-Firm Intraday Peak & Gross Loss Drawdown):** Updated `CapitalController.php` `drawdown_control` to count gross Algo/Manual losing trades (`80% Gate`) and Prop-Firm Intraday Peak Drawdown (`90% Gate`, `peak - currentNet`) since `03:00 AM BDT`, synced with `VPS-Quantitative-research v10.2.4` so earlier winning trades never mask subsequent losses.
 - **`v10.2.27` (UI/UX — Neutral Drawdown Control Sidebar Icon):** Replaced the red warning triangle icon on the `Drawdown Control` sidebar link with a clean neutral `text-slate-400` sliders control icon matching the rest of the Capital navigation (`public/index.php`).

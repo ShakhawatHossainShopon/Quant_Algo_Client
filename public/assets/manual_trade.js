@@ -2684,14 +2684,52 @@
 
     if (!dp || !dp.top_case) {
       if (badge) badge.textContent = '—';
-      const targetLbl = fSym === 'ALL' ? (snap.active_symbol || 'asset') : ui.analyticsAssetFilter;
-      if (box) box.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">Waiting for live NY-session bars for ${esc(targetLbl)}…</div>`;
+      const targetLbl = fSym === 'ALL' ? (snap.active_symbol || 'অ্যাসেট') : ui.analyticsAssetFilter;
+      if (box) box.innerHTML = `<div class="text-[11px] text-slate-400 text-center py-4">${esc(targetLbl)}-এর লাইভ নিউ ইয়র্ক সেশন ডেটার জন্য অপেক্ষা করা হচ্ছে…</div>`;
       return;
     }
+
+    const bnCases = {
+      1: { name: 'এক্সপ্যানশন (ট্রেন্ড চলমান)', ny: 'নিউ ইয়র্ক সেশনে লন্ডনের হাই বা লো ব্রেক করে সামান্য পুলব্যাক নিবে (লন্ডনের বিপরীত প্রান্ত না ভেঙে), তারপর একই দিকে শক্তিশালী মুভ দিবে।' },
+      2: { name: 'লন্ডন রেঞ্জ, নিউ ইয়র্ক ম্যানিপুলেশন', ny: 'নিউ ইয়র্ক সেশনে লন্ডনের লিকুইডিটি সুইপ করবে, মার্কেট স্ট্রাকচার শিফট (MSS) হবে, এরপর মূল দিকে দ্রুত মুভ করবে।' },
+      3: { name: 'লন্ডন বিস্তার ও নিউ ইয়র্ক চলমান', ny: 'লন্ডন এশিয়ার লিকুইডিটি নিয়ে মুভ দেওয়ার পর নিউ ইয়র্কে পুলব্যাক নিবে এবং কিলজোনের বাইরে আবার বিস্তার শুরু করবে।' },
+      4: { name: 'লন্ডন বিস্তার, নিউ ইয়র্ক কনসলিডেশন', ny: 'লন্ডন সেশনে এশিয়ার লিকুইডিটি নিয়ে বড় মুভ হয়ে যাওয়ার পর নিউ ইয়র্কে মার্কেট সাইডওয়েজ রেঞ্জে আটকে থাকবে।' },
+      5: { name: 'এশিয়া-লন্ডন বিস্তার, নিউ ইয়র্ক রেঞ্জ', ny: 'এশিয়া ও লন্ডন দুই সেশনেই বড় মুভ হয়ে যাওয়ায় নিউ ইয়র্কে মার্কেট ক্লান্ত হয়ে কনসলিডেশনে থাকবে।' },
+      6: { name: 'নিউ ইয়র্ক ম্যানিপুলেশন (ডুয়াল সুইপ)', ny: 'এশিয়া ও লন্ডন দুই সেশনই রেঞ্জে থাকার পর নিউ ইয়র্ক উভয় সেশনের লিকুইডিটি সুইপ করে একদিকে শক্তিশালী মুভ দিবে।' },
+      7: { name: 'নিউ ইয়র্ক সম্পূর্ণ রিভার্সাল', ny: 'লন্ডনের মুভের বিপরীতে নিউ ইয়র্ক সেশন সম্পূর্ণ ঘুরে যাবে এবং মূল বায়াসের দিকে শক্তিশালী বিস্তার দিবে।' },
+      8: { name: 'কিলজোনের বাইরে বিস্তার', ny: 'এশিয়া ও লন্ডন দুই সেশনই রেঞ্জে থাকবে এবং নির্ধারিত কিলজোনের বাইরে গিয়ে মূল মুভ (বিস্তার) শুরু হবে।' },
+      9: { name: 'সিক অ্যান্ড ডেস্ট্রয় (চপি মার্কেট)', ny: 'এশিয়া ও লন্ডন লিকুইডিটি সুইপ করলেও নিউ ইয়র্কে বড় কোনো ট্রেন্ড তৈরি হবে না — ট্রেড এড়িয়ে চলাই নিরাপদ।' },
+    };
+    const bnBiasAct = {
+      continuation: 'ট্রেন্ড চলবে',
+      manipulation_reversal: 'ম্যানিপুলেশন রিভার্সাল',
+      consolidation_caution: 'কনসলিডেশন (সতর্কতা)',
+      dual_sweep_reversal: 'ডুয়াল সুইপ রিভার্সাল',
+      full_reversal: 'সম্পূর্ণ রিভার্সাল',
+      delayed_expansion: 'বিলম্বিত বিস্তার',
+      avoid_chop: 'চপি মার্কেট (এড়িয়ে চলুন)',
+    };
+    const bnValMap = {
+      EXPAND: 'বিস্তার',
+      RANGE: 'রেঞ্জ',
+      CONTINUE: 'চলমান',
+      REVERSE: 'রিভার্সাল',
+      DIRECTIONAL: 'একমুখী',
+      LIQUIDITY: 'লিকুইডিটি',
+      BULL: 'বুলিশ ↑',
+      BEAR: 'বিয়ারিশ ↓',
+      YES: 'হ্যাঁ',
+      NO: 'না',
+      NEUTRAL: 'নিরপেক্ষ',
+      UNKNOWN: 'অজানা',
+    };
+    const trCase = (c) => bnCases[Number(c && c.id)] || { name: (c && c.name) || '', ny: (c && c.ny) || '' };
+
     const top = dp.top_case;
+    const topBn = trCase(top);
     if (badge) {
       badge.textContent = (fSym === 'ALL' && keys.length > 1)
-        ? `${keys.length} Assets`
+        ? `${keys.length} অ্যাসেট`
         : `#${top.id} ${top.score}%`;
     }
     if (!box) return;
@@ -2701,6 +2739,7 @@
         ${keys.map((k) => {
           const item = dps[k];
           const t = item.top_case || {};
+          const tBn = trCase(t);
           const isCur = item.symbol === dp.symbol;
           return `
             <button type="button" data-ma-prof-sym="${esc(item.symbol)}" class="text-left rounded-md border ${isCur ? 'border-indigo-400 bg-indigo-50/70' : 'border-slate-200 bg-white hover:bg-slate-50'} p-2 transition">
@@ -2708,8 +2747,8 @@
                 <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-mono font-extrabold">${esc(item.symbol)}</span>
                 <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-mono font-extrabold">${esc(t.score)}%</span>
               </div>
-              <div class="text-[11px] font-extrabold text-slate-900 truncate mt-1">#${esc(t.id)} ${esc(t.name)}</div>
-              <div class="text-[10px] text-slate-500 truncate">${esc(t.ny || '')}</div>
+              <div class="text-[11px] font-extrabold text-slate-900 truncate mt-1">#${esc(t.id)} ${esc(tBn.name)}</div>
+              <div class="text-[10px] text-slate-500 truncate">${esc(tBn.ny || '')}</div>
             </button>`;
         }).join('')}
       </div>` : '';
@@ -2721,12 +2760,13 @@
 
     const pill = (lbl, val) => {
       const v = String(val || 'unknown').toUpperCase();
+      const vBn = bnValMap[v] || v;
       const cls = v === 'BULL' || v === 'YES' || v === 'EXPAND' || v === 'CONTINUE'
         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
         : v === 'BEAR' || v === 'REVERSE'
           ? 'bg-rose-50 text-rose-800 border-rose-200'
           : 'bg-slate-50 text-slate-700 border-slate-200';
-      return `<span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${cls}">${esc(lbl)}: ${esc(v)}</span>`;
+      return `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${esc(lbl)}: ${esc(vBn)}</span>`;
     };
 
     box.innerHTML = `
@@ -2735,43 +2775,45 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold font-mono">${esc(dp.symbol)}</span>
-            <span class="text-xs font-extrabold text-slate-900">Top Profile: #${esc(top.id)} ${esc(top.name)}</span>
+            <span class="text-xs font-extrabold text-slate-900">সেরা প্রোফাইল: #${esc(top.id)} ${esc(topBn.name)}</span>
             <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold font-mono">${esc(top.score)}%</span>
-            <span class="text-[10px] font-mono text-slate-500">(${esc(dp.engine || 'ML')} · Rule ${esc(top.rule_score)}% · ML ${esc(top.ml_prob)}%)</span>
+            <span class="text-[10px] font-mono text-slate-500">(নিয়ম ${esc(top.rule_score)}% · ML ${esc(top.ml_prob)}%)</span>
           </div>
-          <div class="text-[11px] text-slate-700 mt-1"><strong>NY Outlook:</strong> ${esc(top.ny)}</div>
+          <div class="text-[11px] text-slate-700 mt-1"><strong>নিউ ইয়র্ক পূর্বাভাস:</strong> ${esc(topBn.ny)}</div>
         </div>
         <div class="text-[10px] font-mono text-slate-600 shrink-0">
-          ${ar.range_points ? `Asian Rng: <strong>${esc(ar.range_points)}</strong>` : ''}
-          ${lr.range_points ? ` · London Rng: <strong>${esc(lr.range_points)}</strong>` : ''}
+          ${ar.range_points ? `এশিয়ান রেঞ্জ: <strong>${esc(ar.range_points)}</strong>` : ''}
+          ${lr.range_points ? ` · লন্ডন রেঞ্জ: <strong>${esc(lr.range_points)}</strong>` : ''}
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
-        ${pill('Asia', si.asia)}
-        ${pill('AsiaDir', si.asiaDir)}
-        ${pill('London', si.london)}
-        ${pill('LondonDir', si.londonDir)}
-        ${pill('Sweep', si.sweep)}
-        ${pill('Strong', si.strong)}
-        ${pill('Bias', si.bias)}
+        ${pill('এশিয়া', si.asia)}
+        ${pill('এশিয়া দিক', si.asiaDir)}
+        ${pill('লন্ডন', si.london)}
+        ${pill('লন্ডন দিক', si.londonDir)}
+        ${pill('সুইপ', si.sweep)}
+        ${pill('শক্তিশালী', si.strong)}
+        ${pill('বায়াস', si.bias)}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
         ${cases.map((c, idx) => {
           const isTop = idx === 0;
           const barW = Math.max(4, Math.min(100, Number(c.score || 0)));
+          const cBn = trCase(c);
+          const actBn = bnBiasAct[String(c.bias_action || '')] || c.bias_action || '';
           return `
             <div class="rounded border ${isTop ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-white'} p-2 space-y-1">
               <div class="flex items-center justify-between gap-1 text-[11px]">
-                <span class="font-extrabold text-slate-900 truncate">#${esc(c.id)} ${esc(c.name)}</span>
+                <span class="font-extrabold text-slate-900 truncate">#${esc(c.id)} ${esc(cBn.name)}</span>
                 <span class="font-mono font-extrabold ${isTop ? 'text-indigo-700' : 'text-slate-700'}">${esc(c.score)}%</span>
               </div>
               <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                 <div class="h-full ${isTop ? 'bg-indigo-600' : 'bg-slate-400'}" style="width:${barW}%"></div>
               </div>
-              <div class="text-[10px] text-slate-500 font-mono">Rule ${esc(c.rule_score)}% · ML ${esc(c.ml_prob)}% · ${esc(c.bias_action)}</div>
-              <div class="text-[10px] text-slate-600 leading-snug">${esc(c.ny)}</div>
+              <div class="text-[10px] text-slate-500">নিয়ম ${esc(c.rule_score)}% · ML ${esc(c.ml_prob)}% · <span class="font-bold text-slate-700">${esc(actBn)}</span></div>
+              <div class="text-[10px] text-slate-600 leading-snug">${esc(cBn.ny)}</div>
             </div>`;
         }).join('')}
       </div>`;
