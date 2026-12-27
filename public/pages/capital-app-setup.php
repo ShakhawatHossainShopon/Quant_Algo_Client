@@ -15,8 +15,8 @@
     </div>
   </div>
 
-  <!-- Top 3 KPI Cards -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+  <!-- Top 4 KPI Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
     <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live MT5 Balance</div>
       <div id="app-setup-mt5-bal" class="mt-1 text-2xl font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
@@ -29,7 +29,13 @@
         <span id="app-setup-mode-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600">NOT SET</span>
       </div>
       <div id="app-setup-fixed-cap" class="mt-1 text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">Not Set</div>
-      <div id="app-setup-fixed-sub" class="mt-1 text-[11px] font-mono text-slate-500">Configured via Start From Fresh</div>
+      <div id="app-setup-fixed-sub" class="mt-1 text-[11px] font-mono text-slate-500">10% Max DD Risk Pool</div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-emerald-200/90 p-4 shadow-xs">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Notional Account Size</div>
+      <div id="app-setup-notional" class="mt-1 text-2xl font-extrabold font-mono text-emerald-700 tabular-nums">$0.00</div>
+      <div id="app-setup-notional-sub" class="mt-1 text-[11px] font-mono text-slate-500">10x Risk Capital (10% Max DD)</div>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs">

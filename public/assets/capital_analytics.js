@@ -148,7 +148,11 @@
     if (bHedge) bHedge.style.width = `${hedgeBarPct.toFixed(2)}%`;
     if (bMg) bMg.style.width = `${mgBarPct.toFixed(2)}%`;
 
-    const realPctStr = (val) => `${(mt5Bal > 0 ? (val / mt5Bal) * 100 : 0).toFixed(1)}% of Balance`;
+    const propData = (ui.data && ui.data.prop_hypothesis) || {};
+    const notionalCap = Number(propData.virtual_account_size || 0) > 0
+      ? Number(propData.virtual_account_size)
+      : (tradingCap > 0 ? tradingCap * 10 : mt5Bal * 10);
+    const realPctStr = (val) => `${(notionalCap > 0 ? (val / notionalCap) * 100 : 0).toFixed(2)}% of Notional`;
     setText('cap-prop-pct-algo', realPctStr(safeA));
     setText('cap-prop-pct-manual', realPctStr(safeM));
     setText('cap-prop-pct-investment', realPctStr(safeInv));
@@ -288,11 +292,12 @@
       ? Math.max(0, Number(appSetup.effective_trading_capital_usd || 0))
       : Math.max(0, Math.round((mt5Bal - bucketHeldTop) * 100) / 100);
     const utilPct = tradingCapTop > 0 ? Math.min(100, (totalBudgeted / tradingCapTop) * 100) : 0;
-    setText('ca-kpi-balance-title', isFixedCap ? 'App Trading Capital (Fixed)' : 'Live MT5 Balance');
+    const propVirtualTop = Number((d.prop_hypothesis && d.prop_hypothesis.virtual_account_size) || 0);
+    setText('ca-kpi-balance-title', isFixedCap ? 'App Trading Capital (10% DD)' : 'Live MT5 Balance');
     setText('ca-kpi-balance', fmtUsd(isFixedCap ? tradingCapTop : mt5Bal));
     setText('ca-kpi-equity', isFixedCap
-      ? `Live MT5: ${fmtUsd(mt5Bal)} · Equity: ${fmtUsd(mt5Eq)}`
-      : `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
+      ? `Notional: ${fmtUsd(propVirtualTop)} · Live MT5: ${fmtUsd(mt5Bal)}`
+      : `Notional: ${fmtUsd(propVirtualTop)} · Equity: ${fmtUsd(mt5Eq)}`);
     setText('ca-kpi-budgeted', fmtUsd(totalBudgeted));
     setText('ca-kpi-util', `${utilPct.toFixed(1)}% of Trading Capital`);
     setText('ca-kpi-free', fmtUsd(freePool));
@@ -300,10 +305,10 @@
     const caSetupPill = document.getElementById('ca-app-setup-pill');
     if (caSetupPill) {
       if (isFixedCap) {
-        caSetupPill.textContent = `App Cap: ${fmtUsd(appSetup.base_app_capital_usd || 0)}`;
+        caSetupPill.textContent = `Notional: ${fmtUsd(propVirtualTop)} · App Cap: ${fmtUsd(appSetup.base_app_capital_usd || 0)}`;
         caSetupPill.className = 'px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-[10px] font-bold';
       } else {
-        caSetupPill.textContent = 'App Cap: Auto (MT5)';
+        caSetupPill.textContent = `Notional: ${fmtUsd(propVirtualTop)} · Auto (MT5)`;
         caSetupPill.className = 'px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-bold';
       }
     }
@@ -521,10 +526,10 @@
     const pDepts = prop.departments || {};
     ['algo', 'manual', 'investment', 'hedge', 'margin'].forEach((k) => {
       const info = pDepts[k] || {};
-      const rPct = mt5Bal > 0
-        ? ((Number(info.budget_usd || 0) / mt5Bal) * 100).toFixed(1)
-        : Number(info.budget_real_pct || 0).toFixed(1);
-      setText(`cap-prop-pct-${k}`, `${rPct}% of Balance`);
+      const nPct = propVirtual > 0
+        ? ((Number(info.budget_usd || 0) / propVirtual) * 100).toFixed(2)
+        : Number(info.budget_virtual_pct || 0).toFixed(2);
+      setText(`cap-prop-pct-${k}`, `${nPct}% of Notional`);
     });
     const resInfo = pDepts.reserve || {};
     setText(
