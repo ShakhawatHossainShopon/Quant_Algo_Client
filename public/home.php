@@ -1,22 +1,22 @@
 <?php
 declare(strict_types=1);
 ?><!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="bn" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vectra Quant — Systematic Capital Engineering &amp; Quantitative Execution</title>
-  <meta name="description" content="Vectra Quant is a private quantitative research and execution firm engineering adaptive multi-regime liquidity models and deterministic risk governance." />
+  <title>ভেক্ট্রা কোয়ান্ট (Vectra Quant) — কোয়ান্টিটেটিভ ট্রেডিং ও মূলধন ব্যবস্থাপনা</title>
+  <meta name="description" content="ভেক্ট্রা কোয়ান্ট একটি প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং ও ক্যাপিটাল ইঞ্জিনিয়ারিং প্রতিষ্ঠান, যা গাণিতিক মডেল ও কঠোর ঝুঁকি নিয়ন্ত্রণের মাধ্যমে মূলধন পরিচালনা করে।" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            sans: ['Hind Siliguri', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
         },
@@ -28,16 +28,7 @@ declare(strict_types=1);
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-8px); }
     }
-    @keyframes pulseLine {
-      0% { stroke-dashoffset: 240; }
-      100% { stroke-dashoffset: 0; }
-    }
-    @keyframes shimmerSweep {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(200%); }
-    }
     .animate-float-slow { animation: floatSlow 6s ease-in-out infinite; }
-    .animate-pulse-line { stroke-dasharray: 12 8; animation: pulseLine 8s linear infinite; }
     .reveal-up {
       opacity: 0;
       transform: translateY(24px);
@@ -48,7 +39,7 @@ declare(strict_types=1);
       transform: translateY(0);
     }
     .bento-card {
-      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease;
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .bento-card:hover {
       transform: translateY(-4px);
@@ -73,27 +64,30 @@ declare(strict_types=1);
   <header class="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
     <div class="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
       <a href="#top" class="flex items-center gap-3 group">
-        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm group-hover:bg-indigo-600 transition-colors">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+        <!-- Custom Vectra Quant Geometric V-Wave Logo -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-700 text-white flex items-center justify-center shadow-md shadow-indigo-500/15 group-hover:scale-105 transition-transform">
+          <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none">
+            <path d="M6 9L14.5 23.5L18.5 16.5" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M16.5 13L20.5 20L26 9" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="26" cy="9" r="2" fill="#34D399" />
           </svg>
         </div>
         <div>
-          <div class="text-sm font-black tracking-tight text-slate-900">VECTRA QUANT</div>
-          <div class="text-[10px] font-mono text-slate-500 tracking-wider">CAPITAL ENGINEERING</div>
+          <div class="text-sm font-black tracking-tight text-slate-900 leading-none">ভেক্ট্রা কোয়ান্ট</div>
+          <div class="text-[10px] font-mono text-slate-500 tracking-wider mt-0.5">VECTRA QUANT</div>
         </div>
       </a>
 
-      <nav class="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-600">
-        <a href="#philosophy" class="hover:text-slate-900 transition">Philosophy</a>
-        <a href="#architecture" class="hover:text-slate-900 transition">Architecture</a>
-        <a href="#governance" class="hover:text-slate-900 transition">Governance</a>
-        <a href="#infrastructure" class="hover:text-slate-900 transition">Infrastructure</a>
+      <nav class="hidden md:flex items-center gap-7 text-[13px] font-semibold text-slate-600">
+        <a href="#philosophy" class="hover:text-slate-900 transition">আমরা কী করি</a>
+        <a href="#architecture" class="hover:text-slate-900 transition">কীভাবে কাজ করে</a>
+        <a href="#governance" class="hover:text-slate-900 transition">ঝুঁকি নিয়ন্ত্রণ</a>
+        <a href="#infrastructure" class="hover:text-slate-900 transition">অবকাঠামো</a>
       </nav>
 
       <div class="flex items-center gap-2.5">
         <a href="#infrastructure" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-xs font-bold text-white shadow-sm transition-all">
-          <span>Private Mandate</span>
+          <span>প্রাইভেট ফান্ড</span>
         </a>
       </div>
     </div>
@@ -104,44 +98,44 @@ declare(strict_types=1);
     <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-14 pb-20 lg:pt-24 lg:pb-28">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
         <!-- Left Copy -->
-        <div class="lg:col-span-6 space-y-7 reveal-up is-visible">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-xs text-[11px] font-mono font-semibold text-slate-700">
+        <div class="lg:col-span-6 space-y-6 reveal-up is-visible">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-xs text-xs font-semibold text-slate-700">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            PROPRIETARY QUANTITATIVE EXECUTION FIRM
+            প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং ও ক্যাপিটাল ইঞ্জিনিয়ারিং
           </div>
 
-          <h1 class="text-4xl sm:text-5xl lg:text-[54px] font-black tracking-tight text-slate-900 leading-[1.06]">
-            Deterministic Alpha.
+          <h1 class="text-3xl sm:text-5xl lg:text-[50px] font-bold tracking-tight text-slate-900 leading-[1.15]">
+            বুদ্ধিমান অ্যালগরিদম।
             <span class="block mt-1 bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 bg-clip-text text-transparent">
-              Engineered for Regimes.
+              সুরক্ষিত মূলধন পরিচালনা।
             </span>
           </h1>
 
           <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-            <strong class="text-slate-900 font-semibold">Vectra Quant</strong> designs and operates autonomous multi-asset execution systems. By combining stochastic volatility calibration with strict notional risk partitioning, we compound capital across shifting liquidity regimes without discretionary bias.
+            <strong class="text-slate-900 font-bold">ভেক্ট্রা কোয়ান্ট (Vectra Quant)</strong> একটি প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং প্রতিষ্ঠান। আমরা আবেগ বা অনুমানের বদলে গাণিতিক মডেল, মার্কেট ডেটা বিশ্লেষণ এবং কঠোর ঝুঁকি ব্যবস্থাপনার মাধ্যমে বৈশ্বিক বাজারে মূলধন পরিচালনা করি — যাতে বাজারের যেকোনো পরিস্থিতিতে মূলধন নিরাপদ রেখে স্থিতিশীল ফলাফল পাওয়া যায়।
           </p>
 
           <div class="flex flex-wrap items-center gap-3.5 pt-1">
             <a href="#philosophy" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-sm font-bold text-white shadow-lg shadow-slate-900/10 transition-all">
-              Explore Methodology
+              বিস্তারিত জানুন
             </a>
             <a href="#architecture" class="px-6 py-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-xs transition-all">
-              System Architecture
+              সিস্টেম কীভাবে কাজ করে
             </a>
           </div>
 
-          <div class="pt-4 grid grid-cols-3 gap-4 border-t border-slate-200/80 max-w-lg">
+          <div class="pt-5 grid grid-cols-3 gap-4 border-t border-slate-200/80 max-w-lg">
             <div>
-              <div class="text-xl sm:text-2xl font-black font-mono text-slate-900">24/5</div>
-              <div class="text-[11px] text-slate-500 font-medium">Autonomous Execution</div>
+              <div class="text-lg sm:text-xl font-bold text-slate-900">২৪/৫ সক্রিয়</div>
+              <div class="text-xs text-slate-500">স্বয়ংক্রিয় পরিচালনা</div>
             </div>
             <div>
-              <div class="text-xl sm:text-2xl font-black font-mono text-indigo-600">Multi-Sleeve</div>
-              <div class="text-[11px] text-slate-500 font-medium">Uncorrelated Routing</div>
+              <div class="text-lg sm:text-xl font-bold text-indigo-600">বহুমুখী খাত</div>
+              <div class="text-xs text-slate-500">সুষম ঝুঁকি বণ্টন</div>
             </div>
             <div>
-              <div class="text-xl sm:text-2xl font-black font-mono text-emerald-600">Zero-Leak</div>
-              <div class="text-[11px] text-slate-500 font-medium">Tail-Risk Containment</div>
+              <div class="text-lg sm:text-xl font-bold text-emerald-600">জিরো-লিক</div>
+              <div class="text-xs text-slate-500">কঠোর মূলধন সুরক্ষা</div>
             </div>
           </div>
         </div>
@@ -157,11 +151,11 @@ declare(strict_types=1);
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
-                  <span class="ml-2 text-[11px] font-mono font-semibold text-slate-500">vectra.regime.telemetry</span>
+                  <span class="ml-2 text-[11px] font-mono font-semibold text-slate-500">vectra.market.telemetry</span>
                 </div>
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono font-bold text-emerald-700">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-                  SYNCHRONIZED
+                  সক্রিয় সিস্টেম
                 </span>
               </div>
 
@@ -169,12 +163,12 @@ declare(strict_types=1);
               <div class="p-5 space-y-4">
                 <div class="flex items-center justify-between">
                   <div>
-                    <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Synthetic Regime Envelope</div>
-                    <div class="text-sm font-extrabold text-slate-900 mt-0.5">Adaptive Volatility &amp; Liquidity Surface</div>
+                    <div class="text-[11px] font-semibold text-slate-400">লাইভ মার্কেট মডেল</div>
+                    <div class="text-sm font-bold text-slate-900 mt-0.5">বাজারের গতি ও ঝুঁকি বিশ্লেষণ</div>
                   </div>
                   <div class="text-right">
-                    <div class="text-[10px] font-mono text-slate-400">ENTROPY STATE</div>
-                    <div id="hero-regime-badge" class="text-xs font-mono font-bold text-indigo-600">CONVERGENT</div>
+                    <div class="text-[10px] font-mono text-slate-400">সিস্টেম অবস্থা</div>
+                    <div id="hero-regime-badge" class="text-xs font-bold text-indigo-600">স্থিতিশীল</div>
                   </div>
                 </div>
 
@@ -185,16 +179,16 @@ declare(strict_types=1);
                 <!-- Abstracted Telemetry Tiles -->
                 <div class="grid grid-cols-3 gap-3">
                   <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-mono text-slate-400">ALLOCATION MODEL</div>
-                    <div class="text-xs font-extrabold text-slate-900 mt-1">Variance-Scaled</div>
+                    <div class="text-[10px] text-slate-400 font-semibold">মূলধন কাঠামো</div>
+                    <div class="text-xs font-bold text-slate-900 mt-1">সুষম বিভাজন</div>
                   </div>
                   <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-mono text-slate-400">RISK SHIELD</div>
-                    <div class="text-xs font-extrabold text-emerald-700 mt-1">Autonomous Gate</div>
+                    <div class="text-[10px] text-slate-400 font-semibold">ঝুঁকি সুরক্ষা</div>
+                    <div class="text-xs font-bold text-emerald-700 mt-1">স্বয়ংক্রিয় গার্ড</div>
                   </div>
                   <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-mono text-slate-400">TREASURY LOCK</div>
-                    <div class="text-xs font-extrabold text-indigo-700 mt-1">Ring-Fenced</div>
+                    <div class="text-[10px] text-slate-400 font-semibold">মুনাফা ভল্ট</div>
+                    <div class="text-xs font-bold text-indigo-700 mt-1">আলাদা সংরক্ষণ</div>
                   </div>
                 </div>
               </div>
@@ -208,10 +202,10 @@ declare(strict_types=1);
     <section id="philosophy" class="border-t border-slate-200/80 bg-white py-20">
       <div class="max-w-7xl mx-auto px-5 sm:px-8 space-y-12">
         <div class="max-w-2xl space-y-3 reveal-up">
-          <div class="text-[11px] font-mono font-bold uppercase tracking-widest text-indigo-600">01 · Core Philosophy</div>
-          <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">Built Around Capital Preservation First.</h2>
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">০১ · আমরা কী করি</div>
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">আগে মূলধন রক্ষা, তারপর ধারাবাহিক মুনাফা।</h2>
           <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Markets punish static assumptions. Vectra Quant treats risk capacity as a finite resource — dynamically partitioning exposure across independent execution sleeves.
+            সাধারণ ট্রেডিংয়ে আবেগ ও ভুল সিদ্ধান্তের কারণে মূলধন ঝুঁকিতে পড়ে। ভেক্ট্রা কোয়ান্টে প্রতিটি সিদ্ধান্ত নেওয়া হয় সুনির্দিষ্ট নিয়ম ও গাণিতিক হিসাবের ওপর ভিত্তি করে।
           </p>
         </div>
 
@@ -220,9 +214,9 @@ declare(strict_types=1);
             <div class="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200/80 text-indigo-600 flex items-center justify-center">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             </div>
-            <h3 class="text-lg font-extrabold text-slate-900">Regime-Conditioned Alpha</h3>
+            <h3 class="text-lg font-bold text-slate-900">বাজারের গতিবিধি বিশ্লেষণ</h3>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Execution engines continuously classify microstructure liquidity and cross-session dispersion before routing a single unit of risk.
+              আমাদের নিজস্ব অ্যালগরিদম রিয়েল-টাইমে বাজারের তারল্য এবং অস্থিরতা যাচাই করে। অনুকূল পরিবেশ না থাকলে সিস্টেম নিজেই অপেক্ষা করে।
             </p>
           </div>
 
@@ -230,9 +224,9 @@ declare(strict_types=1);
             <div class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
             </div>
-            <h3 class="text-lg font-extrabold text-slate-900">Asymmetric Risk Envelopes</h3>
+            <h3 class="text-lg font-bold text-slate-900">স্তরভিত্তিক ঝুঁকি সুরক্ষা</h3>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Multi-stage exposure throttles and automated correlation defenses cap adverse tail events while allowing convex upside to compound.
+              পুরো মূলধন কখনো এক জায়গায় ঝুঁকিতে ফেলা হয় না। একাধিক স্বাধীন কৌশলে মূলধন ভাগ করা থাকে, যাতে একটি অংশে চাপ এলেও পুরো ফান্ড নিরাপদ থাকে।
             </p>
           </div>
 
@@ -240,9 +234,9 @@ declare(strict_types=1);
             <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-600 flex items-center justify-center">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375" /></svg>
             </div>
-            <h3 class="text-lg font-extrabold text-slate-900">Treasury Ring-Fencing</h3>
+            <h3 class="text-lg font-bold text-slate-900">মুনাফা আলাদা সংরক্ষণ</h3>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Realized gains are systematically swept into isolated reserve vaults, decoupling compounded equity from active market variance.
+              অর্জিত লাভ নিয়মিতভাবে মূল ট্রেডিং ঝুঁকি থেকে আলাদা সুরক্ষিত ভল্টে সরিয়ে রাখা হয় — ফলে আগের লাভ কখনো অপ্রত্যাশিত ঝুঁকির মুখে পড়ে না।
             </p>
           </div>
         </div>
@@ -254,43 +248,43 @@ declare(strict_types=1);
       <div class="max-w-7xl mx-auto px-5 sm:px-8 space-y-12">
         <div class="flex flex-wrap items-end justify-between gap-4 reveal-up">
           <div class="max-w-xl space-y-2">
-            <div class="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-600">02 · Execution Pipeline</div>
-            <h2 class="text-3xl font-black tracking-tight text-slate-900">How Capital Flows Through the Stack</h2>
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-600">০২ · সিস্টেম কীভাবে কাজ করে</div>
+            <h2 class="text-3xl font-bold tracking-tight text-slate-900">৩ ধাপের সুশৃঙ্খল প্রক্রিয়া</h2>
           </div>
-          <span class="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-mono text-slate-500">Abstracted System Overview</span>
+          <span class="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs text-slate-500">সহজ কাঠামো</span>
         </div>
 
         <div class="relative grid grid-cols-1 md:grid-cols-3 gap-6">
           <div class="bento-card reveal-up rounded-2xl bg-white border border-slate-200/90 p-6 space-y-3">
             <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono text-[11px] font-bold">STAGE 01</span>
-              <span class="text-xs font-mono text-slate-400">Filter</span>
+              <span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono text-[11px] font-bold">ধাপ ০১</span>
+              <span class="text-xs text-slate-400">যাচাই</span>
             </div>
-            <h3 class="text-base font-extrabold text-slate-900">Signal Entropy &amp; Regime Gate</h3>
+            <h3 class="text-base font-bold text-slate-900">মার্কেট ফিল্টারিং ও বিশ্লেষণ</h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Raw market feeds pass through multi-horizon volatility and structural liquidity filters. Low-expectancy regimes are automatically suppressed.
+              বাজারের অস্থিরতা ও প্রবণতা যাচাই করে অতিরিক্ত ঝুঁকিপূর্ণ সময়গুলো স্বয়ংক্রিয়ভাবে বাদ দেওয়া হয় এবং কেবল সঠিক সুযোগ বেছে নেওয়া হয়।
             </p>
           </div>
 
           <div class="bento-card reveal-up rounded-2xl bg-white border border-slate-200/90 p-6 space-y-3">
             <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-mono text-[11px] font-bold">STAGE 02</span>
-              <span class="text-xs font-mono text-slate-400">Allocate</span>
+              <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-mono text-[11px] font-bold">ধাপ ০২</span>
+              <span class="text-xs text-slate-400">বণ্টন</span>
             </div>
-            <h3 class="text-base font-extrabold text-slate-900">Notional Capital Partitioning</h3>
+            <h3 class="text-base font-bold text-slate-900">পরিকল্পিত মূলধন বণ্টন</h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Approved sleeves receive strictly bounded risk budgets derived from a centralized notional ceiling, ensuring zero cross-sleeve over-leverage.
+              কেন্দ্রীয় ঝুঁকি সীমার ভেতরে থেকে প্রতিটি ট্রেডিং ও ইনভেস্টমেন্ট খাতে সুনির্দিষ্ট অনুপাতে মূলধন বরাদ্দ করা হয়, যাতে কোনো খাতেই অতিরিক্ত চাপ না পড়ে।
             </p>
           </div>
 
           <div class="bento-card reveal-up rounded-2xl bg-white border border-slate-200/90 p-6 space-y-3">
             <div class="flex items-center justify-between">
-              <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold">STAGE 03</span>
-              <span class="text-xs font-mono text-slate-400">Protect</span>
+              <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold">ধাপ ০৩</span>
+              <span class="text-xs text-slate-400">সুরক্ষা</span>
             </div>
-            <h3 class="text-base font-extrabold text-slate-900">Autonomous Risk &amp; Yield Sweep</h3>
+            <h3 class="text-base font-bold text-slate-900">স্বয়ংক্রিয় নিয়ন্ত্রণ ও সংরক্ষণ</h3>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Continuous mark-to-market telemetry enforces hard drawdown circuit breakers while sweeping realized alpha into protected treasury reserves.
+              প্রতি মুহূর্তে বাজারের অবস্থা পর্যবেক্ষণ করে স্বয়ংক্রিয় নিরাপত্তা ব্যবস্থা ক্ষতির সীমা আটকে দেয় এবং অর্জিত মুনাফা আলাদা করে সংরক্ষণ করে।
             </p>
           </div>
         </div>
@@ -301,35 +295,35 @@ declare(strict_types=1);
     <section id="governance" class="border-t border-slate-200/80 bg-white py-20">
       <div class="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div class="bento-card reveal-up rounded-3xl border border-slate-200/90 bg-[#FAFBFD] p-8 space-y-5">
-          <div class="text-[11px] font-mono font-bold uppercase tracking-widest text-indigo-600">03 · Governance</div>
-          <h3 class="text-2xl font-black text-slate-900">Zero-Discretion Risk Discipline</h3>
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">০৩ · ঝুঁকি নিয়ন্ত্রণ</div>
+          <h3 class="text-2xl font-bold text-slate-900">আবেগহীন ও শৃঙ্খলাবদ্ধ ব্যবস্থাপনা</h3>
           <p class="text-sm text-slate-600 leading-relaxed">
-            Human emotion is the primary source of variance in discretionary trading. Vectra Quant replaces ad-hoc overrides with deterministic pre-trade checks, automated exposure throttling, and strict conservation-of-capital invariants.
+            ট্রেডিংয়ে সবচেয়ে বড় ক্ষতি হয় মানুষের তাৎক্ষণিক আবেগ বা নিয়মের বাইরে যাওয়ার কারণে। ভেক্ট্রা কোয়ান্টে প্রতিটি লেনদেন কঠোর প্রি-চেক, স্বয়ংক্রিয় ড্রডাউন সীমা এবং সুরক্ষা গার্ডের অধীনে পরিচালিত হয়।
           </p>
-          <div class="grid grid-cols-2 gap-3 pt-2 text-xs font-mono">
+          <div class="grid grid-cols-2 gap-3 pt-2 text-xs">
             <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
-              <div class="text-slate-400 text-[10px]">EXPOSURE CONTROL</div>
-              <div class="text-slate-900 font-bold mt-1">Real-Time Throttled</div>
+              <div class="text-slate-400 text-[11px]">ঝুঁকি পর্যবেক্ষণ</div>
+              <div class="text-slate-900 font-bold mt-1">রিয়েল-টাইম নিয়ন্ত্রিত</div>
             </div>
             <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
-              <div class="text-slate-400 text-[10px]">TAIL PROTECTION</div>
-              <div class="text-emerald-700 font-bold mt-1">Automated Hedging</div>
+              <div class="text-slate-400 text-[11px]">সুরক্ষা ব্যবস্থা</div>
+              <div class="text-emerald-700 font-bold mt-1">স্বয়ংক্রিয় হেজিং ও লক</div>
             </div>
           </div>
         </div>
 
         <div id="infrastructure" class="bento-card reveal-up rounded-3xl border border-slate-200/90 bg-slate-900 text-white p-8 space-y-5">
-          <div class="text-[11px] font-mono font-bold uppercase tracking-widest text-indigo-300">04 · Infrastructure</div>
-          <h3 class="text-2xl font-black text-white">Private Proprietary Network</h3>
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-300">০৪ · প্রাইভেট অবকাঠামো</div>
+          <h3 class="text-2xl font-bold text-white">সম্পূর্ণ ব্যক্তিগত প্রোপ্রাইটারি সিস্টেম</h3>
           <p class="text-sm text-slate-300 leading-relaxed">
-            Vectra Quant operates exclusively as a private proprietary trading organization deploying internal capital across dedicated bare-metal nodes. All alpha models, signal weights, and execution heuristics remain strictly confidential.
+            ভেক্ট্রা কোয়ান্ট শুধুমাত্র নিজস্ব মূলধন পরিচালনার জন্য নির্মিত একটি প্রাইভেট ট্রেডিং সিস্টেম। এটি ডেডিকেটেড সার্ভারে পরিচালিত হয় এবং এর অভ্যন্তরীণ কৌশল, গাণিতিক প্যারামিটার ও অ্যালগরিদম সম্পূর্ণ গোপনীয় রাখা হয়।
           </p>
           <div class="pt-3 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800">
-            <div class="text-xs font-mono text-slate-400">
-              Mandate: <span class="text-white font-bold">Strictly Proprietary Capital</span>
+            <div class="text-xs text-slate-400">
+              ব্যবহার নীতি: <span class="text-white font-bold">শুধুমাত্র অনুমোদিত অপারেটর</span>
             </div>
-            <span class="px-3 py-1.5 rounded-lg bg-slate-800 text-[11px] font-mono font-semibold text-slate-300">
-              No Public Solicitation
+            <span class="px-3 py-1.5 rounded-lg bg-slate-800 text-[11px] font-semibold text-slate-300">
+              পাবলিক ইনভেস্টমেন্ট গ্রহণ করা হয় না
             </span>
           </div>
         </div>
@@ -338,9 +332,9 @@ declare(strict_types=1);
   </main>
 
   <footer class="border-t border-slate-200/80 bg-[#FAFBFD] py-8">
-    <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-500">
-      <span>&copy; <?= date('Y') ?> Vectra Quant · Proprietary Capital Engineering</span>
-      <span>trade.ponno-stack.shop · Private Infrastructure</span>
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <span>&copy; <?= date('Y') ?> ভেক্ট্রা কোয়ান্ট (Vectra Quant) · প্রাইভেট কোয়ান্টিটেটিভ ক্যাপিটাল ইঞ্জিনিয়ারিং</span>
+      <span class="font-mono">trade.ponno-stack.shop · Private Infrastructure</span>
     </div>
   </footer>
 
@@ -363,7 +357,7 @@ declare(strict_types=1);
       const ctx = canvas.getContext('2d');
       let t = 0;
       const regimeBadge = document.getElementById('hero-regime-badge');
-      const regimes = ['CONVERGENT', 'LOW-ENTROPY', 'EXPANSION', 'HEDGED'];
+      const regimes = ['স্থিতিশীল', 'অনুকূল বাজার', 'সুরক্ষিত', 'সক্রিয় বিশ্লেষণ'];
 
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -381,7 +375,6 @@ declare(strict_types=1);
         const h = rect.height;
         ctx.clearRect(0, 0, w, h);
 
-        // Subtle horizontal reference grid
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
         ctx.lineWidth = 1;
         for (let y = 36; y < h; y += 36) {
@@ -392,9 +385,9 @@ declare(strict_types=1);
         }
 
         const layers = [
-          { amp: 24, freq: 0.016, speed: 0.022, color: 'rgba(99, 102, 241, 0.85)', fill: 'rgba(99, 102, 241, 0.08)', width: 2.2 },
-          { amp: 16, freq: 0.024, speed: 0.031, color: 'rgba(16, 185, 129, 0.8)', fill: 'rgba(16, 185, 129, 0.06)', width: 1.8 },
-          { amp: 11, freq: 0.034, speed: 0.017, color: 'rgba(14, 165, 233, 0.55)', fill: null, width: 1.4 },
+          { amp: 24, freq: 0.016, color: 'rgba(99, 102, 241, 0.85)', fill: 'rgba(99, 102, 241, 0.08)', width: 2.2 },
+          { amp: 16, freq: 0.024, color: 'rgba(16, 185, 129, 0.8)', fill: 'rgba(16, 185, 129, 0.06)', width: 1.8 },
+          { amp: 11, freq: 0.034, color: 'rgba(14, 165, 233, 0.55)', fill: null, width: 1.4 },
         ];
 
         layers.forEach((L, idx) => {
@@ -420,7 +413,6 @@ declare(strict_types=1);
           }
         });
 
-        // Traveling focal node
         const px = ((t * 42) % (w - 40)) + 20;
         const envP = Math.sin((px / w) * Math.PI);
         const py = h * 0.54 - Math.sin(px * 0.016 + t * 0.7) * 24 * envP - Math.cos(px * 0.008 - t * 0.9) * 10.8 * envP;
