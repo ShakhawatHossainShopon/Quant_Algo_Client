@@ -444,8 +444,21 @@
     setText('pb-moved', fmtUsd(pb.moved_to_reserve || 0));
     const btnPbPay = document.getElementById('btn-pb-pay-submit');
     const btnPbRes = document.getElementById('btn-pb-move-reserve');
-    if (btnPbPay) btnPbPay.disabled = ui.profitBucketAvail <= 0;
-    if (btnPbRes) btnPbRes.disabled = ui.profitBucketAvail <= 0;
+    const pbPayInp = document.getElementById('pb-pay-amount');
+    const pbResInp = document.getElementById('pb-res-amount');
+    const maxAvailStr = ui.profitBucketAvail > 0 ? ui.profitBucketAvail.toFixed(2) : '0';
+    if (pbPayInp) pbPayInp.max = maxAvailStr;
+    if (pbResInp) pbResInp.max = maxAvailStr;
+    const validatePbAmt = (inp, btn) => {
+      if (!btn) return;
+      const v = inp ? parseFloat(inp.value) : NaN;
+      const invalid = ui.profitBucketAvail <= 0 || (inp && inp.value !== '' && (!Number.isFinite(v) || v <= 0 || v > ui.profitBucketAvail + 0.01));
+      btn.disabled = invalid;
+      btn.classList.toggle('opacity-50', invalid);
+      btn.classList.toggle('cursor-not-allowed', invalid);
+    };
+    validatePbAmt(pbPayInp, btnPbPay);
+    validatePbAmt(pbResInp, btnPbRes);
     setText('pb-gross-lbl', `Gross Realized Profit: ${fmtUsd(pb.gross_profit || 0)}`);
     const grossDen = Math.max(0.01, Number(pb.gross_profit || 0));
     const setBarW = (id, v) => {
@@ -1919,6 +1932,21 @@
       });
     });
 
+    const pbPayInpEl = document.getElementById('pb-pay-amount');
+    const pbResInpEl = document.getElementById('pb-res-amount');
+    const liveCheckPb = (inp, btnId) => {
+      const btn = document.getElementById(btnId);
+      if (!inp || !btn) return;
+      const avail = Number(ui.profitBucketAvail || 0);
+      const v = parseFloat(inp.value);
+      const bad = avail <= 0 || (inp.value !== '' && (!Number.isFinite(v) || v <= 0 || v > avail + 0.01));
+      btn.disabled = bad;
+      btn.classList.toggle('opacity-50', bad);
+      btn.classList.toggle('cursor-not-allowed', bad);
+    };
+    if (pbPayInpEl) pbPayInpEl.addEventListener('input', () => liveCheckPb(pbPayInpEl, 'btn-pb-pay-submit'));
+    if (pbResInpEl) pbResInpEl.addEventListener('input', () => liveCheckPb(pbResInpEl, 'btn-pb-move-reserve'));
+
     const formPbPay = document.getElementById('form-pb-payout');
     if (formPbPay) {
       formPbPay.addEventListener('submit', async (e) => {
@@ -1940,6 +1968,7 @@
             method: 'POST',
             body: {
               entry_type: 'PAYOUT',
+              source: 'bucket',
               amount_usd: amt,
               method: (document.getElementById('pb-pay-method')?.value || '').trim(),
               note: (document.getElementById('pb-pay-note')?.value || 'Profit Bucket Payout').trim(),

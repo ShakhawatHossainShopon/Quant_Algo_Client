@@ -931,6 +931,15 @@ class CapitalController
             json_response(false, null, 'amount_usd must be a positive number', 400);
         }
         $amountUsd = round((float)$body['amount_usd'], 2);
+        if ($entryType === 'PAYOUT' && strtolower(trim((string)($body['source'] ?? ''))) === 'bucket') {
+            $available = $this->getCurrentProfitBucketAvailable();
+            if ($available <= 0.0) {
+                json_response(false, null, 'Profit Bucket is empty ($0.00). No profit available to payout.', 400);
+            }
+            if ($amountUsd > ($available + 0.01)) {
+                json_response(false, null, "Payout exceeds Profit Bucket balance (Available: $" . number_format($available, 2) . ')', 400);
+            }
+        }
         $method = trim((string)($body['method'] ?? ''));
         $note = trim((string)($body['note'] ?? ''));
         $recordedAt = trim((string)($body['recorded_at'] ?? ''));
@@ -1044,9 +1053,10 @@ class CapitalController
         $mt5Bal = (float)$mt5['balance'];
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
         $entries = $this->db->listCapitalLedger(50);
-        $baselineBal = $this->db->getAccountBaselineBalance();
+        $baselineCfg = $this->db->getAccountBaseline();
+        $baselineBal = $baselineCfg['baseline_balance_usd'] ?? null;
         $alignedReal = $baselineBal !== null
-            ? round($mt5Bal + (float)$ledgerTotals['total_payouts'] - (float)$ledgerTotals['total_deposited'] - $baselineBal, 2)
+            ? round($mt5Bal + (float)$ledgerTotals['total_payouts'] - (float)$ledgerTotals['total_deposited'] - (float)$baselineBal, 2)
             : null;
         $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, 0.0, $mt5Bal);
         $pb = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, (float)$ledgerTotals['total_payouts'], $ledgerTotals, $alignedReal);
@@ -1059,6 +1069,15 @@ class CapitalController
             json_response(false, null, 'amount_usd must be a positive number', 400);
         }
         $amountUsd = round((float)$body['amount_usd'], 2);
+        if ($entryType === 'PAYOUT' && strtolower(trim((string)($body['source'] ?? ''))) === 'bucket') {
+            $available = $this->getCurrentProfitBucketAvailable();
+            if ($available <= 0.0) {
+                json_response(false, null, 'Profit Bucket is empty ($0.00). No profit available to payout.', 400);
+            }
+            if ($amountUsd > ($available + 0.01)) {
+                json_response(false, null, "Payout exceeds Profit Bucket balance (Available: $" . number_format($available, 2) . ')', 400);
+            }
+        }
         $available = $this->getCurrentProfitBucketAvailable();
         if ($available <= 0.0) {
             json_response(false, null, 'Profit Bucket is empty ($0.00). No profit available to move.', 400);
