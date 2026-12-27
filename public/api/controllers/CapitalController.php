@@ -499,6 +499,7 @@ class CapitalController
         $appSetupInfo = $this->resolveAppTradingCapital($mt5Balance, $ledgerTotals, $bucketHeldUsd);
         $appSetupInfo['open_positions_count'] = $this->countTotalOpenPositions($clients, $mSum);
         $appSetupInfo['algo_clients_count'] = count($clients);
+        $appSetupInfo['default_ratio'] = $this->db->getDefaultBudgetRatio();
         $unbudgetedFreePool = round(max(0.0, $appSetupInfo['effective_trading_capital_usd'] - $totalBudgeted), 2);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
@@ -927,13 +928,13 @@ class CapitalController
                 }
             }
 
-            // Default allocation ratio: 30% Algo, 20% Manual, 30% Investment, 10% Hedge, 5% Margin, 5% Free
+            $ratio = $this->db->getDefaultBudgetRatio();
             $resetBudgets = [
-                'algo' => round($capForRatio * 0.30, 2),
-                'manual' => round($capForRatio * 0.20, 2),
-                'investment' => round($capForRatio * 0.30, 2),
-                'hedge' => round($capForRatio * 0.10, 2),
-                'margin' => round($capForRatio * 0.05, 2),
+                'algo' => round($capForRatio * ($ratio['algo'] / 100.0), 2),
+                'manual' => round($capForRatio * ($ratio['manual'] / 100.0), 2),
+                'investment' => round($capForRatio * ($ratio['investment'] / 100.0), 2),
+                'hedge' => round($capForRatio * ($ratio['hedge'] / 100.0), 2),
+                'margin' => round($capForRatio * ($ratio['margin'] / 100.0), 2),
             ];
         }
 
@@ -958,6 +959,31 @@ class CapitalController
             ? "Fresh Start complete! App Capital budgets applied by default ratio (30/20/30/10/5 + 5% Free) and all PnL & history reset to $0.00"
             : "Account Starting Baseline set to $" . number_format($bal, 2);
         json_response(true, ['baseline' => $saved, 'budgets' => $resetBudgets], $msg);
+    }
+
+    public function saveDefaultRatio(array $body): void
+    {
+        $keys = ['algo', 'manual', 'investment', 'hedge', 'margin'];
+        $clean = [];
+        $sum = 0.0;
+        foreach ($keys as $k) {
+            if (!isset($body[$k]) || !is_numeric($body[$k])) {
+                json_response(false, null, "Invalid percentage for {$k}", 400);
+            }
+            $val = round((float)$body[$k], 2);
+            if ($val < 0.0 || $val > 100.0) {
+                json_response(false, null, "{$k} percentage must be between 0% and 100%", 400);
+            }
+            $clean[$k] = $val;
+            $sum += $val;
+        }
+        $sum = round($sum, 2);
+        if ($sum > 100.0) {
+            json_response(false, ['total_pct' => $sum], "Total allocated ratio ({$sum}%) cannot exceed 100%", 400);
+        }
+        $saved = $this->db->saveDefaultBudgetRatio($clean);
+        $freePct = round(max(0.0, 100.0 - $sum), 2);
+        json_response(true, ['default_ratio' => $saved, 'free_pct' => $freePct], "Default allocation ratio saved ({$sum}% allocated · {$freePct}% Free)");
     }
 
     public function saveAppSetup(array $body): void

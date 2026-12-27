@@ -325,6 +325,23 @@
     setText('app-setup-reserve', fmtUsd(isFixedCap ? (appSetup.mt5_reserve_unallocated_usd ?? Math.max(0, mt5Bal - tradingCapTop)) : mt5Bal));
     setText('app-setup-reserve-sub', isFixedCap ? 'Held outside Running Capital in MT5' : 'Full MT5 Balance available');
 
+    const defRatio = appSetup.default_ratio || { algo: 30, manual: 20, investment: 30, hedge: 10, margin: 5 };
+    const setRatioInp = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el && el.dataset.dirty !== '1') {
+        el.value = String(val);
+      }
+    };
+    setRatioInp('ratio-algo', defRatio.algo ?? 30);
+    setRatioInp('ratio-manual', defRatio.manual ?? 20);
+    setRatioInp('ratio-investment', defRatio.investment ?? 30);
+    setRatioInp('ratio-hedge', defRatio.hedge ?? 10);
+    setRatioInp('ratio-margin', defRatio.margin ?? 5);
+    const ratioSum = Number(defRatio.algo || 0) + Number(defRatio.manual || 0) + Number(defRatio.investment || 0) + Number(defRatio.hedge || 0) + Number(defRatio.margin || 0);
+    const ratioFree = Math.max(0, 100 - ratioSum);
+    setText('ratio-free-preview', `${ratioFree.toFixed(1)}%`);
+    setText('ratio-live-check', `Total: ${ratioSum.toFixed(1)}% allocated · ${ratioFree.toFixed(1)}% Free`);
+
     const algoCount = Number(appSetup.algo_clients_count ?? ((d.algo && Array.isArray(d.algo.breakdown) ? d.algo.breakdown.length : 0)));
     const algoBadge = document.getElementById('app-setup-algo-badge');
     if (algoBadge) {
@@ -1889,6 +1906,7 @@
       btnDefaultRatio.addEventListener('click', () => {
         if (!ui.data) return;
         const appSetup = ui.data.app_setup || {};
+        const defRatio = appSetup.default_ratio || { algo: 30, manual: 20, investment: 30, hedge: 10, margin: 5 };
         const mt5Bal = Number(ui.data.mt5_balance_usd || 0);
         const pb = ui.data.profit_bucket || {};
         const bucketHeld = Math.max(0, Number(pb.available_usd || 0) + Number(pb.pending_payouts || 0));
@@ -1898,16 +1916,91 @@
         const setRatioVal = (id, pct) => {
           const el = document.getElementById(id);
           if (el) {
-            el.value = (Math.round(cap * pct * 100) / 100).toFixed(2);
+            el.value = (Math.round(cap * (Number(pct) / 100) * 100) / 100).toFixed(2);
             el.dataset.dirty = '1';
           }
         };
-        setRatioVal('cap-budget-algo', 0.30);
-        setRatioVal('cap-budget-manual', 0.20);
-        setRatioVal('cap-budget-investment', 0.30);
-        setRatioVal('cap-budget-hedge', 0.10);
-        setRatioVal('cap-budget-margin', 0.05);
+        setRatioVal('cap-budget-algo', defRatio.algo ?? 30);
+        setRatioVal('cap-budget-manual', defRatio.manual ?? 20);
+        setRatioVal('cap-budget-investment', defRatio.investment ?? 30);
+        setRatioVal('cap-budget-hedge', defRatio.hedge ?? 10);
+        setRatioVal('cap-budget-margin', defRatio.margin ?? 5);
         updateBudgetLivePreview();
+      });
+    }
+
+    const ratioIds = ['ratio-algo', 'ratio-manual', 'ratio-investment', 'ratio-hedge', 'ratio-margin'];
+    const updateRatioLiveCheck = () => {
+      const vals = ratioIds.map((id) => {
+        const el = document.getElementById(id);
+        const v = el ? parseFloat(el.value) : 0;
+        return Number.isFinite(v) ? v : -1;
+      });
+      const valid = vals.every((v) => v >= 0 && v <= 100);
+      const sum = valid ? Math.round(vals.reduce((a, b) => a + b, 0) * 100) / 100 : 0;
+      const free = Math.round((100 - sum) * 100) / 100;
+      const freeEl = document.getElementById('ratio-free-preview');
+      const chkEl = document.getElementById('ratio-live-check');
+      const saveBtn = document.getElementById('btn-save-default-ratio');
+      if (!valid || sum > 100) {
+        if (freeEl) freeEl.textContent = 'Invalid';
+        if (chkEl) {
+          chkEl.textContent = !valid ? 'All percentages must be between 0% and 100%' : `Exceeds 100% (Total: ${sum.toFixed(1)}%)`;
+          chkEl.className = 'text-[11px] font-mono font-bold text-rose-700';
+        }
+        if (saveBtn) saveBtn.disabled = true;
+      } else {
+        if (freeEl) freeEl.textContent = `${free.toFixed(1)}%`;
+        if (chkEl) {
+          chkEl.textContent = `Total: ${sum.toFixed(1)}% allocated · ${free.toFixed(1)}% Free`;
+          chkEl.className = 'text-[11px] font-mono text-slate-600';
+        }
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    };
+    ratioIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', () => {
+          el.dataset.dirty = '1';
+          updateRatioLiveCheck();
+        });
+      }
+    });
+    const btnRatioResetDef = document.getElementById('btn-ratio-reset-default');
+    if (btnRatioResetDef) {
+      btnRatioResetDef.addEventListener('click', () => {
+        const defs = { 'ratio-algo': 30, 'ratio-manual': 20, 'ratio-investment': 30, 'ratio-hedge': 10, 'ratio-margin': 5 };
+        Object.entries(defs).forEach(([id, v]) => {
+          const el = document.getElementById(id);
+          if (el) { el.value = String(v); el.dataset.dirty = '1'; }
+        });
+        updateRatioLiveCheck();
+      });
+    }
+    const formDefRatio = document.getElementById('form-default-ratio');
+    if (formDefRatio) {
+      formDefRatio.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const saveBtn = document.getElementById('btn-save-default-ratio');
+        const payload = {
+          algo: parseFloat(document.getElementById('ratio-algo')?.value || '0') || 0,
+          manual: parseFloat(document.getElementById('ratio-manual')?.value || '0') || 0,
+          investment: parseFloat(document.getElementById('ratio-investment')?.value || '0') || 0,
+          hedge: parseFloat(document.getElementById('ratio-hedge')?.value || '0') || 0,
+          margin: parseFloat(document.getElementById('ratio-margin')?.value || '0') || 0,
+        };
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          const res = await S().api('/capital/default-ratio', { method: 'POST', body: payload });
+          ratioIds.forEach((id) => { const el = document.getElementById(id); if (el) el.dataset.dirty = ''; });
+          S().showToast((res && res.message) || 'Default ratio saved');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed to save default ratio', true);
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
       });
     }
 

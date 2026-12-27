@@ -298,6 +298,9 @@ try {
         case 'POST /capital/app-setup':
             require_admin($db, $body);
             $capitalCtrl->saveAppSetup($body);
+        case 'POST /capital/default-ratio':
+            require_admin($db, $body);
+            $capitalCtrl->saveDefaultRatio($body);
         case 'POST /capital/prop-hypothesis':
             require_admin($db, $body);
             $capitalCtrl->savePropHypothesis($body);

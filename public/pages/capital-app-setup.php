@@ -39,6 +39,51 @@
     </div>
   </div>
 
+  <!-- Default Capital Allocation Ratio (%) -->
+  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+      <div>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Default Allocation Ratio (%)</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Configure the default department split used on Reset &amp; &ldquo;Apply Default Ratio&rdquo;. Remainder stays in Free Reserve Pool.</p>
+      </div>
+      <button type="button" id="btn-ratio-reset-default" class="text-[11px] font-mono font-semibold text-indigo-600 hover:text-indigo-800 underline underline-offset-2 transition">Reset 30/20/30/10/5</button>
+    </div>
+
+    <form id="form-default-ratio" class="p-4 space-y-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <label class="space-y-1">
+          <span class="text-[11px] font-bold text-indigo-700">Algo (%)</span>
+          <input id="ratio-algo" type="number" step="0.1" min="0" max="100" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-[11px] font-bold text-emerald-700">Manual (%)</span>
+          <input id="ratio-manual" type="number" step="0.1" min="0" max="100" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-[11px] font-bold text-sky-700">Investment (%)</span>
+          <input id="ratio-investment" type="number" step="0.1" min="0" max="100" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-[11px] font-bold text-amber-700">Hedge (%)</span>
+          <input id="ratio-hedge" type="number" step="0.1" min="0" max="100" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-[11px] font-bold text-violet-700">Margin (%)</span>
+          <input id="ratio-margin" type="number" step="0.1" min="0" max="100" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+        </label>
+        <div class="space-y-1">
+          <span class="text-[11px] font-bold text-slate-500">Free Reserve (%)</span>
+          <div id="ratio-free-preview" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs font-bold text-slate-700">5.0%</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <span id="ratio-live-check" class="text-[11px] font-mono text-slate-600">Total: 95.0% allocated · 5.0% Free</span>
+        <button type="submit" id="btn-save-default-ratio" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold shadow-xs transition">Save Default Ratio</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Muted / Collapsible Rare Account Reset (Ignore-State by Default) -->
   <section class="bg-slate-50/70 rounded-xl border border-slate-200/80 overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">

@@ -3305,6 +3305,42 @@ class Database
         return $next;
     }
 
+    public function getDefaultBudgetRatio(): array
+    {
+        $defaults = [
+            'algo' => 30.0,
+            'manual' => 20.0,
+            'investment' => 30.0,
+            'hedge' => 10.0,
+            'margin' => 5.0,
+        ];
+        $raw = $this->getSetting('default_budget_ratio_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            return $defaults;
+        }
+        $out = [];
+        foreach ($defaults as $k => $def) {
+            $out[$k] = isset($decoded[$k]) && is_numeric($decoded[$k])
+                ? round(max(0.0, min(100.0, (float)$decoded[$k])), 2)
+                : $def;
+        }
+        return $out;
+    }
+
+    public function saveDefaultBudgetRatio(array $ratio): array
+    {
+        $clean = [
+            'algo' => round(max(0.0, (float)($ratio['algo'] ?? 0.0)), 2),
+            'manual' => round(max(0.0, (float)($ratio['manual'] ?? 0.0)), 2),
+            'investment' => round(max(0.0, (float)($ratio['investment'] ?? 0.0)), 2),
+            'hedge' => round(max(0.0, (float)($ratio['hedge'] ?? 0.0)), 2),
+            'margin' => round(max(0.0, (float)($ratio['margin'] ?? 0.0)), 2),
+        ];
+        $this->setSetting('default_budget_ratio_json', json_encode($clean, JSON_UNESCAPED_SLASHES));
+        return $clean;
+    }
+
     // ---------- Portfolio Investment Module (Snapshots & Command Queue) ----------
     public function saveInvestmentSnapshot(array $snapshot): void
     {
