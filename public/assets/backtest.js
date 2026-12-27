@@ -12,9 +12,11 @@
     riskModels: [],
     ddModels: [],
     strategies: [],
+    entryModules: [],
     positionSizers: [],
     jobs: [],
     wizardMode: 'single', // 'single' | 'multi'
+    selectedTradeMode: 'scalp',
     multiSymbols: [],
     activeAssetView: 'ALL', // 'ALL' | specific symbol in Multi-Asset results
     activeJobId: null,
@@ -228,6 +230,19 @@
     }
     container.innerHTML = fields.map((f) => {
       const val = c[f.key] !== undefined ? c[f.key] : (f.default ?? '');
+      if (f.type === 'select' || f.type === 'entry_module') {
+        const opts = f.type === 'entry_module'
+          ? (bt.entryModules && bt.entryModules.length ? bt.entryModules : [{ model_id: 'mss_fibo_entry', display_name: 'MSS + 50% Fibo Entry Module' }])
+              .map((em) => ({ value: em.model_id, label: em.display_name || em.model_id }))
+          : (Array.isArray(f.options) ? f.options : []);
+        return `
+          <div class="rm-field" title="${esc(f.help || '')}">
+            <label>${esc(f.label || f.key)}</label>
+            <select class="bt-select" id="bt-st-field-${esc(f.key)}" data-bt-st-key="${esc(f.key)}" data-bt-st-type="${esc(f.type)}">
+              ${opts.map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(val) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+            </select>
+          </div>`;
+      }
       const fType = f.type === 'integer' || f.type === 'number' ? 'number' : 'text';
       const stepAttr = f.step !== undefined ? `step="${esc(f.step)}"` : (f.type === 'integer' ? 'step="1"' : 'step="any"');
       const minAttr = f.min !== undefined ? `min="${esc(f.min)}"` : '';
@@ -237,6 +252,29 @@
           <input type="${fType}" id="bt-st-field-${esc(f.key)}" data-bt-st-key="${esc(f.key)}" data-bt-st-type="${esc(f.type || 'number')}" ${fType === 'number' ? `${stepAttr} ${minAttr}` : ''} value="${esc(val)}" required />
         </div>`;
     }).join('');
+    const modeField = document.getElementById('bt-st-field-mode');
+    if (modeField) {
+      if (bt.selectedTradeMode) modeField.value = bt.selectedTradeMode;
+      modeField.addEventListener('change', (e) => setBtTradeMode(e.target.value, false));
+    }
+  }
+
+  function setBtTradeMode(mode, syncField = true) {
+    const m = (mode === 'intraday' || mode === 'swing') ? mode : 'scalp';
+    bt.selectedTradeMode = m;
+    const tfMap = { scalp: 'M5', intraday: 'M15', swing: 'H1' };
+    const tfEl = document.getElementById('bt-timeframe');
+    if (tfEl && tfEl.value !== tfMap[m]) tfEl.value = tfMap[m];
+    if (syncField) {
+      const modeField = document.getElementById('bt-st-field-mode');
+      if (modeField) modeField.value = m;
+    }
+    document.querySelectorAll('[data-bt-trade-mode]').forEach((b) => {
+      const active = b.dataset.btTradeMode === m;
+      b.className = active
+        ? 'px-2 py-1 rounded-md text-[11px] font-bold bg-indigo-600 text-white'
+        : 'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700';
+    });
   }
 
   function applySizerBlueprint() {
@@ -387,10 +425,10 @@
     const cfg = {};
     document.querySelectorAll('#bt-strategy-fields [data-bt-st-key]').forEach((el) => {
       const k = el.dataset.btStKey;
-      const t = el.dataset.btStType;
+      const t = el.dataset.btStType || 'number';
       if (t === 'integer') cfg[k] = parseInt(el.value, 10);
       else if (t === 'number') cfg[k] = parseFloat(el.value);
-      else cfg[k] = el.value;
+      else cfg[k] = String(el.value || '').trim();
     });
     return cfg;
   }
@@ -1508,11 +1546,12 @@
 
   async function loadBlueprintsAndSymbols() {
     const api = shared().api;
-    const [symRes, rmRes, ddRes, stRes, psRes] = await Promise.all([
+    const [symRes, rmRes, ddRes, stRes, emRes, psRes] = await Promise.all([
       api('/mt5/symbols').catch(() => ({ data: [] })),
       api('/risk-models').catch(() => ({ data: [] })),
       api('/daily-drawdown-models').catch(() => ({ data: [] })),
       api('/strategies').catch(() => ({ data: [] })),
+      api('/entry-modules').catch(() => ({ data: [] })),
       api('/position-sizers').catch(() => ({ data: [] })),
     ]);
 
@@ -1520,6 +1559,9 @@
     bt.riskModels = Array.isArray(rmRes.data) ? rmRes.data : [];
     bt.ddModels = Array.isArray(ddRes.data) ? ddRes.data : [];
     bt.strategies = Array.isArray(stRes.data) ? stRes.data : [];
+    bt.entryModules = Array.isArray(emRes.data) && emRes.data.length
+      ? emRes.data
+      : [{ model_id: 'mss_fibo_entry', display_name: 'MSS + 50% Fibo Entry Module' }];
     bt.positionSizers = Array.isArray(psRes.data) ? psRes.data : [];
 
     const symInput = document.getElementById('bt-symbol-search');
@@ -1581,6 +1623,16 @@
     document.querySelectorAll('[data-bt-asset-mode]').forEach((b) => {
       b.addEventListener('click', () => setWizardAssetMode(b.dataset.btAssetMode));
     });
+    document.querySelectorAll('[data-bt-trade-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => setBtTradeMode(btn.dataset.btTradeMode, true));
+    });
+    const btTfEl = document.getElementById('bt-timeframe');
+    if (btTfEl) {
+      btTfEl.addEventListener('change', () => {
+        const revMap = { M5: 'scalp', M15: 'intraday', H1: 'swing' };
+        if (revMap[btTfEl.value]) setBtTradeMode(revMap[btTfEl.value], true);
+      });
+    }
     const multiSymInput = document.getElementById('bt-multi-symbol-search');
     const multiSymDd = document.getElementById('bt-multi-symbol-dropdown');
     if (multiSymInput && multiSymDd) {
