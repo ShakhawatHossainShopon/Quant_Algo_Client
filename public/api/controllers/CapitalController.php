@@ -954,11 +954,19 @@ class CapitalController
 
         $saved = $this->db->saveAccountBaseline($bal, $freshReset, $resetBudgets);
         if ($freshReset && $resetBudgets !== null) {
-            if ($resetBudgets['manual'] > 0) {
-                $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $resetBudgets['manual']]);
-            }
-            $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $resetBudgets['investment']]);
-            $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $resetBudgets['hedge']]);
+            $this->db->enqueueManualCommand('CONFIGURE_DESK', [
+                'allocated_capital' => $resetBudgets['manual'] > 0 ? $resetBudgets['manual'] : 1.0,
+                'reset_cycle' => true,
+                'reset_daily_safeguard' => true,
+            ]);
+            $this->db->enqueueInvestmentCommand('sync_budget', [
+                'investment_budget_usd' => $resetBudgets['investment'],
+                'fresh_reset' => true,
+            ]);
+            $this->db->enqueueHedgeCommand('sync_budget', [
+                'hedge_budget_usd' => $resetBudgets['hedge'],
+                'fresh_reset' => true,
+            ]);
 
             // Sync dynamic Daily Drawdown dollar limit to match new Notional Account Size
             $propCfg = $this->db->getPropHypothesisSettings();
