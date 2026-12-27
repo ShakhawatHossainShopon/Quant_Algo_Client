@@ -57,7 +57,7 @@
     if (!d) return;
 
     const acc = d.account || d.mt5_account || {};
-    const mt5Bal = Number(acc.balance_usd || acc.balance || d.live_balance_usd || 0);
+    const mt5Bal = Number(d.mt5_balance_usd ?? acc.balance_usd ?? acc.balance ?? d.live_balance_usd ?? 0);
     const hyp = d.prop_hypothesis || {};
     const notionalSize = Number(hyp.virtual_account_size || hyp.notional_account_size || mt5Bal || 0);
     const baseCap = state.basis === 'scaled' && notionalSize > 0 ? notionalSize : mt5Bal;
