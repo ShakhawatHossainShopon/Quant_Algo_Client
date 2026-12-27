@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $routeToTab = [
-    ''                      => 'noc',
+    ''                      => 'capital-allocation',
     'capital-app-setup'     => 'capital-app-setup',
     'capital-allocation'    => 'capital-allocation',
     'capital-pnl'           => 'capital-pnl',
@@ -48,7 +48,7 @@ if ($rawPage === '' && isset($_SERVER['REQUEST_URI'])) {
         $rawPage = $uriPath;
     }
 }
-$activeTab = $routeToTab[$rawPage] ?? 'noc';
+$activeTab = $routeToTab[$rawPage] ?? 'capital-allocation';
 if ($rawPage === '' && empty($_COOKIE['quant_logged_in'])) {
     require __DIR__ . '/home.php';
     exit;
@@ -404,6 +404,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
         <span>Sign Out</span>
       </button>
+      </div>
     </div>
   </aside>
 
@@ -420,10 +421,13 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <div id="mobile-page-subtitle" class="text-[10px] font-mono text-slate-500 truncate"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> · E40-70</div>
         </div>
       </div>
-      <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="mobile-vps-pill" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS</span></span>
+        <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
         <span>Sign Out</span>
       </button>
+      </div>
     </div>
     <!-- Mobile Compact 6-Workspace Switcher -->
     <div class="px-2.5 pb-2">
@@ -683,6 +687,9 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <span id="workspace-page-title" class="font-bold text-slate-900"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?></span>
       </div>
       <div class="flex items-center gap-2.5 text-[11px] font-mono text-slate-500">
+        <span id="desktop-vps-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 font-semibold">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS: —</span>
+        </span>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-700 font-semibold">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Exness MT5 Node
         </span>
@@ -821,7 +828,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=66"></script>
+  <script src="/assets/app.js?v=67"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

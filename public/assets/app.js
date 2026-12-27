@@ -12,8 +12,8 @@
 
   const state = {
     loaded: false,
-    activeTab: 'noc',
-    activeWorkspace: 'vps',
+    activeTab: 'capital-allocation',
+    activeWorkspace: 'capital',
     vps: null,
     riskModels: [],
     riskModelsLoaded: false,
@@ -176,6 +176,26 @@
     badgeEl.textContent = headline;
     reasonEl.textContent = reasonText;
     bannerEl.classList.toggle('hidden', !actionRequired);
+
+    // Compact live VPS status pills in Desktop & Mobile navbars
+    const isOnline = lastHb > 0 && elapsed <= 25 && computed !== 'TRYING_ACTIVE' && sc !== 'TRYING_ACTIVE' && raw !== 'LOW_BATTERY_SHUTDOWN';
+    const isTrying = lastHb > 0 && (computed === 'TRYING_ACTIVE' || sc === 'TRYING_ACTIVE' || ((raw === 'NIGHT_SLEEP' || sc === 'NIGHT_SLEEP' || raw === 'POWER_CUT_SLEEP' || sc === 'POWER_CUT_SLEEP') && elapsed > 25 && elapsed <= 21600));
+    const deskPill = document.getElementById('desktop-vps-pill');
+    const mobPill = document.getElementById('mobile-vps-pill');
+    const dotCls = isOnline ? 'bg-emerald-500' : (isTrying ? 'bg-amber-500' : 'bg-rose-500');
+    const deskTone = isOnline
+      ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
+      : (isTrying ? 'bg-amber-50 border-amber-200/80 text-amber-800' : 'bg-rose-50 border-rose-200/80 text-rose-700');
+    const deskTxt = isOnline ? 'VPS: Online' : (isTrying ? 'VPS: Syncing' : 'VPS: Offline');
+    const mobTxt = isOnline ? 'Online' : (isTrying ? 'Syncing' : 'Offline');
+    if (deskPill) {
+      deskPill.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-semibold ${deskTone}`;
+      deskPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${deskTxt}</span>`;
+    }
+    if (mobPill) {
+      mobPill.className = `inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] font-mono font-bold shrink-0 ${deskTone}`;
+      mobPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span><span>${mobTxt}</span>`;
+    }
 
     const lastText = lastHb > 0 ? `${fmtBdtTime(lastHb)} BDT` : 'Never';
     const dbKb = s.sqlite_size_bytes ? `${(s.sqlite_size_bytes / 1024).toFixed(1)} KB` : '—';
@@ -1649,7 +1669,7 @@
     const qsPage = (new URLSearchParams(window.location.search).get('page') || '').toLowerCase();
     if (qsPage && TAB_URL_MAP[qsPage]) return qsPage;
     const bodyInit = (document.body.dataset.initialTab || '').toLowerCase();
-    return TAB_URL_MAP[bodyInit] ? bodyInit : 'noc';
+    return TAB_URL_MAP[bodyInit] ? bodyInit : 'capital-allocation';
   }
 
   window.addEventListener('popstate', () => {
