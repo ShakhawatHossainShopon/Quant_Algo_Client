@@ -1424,10 +1424,15 @@
       if (String(e.entry_type || '').toUpperCase() !== 'PAYOUT') return '';
       const st = String(e.status || 'CONFIRMED').toUpperCase();
       if (st === 'PENDING') {
-        const expTxt = Number(e.expected_mt5_balance || 0) > 0 ? ` (MT5 ≤ ${fmtUsd(e.expected_mt5_balance)})` : '';
-        return `<span class="px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-800 font-mono text-[9px] font-bold">PENDING${esc(expTxt)}</span>`;
+        return `<span class="px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-800 font-mono text-[9px] font-bold">PENDING</span>`;
       }
       return `<span class="px-1.5 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 font-mono text-[9px] font-bold">CONFIRMED</span>`;
+    };
+
+    const acceptBtnHtml = (e) => {
+      if (String(e.entry_type || '').toUpperCase() !== 'PAYOUT') return '';
+      if (String(e.status || 'CONFIRMED').toUpperCase() !== 'PENDING') return '';
+      return `<button type="button" data-cap-accept-ledger="${esc(e.id)}" class="px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">Accept</button>`;
     };
 
     const mobileCards = entries.map((e) => {
@@ -1442,7 +1447,10 @@
               ${statusBadge(e)}
               <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : (isRes ? 'text-indigo-700' : 'text-amber-800')}">${isDep ? '+' : (isRes ? '→ ' : '-')}${esc(fmtUsd(e.amount_usd))}</strong>
             </div>
-            <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
+            <div class="flex items-center gap-1">
+              ${acceptBtnHtml(e)}
+              <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
+            </div>
           </div>
           <div class="flex items-center justify-between text-[11px] font-mono text-slate-500">
             <span>${esc(e.method || '—')}</span>
@@ -1465,7 +1473,10 @@
           <td class="text-slate-700">${esc(e.method || '—')}</td>
           <td class="text-slate-600 max-w-[260px] truncate" title="${esc(e.note || '')}">${esc(e.note || '—')}</td>
           <td class="text-right">
-            <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
+            <div class="inline-flex items-center gap-1">
+              ${acceptBtnHtml(e)}
+              <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-0.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
+            </div>
           </td>
         </tr>`;
     }).join('');
@@ -1978,6 +1989,21 @@
       const el = document.getElementById(listId);
       if (!el) return;
       el.addEventListener('click', async (e) => {
+        const accBtn = e.target.closest('[data-cap-accept-ledger]');
+        if (accBtn) {
+          const id = parseInt(accBtn.dataset.capAcceptLedger || '0', 10);
+          if (!id) return;
+          accBtn.disabled = true;
+          try {
+            const res = await S().api(`/capital/ledger/${id}/confirm`, { method: 'POST', body: {} });
+            S().showToast((res && res.message) || `Payout #${id} confirmed`);
+            await loadOverview(true);
+          } catch (err) {
+            S().showToast(err.message || 'Failed confirming payout', true);
+            accBtn.disabled = false;
+          }
+          return;
+        }
         const delBtn = e.target.closest('[data-cap-del-ledger]');
         if (!delBtn) return;
         const id = parseInt(delBtn.dataset.capDelLedger || '0', 10);

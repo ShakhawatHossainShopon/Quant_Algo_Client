@@ -2895,6 +2895,33 @@ class Database
         ];
     }
 
+    public function confirmCapitalLedgerEntry(int $id): bool
+    {
+        $nowIso = gmdate('c');
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("UPDATE capital_ledger SET status = 'CONFIRMED', confirmed_at = :ca WHERE id = :id");
+            $stmt->execute([':ca' => $nowIso, ':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+        $data = $this->loadJson();
+        $rows = is_array($data['capital_ledger'] ?? null) ? $data['capital_ledger'] : [];
+        $found = false;
+        foreach ($rows as &$r) {
+            if ((int)($r['id'] ?? 0) === $id) {
+                $r['status'] = 'CONFIRMED';
+                $r['confirmed_at'] = $nowIso;
+                $found = true;
+                break;
+            }
+        }
+        unset($r);
+        if ($found) {
+            $data['capital_ledger'] = $rows;
+            $this->saveJson($data);
+        }
+        return $found;
+    }
+
     public function confirmPendingPayoutsIfMatched(float $currentMt5Balance): int
     {
         if ($currentMt5Balance <= 0) {

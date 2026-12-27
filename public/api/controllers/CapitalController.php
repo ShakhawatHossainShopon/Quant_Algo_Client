@@ -76,7 +76,6 @@ class CapitalController
         $mt5 = $this->readMt5AccountDetails();
         $mt5Balance = $mt5['balance'];
         $mt5Equity = $mt5['equity'];
-        $this->db->confirmPendingPayoutsIfMatched($mt5Balance);
         $deptBudgets = $this->db->getDepartmentBudgets();
 
         // Algo Clients Aggregation + Equity Points
@@ -945,20 +944,24 @@ class CapitalController
             $recordedAt = gmdate('c', $ts);
         }
 
-        $status = 'CONFIRMED';
-        $expectedBal = 0.0;
-        if ($entryType === 'PAYOUT') {
-            $mt5 = $this->readMt5AccountDetails();
-            $mt5Balance = (float)($mt5['balance'] ?? 0.0);
-            $status = 'PENDING';
-            $expectedBal = round(max(0.0, $mt5Balance - $amountUsd), 2);
-        }
-
-        $entry = $this->db->addCapitalLedgerEntry($entryType, $amountUsd, $method, $note, $recordedAt, 0.0, 0.0, '', $status, $expectedBal);
+        $status = $entryType === 'PAYOUT' ? 'PENDING' : 'CONFIRMED';
+        $entry = $this->db->addCapitalLedgerEntry($entryType, $amountUsd, $method, $note, $recordedAt, 0.0, 0.0, '', $status, 0.0);
         $msg = $entryType === 'PAYOUT'
-            ? "Payout of $" . number_format($amountUsd, 2) . " recorded as PENDING (confirms when MT5 <= $" . number_format($expectedBal, 2) . ")"
+            ? "Payout of $" . number_format($amountUsd, 2) . ' recorded as PENDING (click Accept to confirm)'
             : "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded';
         json_response(true, ['entry' => $entry], $msg);
+    }
+
+    public function confirmLedgerPayout(int $id): void
+    {
+        if ($id <= 0) {
+            json_response(false, null, 'Valid ledger entry id required', 400);
+        }
+        $ok = $this->db->confirmCapitalLedgerEntry($id);
+        if (!$ok) {
+            json_response(false, null, "Ledger entry #{$id} not found", 404);
+        }
+        json_response(true, ['id' => $id, 'status' => 'CONFIRMED'], "Payout #{$id} accepted & confirmed");
     }
 
     private function computeProfitBucketSummary(

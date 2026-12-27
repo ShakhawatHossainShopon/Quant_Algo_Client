@@ -115,6 +115,13 @@ try {
     $invCtrl = new InvestmentController($db);
     $hedgeCtrl = new HedgeController($db);
 
+    if (preg_match('#^/capital/ledger/(\d+)/confirm$#', $path, $m)) {
+        if ($method === 'POST') {
+            $body = read_json_body();
+            require_admin($db, $body);
+            $capitalCtrl->confirmLedgerPayout((int)$m[1]);
+        }
+    }
     if (preg_match('#^/capital/ledger/(\d+)$#', $path, $m)) {
         $entryId = (int)$m[1];
         if ($method === 'DELETE') {
