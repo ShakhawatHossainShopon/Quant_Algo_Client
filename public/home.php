@@ -5,8 +5,9 @@ declare(strict_types=1);
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ভেক্ট্রা কোয়ান্ট (Vectra Quant) — কোয়ান্টিটেটিভ ট্রেডিং ও মূলধন ব্যবস্থাপনা</title>
-  <meta name="description" content="ভেক্ট্রা কোয়ান্ট একটি প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং ও ক্যাপিটাল ইঞ্জিনিয়ারিং প্রতিষ্ঠান, যা গাণিতিক মডেল ও কঠোর ঝুঁকি নিয়ন্ত্রণের মাধ্যমে মূলধন পরিচালনা করে।" />
+  <title>লাইকোয়ান্ট (LyQuant) — কোয়ান্টিটেটিভ ট্রেডিং ও মূলধন ব্যবস্থাপনা</title>
+  <meta name="description" content="লাইকোয়ান্ট (LyQuant) একটি প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং ও ক্যাপিটাল ইঞ্জিনিয়ারিং প্রতিষ্ঠান, যা গাণিতিক মডেল ও কঠোর ঝুঁকি নিয়ন্ত্রণের মাধ্যমে মূলধন পরিচালনা করে।" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -73,8 +74,8 @@ declare(strict_types=1);
           </svg>
         </div>
         <div>
-          <div class="text-sm font-black tracking-tight text-slate-900 leading-none">ভেক্ট্রা কোয়ান্ট</div>
-          <div class="text-[10px] font-mono text-slate-500 tracking-wider mt-0.5">VECTRA QUANT</div>
+          <div class="text-sm font-black tracking-tight text-slate-900 leading-none">লাইকোয়ান্ট</div>
+          <div class="text-[10px] font-mono text-slate-500 tracking-wider mt-0.5">LYQUANT</div>
         </div>
       </a>
 
@@ -112,7 +113,7 @@ declare(strict_types=1);
           </h1>
 
           <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-            <strong class="text-slate-900 font-bold">ভেক্ট্রা কোয়ান্ট (Vectra Quant)</strong> একটি প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং প্রতিষ্ঠান। আমরা আবেগ বা অনুমানের বদলে গাণিতিক মডেল, মার্কেট ডেটা বিশ্লেষণ এবং কঠোর ঝুঁকি ব্যবস্থাপনার মাধ্যমে বৈশ্বিক বাজারে মূলধন পরিচালনা করি — যাতে বাজারের যেকোনো পরিস্থিতিতে মূলধন নিরাপদ রেখে স্থিতিশীল ফলাফল পাওয়া যায়।
+            <strong class="text-slate-900 font-bold">লাইকোয়ান্ট (LyQuant)</strong> একটি প্রাইভেট কোয়ান্টিটেটিভ ট্রেডিং প্রতিষ্ঠান। আমরা আবেগ বা অনুমানের বদলে গাণিতিক মডেল, মার্কেট ডেটা বিশ্লেষণ এবং কঠোর ঝুঁকি ব্যবস্থাপনার মাধ্যমে বৈশ্বিক বাজারে মূলধন পরিচালনা করি — যাতে বাজারের যেকোনো পরিস্থিতিতে মূলধন নিরাপদ রেখে স্থিতিশীল ফলাফল পাওয়া যায়।
           </p>
 
           <div class="flex flex-wrap items-center gap-3.5 pt-1">
@@ -151,7 +152,7 @@ declare(strict_types=1);
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
-                  <span class="ml-2 text-[11px] font-mono font-semibold text-slate-500">vectra.market.telemetry</span>
+                  <span class="ml-2 text-[11px] font-mono font-semibold text-slate-500">lyquant.market.telemetry</span>
                 </div>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
@@ -205,7 +206,7 @@ declare(strict_types=1);
           <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">০১ · আমরা কী করি</div>
           <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">আগে মূলধন রক্ষা, তারপর ধারাবাহিক মুনাফা।</h2>
           <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
-            সাধারণ ট্রেডিংয়ে আবেগ ও ভুল সিদ্ধান্তের কারণে মূলধন ঝুঁকিতে পড়ে। ভেক্ট্রা কোয়ান্টে প্রতিটি সিদ্ধান্ত নেওয়া হয় সুনির্দিষ্ট নিয়ম ও গাণিতিক হিসাবের ওপর ভিত্তি করে।
+            সাধারণ ট্রেডিংয়ে আবেগ ও ভুল সিদ্ধান্তের কারণে মূলধন ঝুঁকিতে পড়ে। লাইকোয়ান্ট (LyQuant)-এ প্রতিটি সিদ্ধান্ত নেওয়া হয় সুনির্দিষ্ট নিয়ম ও গাণিতিক হিসাবের ওপর ভিত্তি করে।
           </p>
         </div>
 
@@ -298,7 +299,7 @@ declare(strict_types=1);
           <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">০৩ · ঝুঁকি নিয়ন্ত্রণ</div>
           <h3 class="text-2xl font-bold text-slate-900">আবেগহীন ও শৃঙ্খলাবদ্ধ ব্যবস্থাপনা</h3>
           <p class="text-sm text-slate-600 leading-relaxed">
-            ট্রেডিংয়ে সবচেয়ে বড় ক্ষতি হয় মানুষের তাৎক্ষণিক আবেগ বা নিয়মের বাইরে যাওয়ার কারণে। ভেক্ট্রা কোয়ান্টে প্রতিটি লেনদেন কঠোর প্রি-চেক, স্বয়ংক্রিয় ড্রডাউন সীমা এবং সুরক্ষা গার্ডের অধীনে পরিচালিত হয়।
+            ট্রেডিংয়ে সবচেয়ে বড় ক্ষতি হয় মানুষের তাৎক্ষণিক আবেগ বা নিয়মের বাইরে যাওয়ার কারণে। লাইকোয়ান্টে প্রতিটি লেনদেন কঠোর প্রি-চেক, স্বয়ংক্রিয় ড্রডাউন সীমা এবং সুরক্ষা গার্ডের অধীনে পরিচালিত হয়।
           </p>
           <div class="grid grid-cols-2 gap-3 pt-2 text-xs">
             <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
@@ -316,7 +317,7 @@ declare(strict_types=1);
           <div class="text-xs font-bold uppercase tracking-wider text-indigo-300">০৪ · প্রাইভেট অবকাঠামো</div>
           <h3 class="text-2xl font-bold text-white">সম্পূর্ণ ব্যক্তিগত প্রোপ্রাইটারি সিস্টেম</h3>
           <p class="text-sm text-slate-300 leading-relaxed">
-            ভেক্ট্রা কোয়ান্ট শুধুমাত্র নিজস্ব মূলধন পরিচালনার জন্য নির্মিত একটি প্রাইভেট ট্রেডিং সিস্টেম। এটি ডেডিকেটেড সার্ভারে পরিচালিত হয় এবং এর অভ্যন্তরীণ কৌশল, গাণিতিক প্যারামিটার ও অ্যালগরিদম সম্পূর্ণ গোপনীয় রাখা হয়।
+            লাইকোয়ান্ট (LyQuant) শুধুমাত্র নিজস্ব মূলধন পরিচালনার জন্য নির্মিত একটি প্রাইভেট ট্রেডিং সিস্টেম। এটি ডেডিকেটেড সার্ভারে পরিচালিত হয় এবং এর অভ্যন্তরীণ কৌশল, গাণিতিক প্যারামিটার ও অ্যালগরিদম সম্পূর্ণ গোপনীয় রাখা হয়।
           </p>
           <div class="pt-3 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800">
             <div class="text-xs text-slate-400">
@@ -333,7 +334,7 @@ declare(strict_types=1);
 
   <footer class="border-t border-slate-200/80 bg-[#FAFBFD] py-8">
     <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-      <span>&copy; <?= date('Y') ?> ভেক্ট্রা কোয়ান্ট (Vectra Quant) · প্রাইভেট কোয়ান্টিটেটিভ ক্যাপিটাল ইঞ্জিনিয়ারিং</span>
+      <span>&copy; <?= date('Y') ?> লাইকোয়ান্ট (LyQuant) · প্রাইভেট কোয়ান্টিটেটিভ ক্যাপিটাল ইঞ্জিনিয়ারিং</span>
       <span class="font-mono">trade.ponno-stack.shop · Private Infrastructure</span>
     </div>
   </footer>

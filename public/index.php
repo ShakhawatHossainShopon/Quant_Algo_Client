@@ -149,7 +149,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> — Quant Algo VPS</title>
+  <title><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> — LyQuant</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -181,7 +182,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-[14px] font-extrabold tracking-tight text-slate-900 truncate">QUANT ALGO</span>
+            <span class="text-[14px] font-extrabold tracking-tight text-slate-900 truncate">LYQUANT</span>
             <span class="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 font-mono text-[9px] font-bold text-indigo-700">v<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?></span>
           </div>
           <div class="text-[11px] font-mono font-medium text-slate-500 truncate">VPS NOC · E40-70</div>
@@ -421,7 +422,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-[13px] font-extrabold tracking-tight text-slate-900 leading-tight truncate">QUANT ALGO</span>
+            <span class="text-[13px] font-extrabold tracking-tight text-slate-900 leading-tight truncate">LYQUANT</span>
             <span class="px-1 py-0.5 rounded bg-indigo-50 border border-indigo-200/80 font-mono text-[9px] font-bold text-indigo-700 leading-none">v<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?></span>
           </div>
           <div id="mobile-page-subtitle" class="text-[10px] font-mono text-slate-500 truncate"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> · E40-70</div>
@@ -828,7 +829,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=65"></script>
+  <script src="/assets/app.js?v=66"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

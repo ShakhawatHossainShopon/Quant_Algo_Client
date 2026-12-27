@@ -5,7 +5,8 @@ declare(strict_types=1);
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Operator Sign In — Vectra Quant</title>
+  <title>Operator Sign In — LyQuant</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -34,7 +35,7 @@ declare(strict_types=1);
         </svg>
       </div>
       <div class="min-w-0">
-        <h1 class="text-lg font-extrabold tracking-tight text-slate-900">VECTRA QUANT</h1>
+        <h1 class="text-lg font-extrabold tracking-tight text-slate-900">LYQUANT</h1>
         <p class="text-xs font-mono text-slate-500 truncate">Operator Control Terminal · Sign In</p>
       </div>
     </div>
@@ -59,7 +60,7 @@ declare(strict_types=1);
     </form>
 
     <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-slate-400">
-      <a href="/home" class="hover:text-slate-700 transition">&larr; Vectra Quant Home</a>
+      <a href="/home" class="hover:text-slate-700 transition">&larr; LyQuant Home</a>
       <span>trade.ponno-stack.shop</span>
     </div>
   </main>

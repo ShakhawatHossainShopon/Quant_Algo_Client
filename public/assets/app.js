@@ -1595,7 +1595,7 @@
     if (pageTitleEl) pageTitleEl.textContent = title;
     const mobSubEl = document.getElementById('mobile-page-subtitle');
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
-    document.title = `${title} — Quant Algo VPS`;
+    document.title = `${title} — LyQuant`;
 
     ['capital-app-setup', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
