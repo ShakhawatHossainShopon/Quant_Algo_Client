@@ -690,6 +690,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Exness MT5 Node
         </span>
         <span class="px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80">UTC+6 BDT</span>
+        <a href="/login.php" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-200/80 text-slate-700 font-semibold transition">Public Site &#8599;</a>
         <span class="px-2 py-1 rounded-md bg-indigo-50 border border-indigo-200/80 text-indigo-700 font-bold">v<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?></span>
       </div>
     </div>

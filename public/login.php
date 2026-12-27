@@ -224,13 +224,38 @@ declare(strict_types=1);
 
   <script>
     (function () {
-      if (localStorage.getItem('quant_token')) {
-        window.location.replace('/');
-        return;
-      }
       const form = document.getElementById('login-form');
       const errBox = document.getElementById('login-error');
       const btn = document.getElementById('login-btn');
+      const existingToken = localStorage.getItem('quant_token');
+
+      if (existingToken && form) {
+        let adminName = 'Operator';
+        try {
+          const adm = JSON.parse(localStorage.getItem('quant_admin') || '{}');
+          if (adm && adm.username) adminName = adm.username;
+        } catch (e) {}
+        form.innerHTML = `
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3 text-center">
+            <div class="text-xs font-bold text-emerald-800">Authenticated as <span class="font-mono">${adminName}</span></div>
+            <a href="/" class="block w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-indigo-700 text-sm font-bold text-white shadow-sm transition-colors">
+              Enter Control Terminal &rarr;
+            </a>
+            <button type="button" id="btn-site-logout" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600 underline underline-offset-2 transition">
+              Sign Out
+            </button>
+          </div>
+        `;
+        const loBtn = document.getElementById('btn-site-logout');
+        if (loBtn) {
+          loBtn.addEventListener('click', () => {
+            localStorage.removeItem('quant_token');
+            localStorage.removeItem('quant_admin');
+            window.location.reload();
+          });
+        }
+        return;
+      }
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
