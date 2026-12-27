@@ -4,7 +4,7 @@
   const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const state = {
     rawData: null,
-    selectedYear: String(new Date().getFullYear()),
+    selectedYear: '',
   };
 
   function esc(s) {
@@ -51,23 +51,43 @@
     const notionalSize = Number(hyp.virtual_account_size || hyp.notional_account_size || mt5Bal || 0);
 
     const pt = d.pnl_timeline || {};
+    const hero = pt.current_month_hero || {};
     const monthlyRows = Array.isArray(pt.monthly) ? pt.monthly : [];
     const yearlyRows = Array.isArray(pt.yearly) ? pt.yearly : [];
 
-    // Build available years
-    const yearsSet = new Set();
-    const curYearStr = String(new Date().getFullYear());
-    yearsSet.add(curYearStr);
+    // Map YYYY-MM -> monthlyRow (and ensure current_month_hero is always included)
+    const byMonthKey = {};
     monthlyRows.forEach((mr) => {
-      const y = String(mr.key || '').slice(0, 4);
+      if (mr.key) byMonthKey[String(mr.key)] = mr;
+    });
+    if (hero.month_key && !byMonthKey[String(hero.month_key)]) {
+      byMonthKey[String(hero.month_key)] = {
+        key: hero.month_key,
+        trades: hero.trades || 0,
+        realized_pnl: hero.realized_pnl || 0,
+        win_rate_pct: hero.win_rate_pct || 0,
+        prop_pnl_pct: hero.prop_pnl_pct,
+      };
+    }
+
+    // Build available years from actual server data first
+    const yearsSet = new Set();
+    if (hero.month_key && /^\d{4}/.test(String(hero.month_key))) {
+      yearsSet.add(String(hero.month_key).slice(0, 4));
+    }
+    Object.keys(byMonthKey).forEach((mk) => {
+      const y = mk.slice(0, 4);
       if (/^\d{4}$/.test(y)) yearsSet.add(y);
     });
     yearlyRows.forEach((yr) => {
       const y = String(yr.key || '').slice(0, 4);
       if (/^\d{4}$/.test(y)) yearsSet.add(y);
     });
+    if (yearsSet.size === 0) yearsSet.add(String(new Date().getFullYear()));
     const yearsList = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
-    if (!yearsList.includes(state.selectedYear)) state.selectedYear = yearsList[0];
+    if (!state.selectedYear || !yearsList.includes(state.selectedYear)) {
+      state.selectedYear = yearsList[0];
+    }
 
     const yrSel = el('cy-year-select');
     if (yrSel) {
@@ -77,12 +97,6 @@
     if (el('cy-notional-pill')) el('cy-notional-pill').textContent = `Notional: ${fmtMoney(notionalSize)}`;
     if (el('cy-hero-title')) el('cy-hero-title').textContent = `Yearly PnL % — ${state.selectedYear} Big Picture`;
     if (el('cy-grid-title')) el('cy-grid-title').textContent = `${state.selectedYear} · 12-Month Breakdown (Jan – Dec)`;
-
-    // Map YYYY-MM -> monthlyRow
-    const byMonthKey = {};
-    monthlyRows.forEach((mr) => {
-      if (mr.key) byMonthKey[String(mr.key)] = mr;
-    });
 
     let yearUsd = 0;
     let yearTrades = 0;
