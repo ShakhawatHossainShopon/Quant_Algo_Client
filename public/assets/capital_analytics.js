@@ -426,7 +426,16 @@
 
     renderAlgoBreakdown(Array.isArray(algo.clients_breakdown) ? algo.clients_breakdown : []);
 
-    // ---------- 2) Profit & Payouts Page ----------
+    // ---------- 2) Profit & Payouts + Profit Bucket ----------
+    const pb = d.profit_bucket || {};
+    ui.profitBucketAvail = Number(pb.available_usd || 0);
+    setText('ca-bucket-pill', `Profit Bucket: ${fmtUsd(pb.available_usd || 0)}`);
+    setText('pb-available', fmtUsd(pb.available_usd || 0));
+    setText('pb-sources-sub', `Algo: ${fmtUsd(pb.algo_profit || 0)} · Manual: ${fmtUsd(pb.manual_profit || 0)}`);
+    setText('pb-pending', fmtUsd(pb.pending_payouts || 0));
+    setText('pb-confirmed', fmtUsd(pb.confirmed_payouts || 0));
+    setText('pb-moved', fmtUsd(pb.moved_to_reserve || 0));
+
     setText('pp-kpi-payouts', fmtUsd(totalPay));
     setText('pp-kpi-deposited', fmtUsd(totalDep));
     setText('pp-kpi-principal', fmtUsd(netPrin));
@@ -1383,18 +1392,34 @@
       return;
     }
 
-    const typeBadge = (et) => String(et || '').toUpperCase() === 'DEPOSIT'
-      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-      : 'bg-amber-50 border-amber-200 text-amber-800';
+    const typeBadge = (et) => {
+      const up = String(et || '').toUpperCase();
+      if (up === 'DEPOSIT') return 'bg-emerald-50 border-emerald-200 text-emerald-700';
+      if (up === 'BUCKET_TO_RESERVE') return 'bg-indigo-50 border-indigo-200 text-indigo-700';
+      return 'bg-amber-50 border-amber-200 text-amber-800';
+    };
+
+    const statusBadge = (e) => {
+      if (String(e.entry_type || '').toUpperCase() !== 'PAYOUT') return '';
+      const st = String(e.status || 'CONFIRMED').toUpperCase();
+      if (st === 'PENDING') {
+        const expTxt = Number(e.expected_mt5_balance || 0) > 0 ? ` (MT5 ≤ ${fmtUsd(e.expected_mt5_balance)})` : '';
+        return `<span class="px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-800 font-mono text-[9px] font-bold">PENDING${esc(expTxt)}</span>`;
+      }
+      return `<span class="px-1.5 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 font-mono text-[9px] font-bold">CONFIRMED</span>`;
+    };
 
     const mobileCards = entries.map((e) => {
-      const isDep = String(e.entry_type).toUpperCase() === 'DEPOSIT';
+      const et = String(e.entry_type || '').toUpperCase();
+      const isDep = et === 'DEPOSIT';
+      const isRes = et === 'BUCKET_TO_RESERVE';
       return `
         <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-3 space-y-1.5 text-left">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(e.entry_type)}">${esc(e.entry_type)}</span>
-              <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : 'text-amber-800'}">${isDep ? '+' : '-'}${esc(fmtUsd(e.amount_usd))}</strong>
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(et)}">${esc(isRes ? 'BUCKET -> RESERVE' : et)}</span>
+              ${statusBadge(e)}
+              <strong class="font-mono text-sm ${isDep ? 'text-emerald-700' : (isRes ? 'text-indigo-700' : 'text-amber-800')}">${isDep ? '+' : (isRes ? '→ ' : '-')}${esc(fmtUsd(e.amount_usd))}</strong>
             </div>
             <button type="button" data-cap-del-ledger="${esc(e.id)}" class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
           </div>
@@ -1407,13 +1432,15 @@
     }).join('');
 
     const desktopRows = entries.map((e) => {
-      const isDep = String(e.entry_type).toUpperCase() === 'DEPOSIT';
+      const et = String(e.entry_type || '').toUpperCase();
+      const isDep = et === 'DEPOSIT';
+      const isRes = et === 'BUCKET_TO_RESERVE';
       return `
         <tr>
           <td class="text-slate-500 font-mono">#${esc(e.id)}</td>
           <td class="font-mono text-slate-600">${esc(fmtDateBdt(e.recorded_at))}</td>
-          <td><span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(e.entry_type)}">${esc(e.entry_type)}</span></td>
-          <td class="font-mono font-extrabold ${isDep ? 'text-emerald-700' : 'text-amber-800'}">${isDep ? '+' : '-'}${esc(fmtUsd(e.amount_usd))}</td>
+          <td><div class="flex flex-wrap items-center gap-1"><span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-extrabold uppercase ${typeBadge(et)}">${esc(isRes ? 'BUCKET -> RESERVE' : et)}</span>${statusBadge(e)}</div></td>
+          <td class="font-mono font-extrabold ${isDep ? 'text-emerald-700' : (isRes ? 'text-indigo-700' : 'text-amber-800')}">${isDep ? '+' : (isRes ? '→ ' : '-')}${esc(fmtUsd(e.amount_usd))}</td>
           <td class="text-slate-700">${esc(e.method || '—')}</td>
           <td class="text-slate-600 max-w-[260px] truncate" title="${esc(e.note || '')}">${esc(e.note || '—')}</td>
           <td class="text-right">
@@ -1833,6 +1860,53 @@
           S().showToast(err.message || 'Failed to record ledger entry', true);
         } finally {
           if (btn) btn.disabled = false;
+        }
+      });
+    }
+
+    const btnPbPrefill = document.getElementById('btn-pb-prefill-payout');
+    if (btnPbPrefill) {
+      btnPbPrefill.addEventListener('click', () => {
+        const avail = Number(ui.profitBucketAvail || 0);
+        const typeEl = document.getElementById('cap-ledger-type');
+        const amtEl = document.getElementById('cap-ledger-amount');
+        const noteEl = document.getElementById('cap-ledger-note');
+        if (typeEl) typeEl.value = 'PAYOUT';
+        if (amtEl) {
+          amtEl.value = avail > 0 ? avail.toFixed(2) : '';
+          amtEl.focus();
+        }
+        if (noteEl && !noteEl.value) noteEl.value = 'Profit Bucket Payout';
+      });
+    }
+
+    const btnPbMove = document.getElementById('btn-pb-move-reserve');
+    if (btnPbMove) {
+      btnPbMove.addEventListener('click', async () => {
+        const avail = Number(ui.profitBucketAvail || 0);
+        if (avail <= 0) {
+          S().showToast('No available profit in Profit Bucket to move', true);
+          return;
+        }
+        const raw = prompt(`Move how much USD from Profit Bucket to Free Reserve Pool? (Max $${avail.toFixed(2)})`, avail.toFixed(2));
+        if (!raw) return;
+        const amt = parseFloat(raw);
+        if (!Number.isFinite(amt) || amt <= 0 || amt > avail + 0.01) {
+          S().showToast(`Enter an amount between $0.01 and $${avail.toFixed(2)}`, true);
+          return;
+        }
+        btnPbMove.disabled = true;
+        try {
+          const res = await S().api('/capital/bucket-to-reserve', {
+            method: 'POST',
+            body: { amount_usd: amt, note: 'Moved from Profit Bucket to Free Reserve Pool' },
+          });
+          S().showToast((res && res.message) || 'Moved to Free Reserve Pool');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed moving from Profit Bucket', true);
+        } finally {
+          btnPbMove.disabled = false;
         }
       });
     }

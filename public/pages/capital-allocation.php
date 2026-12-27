@@ -26,7 +26,10 @@
       <div class="p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Unbudgeted Free Reserve Pool</div>
         <div id="ca-kpi-free" class="mt-1 text-xl font-extrabold font-mono text-emerald-700 tabular-nums">$0.00</div>
-        <div id="ca-kpi-free-prop" class="mt-1 text-xs font-mono text-slate-500">Available to allocate</div>
+        <div class="mt-1 flex flex-wrap items-center gap-1.5">
+          <span id="ca-kpi-free-prop" class="text-xs font-mono text-slate-500">Available to allocate</span>
+          <span id="ca-bucket-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 font-mono text-[10px] font-bold text-indigo-700">Profit Bucket: $0.00</span>
+        </div>
       </div>
     </div>
 

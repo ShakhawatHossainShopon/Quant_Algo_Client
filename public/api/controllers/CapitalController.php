@@ -76,6 +76,7 @@ class CapitalController
         $mt5 = $this->readMt5AccountDetails();
         $mt5Balance = $mt5['balance'];
         $mt5Equity = $mt5['equity'];
+        $this->db->confirmPendingPayoutsIfMatched($mt5Balance);
         $deptBudgets = $this->db->getDepartmentBudgets();
 
         // Algo Clients Aggregation + Equity Points
@@ -783,11 +784,30 @@ class CapitalController
             'ledger_summary' => [
                 'total_deposited' => $totalDeposited,
                 'total_payouts' => $totalPayouts,
+                'pending_payouts' => (float)($ledgerTotals['pending_payouts'] ?? 0.0),
+                'bucket_to_reserve' => (float)($ledgerTotals['bucket_to_reserve'] ?? 0.0),
                 'net_principal' => $netPrincipal,
                 'true_account_growth_usd' => $trueGrowth,
                 'has_ledger_entries' => $hasLedgerActivity,
                 'entry_count' => (int)$ledgerTotals['entry_count'],
             ],
+            'profit_bucket' => (function () use ($algoReal, $manualReal, $totalPayouts, $ledgerTotals) {
+                $algoP = round(max(0.0, $algoReal), 2);
+                $manP = round(max(0.0, $manualReal), 2);
+                $gross = round(max(0.0, $algoReal + $manualReal), 2);
+                $pending = round((float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
+                $moved = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
+                $avail = round(max(0.0, $gross - $totalPayouts - $pending - $moved), 2);
+                return [
+                    'algo_profit' => $algoP,
+                    'manual_profit' => $manP,
+                    'gross_profit' => $gross,
+                    'confirmed_payouts' => round($totalPayouts, 2),
+                    'pending_payouts' => $pending,
+                    'moved_to_reserve' => $moved,
+                    'available_usd' => $avail,
+                ];
+            })(),
             'entries' => $entries,
         ], 'Capital overview retrieved');
     }
@@ -935,8 +955,42 @@ class CapitalController
             $recordedAt = gmdate('c', $ts);
         }
 
-        $entry = $this->db->addCapitalLedgerEntry($entryType, $amountUsd, $method, $note, $recordedAt);
-        json_response(true, ['entry' => $entry], "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded');
+        $status = 'CONFIRMED';
+        $expectedBal = 0.0;
+        if ($entryType === 'PAYOUT') {
+            $mt5 = $this->readMt5AccountDetails();
+            $mt5Balance = (float)($mt5['balance'] ?? 0.0);
+            $status = 'PENDING';
+            $expectedBal = round(max(0.0, $mt5Balance - $amountUsd), 2);
+        }
+
+        $entry = $this->db->addCapitalLedgerEntry($entryType, $amountUsd, $method, $note, $recordedAt, 0.0, 0.0, '', $status, $expectedBal);
+        $msg = $entryType === 'PAYOUT'
+            ? "Payout of $" . number_format($amountUsd, 2) . " recorded as PENDING (confirms when MT5 <= $" . number_format($expectedBal, 2) . ")"
+            : "{$entryType} of $" . number_format($amountUsd, 2) . ' recorded';
+        json_response(true, ['entry' => $entry], $msg);
+    }
+
+    public function moveBucketToReserve(array $body): void
+    {
+        if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
+            json_response(false, null, 'amount_usd must be a positive number', 400);
+        }
+        $amountUsd = round((float)$body['amount_usd'], 2);
+        $note = trim((string)($body['note'] ?? 'Moved from Profit Bucket to Free Reserve Pool'));
+        $entry = $this->db->addCapitalLedgerEntry(
+            'BUCKET_TO_RESERVE',
+            $amountUsd,
+            'Internal',
+            $note,
+            gmdate('c'),
+            0.0,
+            $amountUsd,
+            'reserve',
+            'CONFIRMED',
+            0.0
+        );
+        json_response(true, ['entry' => $entry], "Moved $" . number_format($amountUsd, 2) . " from Profit Bucket to Free Reserve Pool");
     }
 
     public function deleteLedgerEntry(int $id): void

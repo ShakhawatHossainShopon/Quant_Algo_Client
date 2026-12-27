@@ -336,6 +336,9 @@ class Database
                 payout_amount REAL NOT NULL DEFAULT 0,
                 reinvest_amount REAL NOT NULL DEFAULT 0,
                 target_department TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'CONFIRMED',
+                expected_mt5_balance REAL NOT NULL DEFAULT 0,
+                confirmed_at TEXT NOT NULL DEFAULT '',
                 method TEXT NOT NULL DEFAULT '',
                 note TEXT NOT NULL DEFAULT '',
                 recorded_at TEXT NOT NULL,
@@ -395,6 +398,9 @@ class Database
             'payout_amount' => 'REAL NOT NULL DEFAULT 0',
             'reinvest_amount' => 'REAL NOT NULL DEFAULT 0',
             'target_department' => "TEXT NOT NULL DEFAULT ''",
+            'status' => "TEXT NOT NULL DEFAULT 'CONFIRMED'",
+            'expected_mt5_balance' => 'REAL NOT NULL DEFAULT 0',
+            'confirmed_at' => "TEXT NOT NULL DEFAULT ''",
         ] as $colName => $colDef) {
             if (!isset($clCols[$colName])) {
                 $this->pdo->exec("ALTER TABLE capital_ledger ADD COLUMN {$colName} {$colDef}");
@@ -2818,6 +2824,9 @@ class Database
             'payout_amount' => $payAmt,
             'reinvest_amount' => $reinvAmt,
             'target_department' => strtolower((string)($r['target_department'] ?? '')),
+            'status' => strtoupper((string)($r['status'] ?? 'CONFIRMED')),
+            'expected_mt5_balance' => round((float)($r['expected_mt5_balance'] ?? 0.0), 2),
+            'confirmed_at' => (string)($r['confirmed_at'] ?? ''),
             'method' => (string)($r['method'] ?? ''),
             'note' => (string)($r['note'] ?? ''),
             'recorded_at' => (string)($r['recorded_at'] ?? ''),
@@ -2853,27 +2862,77 @@ class Database
     {
         $deposited = 0.0;
         $payouts = 0.0;
-        $reinvested = 0.0;
+        $pendingPayouts = 0.0;
+        $bucketToReserve = 0.0;
         $count = 0;
 
         $rows = $this->listCapitalLedger(200);
         foreach ($rows as $r) {
             $et = strtoupper((string)($r['entry_type'] ?? ''));
+            $st = strtoupper((string)($r['status'] ?? 'CONFIRMED'));
             $amt = (float)($r['amount_usd'] ?? 0.0);
             $count++;
             if ($et === 'DEPOSIT') {
                 $deposited += $amt;
             } elseif ($et === 'PAYOUT') {
-                $payouts += $amt;
+                if ($st === 'PENDING') {
+                    $pendingPayouts += $amt;
+                } else {
+                    $payouts += $amt;
+                }
+            } elseif ($et === 'BUCKET_TO_RESERVE') {
+                $bucketToReserve += $amt;
             }
         }
 
         return [
             'total_deposited' => round($deposited, 2),
             'total_payouts' => round($payouts, 2),
+            'pending_payouts' => round($pendingPayouts, 2),
+            'bucket_to_reserve' => round($bucketToReserve, 2),
             'net_principal' => round($deposited - $payouts, 2),
             'entry_count' => $count,
         ];
+    }
+
+    public function confirmPendingPayoutsIfMatched(float $currentMt5Balance): int
+    {
+        if ($currentMt5Balance <= 0) {
+            return 0;
+        }
+        $nowIso = gmdate('c');
+        $confirmed = 0;
+        if ($this->isSqlite()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE capital_ledger
+                SET status = 'CONFIRMED', confirmed_at = :ca
+                WHERE entry_type = 'PAYOUT'
+                  AND status = 'PENDING'
+                  AND expected_mt5_balance > 0
+                  AND :bal <= (expected_mt5_balance + 0.01)
+            ");
+            $stmt->execute([':ca' => $nowIso, ':bal' => $currentMt5Balance]);
+            return $stmt->rowCount();
+        }
+        $data = $this->loadJson();
+        $rows = is_array($data['capital_ledger'] ?? null) ? $data['capital_ledger'] : [];
+        foreach ($rows as &$r) {
+            if (strtoupper((string)($r['entry_type'] ?? '')) === 'PAYOUT'
+                && strtoupper((string)($r['status'] ?? 'CONFIRMED')) === 'PENDING'
+                && (float)($r['expected_mt5_balance'] ?? 0) > 0
+                && $currentMt5Balance <= ((float)$r['expected_mt5_balance'] + 0.01)
+            ) {
+                $r['status'] = 'CONFIRMED';
+                $r['confirmed_at'] = $nowIso;
+                $confirmed++;
+            }
+        }
+        unset($r);
+        if ($confirmed > 0) {
+            $data['capital_ledger'] = $rows;
+            $this->saveJson($data);
+        }
+        return $confirmed;
     }
 
     public function addCapitalLedgerEntry(
@@ -2884,10 +2943,17 @@ class Database
         ?string $recordedAt = null,
         float $payoutAmount = 0.0,
         float $reinvestAmount = 0.0,
-        string $targetDepartment = ''
+        string $targetDepartment = '',
+        string $status = 'CONFIRMED',
+        float $expectedMt5Balance = 0.0
     ): array {
         $etRaw = strtoupper(trim($entryType));
-        $et = in_array($etRaw, ['PAYOUT', 'DEPOSIT', 'REINVEST', 'PROFIT_SPLIT'], true) ? $etRaw : 'PAYOUT';
+        $et = in_array($etRaw, ['PAYOUT', 'DEPOSIT', 'REINVEST', 'PROFIT_SPLIT', 'BUCKET_TO_RESERVE'], true) ? $etRaw : 'PAYOUT';
+        $stRaw = strtoupper(trim($status));
+        $st = in_array($stRaw, ['PENDING', 'CONFIRMED'], true) ? $stRaw : 'CONFIRMED';
+        $expBal = round(max(0.0, $expectedMt5Balance), 2);
+        $nowIso = gmdate('c');
+        $confAt = ($st === 'CONFIRMED') ? $nowIso : '';
         $amt = round($amountUsd, 2);
         $payAmt = round(max(0.0, $payoutAmount), 2);
         $reinvAmt = round(max(0.0, $reinvestAmount), 2);
@@ -2905,8 +2971,8 @@ class Database
 
         if ($this->isSqlite()) {
             $stmt = $this->pdo->prepare("
-                INSERT INTO capital_ledger (entry_type, amount_usd, payout_amount, reinvest_amount, target_department, method, note, recorded_at, created_at)
-                VALUES (:et, :amt, :pay, :reinv, :td, :m, :n, :rec, :ca)
+                INSERT INTO capital_ledger (entry_type, amount_usd, payout_amount, reinvest_amount, target_department, status, expected_mt5_balance, confirmed_at, method, note, recorded_at, created_at)
+                VALUES (:et, :amt, :pay, :reinv, :td, :st, :expb, :ca_conf, :m, :n, :rec, :ca)
             ");
             $stmt->execute([
                 ':et' => $et,
@@ -2914,6 +2980,9 @@ class Database
                 ':pay' => $payAmt,
                 ':reinv' => $reinvAmt,
                 ':td' => $targetClean,
+                ':st' => $st,
+                ':expb' => $expBal,
+                ':ca_conf' => $confAt,
                 ':m' => $methodClean,
                 ':n' => $noteClean,
                 ':rec' => $recIso,
@@ -2927,6 +2996,9 @@ class Database
                 'payout_amount' => $payAmt,
                 'reinvest_amount' => $reinvAmt,
                 'target_department' => $targetClean,
+                'status' => $st,
+                'expected_mt5_balance' => $expBal,
+                'confirmed_at' => $confAt,
                 'method' => $methodClean,
                 'note' => $noteClean,
                 'recorded_at' => $recIso,
@@ -2947,6 +3019,9 @@ class Database
             'payout_amount' => $payAmt,
             'reinvest_amount' => $reinvAmt,
             'target_department' => $targetClean,
+            'status' => $st,
+            'expected_mt5_balance' => $expBal,
+            'confirmed_at' => $confAt,
             'method' => $methodClean,
             'note' => $noteClean,
             'recorded_at' => $recIso,

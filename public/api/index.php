@@ -297,6 +297,9 @@ try {
         case 'POST /capital/ledger':
             require_admin($db, $body);
             $capitalCtrl->addLedgerEntry($body);
+        case 'POST /capital/bucket-to-reserve':
+            require_admin($db, $body);
+            $capitalCtrl->moveBucketToReserve($body);
 
         // Portfolio Investment routes (Phase 1, 2, 3 & Analytics)
         case 'GET /investment/snapshot':
