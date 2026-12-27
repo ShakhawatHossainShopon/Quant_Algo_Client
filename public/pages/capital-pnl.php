@@ -31,13 +31,6 @@
           <div id="pnl-hero-wr" class="text-xs font-bold text-slate-800">0.0% WR (0T)</div>
           <div id="pnl-hero-days" class="text-[11px] text-slate-500 mt-0.5">0 Green · 0 Red Days</div>
         </div>
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-2 flex items-center gap-3">
-          <div class="font-mono">
-            <div class="text-[10px] font-bold uppercase text-emerald-800">Available Payout</div>
-            <strong id="pnl-pay-eligible" class="text-base font-extrabold text-emerald-700">$0.00</strong>
-          </div>
-          <button type="button" id="btn-pnl-go-payout" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">Payout &rarr;</button>
-        </div>
       </div>
     </div>
   </section>
