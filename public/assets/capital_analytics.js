@@ -435,6 +435,10 @@
     setText('pb-pending', fmtUsd(pb.pending_payouts || 0));
     setText('pb-confirmed', fmtUsd(pb.confirmed_payouts || 0));
     setText('pb-moved', fmtUsd(pb.moved_to_reserve || 0));
+    const btnPbPay = document.getElementById('btn-pb-pay-submit');
+    const btnPbRes = document.getElementById('btn-pb-move-reserve');
+    if (btnPbPay) btnPbPay.disabled = ui.profitBucketAvail <= 0;
+    if (btnPbRes) btnPbRes.disabled = ui.profitBucketAvail <= 0;
     setText('pb-gross-lbl', `Gross Realized Profit: ${fmtUsd(pb.gross_profit || 0)}`);
     const grossDen = Math.max(0.01, Number(pb.gross_profit || 0));
     const setBarW = (id, v) => {
@@ -1901,9 +1905,14 @@
     if (formPbPay) {
       formPbPay.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const avail = Number(ui.profitBucketAvail || 0);
         const amt = parseFloat(document.getElementById('pb-pay-amount')?.value || '0');
-        if (!Number.isFinite(amt) || amt <= 0) {
-          S().showToast('Enter a positive payout amount', true);
+        if (avail <= 0) {
+          S().showToast('Profit Bucket is empty ($0.00)', true);
+          return;
+        }
+        if (!Number.isFinite(amt) || amt <= 0 || amt > avail + 0.01) {
+          S().showToast(`Enter an amount between $0.01 and $${avail.toFixed(2)}`, true);
           return;
         }
         const btn = document.getElementById('btn-pb-pay-submit');
@@ -1935,7 +1944,11 @@
         e.preventDefault();
         const avail = Number(ui.profitBucketAvail || 0);
         const amt = parseFloat(document.getElementById('pb-res-amount')?.value || '0');
-        if (!Number.isFinite(amt) || amt <= 0 || (avail > 0 && amt > avail + 0.01)) {
+        if (avail <= 0) {
+          S().showToast('Profit Bucket is empty ($0.00)', true);
+          return;
+        }
+        if (!Number.isFinite(amt) || amt <= 0 || amt > avail + 0.01) {
           S().showToast(`Enter an amount between $0.01 and $${avail.toFixed(2)}`, true);
           return;
         }

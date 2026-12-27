@@ -791,23 +791,7 @@ class CapitalController
                 'has_ledger_entries' => $hasLedgerActivity,
                 'entry_count' => (int)$ledgerTotals['entry_count'],
             ],
-            'profit_bucket' => (function () use ($algoReal, $manualReal, $totalPayouts, $ledgerTotals) {
-                $algoP = round(max(0.0, $algoReal), 2);
-                $manP = round(max(0.0, $manualReal), 2);
-                $gross = round(max(0.0, $algoReal + $manualReal), 2);
-                $pending = round((float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
-                $moved = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
-                $avail = round(max(0.0, $gross - $totalPayouts - $pending - $moved), 2);
-                return [
-                    'algo_profit' => $algoP,
-                    'manual_profit' => $manP,
-                    'gross_profit' => $gross,
-                    'confirmed_payouts' => round($totalPayouts, 2),
-                    'pending_payouts' => $pending,
-                    'moved_to_reserve' => $moved,
-                    'available_usd' => $avail,
-                ];
-            })(),
+            'profit_bucket' => $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals),
             'entries' => $entries,
         ], 'Capital overview retrieved');
     }
@@ -971,12 +955,90 @@ class CapitalController
         json_response(true, ['entry' => $entry], $msg);
     }
 
+    private function computeProfitBucketSummary(
+        float $algoRealizedPnl,
+        float $manualRealized,
+        array $pnlTimeline,
+        float $totalPayouts,
+        array $ledgerTotals
+    ): array {
+        $hero = is_array($pnlTimeline['current_month_hero'] ?? null) ? $pnlTimeline['current_month_hero'] : [];
+        $byDesk = is_array($hero['by_desk'] ?? null) ? $hero['by_desk'] : [];
+        $heroAlgo = isset($byDesk['algo']) ? (float)$byDesk['algo'] : 0.0;
+        $heroManual = isset($byDesk['manual']) ? (float)$byDesk['manual'] : 0.0;
+
+        $algoVal = abs($algoRealizedPnl) > 0.001 ? $algoRealizedPnl : $heroAlgo;
+        $manVal = abs($manualRealized) > 0.001 ? $manualRealized : $heroManual;
+        $heroTotal = (float)($hero['realized_pnl'] ?? 0.0);
+
+        $algoP = round(max(0.0, $algoVal), 2);
+        $manP = round(max(0.0, $manVal), 2);
+        $gross = round(max(0.0, max($algoVal + $manVal, $heroTotal)), 2);
+        $pending = round((float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
+        $moved = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
+        $avail = round(max(0.0, $gross - $totalPayouts - $pending - $moved), 2);
+
+        return [
+            'algo_profit' => $algoP,
+            'manual_profit' => $manP,
+            'gross_profit' => $gross,
+            'confirmed_payouts' => round($totalPayouts, 2),
+            'pending_payouts' => $pending,
+            'moved_to_reserve' => $moved,
+            'available_usd' => $avail,
+        ];
+    }
+
+    private function getCurrentProfitBucketAvailable(): float
+    {
+        $clients = $this->db->listAlgoClients();
+        $algoRealizedPnl = 0.0;
+        $rawTradeEvents = [];
+        $seenAlgoTickets = [];
+        foreach ($clients as $c) {
+            $tel = is_array($c['telemetry'] ?? null) ? $c['telemetry'] : [];
+            $algoRealizedPnl += isset($tel['realized_pnl']) && is_numeric($tel['realized_pnl']) ? (float)$tel['realized_pnl'] : 0.0;
+            foreach ((is_array($tel['trades'] ?? null) ? $tel['trades'] : []) as $tr) {
+                $tkt = (string)($tr['deal_ticket'] ?? $tr['ticket'] ?? '');
+                if ($tkt !== '' && isset($seenAlgoTickets[$tkt])) continue;
+                if ($tkt !== '') $seenAlgoTickets[$tkt] = true;
+                $rawTradeEvents[] = [
+                    'desk' => 'algo',
+                    'time' => (string)($tr['closed_at'] ?? $tr['opened_at'] ?? ''),
+                    'pnl' => (float)($tr['pnl'] ?? 0.0),
+                ];
+            }
+        }
+        $mSnap = $this->db->getManualDeskSnapshot();
+        $manualRealized = (float)($mSnap['desk_summary']['realized_pnl'] ?? 0.0);
+        foreach ((is_array($mSnap['trades'] ?? null) ? $mSnap['trades'] : []) as $tr) {
+            $rawTradeEvents[] = [
+                'desk' => 'manual',
+                'time' => (string)($tr['closed_at'] ?? $tr['opened_at'] ?? ''),
+                'pnl' => (float)($tr['pnl'] ?? 0.0),
+            ];
+        }
+        $mt5 = $this->readMt5AccountDetails();
+        $ledgerTotals = $this->db->getCapitalLedgerTotals();
+        $entries = $this->db->listCapitalLedger(50);
+        $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, 0.0, (float)$mt5['balance']);
+        $pb = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, (float)$ledgerTotals['total_payouts'], $ledgerTotals);
+        return (float)$pb['available_usd'];
+    }
+
     public function moveBucketToReserve(array $body): void
     {
         if (!isset($body['amount_usd']) || !is_numeric($body['amount_usd']) || (float)$body['amount_usd'] <= 0) {
             json_response(false, null, 'amount_usd must be a positive number', 400);
         }
         $amountUsd = round((float)$body['amount_usd'], 2);
+        $available = $this->getCurrentProfitBucketAvailable();
+        if ($available <= 0.0) {
+            json_response(false, null, 'Profit Bucket is empty ($0.00). No profit available to move.', 400);
+        }
+        if ($amountUsd > ($available + 0.01)) {
+            json_response(false, null, "Amount exceeds Profit Bucket balance (Available: $" . number_format($available, 2) . ')', 400);
+        }
         $note = trim((string)($body['note'] ?? 'Moved from Profit Bucket to Free Reserve Pool'));
         $entry = $this->db->addCapitalLedgerEntry(
             'BUCKET_TO_RESERVE',
