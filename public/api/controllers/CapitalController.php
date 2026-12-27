@@ -910,10 +910,13 @@ class CapitalController
         $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $investment]);
         $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $hedge]);
 
+        $pbAvail = $this->getCurrentProfitBucketAvailable();
+        $ledgerTotals = $this->db->getCapitalLedgerTotals();
+        $bucketHeld = round($pbAvail + (float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
         json_response(true, [
             'budgets' => $newBudgets,
             'total_budgeted' => $totalBudgeted,
-            'unbudgeted_free_pool' => round(max(0.0, $mt5Balance - $totalBudgeted), 2),
+            'unbudgeted_free_pool' => round(max(0.0, $mt5Balance - $totalBudgeted - $bucketHeld), 2),
             'manual_sync_command' => $manualSyncCmd,
         ], 'Department budgets saved');
     }
