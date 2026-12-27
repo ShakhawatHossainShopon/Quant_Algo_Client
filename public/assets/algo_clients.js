@@ -1913,39 +1913,69 @@
     ac.candleTimer = setInterval(updateNextCandleCountdown, 1000);
   }
 
-  async function sendAction(clientId, actionName, extra = {}) {
+  const ACTION_LOADER_LABELS = {
+    pause: 'Pausing…',
+    resume: 'Resuming…',
+    stop: 'Stopping…',
+    force_close: 'Closing…',
+    rollover: 'Rolling over…',
+  };
+
+  async function withBtnLoader(btn, loadingText, fn) {
+    if (!btn) return fn();
+    if (btn.dataset.loading === '1') return;
+    const origHtml = btn.innerHTML;
+    const origDisabled = btn.disabled;
+    btn.dataset.loading = '1';
+    btn.disabled = true;
+    btn.innerHTML = `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg><span>${loadingText}</span></span>`;
     try {
-      const res = await shared().api(`/algo-clients/${clientId}/action`, {
-        method: 'POST',
-        body: { action: actionName, ...extra },
-      });
-      if (isVpsOffline()) {
-        shared().showToast('Command queued — will execute immediately when VPS reconnects.');
-      } else {
-        shared().showToast(res.message || `Action ${actionName} queued`);
-      }
-      if (ac.view === 'detail' && ac.activeClientId === clientId) {
-        setTimeout(() => openSupervision(clientId), 1200);
-      }
-      await loadClients();
-    } catch (err) {
-      shared().showToast(err.message || `Failed ${actionName}`, true);
+      return await fn();
+    } finally {
+      btn.dataset.loading = '';
+      btn.innerHTML = origHtml;
+      btn.disabled = origDisabled;
     }
   }
 
-  async function deleteClient(clientId) {
-    if (!confirm(`Permanently delete stopped Algo Client #${clientId}?`)) return;
-    try {
-      await shared().api(`/algo-clients/${clientId}`, { method: 'DELETE' });
-      shared().showToast(`Deleted Algo Client #${clientId}`);
-      if (ac.activeClientId === clientId) {
-        ac.activeClientId = null;
-        setView('list');
+  async function sendAction(clientId, actionName, extra = {}, btnEl = null) {
+    const lbl = ACTION_LOADER_LABELS[actionName] || 'Working…';
+    return withBtnLoader(btnEl, lbl, async () => {
+      try {
+        const res = await shared().api(`/algo-clients/${clientId}/action`, {
+          method: 'POST',
+          body: { action: actionName, ...extra },
+        });
+        if (isVpsOffline()) {
+          shared().showToast('Command queued — will execute immediately when VPS reconnects.');
+        } else {
+          shared().showToast(res.message || `Action ${actionName} queued`);
+        }
+        if (ac.view === 'detail' && ac.activeClientId === clientId) {
+          setTimeout(() => openSupervision(clientId), 1200);
+        }
+        await loadClients();
+      } catch (err) {
+        shared().showToast(err.message || `Failed ${actionName}`, true);
       }
-      await loadClients();
-    } catch (err) {
-      shared().showToast(err.message || 'Failed deleting Algo Client', true);
-    }
+    });
+  }
+
+  async function deleteClient(clientId, btnEl = null) {
+    if (!confirm(`Permanently delete stopped Algo Client #${clientId}?`)) return;
+    return withBtnLoader(btnEl, 'Deleting…', async () => {
+      try {
+        await shared().api(`/algo-clients/${clientId}`, { method: 'DELETE' });
+        shared().showToast(`Deleted Algo Client #${clientId}`);
+        if (ac.activeClientId === clientId) {
+          ac.activeClientId = null;
+          setView('list');
+        }
+        await loadClients();
+      } catch (err) {
+        shared().showToast(err.message || 'Failed deleting Algo Client', true);
+      }
+    });
   }
 
   async function loadBlueprintsAndSymbols() {
@@ -2140,31 +2170,36 @@
       const openBtn = e.target.closest('[data-ac-open]');
       if (openBtn) { openSupervision(Number(openBtn.dataset.acOpen)); return; }
       const delBtn = e.target.closest('[data-ac-del]');
-      if (delBtn) deleteClient(Number(delBtn.dataset.acDel));
+      if (delBtn) deleteClient(Number(delBtn.dataset.acDel), delBtn);
     });
 
-    document.getElementById('btn-ac-pause').addEventListener('click', () => ac.activeClientId && sendAction(ac.activeClientId, 'pause'));
-    document.getElementById('btn-ac-resume').addEventListener('click', () => ac.activeClientId && sendAction(ac.activeClientId, 'resume'));
-    document.getElementById('btn-ac-stop').addEventListener('click', () => {
+    const btnPause = document.getElementById('btn-ac-pause');
+    btnPause.addEventListener('click', () => ac.activeClientId && sendAction(ac.activeClientId, 'pause', {}, btnPause));
+    const btnResume = document.getElementById('btn-ac-resume');
+    btnResume.addEventListener('click', () => ac.activeClientId && sendAction(ac.activeClientId, 'resume', {}, btnResume));
+    const btnStop = document.getElementById('btn-ac-stop');
+    btnStop.addEventListener('click', () => {
       if (ac.activeClientId && confirm('Stop this Algo Client? (Option A: halts new entries; existing open trades remain managed by broker SL/TP.)')) {
-        sendAction(ac.activeClientId, 'stop');
+        sendAction(ac.activeClientId, 'stop', {}, btnStop);
       }
     });
-    document.getElementById('btn-ac-force-close').addEventListener('click', () => {
+    const btnForceClose = document.getElementById('btn-ac-force-close');
+    btnForceClose.addEventListener('click', () => {
       if (ac.activeClientId && confirm('FORCE CLOSE all open MT5 positions for this Algo Client Magic Number at market price?')) {
-        sendAction(ac.activeClientId, 'force_close');
+        sendAction(ac.activeClientId, 'force_close', {}, btnForceClose);
       }
     });
-    document.getElementById('btn-ac-rollover').addEventListener('click', () => {
+    const btnRollover = document.getElementById('btn-ac-rollover');
+    btnRollover.addEventListener('click', () => {
       if (ac.activeClientId && confirm('Execute Manual Rollover to lock cycle profits and restart fresh cycle?')) {
-        sendAction(ac.activeClientId, 'rollover');
+        sendAction(ac.activeClientId, 'rollover', {}, btnRollover);
       }
     });
     const btnDecStop = document.getElementById('btn-ac-decision-stop');
     if (btnDecStop) {
       btnDecStop.addEventListener('click', () => {
         if (ac.activeClientId && confirm('Stop this Algo Client and return remaining capital to Free Pool?')) {
-          sendAction(ac.activeClientId, 'stop');
+          sendAction(ac.activeClientId, 'stop', {}, btnDecStop);
         }
       });
     }
@@ -2191,27 +2226,27 @@
           shared().showToast(`Insufficient Free Pool (Max allowed: ${fmtMoney(maxAllowed)})`, true);
           return;
         }
-        btnDecRestart.disabled = true;
-        try {
-          if (Math.abs(newCap - oldCap) > 0.01) {
-            const cfg = JSON.parse(JSON.stringify(c.config || {}));
-            const ratio = oldCap > 0 ? (newCap / oldCap) : 1;
-            cfg.allocated_capital = newCap;
-            cfg.risk_config = cfg.risk_config || {};
-            cfg.risk_config.allocated_capital = newCap;
-            if (cfg.risk_config.profit_target) cfg.risk_config.profit_target = Math.round(Number(cfg.risk_config.profit_target) * ratio * 100) / 100;
-            if (cfg.risk_config.terminal_floor) cfg.risk_config.terminal_floor = Math.round(Number(cfg.risk_config.terminal_floor) * ratio * 100) / 100;
-            await shared().api(`/algo-clients/${c.id}/config`, { method: 'POST', body: cfg });
+        return withBtnLoader(btnDecRestart, 'Restarting…', async () => {
+          try {
+            if (Math.abs(newCap - oldCap) > 0.01) {
+              const cfg = JSON.parse(JSON.stringify(c.config || {}));
+              const ratio = oldCap > 0 ? (newCap / oldCap) : 1;
+              cfg.allocated_capital = newCap;
+              cfg.risk_config = cfg.risk_config || {};
+              cfg.risk_config.allocated_capital = newCap;
+              if (cfg.risk_config.profit_target) cfg.risk_config.profit_target = Math.round(Number(cfg.risk_config.profit_target) * ratio * 100) / 100;
+              if (cfg.risk_config.terminal_floor) cfg.risk_config.terminal_floor = Math.round(Number(cfg.risk_config.terminal_floor) * ratio * 100) / 100;
+              await shared().api(`/algo-clients/${c.id}/config`, { method: 'POST', body: cfg });
+            }
+            await sendAction(c.id, 'rollover');
+          } catch (err) {
+            shared().showToast(err.message || 'Failed restarting cycle', true);
           }
-          await sendAction(c.id, 'rollover');
-        } catch (err) {
-          shared().showToast(err.message || 'Failed restarting cycle', true);
-        } finally {
-          btnDecRestart.disabled = false;
-        }
+        });
       });
     }
-    document.getElementById('btn-ac-delete').addEventListener('click', () => ac.activeClientId && deleteClient(ac.activeClientId));
+    const btnDel = document.getElementById('btn-ac-delete');
+    btnDel.addEventListener('click', () => ac.activeClientId && deleteClient(ac.activeClientId, btnDel));
     document.getElementById('btn-ac-excel').addEventListener('click', () => ac.activeClientData && exportClientExcel(ac.activeClientData));
 
     // Edit Config Modal
