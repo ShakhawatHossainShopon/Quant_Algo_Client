@@ -1151,6 +1151,23 @@
       .join('');
   }
 
+  function computeBacktestDuration(job, s, trades, dailyRows) {
+    const startMs = Date.parse(`${job.date_from}T00:00:00Z`) || (trades.length ? Date.parse(trades[0].entry_time) : Date.now());
+    const winEndMs = Date.parse(`${job.date_to}T23:59:59Z`) || startMs;
+    const totalWindowDays = Math.max(1, Math.round((winEndMs - startMs) / 86400000));
+    const lastTrade = trades.length ? trades[trades.length - 1] : null;
+    const lastTradeIso = lastTrade ? (lastTrade.exit_time || lastTrade.entry_time) : null;
+    const isHalted = Boolean(s && s.halt_reason && lastTradeIso);
+    const endMs = isHalted ? (Date.parse(lastTradeIso) || winEndMs) : winEndMs;
+    const ranMs = Math.max(0, endMs - startMs);
+    const ranDays = Math.floor(ranMs / 86400000);
+    const ranHours = Math.floor((ranMs % 86400000) / 3600000);
+    const ranDurationStr = ranDays > 0 ? `${ranDays}d ${ranHours}h` : `${Math.max(1, ranHours)}h`;
+    const activeTradingDays = Array.isArray(dailyRows) ? dailyRows.length : 0;
+    const haltedAtBdt = isHalted ? shared().fmtIsoToBdt(lastTradeIso) : null;
+    return { totalWindowDays, ranDays, ranHours, ranDurationStr, activeTradingDays, isHalted, haltedAtBdt };
+  }
+
   function renderActiveJob(job) {
     bt.activeJobData = job;
     const esc = shared().esc;
@@ -1199,6 +1216,9 @@
     const ctx = getActiveJobViewContext(job);
     const s = ctx.summary || job.result.summary;
     const deep = computeDeepAnalytics(job, ctx.trades, ctx.blocked);
+    const dur = computeBacktestDuration(job, s, ctx.trades, deep.dailyRows);
+    document.getElementById('bt-res-meta').textContent =
+      `${jobSyms} (${job.timeframe}) · ${job.date_from} to ${job.date_to} · Ran ${dur.ranDurationStr} / ${dur.totalWindowDays}D (${dur.activeTradingDays} active days)${dur.haltedAtBdt ? ` · Halted ${dur.haltedAtBdt}` : ''} · Created ${shared().fmtIsoToBdt(job.created_at)}`;
 
     // Central Asset Switcher Bar for Multi-Asset Backtest Results
     const swBar = document.getElementById('bt-asset-switcher-bar');
@@ -1269,12 +1289,12 @@
       <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Final Equity &amp; Net PnL</div>
         <div class="text-xl sm:text-2xl font-extrabold font-mono mt-1.5 tabular-nums ${netNum >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${esc(fmtMoney(s.final_equity))}</div>
-        <div class="text-xs font-mono text-slate-500 mt-1.5"><strong class="${netNum >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${netSign}${esc(fmtMoney(Math.abs(netNum)))} (${netSign}${esc(Math.abs(Number(s.return_pct || 0)))}%)</strong> · ${esc(s.bars_scanned)} bars</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5"><strong class="${netNum >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${netSign}${esc(fmtMoney(Math.abs(netNum)))} (${netSign}${esc(Math.abs(Number(s.return_pct || 0)))}%)</strong> · ${esc(s.bars_scanned)} bars · Ran ${esc(dur.ranDurationStr)}/${esc(dur.totalWindowDays)}D</div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ending Risk Stage &amp; Next Risk</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ending Risk Stage &amp; Duration</div>
         <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1.5 leading-tight">${esc(s.current_tier)}</div>
-        <div class="text-xs font-mono text-slate-500 mt-1.5">Next Risk: <strong class="text-slate-800">${esc(fmtMoney(s.next_trade_risk))}</strong>${s.halt_reason ? ` · ${esc(s.halt_reason)}` : ''}${s.cycles_completed ? ` · Cycles: ${esc(s.cycles_completed)}` : ''}</div>
+        <div class="text-xs font-mono text-slate-500 mt-1.5">Ran: <strong class="text-indigo-700">${esc(dur.ranDurationStr)}</strong> (${esc(dur.activeTradingDays)}d active) · Next: <strong class="text-slate-800">${esc(fmtMoney(s.next_trade_risk))}</strong>${s.cycles_completed ? ` · Cycles: ${esc(s.cycles_completed)}` : ''}${dur.isHalted ? `<div class="mt-1 text-[11px] font-bold text-amber-700">Halted: ${esc(s.halt_reason)} @ ${esc(dur.haltedAtBdt)}</div>` : ''}</div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allocated % of Main Balance</div>

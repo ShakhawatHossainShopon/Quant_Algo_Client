@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.32`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.33`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.32` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.2.33` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.2.33` (Feature — Backtest Active Duration & Halt Timestamp):** Added `computeBacktestDuration()` in `backtest.js?v=42` displaying exact running duration (`Xd Yh / TotalD`), active BDT trading days, and exact halt timestamp (`Halted: PROFIT_TARGET_REACHED @ BDT`) in both the job header and Overview KPI cards.
 - **`v10.2.32` (Feature — Backtest Wizard Trading Mode & Entry Module):** Updated `backtest.php` and `backtest.js?v=41` to match `algo-clients.php` + `algo_clients.js` (`v10.2.31`), adding `Trading Mode & Timeframe` quick buttons (`Scalp` / `Intraday` / `Swing`), fetching `/entry-modules`, rendering `select` & `entry_module` fields as `<select class="bt-select">`, and syncing `[data-bt-trade-mode]`, `#bt-timeframe`, and `#bt-st-field-mode` bidirectionally.
 - **`v10.2.30` (UI/UX — Bengali AI Profile / Killzone Segment):** Translated the entire AI Profile / Killzone segment in Manual Analytics (tab label, Top Profile header, NY Outlook, Asian/London ranges, session pills, bias actions, and all 9 Daily Profile cases) into clear Bengali (`manual-analytics.php`, `manual_trade.js?v=46`).
 - **`v10.2.29` (Fix — Asset-Filtered AI Profile in Manual Analytics):** Fixed `renderDailyProfile()` in `manual_trade.js?v=45` to filter by `analyticsAssetFilter` (so selecting `US30m` shows `US30m`'s AI Profile instead of `BTCUSDTm`, and `All Assets` shows a clickable multi-asset overview strip across all synced `daily_profiles` from `VPS v10.2.5`).
