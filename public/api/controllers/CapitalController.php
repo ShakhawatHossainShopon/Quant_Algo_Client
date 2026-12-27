@@ -429,6 +429,9 @@ class CapitalController
         $realCapitalForProp = ($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance;
         $virtualAccountSize = $propDdPct > 0 ? round($realCapitalForProp / ($propDdPct / 100.0), 2) : 0.0;
         $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, $algoFloatingPnl + $manualFloating + $invFloating + $hedgeFloating, $mt5Balance, $virtualAccountSize);
+        $profitBucket = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals);
+        $bucketHeldUsd = round((float)$profitBucket['available_usd'] + (float)$profitBucket['pending_payouts'], 2);
+        $unbudgetedFreePool = round(max(0.0, $mt5Balance - $totalBudgeted - $bucketHeldUsd), 2);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
         $hedgeRealized = round($hedgeRealized, 2);
@@ -791,7 +794,7 @@ class CapitalController
                 'has_ledger_entries' => $hasLedgerActivity,
                 'entry_count' => (int)$ledgerTotals['entry_count'],
             ],
-            'profit_bucket' => $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals),
+            'profit_bucket' => $profitBucket,
             'entries' => $entries,
         ], 'Capital overview retrieved');
     }
