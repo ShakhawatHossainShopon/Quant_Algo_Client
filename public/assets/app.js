@@ -1330,7 +1330,7 @@
     capital: {
       label: 'Capital',
       primaryTab: 'capital-allocation',
-      tabs: ['capital-allocation', 'capital-pnl', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control'],
+      tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control'],
       sheetTabs: [],
     },
     algo: {
@@ -1368,6 +1368,7 @@
   const TAB_URL_MAP = {
     'capital-allocation': '/capital-allocation',
     'capital-pnl': '/capital-pnl',
+    'capital-forecast': '/capital-forecast',
     'capital-profit-payout': '/capital-profit-payout',
     'capital-account': '/capital-account',
     'capital-analytics': '/capital-analytics',
@@ -1401,6 +1402,7 @@
   const TAB_TITLE_MAP = {
     'capital-allocation': 'Capital Allocation',
     'capital-pnl': 'Time-Based PnL',
+    'capital-forecast': 'PnL % & Forecast',
     'capital-profit-payout': 'Profit & Payouts',
     'capital-account': 'Account & Balance Health',
     'capital-analytics': 'Account Analytics',
@@ -1434,6 +1436,7 @@
   const CAPITAL_LIKE_TABS = new Set([
     'capital-allocation',
     'capital-pnl',
+    'capital-forecast',
     'capital-profit-payout',
     'capital-account',
     'capital-analytics',
@@ -1581,7 +1584,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — Quant Algo VPS`;
 
-    ['capital-allocation', 'capital-pnl', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
+    ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });
