@@ -663,6 +663,9 @@
     if (window.CapitalForecastUI && typeof window.CapitalForecastUI.onCapitalData === 'function') {
       window.CapitalForecastUI.onCapitalData(d);
     }
+    if (window.CapitalYearlyUI && typeof window.CapitalYearlyUI.onCapitalData === 'function') {
+      window.CapitalYearlyUI.onCapitalData(d);
+    }
     const pt = d && d.pnl_timeline ? d.pnl_timeline : null;
     if (!pt) return;
     const hero = pt.current_month_hero || {};
