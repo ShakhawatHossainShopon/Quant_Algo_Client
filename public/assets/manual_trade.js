@@ -450,11 +450,18 @@
     }
 
     const liveBal = sum.live_balance_usd ?? d.live_balance_usd ?? null;
-    const freePool = sum.available_pool_usd ?? (liveBal !== null ? Math.max(0, liveBal - Number(d.active_algo_valuation || 0) - Number(sum.cycle_balance || 0)) : null);
+    const appCap = d.app_capital_usd !== undefined && d.app_capital_usd !== null ? Number(d.app_capital_usd) : null;
+    const freePool = (d.unbudgeted_free_pool !== undefined && d.unbudgeted_free_pool !== null)
+      ? Number(d.unbudgeted_free_pool)
+      : (sum.available_pool_usd ?? (liveBal !== null ? Math.max(0, liveBal - Number(d.active_algo_valuation || 0) - Number(sum.cycle_balance || 0)) : null));
     const elPool = document.getElementById('mt-kpi-pool');
     const elPoolSub = document.getElementById('mt-kpi-pool-sub');
     if (elPool) elPool.textContent = freePool !== null ? fmtUsd(freePool) : '—';
-    if (elPoolSub) elPoolSub.textContent = liveBal !== null ? `Live ${fmtUsd(liveBal)}` : 'Live —';
+    if (elPoolSub) {
+      elPoolSub.textContent = appCap !== null
+        ? `App Cap ${fmtUsd(appCap)}`
+        : (liveBal !== null ? `Live ${fmtUsd(liveBal)}` : 'Live —');
+    }
   }
 
   function renderWatchlistAndMode() {

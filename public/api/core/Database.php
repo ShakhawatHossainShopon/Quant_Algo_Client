@@ -3348,6 +3348,37 @@ class Database
         return $clean;
     }
 
+    /**
+     * Shared App Capital & Unbudgeted Free Pool summary for Manual/Algo/Capital controllers.
+     */
+    public function computeAppFreePoolSummary(float $mt5Balance): array
+    {
+        $appCfg = $this->getAppCapitalSetup();
+        $fixed = $appCfg['fixed_app_capital_usd'];
+        $isFixed = ($fixed !== null && $fixed > 0.0);
+        $baseCap = $isFixed ? round(min($fixed, $mt5Balance), 2) : round($mt5Balance, 2);
+        $ledgerTotals = $this->getCapitalLedgerTotals();
+        $bucketToReserve = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
+        $effectiveCap = $isFixed
+            ? round(min($mt5Balance, $baseCap + $bucketToReserve), 2)
+            : round($mt5Balance, 2);
+        $budgets = $this->getDepartmentBudgets();
+        $totalBudgeted = round(
+            (float)($budgets['algo'] ?? 0.0)
+            + (float)($budgets['manual'] ?? 0.0)
+            + (float)($budgets['investment'] ?? 0.0)
+            + (float)($budgets['hedge'] ?? 0.0)
+            + (float)($budgets['margin'] ?? 0.0),
+            2
+        );
+        return [
+            'is_fixed_active' => $isFixed,
+            'app_capital_usd' => $effectiveCap,
+            'total_budgeted_usd' => $totalBudgeted,
+            'unbudgeted_free_pool' => round(max(0.0, $effectiveCap - $totalBudgeted), 2),
+        ];
+    }
+
     // ---------- Portfolio Investment Module (Snapshots & Command Queue) ----------
     public function saveInvestmentSnapshot(array $snapshot): void
     {

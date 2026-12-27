@@ -100,7 +100,11 @@ class AlgoClientController
         $algoValuation = $totals['algo_allocated_valuation'];
         $totalStarting = $totals['total_starting_allocated'];
         $liveBal = $this->getLiveBalanceUsd();
-        $remainingUnallocated = ($liveBal !== null) ? round(max(0.0, $liveBal - $totalValuation), 2) : null;
+        $poolSummary = ($liveBal !== null) ? $this->db->computeAppFreePoolSummary((float)$liveBal) : null;
+        $capBase = $poolSummary ? $poolSummary['app_capital_usd'] : $liveBal;
+        $remainingUnallocated = ($poolSummary && $poolSummary['is_fixed_active'])
+            ? $poolSummary['unbudgeted_free_pool']
+            : (($capBase !== null) ? round(max(0.0, $capBase - $totalValuation), 2) : null);
         $budgets = $this->db->getDepartmentBudgets();
         $algoBudget = round((float)($budgets['algo'] ?? 0.0), 2);
         $algoBudgetRemaining = round(max(0.0, $algoBudget - $algoAllocated), 2);

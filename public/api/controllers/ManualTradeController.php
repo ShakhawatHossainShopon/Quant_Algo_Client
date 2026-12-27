@@ -82,6 +82,8 @@ class ManualTradeController
 
         $deskSnap = $this->db->getManualDeskSnapshot();
         $budgets = $this->db->getDepartmentBudgets();
+        $liveBal = $this->getLiveBalanceUsd();
+        $poolSummary = $liveBal !== null ? $this->db->computeAppFreePoolSummary((float)$liveBal) : null;
 
         json_response(true, [
             'snapshot' => $deskSnap,
@@ -94,7 +96,9 @@ class ManualTradeController
             'daily_drawdown_models' => $this->db->listRegistryModels('daily_drawdown_models'),
             'position_sizers' => $this->db->listRegistryModels('position_sizers'),
             'recent_commands' => $this->db->listRecentManualCommands(15),
-            'live_balance_usd' => $this->getLiveBalanceUsd(),
+            'live_balance_usd' => $liveBal,
+            'app_capital_usd' => $poolSummary ? $poolSummary['app_capital_usd'] : null,
+            'unbudgeted_free_pool' => $poolSummary ? $poolSummary['unbudgeted_free_pool'] : null,
             'active_algo_valuation' => $this->computeActiveAlgoValuation(),
             'manual_budget' => round((float)($budgets['manual'] ?? 0.0), 2),
         ], 'Manual trade desk snapshot retrieved');
