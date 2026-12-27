@@ -3,9 +3,12 @@
 
   const token = localStorage.getItem('quant_token');
   if (!token) {
-    window.location.replace('/login.php');
+    document.cookie = 'quant_logged_in=; path=/; max-age=0; SameSite=Lax';
+    const p = window.location.pathname;
+    window.location.replace((p === '/' || p === '/index.php') ? '/home' : '/login.php');
     return;
   }
+  document.cookie = 'quant_logged_in=1; path=/; max-age=2592000; SameSite=Lax';
 
   const state = {
     loaded: false,
@@ -47,7 +50,8 @@
     if (res.status === 401) {
       localStorage.removeItem('quant_token');
       localStorage.removeItem('quant_admin');
-      window.location.replace('/login.php');
+      document.cookie = 'quant_logged_in=; path=/; max-age=0; SameSite=Lax';
+      window.location.replace('/home');
       throw new Error('Session expired');
     }
     if (!res.ok || !data) {
@@ -1778,7 +1782,8 @@
     try { await api('/auth/logout', { method: 'POST', body: {} }); } catch (_) {}
     localStorage.removeItem('quant_token');
     localStorage.removeItem('quant_admin');
-    window.location.replace('/login.php');
+    document.cookie = 'quant_logged_in=; path=/; max-age=0; SameSite=Lax';
+    window.location.replace('/home');
   });
 
   document.querySelectorAll('.btn-seg').forEach((btn) => {

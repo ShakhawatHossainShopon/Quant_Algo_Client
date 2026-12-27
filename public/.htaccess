@@ -19,6 +19,9 @@ Options -Indexes
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^api(/.*)?$ api/index.php [QSA,L]
 
+    # Public marketing website route
+    RewriteRule ^home/?$ home.php [L]
+
     # Clean page-wise URL routes (so reload stays on the active page!)
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
