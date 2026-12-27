@@ -1331,7 +1331,7 @@
       label: 'Capital',
       primaryTab: 'capital-allocation',
       tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'capital-app-setup'],
-      sheetTabs: [],
+      sheetTabs: ['capital-forecast', 'capital-yearly', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'capital-app-setup'],
     },
     algo: {
       label: 'Algo',
@@ -1349,7 +1349,7 @@
       label: 'Invest',
       primaryTab: 'investment-home',
       tabs: ['investment-home', 'investment-analytics', 'investment-history', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short'],
-      sheetTabs: [],
+      sheetTabs: ['investment-mid-term', 'investment-short-term', 'investment-analysis-long', 'investment-analysis-mid', 'investment-analysis-short', 'investment-history'],
     },
     hedge: {
       label: 'Hedge',
