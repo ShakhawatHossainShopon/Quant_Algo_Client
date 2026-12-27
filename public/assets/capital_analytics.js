@@ -293,13 +293,14 @@
       : Math.max(0, Math.round((mt5Bal - bucketHeldTop) * 100) / 100);
     const utilPct = tradingCapTop > 0 ? Math.min(100, (totalBudgeted / tradingCapTop) * 100) : 0;
     const propVirtualTop = Number((d.prop_hypothesis && d.prop_hypothesis.virtual_account_size) || 0);
-    setText('ca-kpi-balance-title', isFixedCap ? 'App Trading Capital (10% DD)' : 'Live MT5 Balance');
-    setText('ca-kpi-balance', fmtUsd(isFixedCap ? tradingCapTop : mt5Bal));
+    const notionalHero = propVirtualTop > 0 ? propVirtualTop : (isFixedCap ? tradingCapTop * 10 : mt5Bal * 10);
+    setText('ca-kpi-balance-title', 'Notional Account Size (10x)');
+    setText('ca-kpi-balance', fmtUsd(notionalHero));
     setText('ca-kpi-equity', isFixedCap
-      ? `Notional: ${fmtUsd(propVirtualTop)} · Live MT5: ${fmtUsd(mt5Bal)}`
-      : `Notional: ${fmtUsd(propVirtualTop)} · Equity: ${fmtUsd(mt5Eq)}`);
+      ? `10% Max DD Pool: ${fmtUsd(tradingCapTop)} · Live MT5: ${fmtUsd(mt5Bal)}`
+      : `10% Max DD Pool: ${fmtUsd(mt5Bal)} · Equity: ${fmtUsd(mt5Eq)}`);
     setText('ca-kpi-budgeted', fmtUsd(totalBudgeted));
-    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of Trading Capital`);
+    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of Max DD Pool (${fmtUsd(tradingCapTop)})`);
     setText('ca-kpi-free', fmtUsd(freePool));
 
     const caSetupPill = document.getElementById('ca-app-setup-pill');
