@@ -329,6 +329,12 @@
     if (appCapInp && document.activeElement !== appCapInp && appCapInp.dataset.dirty !== '1') {
       appCapInp.value = isFixedCap && appSetup.fixed_app_capital_usd !== null ? String(appSetup.fixed_app_capital_usd) : '';
     }
+    const ratioPrevEl = document.getElementById('app-setup-ratio-preview');
+    if (ratioPrevEl) {
+      const inpVal = appCapInp ? parseFloat(appCapInp.value) : 0;
+      const ratioBase = (Number.isFinite(inpVal) && inpVal > 0) ? inpVal : tradingCapTop;
+      ratioPrevEl.textContent = `Default Reset Ratio on ${fmtUsd(ratioBase)}: Algo ${fmtUsd(ratioBase * 0.30)} (30%) · Manual ${fmtUsd(ratioBase * 0.20)} (20%) · Invest ${fmtUsd(ratioBase * 0.30)} (30%) · Hedge ${fmtUsd(ratioBase * 0.10)} (10%) · Margin ${fmtUsd(ratioBase * 0.05)} (5%) · Free ${fmtUsd(ratioBase * 0.05)} (5%)`;
+    }
 
     const algoCount = Number(appSetup.algo_clients_count ?? ((d.algo && Array.isArray(d.algo.breakdown) ? d.algo.breakdown.length : 0)));
     const algoBadge = document.getElementById('app-setup-algo-badge');
@@ -1707,13 +1713,18 @@
       const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
       const capEl = document.getElementById('app-setup-capital-input');
       const rawCap = capEl ? capEl.value.trim() : '';
-      const fixedCap = rawCap === '' ? null : parseFloat(rawCap);
-      if (fixedCap !== null && (!Number.isFinite(fixedCap) || fixedCap < 0)) {
-        S().showToast('App Capital must be a valid non-negative number', true);
+      const fixedCap = rawCap === '' ? 0 : parseFloat(rawCap);
+      if (capEl && (!Number.isFinite(fixedCap) || fixedCap <= 0)) {
+        S().showToast('Please enter an App Capital amount (e.g. 1000) before running Reset & Start Fresh', true);
+        capEl.focus();
         return;
       }
-      const capLabel = (fixedCap !== null && fixedCap > 0) ? fmtUsd(fixedCap) : `Full MT5 (${fmtUsd(mt5Bal)})`;
-      if (!confirm(`Full Fresh Reset with App Capital = ${capLabel}?\n\nThis will:\n- Wipe ALL previous profits, trade history, ledger & department budgets to $0.00\n- Start completely fresh on ${capLabel}\n\nContinue?`)) {
+      if (capEl && mt5Bal > 0 && fixedCap > mt5Bal + 0.01) {
+        S().showToast(`App Capital (${fmtUsd(fixedCap)}) cannot exceed Live MT5 Balance (${fmtUsd(mt5Bal)})`, true);
+        return;
+      }
+      const capLabel = capEl ? fmtUsd(fixedCap) : `Full MT5 (${fmtUsd(mt5Bal)})`;
+      if (!confirm(`Full Fresh Reset with App Capital = ${capLabel}?\n\nThis will:\n- Wipe ALL previous profits, trade history & ledger to $0.00\n- Apply Default Ratio (30% Algo, 20% Manual, 30% Invest, 10% Hedge, 5% Margin, 5% Free)\n\nContinue?`)) {
         return;
       }
       if (btn) btn.disabled = true;
@@ -1826,6 +1837,7 @@
     const updateAppSetupLivePreview = () => {
       const capEl = document.getElementById('app-setup-capital-input');
       const hintEl = document.getElementById('app-setup-cap-hint');
+      const ratioEl = document.getElementById('app-setup-ratio-preview');
       const saveBtn = document.getElementById('btn-app-setup-save');
       if (!capEl) return;
 
@@ -1848,6 +1860,11 @@
           hintEl.className = 'text-[11px] font-mono text-slate-500';
         }
         if (saveBtn) saveBtn.disabled = false;
+      }
+
+      if (ratioEl) {
+        const base = capVal > 0 ? capVal : mt5Bal;
+        ratioEl.textContent = `Default Reset Ratio on ${fmtUsd(base)}: Algo ${fmtUsd(base * 0.30)} (30%) · Manual ${fmtUsd(base * 0.20)} (20%) · Invest ${fmtUsd(base * 0.30)} (30%) · Hedge ${fmtUsd(base * 0.10)} (10%) · Margin ${fmtUsd(base * 0.05)} (5%) · Free ${fmtUsd(base * 0.05)} (5%)`;
       }
     };
 

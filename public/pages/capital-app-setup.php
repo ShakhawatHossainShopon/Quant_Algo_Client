@@ -65,6 +65,9 @@
         </div>
         <p id="app-setup-cap-hint" class="text-[11px] font-mono text-slate-500">Must be &le; Live MT5 Balance. Leave blank or 0 to use full MT5 Balance.</p>
       </div>
+      <div id="app-setup-ratio-preview" class="rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-[11px] font-mono text-indigo-900">
+        Default Reset Ratio (30/20/30/10/5 + 5% Free): Enter App Capital (e.g. $1,000) to preview
+      </div>
     </form>
   </section>
 
