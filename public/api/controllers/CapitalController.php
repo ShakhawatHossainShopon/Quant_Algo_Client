@@ -886,7 +886,7 @@ class CapitalController
             if ($pwd === '') {
                 json_response(false, null, 'Login password is required to run Start From Fresh', 400);
             }
-            $adminRow = ($admin && !empty($admin['id'])) ? $this->db->findAdminById((int)$admin['id']) : null;
+            $adminRow = ($admin && !empty($admin['username'])) ? $this->db->findAdminByUsername((string)$admin['username']) : null;
             if (!$adminRow || !password_verify($pwd, (string)($adminRow['password_hash'] ?? ''))) {
                 json_response(false, null, 'Incorrect login password — Start From Fresh cancelled', 403);
             }
