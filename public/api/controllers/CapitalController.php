@@ -717,6 +717,7 @@ class CapitalController
                 $livePositions = !empty($snapRow['positions_json']) ? json_decode((string)$snapRow['positions_json'], true) : [];
                 $livePositions = is_array($livePositions) ? $livePositions : [];
                 $untrackedCount = 0;
+                $untrackedOpenRisk = 0.0;
                 foreach ($livePositions as $lp) {
                     $tk = (int)($lp['ticket'] ?? 0);
                     $mg = (int)($lp['magic'] ?? 0);
@@ -726,9 +727,11 @@ class CapitalController
                     }
                     if ($tk > 0 && empty($trackedTickets[$tk])) {
                         $untrackedCount++;
+                        $untrackedOpenRisk += max(0.0, (float)($lp['risk_usd'] ?? 0.0));
                     }
                 }
-                $riskTaken = round($todayAmGrossLoss + $mOpenRisk + $aOpenRisk, 2);
+                $totalOpenSlRisk = round($mOpenRisk + $aOpenRisk + $untrackedOpenRisk, 2);
+                $riskTaken = round($todayAmGrossLoss + $totalOpenSlRisk, 2);
                 return [
                     'config' => $cfg,
                     'live_equity_usd' => round($mt5Equity, 2),
@@ -740,7 +743,7 @@ class CapitalController
                     'daily_net_usd' => $dailyNet,
                     'daily_loss_usd' => $dailyLoss,
                     'today_am_realized_loss_usd' => round($todayAmGrossLoss, 2),
-                    'open_sl_risk_usd' => round($mOpenRisk + $aOpenRisk, 2),
+                    'open_sl_risk_usd' => $totalOpenSlRisk,
                     'algo_manual_risk_taken_usd' => $riskTaken,
                     'entry_80_usd' => $entry80,
                     'hedge_90_usd' => $hedge90,

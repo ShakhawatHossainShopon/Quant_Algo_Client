@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.3.2`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.3.3`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.3.2` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.3.3` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.3.3` (Fix — Stale-Symbol Zombie Unblock & Direct MT5 `risk_usd` Fallback):** Updated `Database.php::syncAlgoClientsTelemetry()` (both SQLite & JSON) to clear stale zombie symbol locks before auto-recovering live VPS Algo Clients, and updated `CapitalController.php` to include direct `risk_usd` from `positions_json` (`VPS v10.2.7`) for any untracked Algo/Manual/Terminal position in `Drawdown Control`.
 - **`v10.3.2` (Hardening — Live MT5 Position Reconciliation Pill):** Added direct `positions_json` reconciliation in `CapitalController.php` and a live `MT5 Live: X Open` (plus untracked position alert) pill on `/drawdown-control` (`drawdown-control.php`, `capital_analytics.js?v=30`), synced with `VPS-Quantitative-research v10.2.6`.
 - **`v10.3.1` (Fix — Auto-Recover Missing Active Algo Clients on Sync):** Updated `Database.php::syncAlgoClientsTelemetry()` so any `RUNNING` / `PAUSED` VPS Algo Client (or client with open MT5 positions) missing from the web `algo_clients` table (and not pending `DELETE`) is automatically restored on sync — ensuring Algo Clients, Drawdown Control (`80%` open SL risk), and PnL never lose track of an active MT5 position.
 - **`v10.2.33` (Feature — Backtest Active Duration & Halt Timestamp):** Added `computeBacktestDuration()` in `backtest.js?v=42` displaying exact running duration (`Xd Yh / TotalD`), active BDT trading days, and exact halt timestamp (`Halted: PROFIT_TARGET_REACHED @ BDT`) in both the job header and Overview KPI cards.

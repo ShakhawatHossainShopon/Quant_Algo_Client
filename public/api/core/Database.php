@@ -2337,6 +2337,12 @@ class Database
                         ];
                         $cfgJson = json_encode($cfgArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                         try {
+                            $liveIds = array_values(array_filter(array_map(static fn($s) => (int)($s['client_id'] ?? 0), $snapshots)));
+                            if ($liveIds) {
+                                $ph = implode(',', $liveIds);
+                                $this->pdo->prepare("UPDATE algo_clients SET status = 'STOPPED', updated_at = :ua WHERE UPPER(symbol) = UPPER(:s) AND status != 'STOPPED' AND id NOT IN ($ph)")
+                                    ->execute([':ua' => $nowIso, ':s' => $sym]);
+                            }
                             $stmtInsert->execute([
                                 ':id' => $cid,
                                 ':n' => $name,
@@ -2370,14 +2376,39 @@ class Database
                 $byId[(int)$s['client_id']] = $s;
             }
         }
+        $seen = [];
         foreach ($data['algo_clients'] as &$r) {
             $cid = (int)$r['id'];
             if (isset($byId[$cid])) {
+                $seen[$cid] = true;
                 $r['status'] = strtoupper((string)($byId[$cid]['status'] ?? $r['status']));
                 $r['allocated_capital'] = isset($byId[$cid]['allocated_capital']) ? (float)$byId[$cid]['allocated_capital'] : $r['allocated_capital'];
                 $r['telemetry_json'] = json_encode($byId[$cid]);
                 $r['updated_at'] = $nowIso;
             }
+        }
+        unset($r);
+        foreach ($byId as $cid => $snap) {
+            if (!empty($seen[$cid])) continue;
+            $st = strtoupper((string)($snap['status'] ?? 'RUNNING'));
+            $hasOpen = !empty($snap['telemetry']['open_positions']) || !empty($snap['open_positions']);
+            if ($st === 'STOPPED' && !$hasOpen) continue;
+            $sym = strtoupper(trim((string)($snap['symbol'] ?? 'BTCUSDTm')));
+            $tf = strtoupper(trim((string)($snap['timeframe'] ?? 'M5')));
+            $cap = isset($snap['allocated_capital']) ? round((float)$snap['allocated_capital'], 2) : 0.0;
+            $data['algo_clients'][] = [
+                'id' => $cid,
+                'name' => trim((string)($snap['name'] ?? ($sym . ' ' . $tf . ' Algo'))),
+                'symbol' => $sym,
+                'timeframe' => $tf,
+                'magic_number' => (int)($snap['magic_number'] ?? (810000 + $cid)),
+                'status' => $st,
+                'allocated_capital' => $cap,
+                'config_json' => json_encode(is_array($snap['config'] ?? null) ? $snap['config'] : ['symbol' => $sym, 'timeframe' => $tf, 'allocated_capital' => $cap]),
+                'telemetry_json' => json_encode($snap),
+                'created_at' => $nowIso,
+                'updated_at' => $nowIso,
+            ];
         }
         $this->saveJson($data);
     }
