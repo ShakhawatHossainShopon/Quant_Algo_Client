@@ -430,6 +430,7 @@
     const pb = d.profit_bucket || {};
     ui.profitBucketAvail = Number(pb.available_usd || 0);
     setText('ca-bucket-pill', `Profit Bucket: ${fmtUsd(pb.available_usd || 0)}`);
+    setText('pb-free-pool-pill', `Free Pool: ${fmtUsd(freePool)}`);
     setText('pb-available', fmtUsd(pb.available_usd || 0));
     setText('pb-sources-sub', `Algo: ${fmtUsd(pb.algo_profit || 0)} · Manual: ${fmtUsd(pb.manual_profit || 0)}`);
     setText('pb-pending', fmtUsd(pb.pending_payouts || 0));

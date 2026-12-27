@@ -10,7 +10,10 @@
         <span data-cap-mode-pill class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 font-mono text-[10px] font-bold uppercase text-indigo-700">MT5 · —</span>
         <span data-cap-updated class="text-[11px] font-mono text-slate-500">Syncing…</span>
       </div>
-      <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <span id="pb-free-pool-pill" class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-extrabold text-emerald-700">Free Pool: $0.00</span>
+        <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
+      </div>
     </div>
 
     <!-- 4 Vault KPIs -->
