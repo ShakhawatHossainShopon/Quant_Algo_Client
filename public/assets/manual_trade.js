@@ -2438,6 +2438,58 @@
         : 'px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-bold';
     }
 
+    // Manual Desk Halt Decision Banner
+    const mtDec = document.getElementById('mt-halt-decision-banner');
+    if (mtDec) {
+      mtDec.classList.toggle('hidden', !halted);
+      if (halted) {
+        const isTarget = String(sum.halt_reason || '').toUpperCase().includes('TARGET');
+        mtDec.className = isTarget
+          ? 'rounded-lg border-2 border-emerald-300 bg-emerald-50/70 p-3 space-y-2'
+          : 'rounded-lg border-2 border-rose-300 bg-rose-50/70 p-3 space-y-2';
+        const openN = Array.isArray(sum.open_positions) ? sum.open_positions.length : 0;
+        const mTitle = document.getElementById('mt-decision-title');
+        const mSub = document.getElementById('mt-decision-sub');
+        const mWarn = document.getElementById('mt-decision-open-warn');
+        const mCap = document.getElementById('mt-decision-cap');
+        const mBtn = document.getElementById('btn-mt-decision-restart');
+        const mFree = document.getElementById('mt-decision-free-pill');
+
+        if (!ui.freePoolFetched && S().api) {
+          ui.freePoolFetched = true;
+          S().api('/capital/overview').then((res) => {
+            if (res && res.data && res.data.budgets) {
+              ui.freePoolUsd = Number(res.data.budgets.unbudgeted_free_pool || 0);
+              renderRiskStagePanel();
+            }
+          }).catch(() => {});
+        }
+        const freeAvail = Number(ui.freePoolUsd || 0);
+        if (mFree) mFree.textContent = `Free Pool: ${fmtUsd(freeAvail)}`;
+        if (mTitle) {
+          mTitle.textContent = isTarget ? '🎯 Manual Profit Target Reached — Start Next Cycle' : '🛑 Manual Max DD / Floor Hit — Refill from Free Pool';
+          mTitle.className = `text-xs font-extrabold ${isTarget ? 'text-emerald-900' : 'text-rose-900'}`;
+        }
+        if (mSub) {
+          mSub.textContent = isTarget
+            ? 'Profit secured. Choose next cycle capital & start fresh.'
+            : (freeAvail > 0 ? 'Set next cycle capital from Free Pool and start fresh.' : 'No Free Pool available — move profit or add funds first.');
+        }
+        if (mCap && document.activeElement !== mCap) mCap.value = String(alloc);
+        if (mWarn) {
+          mWarn.classList.toggle('hidden', openN === 0);
+          if (openN > 0) mWarn.textContent = `⚠️ ${openN} open position(s) — Close all positions before resetting cycle.`;
+        }
+        const canStart = openN === 0 && (isTarget || freeAvail > 0);
+        if (mBtn) {
+          mBtn.disabled = !canStart;
+          mBtn.classList.toggle('opacity-50', !canStart);
+          mBtn.classList.toggle('cursor-not-allowed', !canStart);
+          mBtn.textContent = isTarget ? 'Lock Profit & Start Next Cycle' : 'Refill & Start New Cycle';
+        }
+      }
+    }
+
     const gridEl = document.getElementById('mt-risk-metrics-grid');
     if (gridEl) {
       const box = (k, v, s, cls = 'text-slate-900') => `
@@ -4455,6 +4507,11 @@
 
     // Quick Edit Risk, Reset Risk Cycle & Reset Daily Safeguard actions
     const runQuickReset = async (resetCycle, resetDaily) => {
+      const openList = (ui.snapshot && ui.snapshot.desk_summary && ui.snapshot.desk_summary.open_positions) || [];
+      if (resetCycle && openList.length > 0) {
+        S().showToast(`Close all ${openList.length} open position(s) before resetting Risk Cycle!`, true);
+        return;
+      }
       const label = resetCycle && resetDaily
         ? 'Reset BOTH Risk Cycle & Daily Drawdown counters?'
         : resetCycle
@@ -4470,6 +4527,41 @@
 
     const btnRiskEdit = document.getElementById('btn-mt-risk-edit');
     if (btnRiskEdit) btnRiskEdit.addEventListener('click', openConfigModal);
+    const btnMtDecRestart = document.getElementById('btn-mt-decision-restart');
+    if (btnMtDecRestart) {
+      btnMtDecRestart.addEventListener('click', async () => {
+        const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+        const openN = Array.isArray(sum.open_positions) ? sum.open_positions.length : 0;
+        if (openN > 0) {
+          S().showToast(`Close all ${openN} open position(s) before starting a new cycle!`, true);
+          return;
+        }
+        const newCap = parseFloat(document.getElementById('mt-decision-cap')?.value || '0');
+        const oldCap = Number(sum.allocated_capital || 200);
+        const freeAvail = Number(ui.freePoolUsd || 0);
+        const isTarget = String(sum.halt_reason || '').toUpperCase().includes('TARGET');
+        if (!Number.isFinite(newCap) || newCap <= 0) {
+          S().showToast('Enter a valid positive capital amount', true);
+          return;
+        }
+        const maxAllowed = isTarget ? (oldCap + freeAvail) : freeAvail;
+        if (newCap > maxAllowed + 0.01) {
+          S().showToast(`Insufficient Free Pool (Max allowed: ${fmtUsd(maxAllowed)})`, true);
+          return;
+        }
+        btnMtDecRestart.disabled = true;
+        try {
+          await sendManualCommand('CONFIGURE_DESK', {
+            allocated_capital: newCap,
+            reset_cycle: true,
+            reset_daily_safeguard: true,
+          });
+          ui.freePoolFetched = false;
+        } finally {
+          btnMtDecRestart.disabled = false;
+        }
+      });
+    }
     const btnResetCycle = document.getElementById('btn-mt-reset-cycle');
     if (btnResetCycle) btnResetCycle.addEventListener('click', () => runQuickReset(true, false));
     const btnResetDaily = document.getElementById('btn-mt-reset-daily');

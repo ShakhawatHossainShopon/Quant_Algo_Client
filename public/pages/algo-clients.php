@@ -303,6 +303,28 @@
         <div class="text-xs sm:text-sm font-bold text-rose-800">⚠️ Universal Position Sizer Alert — RISK_RANGE_NOT_MATCHED</div>
         <div id="ac-sizer-alert-detail" class="text-xs text-rose-700 mt-0.5 leading-relaxed">—</div>
       </div>
+
+      <!-- Target / Max DD Halt Decision Banner -->
+      <div id="ac-halt-decision-banner" class="hidden rounded-xl border-2 p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div id="ac-decision-title" class="text-xs sm:text-sm font-extrabold">—</div>
+            <div id="ac-decision-sub" class="text-[11px] font-mono mt-0.5">—</div>
+          </div>
+          <span id="ac-decision-free-pill" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 font-mono text-[11px] font-extrabold text-emerald-700">Free Pool: $0.00</span>
+        </div>
+        <div id="ac-decision-open-warn" class="hidden rounded-lg bg-rose-100/80 border border-rose-300 px-2.5 py-1.5 text-[11px] font-mono font-bold text-rose-800"></div>
+        <div class="flex flex-wrap items-end justify-between gap-2.5 pt-1">
+          <label class="block">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Next Cycle Capital (USD)</span>
+            <input id="ac-decision-cap" type="number" step="10" min="1" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+          </label>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-ac-decision-restart" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">Reset &amp; Start New Cycle</button>
+            <button type="button" id="btn-ac-decision-stop" class="px-3 py-1.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-xs font-bold text-rose-700 transition">Stop &amp; Return Capital</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Central Asset Switcher Bar (Multi-Asset Clients Only — v10.1) -->

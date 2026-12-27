@@ -1,6 +1,25 @@
 <?php declare(strict_types=1); ?>
 <div id="tab-manual-trade" class="space-y-1 max-w-full overflow-x-hidden no-scrollbar<?= ($activeTab === 'manual-trade' ? '' : ' hidden') ?>">
 
+  <!-- Manual Desk Target / Max DD Halt Decision Banner -->
+  <section id="mt-halt-decision-banner" class="hidden rounded-lg border-2 p-3 space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <div id="mt-decision-title" class="text-xs font-extrabold">—</div>
+        <div id="mt-decision-sub" class="text-[11px] font-mono mt-0.5">—</div>
+      </div>
+      <span id="mt-decision-free-pill" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-extrabold text-emerald-700">Free Pool: $0.00</span>
+    </div>
+    <div id="mt-decision-open-warn" class="hidden rounded bg-rose-100 border border-rose-300 px-2 py-1 text-[10px] font-mono font-bold text-rose-800"></div>
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      <label class="block">
+        <span class="block text-[9.5px] font-bold uppercase tracking-wider text-slate-600 mb-0.5">Next Cycle Capital (USD)</span>
+        <input id="mt-decision-cap" type="number" step="10" min="1" class="w-32 px-2 py-1 rounded border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900" />
+      </label>
+      <button type="button" id="btn-mt-decision-restart" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">Start New Cycle</button>
+    </div>
+  </section>
+
   <!-- 2. SINGLE-LINE COMPACT WATCHLIST + 3-MODE + BIAS + QUOTE TOOLBAR -->
   <section class="bg-white rounded-lg border border-slate-200 px-2 py-1">
     <div class="flex flex-wrap items-center justify-between gap-1.5">

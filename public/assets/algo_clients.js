@@ -1448,6 +1448,47 @@
     document.getElementById('btn-ac-rollover').classList.toggle('hidden', !isHalted);
     document.getElementById('btn-ac-delete').classList.toggle('hidden', !(status === 'STOPPED' && openN === 0));
 
+    // Target / Floor Halt Decision Banner
+    const decBanner = document.getElementById('ac-halt-decision-banner');
+    if (decBanner) {
+      decBanner.classList.toggle('hidden', !isHalted);
+      if (isHalted) {
+        const isTarget = status === 'TARGET_HALTED' || String(t.halt_reason || '').toUpperCase().includes('TARGET');
+        decBanner.className = isTarget
+          ? 'rounded-xl border-2 border-emerald-300 bg-emerald-50/70 p-3.5 space-y-2.5'
+          : 'rounded-xl border-2 border-rose-300 bg-rose-50/70 p-3.5 space-y-2.5';
+        const dTitle = document.getElementById('ac-decision-title');
+        const dSub = document.getElementById('ac-decision-sub');
+        const dFree = document.getElementById('ac-decision-free-pill');
+        const dWarn = document.getElementById('ac-decision-open-warn');
+        const dCap = document.getElementById('ac-decision-cap');
+        const dBtn = document.getElementById('btn-ac-decision-restart');
+        const freeAvail = Number(ac.unallocatedUsd || 0);
+        if (dTitle) {
+          dTitle.textContent = isTarget ? '🎯 Profit Target Reached — Choose Next Cycle' : '🛑 Max Drawdown / Floor Hit — Refill or Stop';
+          dTitle.className = `text-xs sm:text-sm font-extrabold ${isTarget ? 'text-emerald-900' : 'text-rose-900'}`;
+        }
+        if (dSub) {
+          dSub.textContent = isTarget
+            ? 'Profit is secured. Start a fresh cycle or adjust capital.'
+            : (freeAvail > 0 ? 'Refill from Free Pool to start a fresh cycle, or Stop to retire.' : 'No Free Pool available — add funds/move from Profit Bucket or Stop.');
+        }
+        if (dFree) dFree.textContent = `Free Pool: ${fmtMoney(freeAvail)}`;
+        if (dCap && document.activeElement !== dCap) dCap.value = String(client.allocated_capital || 200);
+        if (dWarn) {
+          dWarn.classList.toggle('hidden', openN === 0);
+          if (openN > 0) dWarn.textContent = `⚠️ ${openN} open position(s) — Close all positions before resetting/restarting cycle.`;
+        }
+        const canRestart = openN === 0 && (isTarget || freeAvail > 0);
+        if (dBtn) {
+          dBtn.disabled = !canRestart;
+          dBtn.classList.toggle('opacity-50', !canRestart);
+          dBtn.classList.toggle('cursor-not-allowed', !canRestart);
+          dBtn.textContent = isTarget ? 'Lock Profit & Start Next Cycle' : 'Refill from Free Pool & Restart';
+        }
+      }
+    }
+
     // Context-aware Strategy Gates, Price Chart & Live Tracking (switches per selected Asset!)
     const activeGatesTel = (isMulti && ad)
       ? { ...t, strategy_supervision: ad.strategy_supervision || t.strategy_supervision, readiness_gates: ad.readiness_gates || t.readiness_gates }
@@ -2119,6 +2160,57 @@
         sendAction(ac.activeClientId, 'rollover');
       }
     });
+    const btnDecStop = document.getElementById('btn-ac-decision-stop');
+    if (btnDecStop) {
+      btnDecStop.addEventListener('click', () => {
+        if (ac.activeClientId && confirm('Stop this Algo Client and return remaining capital to Free Pool?')) {
+          sendAction(ac.activeClientId, 'stop');
+        }
+      });
+    }
+    const btnDecRestart = document.getElementById('btn-ac-decision-restart');
+    if (btnDecRestart) {
+      btnDecRestart.addEventListener('click', async () => {
+        const c = ac.activeClientData;
+        if (!c) return;
+        const t = c.telemetry || {};
+        if (Number(t.open_trades_count || 0) > 0) {
+          shared().showToast('Close all open positions before resetting/restarting!', true);
+          return;
+        }
+        const newCap = parseFloat(document.getElementById('ac-decision-cap')?.value || '0');
+        const oldCap = Number(c.allocated_capital || 200);
+        const freeAvail = Number(ac.unallocatedUsd || 0);
+        const isTarget = String(t.status || c.status || '').toUpperCase() === 'TARGET_HALTED' || String(t.halt_reason || '').toUpperCase().includes('TARGET');
+        if (!Number.isFinite(newCap) || newCap <= 0) {
+          shared().showToast('Enter a valid positive capital amount', true);
+          return;
+        }
+        const maxAllowed = isTarget ? (oldCap + freeAvail) : freeAvail;
+        if (newCap > maxAllowed + 0.01) {
+          shared().showToast(`Insufficient Free Pool (Max allowed: ${fmtMoney(maxAllowed)})`, true);
+          return;
+        }
+        btnDecRestart.disabled = true;
+        try {
+          if (Math.abs(newCap - oldCap) > 0.01) {
+            const cfg = JSON.parse(JSON.stringify(c.config || {}));
+            const ratio = oldCap > 0 ? (newCap / oldCap) : 1;
+            cfg.allocated_capital = newCap;
+            cfg.risk_config = cfg.risk_config || {};
+            cfg.risk_config.allocated_capital = newCap;
+            if (cfg.risk_config.profit_target) cfg.risk_config.profit_target = Math.round(Number(cfg.risk_config.profit_target) * ratio * 100) / 100;
+            if (cfg.risk_config.terminal_floor) cfg.risk_config.terminal_floor = Math.round(Number(cfg.risk_config.terminal_floor) * ratio * 100) / 100;
+            await shared().api(`/algo-clients/${c.id}/config`, { method: 'POST', body: cfg });
+          }
+          await sendAction(c.id, 'rollover');
+        } catch (err) {
+          shared().showToast(err.message || 'Failed restarting cycle', true);
+        } finally {
+          btnDecRestart.disabled = false;
+        }
+      });
+    }
     document.getElementById('btn-ac-delete').addEventListener('click', () => ac.activeClientId && deleteClient(ac.activeClientId));
     document.getElementById('btn-ac-excel').addEventListener('click', () => ac.activeClientData && exportClientExcel(ac.activeClientData));
 
