@@ -429,7 +429,7 @@ class CapitalController
         $realCapitalForProp = ($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance;
         $virtualAccountSize = $propDdPct > 0 ? round($realCapitalForProp / ($propDdPct / 100.0), 2) : 0.0;
         $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, $algoFloatingPnl + $manualFloating + $invFloating + $hedgeFloating, $mt5Balance, $virtualAccountSize);
-        $profitBucket = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals);
+        $profitBucket = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals, $alignedRealizedPnl);
         $bucketHeldUsd = round((float)$profitBucket['available_usd'] + (float)$profitBucket['pending_payouts'], 2);
         $unbudgetedFreePool = round(max(0.0, $mt5Balance - $totalBudgeted - $bucketHeldUsd), 2);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
@@ -966,7 +966,8 @@ class CapitalController
         float $manualRealized,
         array $pnlTimeline,
         float $totalPayouts,
-        array $ledgerTotals
+        array $ledgerTotals,
+        ?float $alignedRealizedPnl = null
     ): array {
         $hero = is_array($pnlTimeline['current_month_hero'] ?? null) ? $pnlTimeline['current_month_hero'] : [];
         $byDesk = is_array($hero['by_desk'] ?? null) ? $hero['by_desk'] : [];
@@ -976,10 +977,11 @@ class CapitalController
         $algoVal = abs($algoRealizedPnl) > 0.001 ? $algoRealizedPnl : $heroAlgo;
         $manVal = abs($manualRealized) > 0.001 ? $manualRealized : $heroManual;
         $heroTotal = (float)($hero['realized_pnl'] ?? 0.0);
+        $alignedVal = $alignedRealizedPnl !== null ? (float)$alignedRealizedPnl : 0.0;
 
         $algoP = round(max(0.0, $algoVal), 2);
         $manP = round(max(0.0, $manVal), 2);
-        $gross = round(max(0.0, max($algoVal + $manVal, $heroTotal)), 2);
+        $gross = round(max(0.0, max($algoVal + $manVal, $heroTotal, $alignedVal)), 2);
         $pending = round((float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
         $moved = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
         $avail = round(max(0.0, $gross - $totalPayouts - $pending - $moved), 2);
@@ -1036,10 +1038,15 @@ class CapitalController
             }
         }
         $mt5 = $this->readMt5AccountDetails();
+        $mt5Bal = (float)$mt5['balance'];
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
         $entries = $this->db->listCapitalLedger(50);
-        $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, 0.0, (float)$mt5['balance']);
-        $pb = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, (float)$ledgerTotals['total_payouts'], $ledgerTotals);
+        $baselineBal = $this->db->getAccountBaselineBalance();
+        $alignedReal = $baselineBal !== null
+            ? round($mt5Bal + (float)$ledgerTotals['total_payouts'] - (float)$ledgerTotals['total_deposited'] - $baselineBal, 2)
+            : null;
+        $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, 0.0, $mt5Bal);
+        $pb = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, (float)$ledgerTotals['total_payouts'], $ledgerTotals, $alignedReal);
         return (float)$pb['available_usd'];
     }
 
