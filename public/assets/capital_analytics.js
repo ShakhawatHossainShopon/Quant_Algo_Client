@@ -113,16 +113,17 @@
     const tot = Math.round((safeA + safeM + safeInv + safeH + safeMg) * 100) / 100;
     const pb = (ui.data && ui.data.profit_bucket) || {};
     const bucketHeld = Math.max(0, Number(pb.available_usd || 0) + Number(pb.pending_payouts || 0));
-    const free = Math.max(0, Math.round((mt5Bal - tot - bucketHeld) * 100) / 100);
+    const tradingCap = Math.max(0, Math.round((mt5Bal - bucketHeld) * 100) / 100);
+    const free = Math.max(0, Math.round((tradingCap - tot) * 100) / 100);
 
-    // Live stacked bar preview as user edits
-    const denom = Math.max(mt5Bal, tot, 1);
+    // Live stacked bar preview as user edits (uses Trading Capital = MT5 - Profit Bucket)
+    const denom = Math.max(tradingCap, tot, 1);
     const algoBarPct = Math.max(0, Math.min(100, (safeA / denom) * 100));
     const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (safeM / denom) * 100));
     const invBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct, (safeInv / denom) * 100));
     const hedgeBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct - invBarPct, (safeH / denom) * 100));
     const mgBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct - invBarPct - hedgeBarPct, (safeMg / denom) * 100));
-    const utilPct = mt5Bal > 0 ? (tot / mt5Bal) * 100 : (tot > 0 ? 100 : 0);
+    const utilPct = tradingCap > 0 ? (tot / tradingCap) * 100 : (tot > 0 ? 100 : 0);
 
     setText('cap-master-util-pill', `${Math.min(999, utilPct).toFixed(1)}% Budgeted`);
     setText('cap-bar-algo-lbl', fmtUsd(safeA));
@@ -131,7 +132,7 @@
     setText('cap-bar-hedge-lbl', fmtUsd(safeH));
     setText('cap-bar-margin-lbl', fmtUsd(safeMg));
     setText('cap-bar-avail-lbl', fmtUsd(free));
-    setText('cap-bar-total-lbl', `${fmtUsd(tot)} / ${fmtUsd(mt5Bal)}`);
+    setText('cap-bar-total-lbl', `${fmtUsd(tot)} / ${fmtUsd(tradingCap)}`);
 
     const bAlgo = document.getElementById('cap-bar-algo');
     const bMan = document.getElementById('cap-bar-manual');
@@ -199,14 +200,14 @@
         el.textContent = `Algo Budget (${fmtUsd(safeA)}) cannot be lower than active Algo allocated capital (${fmtUsd(algoUsed)}).`;
         el.className = 'text-[11px] font-mono font-bold text-rose-700';
       }
-    } else if (tot > mt5Bal + 0.01) {
+    } else if (tot > tradingCap + 0.01) {
       blocked = true;
       if (el) {
-        el.textContent = `Exceeds Live MT5 Balance by ${fmtUsd(tot - mt5Bal)} (Total ${fmtUsd(tot)} / ${fmtUsd(mt5Bal)}) — reduce allocation to save.`;
+        el.textContent = `Exceeds Trading Capital by ${fmtUsd(tot - tradingCap)} (Total ${fmtUsd(tot)} / ${fmtUsd(tradingCap)}) — reduce allocation or move Profit Bucket to Free Reserve.`;
         el.className = 'text-[11px] font-mono font-bold text-rose-700';
       }
     } else if (el) {
-      el.textContent = `Total Budgeted: ${fmtUsd(tot)} / ${fmtUsd(mt5Bal)} · Free Pool: ${fmtUsd(free)}`;
+      el.textContent = `Total Budgeted: ${fmtUsd(tot)} / ${fmtUsd(tradingCap)} · Free Pool: ${fmtUsd(free)}`;
       el.className = 'text-[11px] font-mono text-slate-600';
     }
 
@@ -276,11 +277,14 @@
     document.querySelectorAll('[data-cap-updated]').forEach((el) => { el.textContent = updTxt; });
 
     // ---------- 1) Capital Allocation Page ----------
-    const utilPct = mt5Bal > 0 ? Math.min(100, (totalBudgeted / mt5Bal) * 100) : 0;
+    const pbTop = d.profit_bucket || {};
+    const bucketHeldTop = Math.max(0, Number(pbTop.available_usd || 0) + Number(pbTop.pending_payouts || 0));
+    const tradingCapTop = Math.max(0, Math.round((mt5Bal - bucketHeldTop) * 100) / 100);
+    const utilPct = tradingCapTop > 0 ? Math.min(100, (totalBudgeted / tradingCapTop) * 100) : 0;
     setText('ca-kpi-balance', fmtUsd(mt5Bal));
     setText('ca-kpi-equity', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
     setText('ca-kpi-budgeted', fmtUsd(totalBudgeted));
-    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of MT5 Balance`);
+    setText('ca-kpi-util', `${utilPct.toFixed(1)}% of Trading Capital`);
     setText('ca-kpi-free', fmtUsd(freePool));
 
     // Starting Balance Baseline & Balance-Aligned MT5 PnL (v10.1.3)
@@ -304,7 +308,7 @@
       }
     }
 
-    const denom = Math.max(mt5Bal, totalBudgeted, 1);
+    const denom = Math.max(tradingCapTop, totalBudgeted, 1);
     const algoBarPct = Math.max(0, Math.min(100, (algoBudget / denom) * 100));
     const manBarPct = Math.max(0, Math.min(100 - algoBarPct, (manualBudget / denom) * 100));
     const futBarPct = Math.max(0, Math.min(100 - algoBarPct - manBarPct, ((invBudget + hedgeBudget) / denom) * 100));
@@ -314,7 +318,7 @@
     setText('cap-bar-manual-lbl', fmtUsd(manualBudget));
     setText('cap-bar-future-lbl', fmtUsd(invBudget + hedgeBudget));
     setText('cap-bar-avail-lbl', fmtUsd(freePool));
-    setText('cap-bar-total-lbl', `${fmtUsd(totalBudgeted)} / ${fmtUsd(mt5Bal)}`);
+    setText('cap-bar-total-lbl', `${fmtUsd(totalBudgeted)} / ${fmtUsd(tradingCapTop)}`);
 
     const bAlgo = document.getElementById('cap-bar-algo');
     const bMan = document.getElementById('cap-bar-manual');

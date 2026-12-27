@@ -774,7 +774,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=61"></script>
-  <script src="/assets/capital_analytics.js?v=39"></script>
+  <script src="/assets/capital_analytics.js?v=40"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
