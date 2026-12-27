@@ -435,6 +435,16 @@
     setText('pb-pending', fmtUsd(pb.pending_payouts || 0));
     setText('pb-confirmed', fmtUsd(pb.confirmed_payouts || 0));
     setText('pb-moved', fmtUsd(pb.moved_to_reserve || 0));
+    setText('pb-gross-lbl', `Gross Realized Profit: ${fmtUsd(pb.gross_profit || 0)}`);
+    const grossDen = Math.max(0.01, Number(pb.gross_profit || 0));
+    const setBarW = (id, v) => {
+      const bEl = document.getElementById(id);
+      if (bEl) bEl.style.width = `${Math.min(100, Math.max(0, (Number(v || 0) / grossDen) * 100)).toFixed(1)}%`;
+    };
+    setBarW('pb-bar-avail', pb.available_usd);
+    setBarW('pb-bar-pending', pb.pending_payouts);
+    setBarW('pb-bar-confirmed', pb.confirmed_payouts);
+    setBarW('pb-bar-moved', pb.moved_to_reserve);
 
     setText('pp-kpi-payouts', fmtUsd(totalPay));
     setText('pp-kpi-deposited', fmtUsd(totalDep));
@@ -442,6 +452,12 @@
     const entries = Array.isArray(d.entries) ? d.entries : [];
     setText('cap-ledger-count-pill', `${ls.entry_count || entries.length} Entr${(ls.entry_count || entries.length) === 1 ? 'y' : 'ies'}`);
     renderLedgerList(entries);
+    const pbEntries = entries.filter((e) => {
+      const et = String(e.entry_type || '').toUpperCase();
+      return et === 'PAYOUT' || et === 'BUCKET_TO_RESERVE';
+    });
+    setText('pb-ledger-count-pill', `${pbEntries.length} Entr${pbEntries.length === 1 ? 'y' : 'ies'}`);
+    renderLedgerList(pbEntries, 'pb-ledger-list');
 
     // ---------- 2b) Drawdown Control (Universal Zero-Floor + 80%/90% Daily DD) ----------
     const dc = d.drawdown_control || {};
@@ -1384,8 +1400,8 @@
       </div>`;
   }
 
-  function renderLedgerList(entries) {
-    const wrap = document.getElementById('cap-ledger-list');
+  function renderLedgerList(entries, targetId = 'cap-ledger-list') {
+    const wrap = document.getElementById(targetId);
     if (!wrap) return;
     if (!entries.length) {
       wrap.innerHTML = `<div class="rounded-lg border border-slate-200/80 bg-slate-50 py-5 px-3 text-center text-xs text-slate-400 font-mono">No payouts, deposits, or profit distributions recorded yet.</div>`;
@@ -1864,56 +1880,90 @@
       });
     }
 
-    const btnPbPrefill = document.getElementById('btn-pb-prefill-payout');
-    if (btnPbPrefill) {
-      btnPbPrefill.addEventListener('click', () => {
+    document.querySelectorAll('[data-pb-pay-pct]').forEach((btn) => {
+      btn.addEventListener('click', () => {
         const avail = Number(ui.profitBucketAvail || 0);
-        const typeEl = document.getElementById('cap-ledger-type');
-        const amtEl = document.getElementById('cap-ledger-amount');
-        const noteEl = document.getElementById('cap-ledger-note');
-        if (typeEl) typeEl.value = 'PAYOUT';
-        if (amtEl) {
-          amtEl.value = avail > 0 ? avail.toFixed(2) : '';
-          amtEl.focus();
+        const pct = Number(btn.dataset.pbPayPct || 0);
+        const amtEl = document.getElementById('pb-pay-amount');
+        if (amtEl) amtEl.value = avail > 0 ? ((avail * pct) / 100).toFixed(2) : '';
+      });
+    });
+    document.querySelectorAll('[data-pb-res-pct]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const avail = Number(ui.profitBucketAvail || 0);
+        const pct = Number(btn.dataset.pbResPct || 0);
+        const amtEl = document.getElementById('pb-res-amount');
+        if (amtEl) amtEl.value = avail > 0 ? ((avail * pct) / 100).toFixed(2) : '';
+      });
+    });
+
+    const formPbPay = document.getElementById('form-pb-payout');
+    if (formPbPay) {
+      formPbPay.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const amt = parseFloat(document.getElementById('pb-pay-amount')?.value || '0');
+        if (!Number.isFinite(amt) || amt <= 0) {
+          S().showToast('Enter a positive payout amount', true);
+          return;
         }
-        if (noteEl && !noteEl.value) noteEl.value = 'Profit Bucket Payout';
+        const btn = document.getElementById('btn-pb-pay-submit');
+        if (btn) btn.disabled = true;
+        try {
+          const res = await S().api('/capital/ledger', {
+            method: 'POST',
+            body: {
+              entry_type: 'PAYOUT',
+              amount_usd: amt,
+              method: (document.getElementById('pb-pay-method')?.value || '').trim(),
+              note: (document.getElementById('pb-pay-note')?.value || 'Profit Bucket Payout').trim(),
+            },
+          });
+          S().showToast((res && res.message) || 'Pending payout recorded');
+          if (document.getElementById('pb-pay-amount')) document.getElementById('pb-pay-amount').value = '';
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed submitting payout', true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       });
     }
 
-    const btnPbMove = document.getElementById('btn-pb-move-reserve');
-    if (btnPbMove) {
-      btnPbMove.addEventListener('click', async () => {
+    const formPbRes = document.getElementById('form-pb-reserve');
+    if (formPbRes) {
+      formPbRes.addEventListener('submit', async (e) => {
+        e.preventDefault();
         const avail = Number(ui.profitBucketAvail || 0);
-        if (avail <= 0) {
-          S().showToast('No available profit in Profit Bucket to move', true);
-          return;
-        }
-        const raw = prompt(`Move how much USD from Profit Bucket to Free Reserve Pool? (Max $${avail.toFixed(2)})`, avail.toFixed(2));
-        if (!raw) return;
-        const amt = parseFloat(raw);
-        if (!Number.isFinite(amt) || amt <= 0 || amt > avail + 0.01) {
+        const amt = parseFloat(document.getElementById('pb-res-amount')?.value || '0');
+        if (!Number.isFinite(amt) || amt <= 0 || (avail > 0 && amt > avail + 0.01)) {
           S().showToast(`Enter an amount between $0.01 and $${avail.toFixed(2)}`, true);
           return;
         }
-        btnPbMove.disabled = true;
+        const btn = document.getElementById('btn-pb-move-reserve');
+        if (btn) btn.disabled = true;
         try {
           const res = await S().api('/capital/bucket-to-reserve', {
             method: 'POST',
-            body: { amount_usd: amt, note: 'Moved from Profit Bucket to Free Reserve Pool' },
+            body: {
+              amount_usd: amt,
+              note: (document.getElementById('pb-res-note')?.value || 'Moved from Profit Bucket to Free Reserve Pool').trim(),
+            },
           });
           S().showToast((res && res.message) || 'Moved to Free Reserve Pool');
+          if (document.getElementById('pb-res-amount')) document.getElementById('pb-res-amount').value = '';
           await loadOverview(true);
         } catch (err) {
-          S().showToast(err.message || 'Failed moving from Profit Bucket', true);
+          S().showToast(err.message || 'Failed moving to Free Reserve', true);
         } finally {
-          btnPbMove.disabled = false;
+          if (btn) btn.disabled = false;
         }
       });
     }
 
-    const ledgerList = document.getElementById('cap-ledger-list');
-    if (ledgerList) {
-      ledgerList.addEventListener('click', async (e) => {
+    const bindLedgerDel = (listId) => {
+      const el = document.getElementById(listId);
+      if (!el) return;
+      el.addEventListener('click', async (e) => {
         const delBtn = e.target.closest('[data-cap-del-ledger]');
         if (!delBtn) return;
         const id = parseInt(delBtn.dataset.capDelLedger || '0', 10);
@@ -1928,7 +1978,9 @@
           delBtn.disabled = false;
         }
       });
-    }
+    };
+    bindLedgerDel('cap-ledger-list');
+    bindLedgerDel('pb-ledger-list');
   }
 
   window.CapitalAnalyticsUI = {

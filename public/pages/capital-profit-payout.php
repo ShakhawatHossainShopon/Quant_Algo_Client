@@ -5,7 +5,7 @@
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-100 bg-slate-50/70">
       <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-        <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Profit &amp; Payouts</h2>
+        <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Payouts</h2>
         <span data-cap-mode-pill class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/80 font-mono text-[10px] font-bold uppercase text-indigo-700">MT5 · —</span>
         <span data-cap-updated class="text-[11px] font-mono text-slate-500">Syncing…</span>
       </div>
@@ -27,42 +27,6 @@
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Net Principal</div>
         <div id="pp-kpi-principal" class="mt-1 text-xl font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
         <div class="mt-1 text-[11px] font-mono text-slate-500">Deposits - Payouts</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Profit Bucket (Separate Locked Profit Vault) -->
-  <section class="bg-white rounded-xl border-2 border-indigo-200/90 shadow-xs overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-indigo-100 bg-indigo-50/50">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-mono text-[10px] font-extrabold uppercase tracking-wider">Profit Bucket</span>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Locked Profit Vault (Separate from Trading Capital)</h3>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="btn-pb-prefill-payout" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition">Withdraw Payout</button>
-        <button type="button" id="btn-pb-move-reserve" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-xs font-bold text-indigo-700 transition">Move to Free Reserve</button>
-      </div>
-    </div>
-    <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80">
-      <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Available in Bucket</div>
-        <div id="pb-available" class="mt-1 text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
-        <div id="pb-sources-sub" class="mt-1 text-[11px] font-mono text-slate-500">Algo: $0.00 · Manual: $0.00</div>
-      </div>
-      <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Pending Payouts</div>
-        <div id="pb-pending" class="mt-1 text-xl font-extrabold font-mono text-amber-700 tabular-nums">$0.00</div>
-        <div class="mt-1 text-[11px] font-mono text-slate-500">Waiting MT5 deduction</div>
-      </div>
-      <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Confirmed Payouts</div>
-        <div id="pb-confirmed" class="mt-1 text-xl font-extrabold font-mono text-emerald-700 tabular-nums">$0.00</div>
-        <div class="mt-1 text-[11px] font-mono text-slate-500">Matched with MT5 drop</div>
-      </div>
-      <div class="p-4">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Moved to Free Reserve</div>
-        <div id="pb-moved" class="mt-1 text-xl font-extrabold font-mono text-slate-800 tabular-nums">$0.00</div>
-        <div class="mt-1 text-[11px] font-mono text-slate-500">Re-allocated for trading</div>
       </div>
     </div>
   </section>
