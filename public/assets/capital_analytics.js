@@ -111,7 +111,9 @@
     const safeH = Number.isFinite(h) && h > 0 ? h : 0;
     const safeMg = Number.isFinite(mg) && mg > 0 ? mg : 0;
     const tot = Math.round((safeA + safeM + safeInv + safeH + safeMg) * 100) / 100;
-    const free = Math.max(0, Math.round((mt5Bal - tot) * 100) / 100);
+    const pb = (ui.overview && ui.overview.profit_bucket) || {};
+    const bucketHeld = Math.max(0, Number(pb.available_usd || 0) + Number(pb.pending_payouts || 0));
+    const free = Math.max(0, Math.round((mt5Bal - tot - bucketHeld) * 100) / 100);
 
     // Live stacked bar preview as user edits
     const denom = Math.max(mt5Bal, tot, 1);
