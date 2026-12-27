@@ -53,13 +53,16 @@
     </div>
 
     <div class="p-4 flex flex-wrap items-center justify-between gap-3">
-      <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Actual MT5 PnL: —</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Actual MT5 PnL: —</span>
+        <span id="app-setup-lock-reason" class="text-[11px] font-mono text-rose-600 font-semibold hidden"></span>
+      </div>
       <button type="button" id="btn-open-fresh-modal" class="px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition">Start From Fresh</button>
     </div>
   </section>
 
   <!-- Start From Fresh Capital Modal -->
-  <div id="modal-start-fresh" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div id="modal-start-fresh" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
         <div>

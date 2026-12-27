@@ -350,6 +350,7 @@
     }
     const freshResetBlocked = algoCount > 0 || openPosCount > 0;
     const openFreshBtn = document.getElementById('btn-open-fresh-modal');
+    const lockReasonEl = document.getElementById('app-setup-lock-reason');
     if (openFreshBtn) {
       openFreshBtn.disabled = freshResetBlocked;
       openFreshBtn.title = algoCount > 0
@@ -357,6 +358,18 @@
         : (openPosCount > 0
           ? `Blocked: ${openPosCount} open position(s) must be closed first`
           : 'Start fresh with a new Running Capital and wipe all previous profits & history');
+    }
+    if (lockReasonEl) {
+      if (freshResetBlocked) {
+        const parts = [];
+        if (algoCount > 0) parts.push(`${algoCount} Algo client(s) active`);
+        if (openPosCount > 0) parts.push(`${openPosCount} open position(s)`);
+        lockReasonEl.textContent = `Locked: ${parts.join(' & ')} — clear to unlock`;
+        lockReasonEl.classList.remove('hidden');
+      } else {
+        lockReasonEl.textContent = '';
+        lockReasonEl.classList.add('hidden');
+      }
     }
 
     // Starting Balance Baseline & Balance-Aligned MT5 PnL (v10.1.3)
@@ -1732,11 +1745,15 @@
         }
         validateFreshModalCap();
         freshModal.classList.remove('hidden');
+        freshModal.classList.add('flex');
         if (freshCapInp) setTimeout(() => freshCapInp.focus(), 50);
       });
     }
     const closeFreshModal = () => {
-      if (freshModal) freshModal.classList.add('hidden');
+      if (freshModal) {
+        freshModal.classList.add('hidden');
+        freshModal.classList.remove('flex');
+      }
     };
     const closeFreshBtn = document.getElementById('btn-close-fresh-modal');
     const cancelFreshBtn = document.getElementById('btn-cancel-fresh-modal');
