@@ -393,6 +393,19 @@
     }
     container.innerHTML = fields.map((f) => {
       const val = c[f.key] !== undefined ? c[f.key] : (f.default ?? '');
+      if (f.type === 'select' || f.type === 'entry_module') {
+        const opts = f.type === 'entry_module'
+          ? (ac.entryModules && ac.entryModules.length ? ac.entryModules : [{ model_id: 'mss_fibo_entry', display_name: 'MSS + 50% Fibo Entry Module' }])
+              .map((em) => ({ value: em.model_id, label: em.display_name || em.model_id }))
+          : (Array.isArray(f.options) ? f.options : []);
+        return `
+          <div class="rm-field" title="${esc(f.help || '')}">
+            <label>${esc(f.label || f.key)}</label>
+            <select class="bt-select" id="ac-st-field-${esc(f.key)}" data-ac-st-key="${esc(f.key)}" data-ac-st-type="${esc(f.type)}">
+              ${opts.map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(val) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+            </select>
+          </div>`;
+      }
       const fType = f.type === 'integer' || f.type === 'number' ? 'number' : 'text';
       const stepAttr = f.step !== undefined ? `step="${esc(f.step)}"` : (f.type === 'integer' ? 'step="1"' : 'step="any"');
       const minAttr = f.min !== undefined ? `min="${esc(f.min)}"` : '';
@@ -402,6 +415,29 @@
           <input type="${fType}" id="ac-st-field-${esc(f.key)}" data-ac-st-key="${esc(f.key)}" data-ac-st-type="${esc(f.type || 'number')}" ${fType === 'number' ? `${stepAttr} ${minAttr}` : ''} value="${esc(val)}" />
         </div>`;
     }).join('');
+    const modeField = document.getElementById('ac-st-field-mode');
+    if (modeField) {
+      if (ac.selectedTradeMode) modeField.value = ac.selectedTradeMode;
+      modeField.addEventListener('change', (e) => setWizardTradeMode(e.target.value, false));
+    }
+  }
+
+  function setWizardTradeMode(mode, syncField = true) {
+    const m = (mode === 'intraday' || mode === 'swing') ? mode : 'scalp';
+    ac.selectedTradeMode = m;
+    const tfMap = { scalp: 'M5', intraday: 'M15', swing: 'H1' };
+    const tfEl = document.getElementById('ac-timeframe');
+    if (tfEl) tfEl.value = tfMap[m];
+    if (syncField) {
+      const modeField = document.getElementById('ac-st-field-mode');
+      if (modeField) modeField.value = m;
+    }
+    document.querySelectorAll('[data-ac-trade-mode]').forEach((b) => {
+      const active = b.dataset.acTradeMode === m;
+      b.className = active
+        ? 'px-2 py-1 rounded-md text-[11px] font-bold bg-indigo-600 text-white'
+        : 'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700';
+    });
   }
 
   function collectAcStrategyConfig() {
@@ -1873,13 +1909,14 @@
 
   async function loadBlueprintsAndSymbols() {
     const api = shared().api;
-    const [symRes, rmRes, ddRes, stRes, maRes, psRes] = await Promise.all([
+    const [symRes, rmRes, ddRes, stRes, maRes, psRes, emRes] = await Promise.all([
       api('/mt5/symbols').catch(() => ({ data: [] })),
       api('/risk-models').catch(() => ({ data: [] })),
       api('/daily-drawdown-models').catch(() => ({ data: [] })),
       api('/strategies').catch(() => ({ data: [] })),
       api('/market-analysis').catch(() => ({ data: [] })),
       api('/position-sizers').catch(() => ({ data: [] })),
+      api('/entry-modules').catch(() => ({ data: [] })),
     ]);
     ac.symbols = symRes.data || [];
     ac.riskModels = rmRes.data || [];
@@ -1887,6 +1924,7 @@
     ac.strategies = stRes.data || [];
     ac.marketAnalysis = maRes.data || [];
     ac.positionSizers = psRes.data || [];
+    ac.entryModules = emRes.data || [];
 
     const fillSel = (id, list) => {
       const el = document.getElementById(id);
@@ -1983,6 +2021,9 @@
     document.getElementById('ac-risk-model-select').addEventListener('change', (e) => applyRiskBp(e.target.value));
     document.getElementById('ac-dd-model-select').addEventListener('change', (e) => applyDdBp(e.target.value));
     document.getElementById('ac-strategy-select').addEventListener('change', (e) => applyStratBp(e.target.value));
+    document.querySelectorAll('[data-ac-trade-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => setWizardTradeMode(btn.dataset.acTradeMode, true));
+    });
 
     const bindLtFilter = (id, key) => {
       const el = document.getElementById(id);

@@ -124,7 +124,12 @@
             <small>Shared capital pool · Max 1 open/asset · Universal Daily Safeguard</small>
           </div>
           <div class="rm-field">
-            <label>Timeframe</label>
+            <label>Trading Mode &amp; Timeframe</label>
+            <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1 mb-1.5" role="group" aria-label="Trading Mode">
+              <button type="button" data-ac-trade-mode="scalp" class="px-2 py-1 rounded-md text-[11px] font-bold bg-indigo-600 text-white">Scalp</button>
+              <button type="button" data-ac-trade-mode="intraday" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700">Intraday</button>
+              <button type="button" data-ac-trade-mode="swing" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700">Swing</button>
+            </div>
             <select id="ac-timeframe" class="bt-select">
               <option value="M1">M1 (1 Minute)</option>
               <option value="M5" selected>M5 (5 Minutes)</option>
