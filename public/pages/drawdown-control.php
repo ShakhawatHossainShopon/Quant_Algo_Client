@@ -7,6 +7,7 @@
       <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Drawdown Control</h2>
       <span id="dc-univ-pill" class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Universal: OFF</span>
       <span id="dc-daily-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700">Daily: OK</span>
+      <span id="dc-mt5-live-pill" class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">MT5 Live: 0 Open</span>
       <span data-cap-updated class="text-[11px] font-mono text-slate-400">Syncing…</span>
     </div>
     <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>

@@ -700,19 +700,41 @@ class CapitalController
                 $dailyNet = round($running + $mt5Floating, 2);
                 $dailyLoss = round(max(0.0, $peak - $dailyNet), 2);
                 $mOpenRisk = 0.0;
+                $trackedTickets = [];
                 foreach (($mSum['open_positions'] ?? []) as $mp) {
                     $mOpenRisk += max(0.0, (float)($mp['open_risk_usd'] ?? $mp['risk_usd'] ?? 0.0));
+                    if (!empty($mp['ticket'])) $trackedTickets[(int)$mp['ticket']] = true;
                 }
                 $aOpenRisk = 0.0;
                 foreach (($algoSnap['clients'] ?? []) as $ac) {
                     $tel = is_array($ac['telemetry'] ?? null) ? $ac['telemetry'] : [];
                     $aOpenRisk += max(0.0, (float)($tel['open_risk_amount'] ?? 0.0));
+                    foreach (($tel['open_positions'] ?? []) as $ap) {
+                        if (!empty($ap['ticket'])) $trackedTickets[(int)$ap['ticket']] = true;
+                    }
+                }
+                $snapRow = $this->db->getSnapshot();
+                $livePositions = !empty($snapRow['positions_json']) ? json_decode((string)$snapRow['positions_json'], true) : [];
+                $livePositions = is_array($livePositions) ? $livePositions : [];
+                $untrackedCount = 0;
+                foreach ($livePositions as $lp) {
+                    $tk = (int)($lp['ticket'] ?? 0);
+                    $mg = (int)($lp['magic'] ?? 0);
+                    $cm = strtoupper((string)($lp['comment'] ?? ''));
+                    if ($mg === 830001 || $mg === 840001 || str_starts_with($cm, 'INV|') || str_starts_with($cm, 'HDG|')) {
+                        continue;
+                    }
+                    if ($tk > 0 && empty($trackedTickets[$tk])) {
+                        $untrackedCount++;
+                    }
                 }
                 $riskTaken = round($todayAmGrossLoss + $mOpenRisk + $aOpenRisk, 2);
                 return [
                     'config' => $cfg,
                     'live_equity_usd' => round($mt5Equity, 2),
                     'live_floating_usd' => round($mt5Floating, 2),
+                    'live_mt5_positions_count' => count($livePositions),
+                    'untracked_positions_count' => $untrackedCount,
                     'today_realized_usd' => round($running, 2),
                     'universal_hit' => (!empty($cfg['universal_enabled']) && ($mt5Equity <= 0.0 || $mt5Balance <= 0.0)),
                     'daily_net_usd' => $dailyNet,

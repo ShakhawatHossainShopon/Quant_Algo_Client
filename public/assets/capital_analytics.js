@@ -540,6 +540,18 @@
         dPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
       }
     }
+    const mt5LivePill = document.getElementById('dc-mt5-live-pill');
+    if (mt5LivePill) {
+      const totalMt5 = Number(dc.live_mt5_positions_count || 0);
+      const untracked = Number(dc.untracked_positions_count || 0);
+      if (untracked > 0) {
+        mt5LivePill.textContent = `⚠ MT5 Live: ${totalMt5} Open (${untracked} Untracked)`;
+        mt5LivePill.className = 'px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 font-mono text-[10px] font-bold text-amber-800';
+      } else {
+        mt5LivePill.textContent = `MT5 Live: ${totalMt5} Open`;
+        mt5LivePill.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700';
+      }
+    }
 
     const setDcVal = (id, val, isChk) => {
       const el = document.getElementById(id);
