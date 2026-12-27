@@ -74,7 +74,7 @@ class CapitalController
     /**
      * Count all currently open positions across MT5 snapshot, Manual desk, and Algo clients.
      */
-    private function countTotalOpenPositions(?array $algoSnap = null, ?array $mSum = null): int
+    private function countTotalOpenPositions(?array $algoClients = null, ?array $mSum = null): int
     {
         $snapRow = $this->db->getSnapshot();
         $livePositions = !empty($snapRow['positions_json']) ? json_decode((string)$snapRow['positions_json'], true) : [];
@@ -84,8 +84,8 @@ class CapitalController
         $manualCount = is_array($mSum['open_positions'] ?? null) ? count($mSum['open_positions']) : 0;
 
         $algoCount = 0;
-        $algoSnap = $algoSnap ?? $this->db->getAlgoSnapshot();
-        foreach (($algoSnap['clients'] ?? []) as $ac) {
+        $algoClients = $algoClients ?? $this->db->listAlgoClients();
+        foreach ($algoClients as $ac) {
             $tel = is_array($ac['telemetry'] ?? null) ? $ac['telemetry'] : [];
             $algoCount += is_array($tel['open_positions'] ?? null) ? count($tel['open_positions']) : 0;
         }
@@ -481,7 +481,7 @@ class CapitalController
         $profitBucket = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals, $alignedRealizedPnl);
         $bucketHeldUsd = round((float)$profitBucket['available_usd'] + (float)$profitBucket['pending_payouts'], 2);
         $appSetupInfo = $this->resolveAppTradingCapital($mt5Balance, $ledgerTotals, $bucketHeldUsd);
-        $appSetupInfo['open_positions_count'] = $this->countTotalOpenPositions($algoSnap, $mSum);
+        $appSetupInfo['open_positions_count'] = $this->countTotalOpenPositions($clients, $mSum);
         $unbudgetedFreePool = round(max(0.0, $appSetupInfo['effective_trading_capital_usd'] - $totalBudgeted), 2);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
