@@ -11,48 +11,20 @@
         <span data-cap-updated class="text-[11px] font-mono text-slate-500">Syncing…</span>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <div class="inline-flex rounded-lg bg-white p-0.5 border border-indigo-200">
-          <button type="button" id="cf-basis-scaled" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-600 text-white">Scaled % (Notional)</button>
-          <button type="button" id="cf-basis-roi" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700">Raw ROI % (MT5)</button>
-        </div>
+        <span id="cf-notional-pill" class="px-2.5 py-1 rounded-md bg-white border border-indigo-200 font-mono text-[11px] font-bold text-indigo-700">Notional: $0.00</span>
         <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
       </div>
     </div>
 
-    <!-- -10% to +10% Visual Threshold Meters (Real Position) -->
-    <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <!-- Meter 1: Current Month Real % on -10% .. +10% -->
+    <!-- Single -10% to +10% Threshold Meter -->
+    <div class="p-4 sm:p-5">
       <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Current Month Position (-10% to +10%)</div>
-            <div id="cf-base-sub" class="text-[11px] font-mono text-slate-500">Live Account Base: $0.00</div>
-          </div>
-          <div id="cf-gauge-cur-val" class="text-xl font-extrabold font-mono text-slate-900 tabular-nums">+0.00%</div>
-        </div>
-        <div class="relative pt-2 pb-1">
-          <div class="h-3.5 w-full rounded-full bg-gradient-to-r from-rose-500 via-slate-200 to-emerald-500 relative overflow-hidden border border-slate-300/80">
-            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-600/70"></div>
-          </div>
-          <div id="cf-gauge-cur-pin" class="absolute top-0.5 -translate-x-1/2 w-3.5 h-6 rounded-full bg-slate-900 border-2 border-white shadow-md transition-all duration-300" style="left:50%;"></div>
-        </div>
-        <div class="flex items-center justify-between font-mono text-[10px] font-bold text-slate-500">
-          <span class="text-rose-600">-10%</span>
-          <span>-5%</span>
-          <span class="text-slate-800">0%</span>
-          <span>+5%</span>
-          <span class="text-emerald-600">+10%</span>
-        </div>
-      </div>
-
-      <!-- Meter 2: Monthly Average % on -10% .. +10% -->
-      <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Monthly Average Position (-10% to +10%)</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Monthly Average Threshold (-10% to +10%)</div>
             <div id="cf-gauge-avg-sub" class="text-[11px] font-mono text-slate-500">Across 0 real month(s)</div>
           </div>
-          <div id="cf-gauge-avg-val" class="text-xl font-extrabold font-mono text-slate-900 tabular-nums">+0.00%</div>
+          <div id="cf-gauge-avg-val" class="text-2xl font-extrabold font-mono text-slate-900 tabular-nums">+0.00%</div>
         </div>
         <div class="relative pt-2 pb-1">
           <div class="h-3.5 w-full rounded-full bg-gradient-to-r from-rose-500 via-slate-200 to-emerald-500 relative overflow-hidden border border-slate-300/80">

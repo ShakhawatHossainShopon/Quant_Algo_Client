@@ -1,16 +1,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'quant_capital_forecast_basis_v1';
-  const state = {
-    basis: 'scaled', // 'scaled' (Notional Account Size) | 'roi' (Live MT5 Balance)
-    rawData: null,
-  };
-
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'roi' || saved === 'scaled') state.basis = saved;
-  } catch (_) {}
+  const state = { rawData: null };
 
   function esc(s) {
     return String(s ?? '')
@@ -40,27 +31,20 @@
     return b > 0 ? (Number(usd || 0) / b) * 100 : 0;
   }
 
-  // Maps a percentage in [-10, +10] to [0%, 100%] on the threshold bar
   function pctToGaugePos(pct) {
     const clamped = Math.max(-10, Math.min(10, Number(pct || 0)));
     return ((clamped + 10) / 20) * 100;
   }
 
   function render() {
-    const el = (id) => document.getElementById(id);
-    const bScaled = el('cf-basis-scaled');
-    const bRoi = el('cf-basis-roi');
-    if (bScaled) bScaled.className = state.basis === 'scaled' ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-600 text-white' : 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700';
-    if (bRoi) bRoi.className = state.basis === 'roi' ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-600 text-white' : 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-indigo-700';
-
     const d = state.rawData;
     if (!d) return;
+    const el = (id) => document.getElementById(id);
 
     const acc = d.account || d.mt5_account || {};
     const mt5Bal = Number(d.mt5_balance_usd ?? acc.balance_usd ?? acc.balance ?? d.live_balance_usd ?? 0);
     const hyp = d.prop_hypothesis || {};
     const notionalSize = Number(hyp.virtual_account_size || hyp.notional_account_size || mt5Bal || 0);
-    const baseCap = state.basis === 'scaled' && notionalSize > 0 ? notionalSize : mt5Bal;
 
     const pt = d.pnl_timeline || {};
     const hero = pt.current_month_hero || {};
@@ -69,16 +53,10 @@
 
     if (el('cf-hero-title')) el('cf-hero-title').textContent = `PnL % & Threshold Meter — ${hero.month_label || 'Current Month'}`;
     if (el('cf-cal-title')) el('cf-cal-title').textContent = `${hero.month_label || 'Current Month'} Daily % Calendar`;
-    if (el('cf-base-sub')) {
-      el('cf-base-sub').textContent = state.basis === 'scaled'
-        ? `Notional Base: ${fmtMoney(notionalSize)} (MT5: ${fmtMoney(mt5Bal)})`
-        : `MT5 Balance Base: ${fmtMoney(mt5Bal)} (Notional: ${fmtMoney(notionalSize)})`;
-    }
+    if (el('cf-notional-pill')) el('cf-notional-pill').textContent = `Notional: ${fmtMoney(notionalSize)}`;
 
     const curRealizedUsd = Number(hero.realized_pnl || 0);
-    const curMonthPct = state.basis === 'scaled'
-      ? Number(hero.prop_pnl_pct ?? calcPct(curRealizedUsd, baseCap))
-      : calcPct(curRealizedUsd, baseCap);
+    const curMonthPct = Number(hero.prop_pnl_pct ?? calcPct(curRealizedUsd, notionalSize));
 
     let activeDays = 0;
     let greenSum = 0, greenCnt = 0;
@@ -88,9 +66,7 @@
     calDays.forEach((cd) => {
       if (Number(cd.trades || 0) > 0) {
         activeDays++;
-        const dayPct = state.basis === 'scaled'
-          ? Number(cd.prop_pnl_pct ?? calcPct(cd.pnl, baseCap))
-          : calcPct(cd.pnl, baseCap);
+        const dayPct = Number(cd.prop_pnl_pct ?? calcPct(cd.pnl, notionalSize));
         if (dayPct > 0) { greenSum += dayPct; greenCnt++; }
         else if (dayPct < 0) { redSum += dayPct; redCnt++; }
         if (!bestDay || dayPct > bestDay.pct) bestDay = { day: cd.day, pct: dayPct };
@@ -103,14 +79,11 @@
     const avgGreenPct = greenCnt > 0 ? (greenSum / greenCnt) : 0;
     const avgRedPct = redCnt > 0 ? (redSum / redCnt) : 0;
 
-    // Historical monthly averages across real months
     let histPctSum = 0, histUsdSum = 0, histCnt = 0;
     monthlyRows.forEach((mr) => {
       if (Number(mr.trades || 0) > 0 || Math.abs(Number(mr.realized_pnl || 0)) > 0) {
         const rUsd = Number(mr.realized_pnl || 0);
-        const mPct = state.basis === 'scaled'
-          ? Number(mr.prop_pnl_pct ?? calcPct(rUsd, baseCap))
-          : calcPct(rUsd, baseCap);
+        const mPct = Number(mr.prop_pnl_pct ?? calcPct(rUsd, notionalSize));
         histPctSum += mPct;
         histUsdSum += rUsd;
         histCnt++;
@@ -119,18 +92,12 @@
     const histAvgPct = histCnt > 0 ? (histPctSum / histCnt) : curMonthPct;
     const histAvgUsd = histCnt > 0 ? (histUsdSum / histCnt) : curRealizedUsd;
 
-    // Update -10% to +10% Threshold Meters
-    if (el('cf-gauge-cur-val')) {
-      el('cf-gauge-cur-val').textContent = fmtSignedPct(curMonthPct);
-      el('cf-gauge-cur-val').className = `text-xl font-extrabold font-mono tabular-nums ${curMonthPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
-    }
-    if (el('cf-gauge-cur-pin')) el('cf-gauge-cur-pin').style.left = `${pctToGaugePos(curMonthPct)}%`;
-
+    // Single -10% to +10% Threshold Meter (Monthly Average)
     if (el('cf-gauge-avg-val')) {
       el('cf-gauge-avg-val').textContent = fmtSignedPct(histAvgPct);
-      el('cf-gauge-avg-val').className = `text-xl font-extrabold font-mono tabular-nums ${histAvgPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
+      el('cf-gauge-avg-val').className = `text-2xl font-extrabold font-mono tabular-nums ${histAvgPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
     }
-    if (el('cf-gauge-avg-sub')) el('cf-gauge-avg-sub').textContent = `Across ${histCnt || 1} real month(s)`;
+    if (el('cf-gauge-avg-sub')) el('cf-gauge-avg-sub').textContent = `Across ${histCnt || 1} real month(s) · Notional ${fmtMoney(notionalSize)}`;
     if (el('cf-gauge-avg-pin')) el('cf-gauge-avg-pin').style.left = `${pctToGaugePos(histAvgPct)}%`;
 
     // 4 Real KPI Cards
@@ -157,7 +124,6 @@
     }
     if (el('cf-kpi-hist-sub')) el('cf-kpi-hist-sub').textContent = `${fmtSignedMoney(histAvgUsd)} / month avg`;
 
-    // Calendar Extremes & Real Grid
     if (el('cf-cal-extremes')) {
       el('cf-cal-extremes').textContent = `Best: ${bestDay ? `D${bestDay.day} (${fmtSignedPct(bestDay.pct)})` : '—'} · Worst: ${worstDay ? `D${worstDay.day} (${fmtSignedPct(worstDay.pct)})` : '—'}`;
     }
@@ -169,9 +135,7 @@
       const cells = calDays.map((cd) => {
         const tr = Number(cd.trades || 0);
         const pnl = Number(cd.pnl || 0);
-        const dayPct = state.basis === 'scaled'
-          ? Number(cd.prop_pnl_pct ?? calcPct(pnl, baseCap))
-          : calcPct(pnl, baseCap);
+        const dayPct = Number(cd.prop_pnl_pct ?? calcPct(pnl, notionalSize));
         let cls = 'bg-slate-50 border-slate-200/80 text-slate-400';
         if (tr > 0) {
           cls = dayPct > 0
@@ -194,7 +158,6 @@
       calEl.innerHTML = blanks + cells;
     }
 
-    // Monthly History & Averages Table
     const tbody = el('cf-hist-tbody');
     if (tbody) {
       if (!monthlyRows.length) {
@@ -202,9 +165,7 @@
       } else {
         tbody.innerHTML = monthlyRows.map((mr) => {
           const rUsd = Number(mr.realized_pnl || 0);
-          const mPct = state.basis === 'scaled'
-            ? Number(mr.prop_pnl_pct ?? calcPct(rUsd, baseCap))
-            : calcPct(rUsd, baseCap);
+          const mPct = Number(mr.prop_pnl_pct ?? calcPct(rUsd, notionalSize));
           const db = Array.isArray(mr.daily_breakdown) ? mr.daily_breakdown : [];
           const mActive = db.filter((x) => Number(x.trades || 0) > 0).length || (Number(mr.trades || 0) > 0 ? 1 : 0);
           const mDailyAvg = mActive > 0 ? (mPct / mActive) : 0;
@@ -225,22 +186,8 @@
     }
   }
 
-  function bindEvents() {
-    const bScaled = document.getElementById('cf-basis-scaled');
-    const bRoi = document.getElementById('cf-basis-roi');
-    if (bScaled) bScaled.addEventListener('click', () => { state.basis = 'scaled'; try { localStorage.setItem(STORAGE_KEY, 'scaled'); } catch (_) {} render(); });
-    if (bRoi) bRoi.addEventListener('click', () => { state.basis = 'roi'; try { localStorage.setItem(STORAGE_KEY, 'roi'); } catch (_) {} render(); });
-  }
-
   function onCapitalData(data) {
     state.rawData = data;
-    render();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { bindEvents(); render(); });
-  } else {
-    bindEvents();
     render();
   }
 
