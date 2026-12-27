@@ -4,8 +4,7 @@
   const token = localStorage.getItem('quant_token');
   if (!token) {
     document.cookie = 'quant_logged_in=; path=/; max-age=0; SameSite=Lax';
-    const p = window.location.pathname;
-    window.location.replace((p === '/' || p === '/index.php') ? '/home' : '/login.php');
+    window.location.replace('/home');
     return;
   }
   document.cookie = 'quant_logged_in=1; path=/; max-age=2592000; SameSite=Lax';
