@@ -11,7 +11,7 @@
         <span data-cap-updated class="text-[11px] font-mono text-slate-500">Syncing…</span>
       </div>
       <div class="flex items-center gap-2">
-        <button type="button" id="btn-ca-goto-app-setup" class="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-700 transition">App Setup &rarr;</button>
+        <button type="button" id="btn-ca-goto-app-setup" class="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-700 transition">Core Settings &rarr;</button>
         <button type="button" data-cap-refresh class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Refresh</button>
       </div>
     </div>

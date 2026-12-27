@@ -1711,15 +1711,27 @@
       });
     }
 
+    const btnToggleReset = document.getElementById('btn-toggle-core-reset');
+    const coreResetPanel = document.getElementById('core-reset-panel');
+    if (btnToggleReset && coreResetPanel) {
+      btnToggleReset.addEventListener('click', () => {
+        const isHidden = coreResetPanel.classList.contains('hidden');
+        coreResetPanel.classList.toggle('hidden', !isHidden);
+        btnToggleReset.textContent = isHidden ? 'Hide Reset Option' : 'Show Reset Option';
+      });
+    }
+
     const freshModal = document.getElementById('modal-start-fresh');
     const freshCapInp = document.getElementById('fresh-modal-capital');
+    const freshPwdInp = document.getElementById('fresh-modal-password');
     const freshHintEl = document.getElementById('fresh-modal-hint');
     const freshConfirmBtn = document.getElementById('btn-confirm-fresh-modal');
     const validateFreshModalCap = () => {
       if (!freshCapInp) return true;
       const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
       const val = parseFloat(freshCapInp.value);
-      const ok = Number.isFinite(val) && val > 0 && (mt5Bal <= 0 || val <= mt5Bal + 0.01);
+      const capOk = Number.isFinite(val) && val > 0 && (mt5Bal <= 0 || val <= mt5Bal + 0.01);
+      const pwdOk = !freshPwdInp || freshPwdInp.value.length > 0;
       if (freshHintEl) {
         if (!Number.isFinite(val) || val <= 0) {
           freshHintEl.textContent = `Enter a valid Running Capital > $0 (Max: ${fmtUsd(mt5Bal)}).`;
@@ -1732,8 +1744,8 @@
           freshHintEl.className = 'text-[11px] font-mono font-semibold text-emerald-700';
         }
       }
-      if (freshConfirmBtn) freshConfirmBtn.disabled = !ok;
-      return ok;
+      if (freshConfirmBtn) freshConfirmBtn.disabled = !(capOk && pwdOk);
+      return capOk && pwdOk;
     };
 
     const openFreshModalBtn = document.getElementById('btn-open-fresh-modal');
@@ -1743,6 +1755,7 @@
         if (freshCapInp) {
           freshCapInp.value = (curCap && Number(curCap) > 0) ? String(curCap) : '';
         }
+        if (freshPwdInp) freshPwdInp.value = '';
         validateFreshModalCap();
         freshModal.classList.remove('hidden');
         freshModal.classList.add('flex');
@@ -1754,6 +1767,7 @@
         freshModal.classList.add('hidden');
         freshModal.classList.remove('flex');
       }
+      if (freshPwdInp) freshPwdInp.value = '';
     };
     const closeFreshBtn = document.getElementById('btn-close-fresh-modal');
     const cancelFreshBtn = document.getElementById('btn-cancel-fresh-modal');
@@ -1765,6 +1779,7 @@
       });
     }
     if (freshCapInp) freshCapInp.addEventListener('input', validateFreshModalCap);
+    if (freshPwdInp) freshPwdInp.addEventListener('input', validateFreshModalCap);
     const btnFresh50 = document.getElementById('btn-fresh-cap-50');
     const btnFresh100 = document.getElementById('btn-fresh-cap-100');
     if (btnFresh50 && freshCapInp) {
@@ -1788,11 +1803,12 @@
         e.preventDefault();
         if (!validateFreshModalCap()) return;
         const fixedCap = parseFloat(freshCapInp ? freshCapInp.value : '0');
+        const password = freshPwdInp ? freshPwdInp.value : '';
         if (freshConfirmBtn) freshConfirmBtn.disabled = true;
         try {
           const res = await S().api('/capital/baseline', {
             method: 'POST',
-            body: { fresh_reset: true, fixed_app_capital_usd: fixedCap },
+            body: { fresh_reset: true, fixed_app_capital_usd: fixedCap, password },
           });
           closeFreshModal();
           S().showToast((res && res.message) || 'Fresh start complete');

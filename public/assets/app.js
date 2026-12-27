@@ -1330,7 +1330,7 @@
     capital: {
       label: 'Capital',
       primaryTab: 'capital-allocation',
-      tabs: ['capital-app-setup', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control'],
+      tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'capital-app-setup'],
       sheetTabs: [],
     },
     algo: {
@@ -1403,7 +1403,7 @@
     'admins': '/admins',
   };
   const TAB_TITLE_MAP = {
-    'capital-app-setup': 'App Setup',
+    'capital-app-setup': 'Core Settings',
     'capital-allocation': 'Capital Allocation',
     'capital-pnl': 'Time-Based PnL',
     'capital-forecast': 'PnL % & Forecast',

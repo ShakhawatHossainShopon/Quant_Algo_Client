@@ -868,7 +868,7 @@ class CapitalController
         ], 'Capital overview retrieved');
     }
 
-    public function setBaseline(array $body): void
+    public function setBaseline(array $body, ?array $admin = null): void
     {
         $mt5 = $this->readMt5AccountDetails();
         $mt5Balance = $mt5['balance'];
@@ -876,6 +876,14 @@ class CapitalController
 
         $resetBudgets = null;
         if ($freshReset) {
+            $pwd = (string)($body['password'] ?? '');
+            if ($pwd === '') {
+                json_response(false, null, 'Login password is required to run Start From Fresh', 400);
+            }
+            $adminRow = ($admin && !empty($admin['id'])) ? $this->db->findAdminById((int)$admin['id']) : null;
+            if (!$adminRow || !password_verify($pwd, (string)($adminRow['password_hash'] ?? ''))) {
+                json_response(false, null, 'Incorrect login password — Start From Fresh cancelled', 403);
+            }
             $algoCount = count($this->db->listAlgoClients());
             if ($algoCount > 0) {
                 json_response(

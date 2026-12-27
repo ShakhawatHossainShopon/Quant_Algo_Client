@@ -4,10 +4,10 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <div class="flex items-center gap-2">
-        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">App Setup</h2>
+        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Core Settings</h2>
         <span data-cap-account-badge class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-mono font-bold">MT5 · —</span>
       </div>
-      <p class="text-xs text-slate-500 mt-0.5">Start fresh by choosing your Running App Capital from Live MT5 Balance.</p>
+      <p class="text-xs text-slate-500 mt-0.5">Core capital configuration and account lifecycle status.</p>
     </div>
     <div class="flex items-center gap-2">
       <span data-cap-updated class="text-[11px] font-mono text-slate-400">Updated —</span>
@@ -29,7 +29,7 @@
         <span id="app-setup-mode-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600">NOT SET</span>
       </div>
       <div id="app-setup-fixed-cap" class="mt-1 text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">Not Set</div>
-      <div id="app-setup-fixed-sub" class="mt-1 text-[11px] font-mono text-slate-500">Click Start From Fresh to begin</div>
+      <div id="app-setup-fixed-sub" class="mt-1 text-[11px] font-mono text-slate-500">Configured via Start From Fresh</div>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs">
@@ -39,35 +39,45 @@
     </div>
   </div>
 
-  <!-- Start From Fresh Card -->
-  <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-      <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Start From Fresh</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Wipes all old profits, trade history &amp; ledger to $0.00, sets your new Running Capital, and applies your default Capital Allocation ratio.</p>
+  <!-- Muted / Collapsible Rare Account Reset (Ignore-State by Default) -->
+  <section class="bg-slate-50/70 rounded-xl border border-slate-200/80 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span class="font-semibold text-slate-600">Advanced · Account Lifecycle</span>
+        <span class="text-slate-300">|</span>
+        <span id="ca-aligned-pnl-badge" class="font-mono text-[11px] text-slate-500">Actual MT5 PnL: —</span>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="app-setup-algo-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Algo Clients: —</span>
-        <span id="app-setup-open-pos-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Open Positions: —</span>
-      </div>
+      <button type="button" id="btn-toggle-core-reset" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline underline-offset-2 transition">
+        Show Reset Option
+      </button>
     </div>
 
-    <div class="p-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Actual MT5 PnL: —</span>
-        <span id="app-setup-lock-reason" class="text-[11px] font-mono text-rose-600 font-semibold hidden"></span>
+    <div id="core-reset-panel" class="hidden px-4 py-3.5 border-t border-slate-200/80 bg-white/80 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xs font-bold text-slate-700">Start From Fresh (Full Wipe &amp; Re-Initialize)</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Intended for rare cycle resets (e.g. yearly). Wipes all profits, history &amp; ledger, sets a new Running Capital, and applies your default allocation ratio. Requires login password.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="app-setup-algo-badge" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Algo Clients: —</span>
+          <span id="app-setup-open-pos-badge" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Open Positions: —</span>
+        </div>
       </div>
-      <button type="button" id="btn-open-fresh-modal" class="px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition">Start From Fresh</button>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <span id="app-setup-lock-reason" class="text-[11px] font-mono text-rose-600 font-semibold hidden"></span>
+        <button type="button" id="btn-open-fresh-modal" class="ml-auto px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600 text-xs font-semibold transition">Start From Fresh…</button>
+      </div>
     </div>
   </section>
 
-  <!-- Start From Fresh Capital Modal -->
+  <!-- Start From Fresh Capital + Password Modal -->
   <div id="modal-start-fresh" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900">Start From Fresh</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Enter the Running Capital for your fresh cycle</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Enter Running Capital &amp; confirm with your login password</p>
         </div>
         <button type="button" id="btn-close-fresh-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">&times;</button>
       </div>
@@ -88,8 +98,13 @@
           <p id="fresh-modal-hint" class="text-[11px] font-mono text-slate-500">Must be &gt; $0 and &le; Live MT5 Balance.</p>
         </div>
 
+        <div class="space-y-1.5">
+          <label for="fresh-modal-password" class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Login Password</label>
+          <input id="fresh-modal-password" type="password" required autocomplete="current-password" placeholder="Enter your login password" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+
         <div class="rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2.5 text-[11px] text-rose-900 space-y-1">
-          <div class="font-bold">This will reset everything to $0.00:</div>
+          <div class="font-bold">This will permanently reset everything to $0.00:</div>
           <div>All previous profits, trade history, ledger &amp; Profit Bucket will be cleared, and Capital Allocation will be set automatically using your default ratio.</div>
         </div>
 

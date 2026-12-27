@@ -293,8 +293,8 @@ try {
             require_admin($db, $body);
             $capitalCtrl->saveBudgets($body);
         case 'POST /capital/baseline':
-            require_admin($db, $body);
-            $capitalCtrl->setBaseline($body);
+            $me = require_admin($db, $body);
+            $capitalCtrl->setBaseline($body, $me);
         case 'POST /capital/app-setup':
             require_admin($db, $body);
             $capitalCtrl->saveAppSetup($body);
