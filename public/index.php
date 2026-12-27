@@ -168,6 +168,11 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
     };
   </script>
   <link rel="stylesheet" href="/assets/style.css?v=48" />
+  <style>
+    #desktop-nav[data-nav-ready="0"] [data-nav-group] { display: none; }
+    #desktop-nav[data-nav-ready="1"] #sidebar-skeleton { display: none; }
+    #mobile-bottom-nav[data-bnav-ready="0"] .tw-bnav-item { visibility: hidden; }
+  </style>
 </head>
 <body class="is-loading bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900" data-initial-tab="<?= htmlspecialchars($activeTab, ENT_QUOTES, 'UTF-8') ?>">
   <!-- Desktop Fixed Institutional Sidebar (>= 1024px) -->
@@ -200,7 +205,16 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
     </div>
 
     <!-- Grouped Navigation (Filtered Cleanly by Active Workspace) -->
-    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+    <nav id="desktop-nav" data-nav-ready="0" class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <div id="sidebar-skeleton" class="space-y-2.5 px-2 py-1 animate-pulse" aria-hidden="true">
+        <div class="h-2.5 w-24 rounded bg-slate-200/80 mb-3"></div>
+        <div class="h-8 w-full rounded-lg bg-slate-100"></div>
+        <div class="h-8 w-full rounded-lg bg-slate-100"></div>
+        <div class="h-8 w-full rounded-lg bg-slate-100"></div>
+        <div class="h-8 w-full rounded-lg bg-slate-100"></div>
+        <div class="h-8 w-full rounded-lg bg-slate-100"></div>
+        <div class="h-8 w-5/6 rounded-lg bg-slate-100"></div>
+      </div>
       <div data-nav-group="treasury">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Capital &amp; Treasury</div>
         <div class="space-y-1">
@@ -443,7 +457,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </header>
 
   <!-- Native App-Style Mobile Bottom Navigation (< 1024px, Dynamically Filtered by Active Workspace) -->
-  <nav id="mobile-bottom-nav" class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
+  <nav id="mobile-bottom-nav" data-bnav-ready="0" class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
     <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-allocation') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-allocation">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75" /></svg>
@@ -828,7 +842,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=67"></script>
+  <script src="/assets/app.js?v=68"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

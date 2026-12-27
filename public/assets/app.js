@@ -1545,13 +1545,19 @@
       btn.classList.toggle('hidden', !allowed.includes(wsKey));
     });
 
-    // 4) Update desktop breadcrumb workspace badge
+    // 4) Reveal sidebar & mobile bottom nav once workspace filtering is complete (prevents FOUC flash)
+    const dNav = document.getElementById('desktop-nav');
+    if (dNav) dNav.setAttribute('data-nav-ready', '1');
+    const mNav = document.getElementById('mobile-bottom-nav');
+    if (mNav) mNav.setAttribute('data-bnav-ready', '1');
+
+    // 5) Update desktop breadcrumb workspace badge
     const worldEl = document.getElementById('workspace-world-label');
     if (worldEl) worldEl.textContent = ws.label;
   }
 
   function setWorkspace(wsKey, opts = {}) {
-    const validWs = WORKSPACES[wsKey] ? wsKey : 'vps';
+    const validWs = WORKSPACES[wsKey] ? wsKey : 'capital';
     state.activeWorkspace = validWs;
     try { localStorage.setItem(WORKSPACE_STORAGE_KEY, validWs); } catch (_) {}
     applyWorkspaceUI(validWs);
