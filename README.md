@@ -1,9 +1,10 @@
-# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.2.33`)
+# Quant Algo Client — Pure PHP + SQLite + Vanilla JS (`v10.3.1`)
 
 Zero-build, lightweight trading and 24/7 MT5 Personal VPS dashboard deployed directly via FTPS to `https://trade.ponnostack.shop`.
 
 ## Version & Synced Release Log
-- **Current Version:** `v10.2.33` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **Current Version:** `v10.3.1` (tracked in `VERSION` & `public/VERSION`, displayed live in the app header/sidebar and synced with `VPS-Quantitative-research`)
+- **`v10.3.1` (Fix — Auto-Recover Missing Active Algo Clients on Sync):** Updated `Database.php::syncAlgoClientsTelemetry()` so any `RUNNING` / `PAUSED` VPS Algo Client (or client with open MT5 positions) missing from the web `algo_clients` table (and not pending `DELETE`) is automatically restored on sync — ensuring Algo Clients, Drawdown Control (`80%` open SL risk), and PnL never lose track of an active MT5 position.
 - **`v10.2.33` (Feature — Backtest Active Duration & Halt Timestamp):** Added `computeBacktestDuration()` in `backtest.js?v=42` displaying exact running duration (`Xd Yh / TotalD`), active BDT trading days, and exact halt timestamp (`Halted: PROFIT_TARGET_REACHED @ BDT`) in both the job header and Overview KPI cards.
 - **`v10.2.32` (Feature — Backtest Wizard Trading Mode & Entry Module):** Updated `backtest.php` and `backtest.js?v=41` to match `algo-clients.php` + `algo_clients.js` (`v10.2.31`), adding `Trading Mode & Timeframe` quick buttons (`Scalp` / `Intraday` / `Swing`), fetching `/entry-modules`, rendering `select` & `entry_module` fields as `<select class="bt-select">`, and syncing `[data-bt-trade-mode]`, `#bt-timeframe`, and `#bt-st-field-mode` bidirectionally.
 - **`v10.2.30` (UI/UX — Bengali AI Profile / Killzone Segment):** Translated the entire AI Profile / Killzone segment in Manual Analytics (tab label, Top Profile header, NY Outlook, Asian/London ranges, session pills, bias actions, and all 9 Daily Profile cases) into clear Bengali (`manual-analytics.php`, `manual_trade.js?v=46`).

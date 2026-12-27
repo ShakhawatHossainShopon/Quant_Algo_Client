@@ -2303,6 +2303,13 @@ class Database
                 SET allocated_capital = :cap, telemetry_json = :tel, updated_at = :ua
                 WHERE id = :id
             ");
+            $stmtExists = $this->pdo->prepare("SELECT 1 FROM algo_clients WHERE id = :id LIMIT 1");
+            $stmtDel = $this->pdo->prepare("SELECT 1 FROM algo_commands WHERE client_id = :id AND action = 'DELETE' AND status = 'PENDING' LIMIT 1");
+            $stmtInsert = $this->pdo->prepare("
+                INSERT OR IGNORE INTO algo_clients (
+                    id, name, symbol, timeframe, magic_number, status, allocated_capital, config_json, telemetry_json, created_at, updated_at
+                ) VALUES (:id, :n, :s, :tf, :mg, :st, :cap, :cfg, :tel, :ca, :ua)
+            ");
             foreach ($snapshots as $snap) {
                 if (!is_array($snap) || empty($snap['client_id'])) {
                     continue;
@@ -2311,7 +2318,43 @@ class Database
                 $st = strtoupper((string)($snap['status'] ?? 'RUNNING'));
                 $cap = isset($snap['allocated_capital']) ? round((float)$snap['allocated_capital'], 2) : 0.0;
                 $telJson = json_encode($snap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                if (!empty($pendingMap[$cid])) {
+
+                $stmtExists->execute([':id' => $cid]);
+                $exists = (bool)$stmtExists->fetchColumn();
+                if (!$exists) {
+                    $stmtDel->execute([':id' => $cid]);
+                    $pendingDel = (bool)$stmtDel->fetchColumn();
+                    $hasOpen = !empty($snap['telemetry']['open_positions']) || !empty($snap['open_positions']);
+                    if (!$pendingDel && ($st !== 'STOPPED' || $hasOpen)) {
+                        $sym = strtoupper(trim((string)($snap['symbol'] ?? 'BTCUSDTm')));
+                        $tf = strtoupper(trim((string)($snap['timeframe'] ?? 'M5')));
+                        $name = trim((string)($snap['name'] ?? ($sym . ' ' . $tf . ' Algo')));
+                        $magic = (int)($snap['magic_number'] ?? (810000 + $cid));
+                        $cfgArr = is_array($snap['config'] ?? null) ? $snap['config'] : [
+                            'symbol' => $sym,
+                            'timeframe' => $tf,
+                            'allocated_capital' => $cap,
+                        ];
+                        $cfgJson = json_encode($cfgArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                        try {
+                            $stmtInsert->execute([
+                                ':id' => $cid,
+                                ':n' => $name,
+                                ':s' => $sym,
+                                ':tf' => $tf,
+                                ':mg' => $magic,
+                                ':st' => $st,
+                                ':cap' => $cap,
+                                ':cfg' => $cfgJson,
+                                ':tel' => $telJson,
+                                ':ca' => $nowIso,
+                                ':ua' => $nowIso,
+                            ]);
+                        } catch (\Throwable $e) {
+                            // Ignore unique constraint collision if another active client owns the symbol
+                        }
+                    }
+                } elseif (!empty($pendingMap[$cid])) {
                     $stmtKeepStatus->execute([':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
                 } else {
                     $stmtFull->execute([':st' => $st, ':cap' => $cap, ':tel' => $telJson, ':ua' => $nowIso, ':id' => $cid]);
