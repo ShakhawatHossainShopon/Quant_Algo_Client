@@ -5,9 +5,9 @@ declare(strict_types=1);
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LyQuant — Quantitative Trading &amp; Capital Protection</title>
-  <meta name="description" content="LyQuant is a private quantitative trading firm focused on disciplined algorithmic execution, smart capital allocation, and strict low-loss protection." />
-  <link rel="icon" type="image/png" href="/assets/lyquant-logo.png" />
+  <title>LyQuant — Quantitative Research &amp; Capital Engineering</title>
+  <meta name="description" content="LyQuant is a private quantitative research and capital engineering firm focused on algorithmic execution, smart asset allocation, and low-loss protection." />
+  <link rel="icon" type="image/png" href="/assets/lyquant-logo.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -52,9 +52,45 @@ declare(strict_types=1);
         linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
       background-size: 48px 48px;
     }
+    @keyframes loaderBar {
+      0% { width: 0%; }
+      65% { width: 82%; }
+      100% { width: 100%; }
+    }
+    .animate-loader-bar {
+      animation: loaderBar 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .spotlight-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .spotlight-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(79, 70, 229, 0.07), transparent 65%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .spotlight-card:hover::before {
+      opacity: 1;
+    }
   </style>
 </head>
 <body class="min-h-screen bg-[#FAFBFD] text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900 overflow-x-hidden">
+
+  <!-- Branded Preloader -->
+  <div id="lq-preloader" class="fixed inset-0 z-[100] bg-[#FAFBFD] flex flex-col items-center justify-center gap-4 transition-opacity duration-500">
+    <img src="/assets/lyquant-logo.png?v=2" alt="LyQuant" class="w-14 h-14 object-contain animate-pulse" />
+    <div class="w-40 h-1 rounded-full bg-slate-200 overflow-hidden">
+      <div class="h-full bg-slate-900 rounded-full animate-loader-bar"></div>
+    </div>
+    <div class="text-[11px] font-mono font-semibold tracking-widest text-slate-400 uppercase">LyQuant · Initializing</div>
+  </div>
+
+  <!-- Top Scroll Progress Bar -->
+  <div id="lq-scroll-bar" class="fixed top-0 left-0 h-[2.5px] bg-gradient-to-r from-slate-900 via-indigo-600 to-emerald-500 z-[60] transition-[width] duration-75" style="width:0%"></div>
 
   <!-- Soft Ambient Light Orbs -->
   <div class="fixed inset-0 pointer-events-none hero-grid-bg"></div>
@@ -65,7 +101,7 @@ declare(strict_types=1);
   <header class="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
     <div class="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
       <a href="#top" class="flex items-center gap-3 group">
-        <img src="/assets/lyquant-logo.png" alt="LyQuant Logo" class="w-9 h-9 object-contain shrink-0 group-hover:scale-105 transition-transform" />
+        <img src="/assets/lyquant-logo.png?v=2" alt="LyQuant Logo" class="w-9 h-9 object-contain shrink-0 group-hover:scale-105 transition-transform" />
         <div>
           <div class="text-sm font-black tracking-tight text-slate-900 leading-none">LYQUANT</div>
           <div class="text-[10px] font-mono text-slate-500 tracking-wider mt-0.5">QUANTITATIVE CAPITAL</div>
@@ -95,10 +131,10 @@ declare(strict_types=1);
         <div class="lg:col-span-6 space-y-6 reveal-up is-visible">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-xs text-[11px] font-mono font-semibold text-slate-700">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            PRIVATE QUANTITATIVE TRADING SYSTEM
+            PRIVATE QUANTITATIVE CAPITAL SYSTEM
           </div>
 
-          <h1 class="text-4xl sm:text-5xl lg:text-[54px] font-black tracking-tight text-slate-900 leading-[1.08]">
+          <h1 class="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-slate-900 leading-[1.08]">
             Smart Algorithms.
             <span class="block mt-1 bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 bg-clip-text text-transparent">
               Built for Low-Loss Growth.
@@ -106,7 +142,7 @@ declare(strict_types=1);
           </h1>
 
           <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-            <strong class="text-slate-900 font-semibold">LyQuant</strong> is a private quantitative trading firm. Instead of guessing or trading with emotion, our software uses math, real-time market data, and strict risk limits to protect capital first and grow steadily across global markets.
+            <strong class="text-slate-900 font-semibold">LyQuant</strong> is a private quantitative research and capital engineering firm. Instead of guessing or relying on emotion, our software uses math, real-time market data, and strict risk limits to protect capital first and grow steadily across global markets.
           </p>
 
           <div class="flex flex-wrap items-center gap-3.5 pt-1">
@@ -155,34 +191,36 @@ declare(strict_types=1);
 
               <!-- Live Animated Canvas -->
               <div class="p-5 space-y-4">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Market Volatility Model</div>
-                    <div class="text-sm font-extrabold text-slate-900 mt-0.5">Live Liquidity &amp; Risk Envelope</div>
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Interactive System Preview</div>
+                    <div id="hero-card-title" class="text-sm font-extrabold text-slate-900 mt-0.5">Live Liquidity &amp; Risk Envelope</div>
                   </div>
-                  <div class="text-right">
-                    <div class="text-[10px] font-mono text-slate-400">SYSTEM STATE</div>
-                    <div id="hero-regime-badge" class="text-xs font-mono font-bold text-indigo-600">BALANCED</div>
+                  <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80 text-[11px] font-semibold">
+                    <button type="button" data-wave-mode="algo" class="lq-mode-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs transition">Algorithmic</button>
+                    <button type="button" data-wave-mode="shield" class="lq-mode-btn px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition">Risk Shield</button>
+                    <button type="button" data-wave-mode="vault" class="lq-mode-btn px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition">Profit Vault</button>
                   </div>
                 </div>
 
                 <div class="relative h-56 rounded-2xl bg-gradient-to-b from-slate-50 to-white border border-slate-100 overflow-hidden">
                   <canvas id="lyquant-wave-canvas" class="w-full h-full block"></canvas>
+                  <div class="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-white/90 backdrop-blur border border-slate-200/80 text-[10px] font-mono font-bold text-indigo-600" id="hero-regime-badge">BALANCED</div>
                 </div>
 
-                <!-- Abstracted Telemetry Tiles -->
+                <!-- Abstracted Interactive Telemetry Tiles -->
                 <div class="grid grid-cols-3 gap-3">
                   <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-mono text-slate-400">CAPITAL SPLIT</div>
-                    <div class="text-xs font-extrabold text-slate-900 mt-1">Risk-Balanced</div>
+                    <div id="tile-1-lbl" class="text-[10px] font-mono text-slate-400">CAPITAL SPLIT</div>
+                    <div id="tile-1-val" class="text-xs font-extrabold text-slate-900 mt-1">Risk-Balanced</div>
                   </div>
                   <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-mono text-slate-400">RISK SHIELD</div>
-                    <div class="text-xs font-extrabold text-emerald-700 mt-1">Auto-Protected</div>
+                    <div id="tile-2-lbl" class="text-[10px] font-mono text-slate-400">RISK SHIELD</div>
+                    <div id="tile-2-val" class="text-xs font-extrabold text-emerald-700 mt-1">Auto-Protected</div>
                   </div>
                   <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3">
-                    <div class="text-[10px] font-mono text-slate-400">PROFIT VAULT</div>
-                    <div class="text-xs font-extrabold text-indigo-700 mt-1">Locked Safely</div>
+                    <div id="tile-3-lbl" class="text-[10px] font-mono text-slate-400">PROFIT VAULT</div>
+                    <div id="tile-3-val" class="text-xs font-extrabold text-indigo-700 mt-1">Locked Safely</div>
                   </div>
                 </div>
               </div>
@@ -199,7 +237,7 @@ declare(strict_types=1);
           <div class="text-xs font-mono font-bold uppercase tracking-widest text-indigo-600">01 · What We Do</div>
           <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">Protect First. Compound Steadily.</h2>
           <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Most traders lose because of emotion and oversized bets. LyQuant removes guesswork by following strict rules, separating risk pools, and locking in gains automatically.
+            Most market participants lose because of emotion and oversized exposure. LyQuant removes guesswork by following strict quantitative rules, separating risk pools, and locking in gains automatically.
           </p>
         </div>
 
@@ -208,9 +246,9 @@ declare(strict_types=1);
             <div class="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200/80 text-indigo-600 flex items-center justify-center">
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
             </div>
-            <h3 class="text-lg font-extrabold text-slate-900">Data-Driven Trading</h3>
+            <h3 class="text-lg font-extrabold text-slate-900">Data-Driven Execution</h3>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Our algorithms scan market conditions in real time and only enter when liquidity and volatility match our safety rules.
+              Our algorithms scan market conditions in real time and only allocate capital when liquidity and volatility match our safety rules.
             </p>
           </div>
 
@@ -220,7 +258,7 @@ declare(strict_types=1);
             </div>
             <h3 class="text-lg font-extrabold text-slate-900">Low-Loss Protection</h3>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Capital is divided across separate trading desks with hard loss limits, so one rough market session never puts the whole account at risk.
+              Capital is divided across separate portfolio desks with hard loss limits, so one rough market session never puts the whole fund at risk.
             </p>
           </div>
 
@@ -230,7 +268,7 @@ declare(strict_types=1);
             </div>
             <h3 class="text-lg font-extrabold text-slate-900">Profit Ring-Fencing</h3>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Realized profits are separated into a protected vault away from active trading risk, keeping earned gains safe from future market swings.
+              Realized gains are separated into a protected reserve vault away from active market risk, keeping earned returns safe from future swings.
             </p>
           </div>
         </div>
@@ -243,7 +281,7 @@ declare(strict_types=1);
         <div class="flex flex-wrap items-end justify-between gap-4 reveal-up">
           <div class="max-w-xl space-y-2">
             <div class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-600">02 · How It Works</div>
-            <h2 class="text-3xl font-black tracking-tight text-slate-900">Three Simple Steps Behind Every Trade</h2>
+            <h2 class="text-3xl font-black tracking-tight text-slate-900">Three Simple Steps Behind Every Allocation</h2>
           </div>
           <span class="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-mono text-slate-500">System Overview</span>
         </div>
@@ -310,7 +348,7 @@ declare(strict_types=1);
           <div class="text-xs font-mono font-bold uppercase tracking-wider text-indigo-300">04 · Private Infrastructure</div>
           <h3 class="text-2xl font-black text-white">Proprietary Capital Only</h3>
           <p class="text-sm text-slate-300 leading-relaxed">
-            LyQuant operates strictly as a private quantitative trading system managing internal capital on dedicated servers. All strategy rules, parameters, and execution models remain confidential.
+            LyQuant operates strictly as a private quantitative capital engineering system managing internal capital on dedicated servers. All strategy rules, parameters, and execution models remain confidential.
           </p>
           <div class="pt-3 flex flex-wrap items-center justify-between gap-4 border-t border-slate-800">
             <div class="text-xs font-mono text-slate-400">
@@ -327,13 +365,41 @@ declare(strict_types=1);
 
   <footer class="border-t border-slate-200/80 bg-[#FAFBFD] py-8">
     <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-500">
-      <span>&copy; <?= date('Y') ?> LyQuant · Quantitative Trading &amp; Capital Protection</span>
+      <span>&copy; <?= date('Y') ?> LyQuant · Quantitative Research &amp; Capital Engineering</span>
       <span>trade.ponno-stack.shop · Private Infrastructure</span>
     </div>
   </footer>
 
   <script>
     (function () {
+      // Smooth Preloader dismiss
+      const preloader = document.getElementById('lq-preloader');
+      if (preloader) {
+        setTimeout(() => {
+          preloader.style.opacity = '0';
+          preloader.style.pointerEvents = 'none';
+          setTimeout(() => preloader.remove(), 500);
+        }, 580);
+      }
+
+      // Top Scroll Progress Bar
+      const scrollBar = document.getElementById('lq-scroll-bar');
+      window.addEventListener('scroll', () => {
+        if (!scrollBar) return;
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        scrollBar.style.width = `${Math.min(100, (window.scrollY / max) * 100)}%`;
+      }, { passive: true });
+
+      // Cursor Spotlight Glow on Cards
+      document.querySelectorAll('.bento-card').forEach((card) => {
+        card.classList.add('spotlight-card');
+        card.addEventListener('mousemove', (e) => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+          card.style.setProperty('--my', `${e.clientY - r.top}px`);
+        });
+      });
+
       const obs = new IntersectionObserver((entries) => {
         entries.forEach((en) => {
           if (en.isIntersecting) {
@@ -344,12 +410,63 @@ declare(strict_types=1);
       }, { threshold: 0.12 });
       document.querySelectorAll('.reveal-up').forEach((el) => obs.observe(el));
 
+      // Interactive Mode Switcher + Animated Waveform
+      const modeConfigs = {
+        algo: {
+          title: 'Live Liquidity & Risk Envelope',
+          badge: 'ALGO ACTIVE',
+          speed: 0.032,
+          ampScale: 1.0,
+          t1: ['CAPITAL SPLIT', 'Risk-Balanced'],
+          t2: ['EXECUTION', 'Disciplined'],
+          t3: ['SLIPPAGE GUARD', 'Strict Filter'],
+        },
+        shield: {
+          title: 'Multi-Stage Drawdown Containment',
+          badge: 'SHIELD ARMED',
+          speed: 0.018,
+          ampScale: 0.58,
+          t1: ['DAILY GUARD', 'Auto-Throttled'],
+          t2: ['EXPOSURE CAP', 'Low-Loss Mode'],
+          t3: ['HEDGE ENGINE', 'Standby Ready'],
+        },
+        vault: {
+          title: 'Isolated Profit Ring-Fencing',
+          badge: 'VAULT LOCKED',
+          speed: 0.024,
+          ampScale: 0.82,
+          t1: ['TRADING RISK', 'Separated'],
+          t2: ['REALIZED GAINS', 'Ring-Fenced'],
+          t3: ['RESERVE POOL', 'Protected'],
+        },
+      };
+      let activeWaveMode = 'algo';
+      const regimeBadge = document.getElementById('hero-regime-badge');
+      document.querySelectorAll('.lq-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const m = btn.dataset.waveMode || 'algo';
+          if (!modeConfigs[m]) return;
+          activeWaveMode = m;
+          document.querySelectorAll('.lq-mode-btn').forEach((b) => {
+            const on = b === btn;
+            b.className = on
+              ? 'lq-mode-btn px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs transition'
+              : 'lq-mode-btn px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition';
+          });
+          const cfg = modeConfigs[m];
+          const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+          setEl('hero-card-title', cfg.title);
+          if (regimeBadge) regimeBadge.textContent = cfg.badge;
+          setEl('tile-1-lbl', cfg.t1[0]); setEl('tile-1-val', cfg.t1[1]);
+          setEl('tile-2-lbl', cfg.t2[0]); setEl('tile-2-val', cfg.t2[1]);
+          setEl('tile-3-lbl', cfg.t3[0]); setEl('tile-3-val', cfg.t3[1]);
+        });
+      });
+
       const canvas = document.getElementById('lyquant-wave-canvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       let t = 0;
-      const regimeBadge = document.getElementById('hero-regime-badge');
-      const regimes = ['BALANCED', 'LOW-RISK', 'ACTIVE', 'PROTECTED'];
 
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -365,6 +482,7 @@ declare(strict_types=1);
         const rect = canvas.getBoundingClientRect();
         const w = rect.width;
         const h = rect.height;
+        const cfg = modeConfigs[activeWaveMode] || modeConfigs.algo;
         ctx.clearRect(0, 0, w, h);
 
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
@@ -377,9 +495,9 @@ declare(strict_types=1);
         }
 
         const layers = [
-          { amp: 24, freq: 0.016, color: 'rgba(99, 102, 241, 0.85)', fill: 'rgba(99, 102, 241, 0.08)', width: 2.2 },
-          { amp: 16, freq: 0.024, color: 'rgba(16, 185, 129, 0.8)', fill: 'rgba(16, 185, 129, 0.06)', width: 1.8 },
-          { amp: 11, freq: 0.034, color: 'rgba(14, 165, 233, 0.55)', fill: null, width: 1.4 },
+          { amp: 24 * cfg.ampScale, freq: 0.016, color: 'rgba(15, 23, 42, 0.85)', fill: 'rgba(15, 23, 42, 0.05)', width: 2.2 },
+          { amp: 16 * cfg.ampScale, freq: 0.024, color: 'rgba(79, 70, 229, 0.8)', fill: 'rgba(79, 70, 229, 0.06)', width: 1.8 },
+          { amp: 11 * cfg.ampScale, freq: 0.034, color: 'rgba(16, 185, 129, 0.7)', fill: null, width: 1.5 },
         ];
 
         layers.forEach((L, idx) => {
@@ -407,20 +525,17 @@ declare(strict_types=1);
 
         const px = ((t * 42) % (w - 40)) + 20;
         const envP = Math.sin((px / w) * Math.PI);
-        const py = h * 0.54 - Math.sin(px * 0.016 + t * 0.7) * 24 * envP - Math.cos(px * 0.008 - t * 0.9) * 10.8 * envP;
+        const py = h * 0.54 - Math.sin(px * 0.016 + t * 0.7) * (24 * cfg.ampScale) * envP - Math.cos(px * 0.008 - t * 0.9) * (10.8 * cfg.ampScale) * envP;
         ctx.beginPath();
         ctx.arc(px, py, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#4f46e5';
+        ctx.fillStyle = '#0f172a';
         ctx.fill();
         ctx.beginPath();
         ctx.arc(px, py, 10, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(79, 70, 229, 0.16)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
         ctx.fill();
 
-        if (regimeBadge && Math.floor(t * 10) % 45 === 0) {
-          regimeBadge.textContent = regimes[Math.floor((t / 4) % regimes.length)];
-        }
-        t += 0.03;
+        t += cfg.speed;
         requestAnimationFrame(draw);
       }
       draw();

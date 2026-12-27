@@ -150,7 +150,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> — LyQuant</title>
-  <link rel="icon" type="image/png" href="/assets/lyquant-logo.png" />
+  <link rel="icon" type="image/png" href="/assets/lyquant-logo.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -175,7 +175,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
     <!-- Brand -->
     <div class="px-5 py-4 border-b border-slate-200/80">
       <div class="flex items-center gap-3">
-        <img src="/assets/lyquant-logo.png" alt="LyQuant" class="w-9 h-9 object-contain shrink-0" />
+        <img src="/assets/lyquant-logo.png?v=2" alt="LyQuant" class="w-9 h-9 object-contain shrink-0" />
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="text-[14px] font-extrabold tracking-tight text-slate-900 truncate">LYQUANT</span>
@@ -411,7 +411,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <header class="mobile-header sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90">
     <div class="flex items-center justify-between px-4 py-2.5">
       <div class="flex items-center gap-2.5 min-w-0">
-        <img src="/assets/lyquant-logo.png" alt="LyQuant" class="w-8 h-8 object-contain shrink-0" />
+        <img src="/assets/lyquant-logo.png?v=2" alt="LyQuant" class="w-8 h-8 object-contain shrink-0" />
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="text-[13px] font-extrabold tracking-tight text-slate-900 leading-tight truncate">LYQUANT</span>

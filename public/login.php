@@ -6,7 +6,7 @@ declare(strict_types=1);
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Operator Sign In — LyQuant</title>
-  <link rel="icon" type="image/png" href="/assets/lyquant-logo.png" />
+  <link rel="icon" type="image/png" href="/assets/lyquant-logo.png?v=2" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -29,7 +29,7 @@ declare(strict_types=1);
   <main class="w-full max-w-[420px] bg-white rounded-2xl border border-slate-200/90 shadow-xl shadow-slate-200/60 p-6 sm:p-7 space-y-6">
     <!-- Institutional Brand Header -->
     <div class="flex items-center gap-3.5">
-      <img src="/assets/lyquant-logo.png" alt="LyQuant" class="w-11 h-11 object-contain shrink-0" />
+      <img src="/assets/lyquant-logo.png?v=2" alt="LyQuant" class="w-11 h-11 object-contain shrink-0" />
       <div class="min-w-0">
         <h1 class="text-lg font-extrabold tracking-tight text-slate-900">LYQUANT</h1>
         <p class="text-xs font-mono text-slate-500 truncate">Operator Control Terminal · Sign In</p>
