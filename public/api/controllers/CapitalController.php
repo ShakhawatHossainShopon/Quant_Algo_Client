@@ -743,9 +743,14 @@ class CapitalController
                     : 0.0,
             ],
             'pnl_timeline' => $pnlTimeline,
-            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $pnlTimeline, $algoSnap, $mSum, $rawTradeEvents) {
+            'drawdown_control' => (function () use ($mt5Balance, $mt5Equity, $mt5Floating, $pnlTimeline, $clients, $mSum, $rawTradeEvents, $virtualAccountSize) {
                 $cfg = $this->db->getDrawdownControlConfig();
-                $dLim = (float)$cfg['daily_limit_usd'];
+                $dailyPct = (float)($cfg['daily_limit_pct'] ?? 5.0);
+                $dLim = $virtualAccountSize > 0
+                    ? round($virtualAccountSize * ($dailyPct / 100.0), 2)
+                    : (float)$cfg['daily_limit_usd'];
+                $cfg['daily_limit_usd'] = $dLim;
+                $cfg['notional_account_size'] = $virtualAccountSize;
                 $entry80 = round($dLim * 0.80, 2);
                 $hedge90 = round($dLim * 0.90, 2);
                 $bdtShift = time() + 10800; // 03:00 AM BDT == 21:00 UTC
@@ -779,7 +784,7 @@ class CapitalController
                     if (!empty($mp['ticket'])) $trackedTickets[(int)$mp['ticket']] = true;
                 }
                 $aOpenRisk = 0.0;
-                foreach (($algoSnap['clients'] ?? []) as $ac) {
+                foreach ($clients as $ac) {
                     $tel = is_array($ac['telemetry'] ?? null) ? $ac['telemetry'] : [];
                     $aOpenRisk += max(0.0, (float)($tel['open_risk_amount'] ?? 0.0));
                     foreach (($tel['open_positions'] ?? []) as $ap) {
@@ -954,6 +959,17 @@ class CapitalController
             }
             $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $resetBudgets['investment']]);
             $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $resetBudgets['hedge']]);
+
+            // Sync dynamic Daily Drawdown dollar limit to match new Notional Account Size
+            $propCfg = $this->db->getPropHypothesisSettings();
+            $propDdPct = (float)($propCfg['dd_pct'] ?? 10.0);
+            $newNotional = $propDdPct > 0 ? round($capForRatio / ($propDdPct / 100.0), 2) : 0.0;
+            $dcCfg = $this->db->getDrawdownControlConfig();
+            $dcPct = (float)($dcCfg['daily_limit_pct'] ?? 5.0);
+            if ($newNotional > 0) {
+                $dcCfg['daily_limit_usd'] = round($newNotional * ($dcPct / 100.0), 2);
+                $this->db->saveDrawdownControlConfig($dcCfg);
+            }
         }
         $msg = $freshReset
             ? "Fresh Start complete! App Capital budgets applied by default ratio (30/20/30/10/5 + 5% Free) and all PnL & history reset to $0.00"
@@ -1054,13 +1070,35 @@ class CapitalController
 
     public function saveDrawdownControl(array $body): void
     {
-        $dLim = isset($body['daily_limit_usd']) && is_numeric($body['daily_limit_usd']) ? (float)$body['daily_limit_usd'] : 100.0;
-        if ($dLim < 0) {
-            json_response(false, null, 'Daily drawdown limit must be >= $0', 400);
+        $mt5 = $this->readMt5AccountDetails();
+        $appSetup = $this->db->getAppCapitalSetup();
+        $propCfg = $this->db->getPropHypothesisSettings();
+        $propDdPct = (float)($propCfg['dd_pct'] ?? 10.0);
+        $riskBase = !empty($appSetup['fixed_app_capital_usd'])
+            ? min((float)$appSetup['fixed_app_capital_usd'], $mt5['balance'])
+            : $mt5['balance'];
+        $notionalSize = $propDdPct > 0 ? round($riskBase / ($propDdPct / 100.0), 2) : 0.0;
+
+        if (isset($body['daily_limit_pct']) && is_numeric($body['daily_limit_pct'])) {
+            $dPct = round((float)$body['daily_limit_pct'], 2);
+            if ($dPct < 0.0 || $dPct > 100.0) {
+                json_response(false, null, 'Daily drawdown % must be between 0% and 100%', 400);
+            }
+            $dLim = $notionalSize > 0
+                ? round($notionalSize * ($dPct / 100.0), 2)
+                : (isset($body['daily_limit_usd']) && is_numeric($body['daily_limit_usd']) ? round((float)$body['daily_limit_usd'], 2) : 100.0);
+        } else {
+            $dLim = isset($body['daily_limit_usd']) && is_numeric($body['daily_limit_usd']) ? (float)$body['daily_limit_usd'] : 100.0;
+            if ($dLim < 0) {
+                json_response(false, null, 'Daily drawdown limit must be >= $0', 400);
+            }
+            $dPct = $notionalSize > 0 ? round(($dLim / $notionalSize) * 100.0, 2) : 5.0;
         }
+
         $saved = $this->db->saveDrawdownControlConfig([
             'universal_enabled' => array_key_exists('universal_enabled', $body) ? !empty($body['universal_enabled']) : true,
             'daily_enabled' => array_key_exists('daily_enabled', $body) ? !empty($body['daily_enabled']) : true,
+            'daily_limit_pct' => $dPct,
             'daily_limit_usd' => $dLim,
             'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $body) ? !empty($body['daily_hedge_90_enabled']) : true,
         ]);

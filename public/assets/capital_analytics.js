@@ -718,9 +718,11 @@
       if (isChk) el.checked = !!val;
       else el.value = String(val);
     };
+    const dPct = Number(dcCfg.daily_limit_pct ?? 5);
     setDcVal('dc-univ-enabled', uEn, true);
     setDcVal('dc-daily-enabled', dEn, true);
-    setDcVal('dc-daily-limit', dLim, false);
+    setDcVal('dc-daily-pct', dPct, false);
+    setText('dc-daily-usd-preview', `= ${fmtUsd(dLim)} on ${fmtUsd(dcCfg.notional_account_size || propVirtual || 0)} Notional`);
     setDcVal('dc-daily-hedge-90', dcCfg.daily_hedge_90_enabled !== false, true);
 
     // ---------- 3) Account & Balance Health Page ----------
@@ -2147,13 +2149,16 @@
     const propEnChk = document.getElementById('prop-hyp-enabled');
     if (propEnChk) propEnChk.addEventListener('change', savePropHyp);
 
-    ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
+    ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-pct', 'dc-daily-hedge-90'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         const markDirty = () => {
           el.dataset.dirty = '1';
-          if (id === 'dc-daily-limit') {
-            const v = Math.max(0, parseFloat(el.value) || 0);
+          if (id === 'dc-daily-pct') {
+            const pct = Math.max(0, Math.min(100, parseFloat(el.value) || 0));
+            const notional = Number((ui.data && ui.data.prop_hypothesis && ui.data.prop_hypothesis.virtual_account_size) || 0);
+            const v = Math.round(notional * (pct / 100) * 100) / 100;
+            setText('dc-daily-usd-preview', `= ${fmtUsd(v)} on ${fmtUsd(notional)} Notional`);
             setText('dc-preview-80', fmtUsd(v * 0.8));
             setText('dc-preview-90', fmtUsd(v * 0.9));
           }
@@ -2178,13 +2183,13 @@
         const body = {
           universal_enabled: !!(document.getElementById('dc-univ-enabled') || {}).checked,
           daily_enabled: !!(document.getElementById('dc-daily-enabled') || {}).checked,
-          daily_limit_usd: parseFloat((document.getElementById('dc-daily-limit') || {}).value) || 100,
+          daily_limit_pct: parseFloat((document.getElementById('dc-daily-pct') || {}).value) || 5,
           daily_hedge_90_enabled: !!(document.getElementById('dc-daily-hedge-90') || {}).checked,
         };
         if (btn) btn.disabled = true;
         try {
           const res = await S().api('/capital/drawdown-control', { method: 'POST', body });
-          ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-limit', 'dc-daily-hedge-90'].forEach((id) => {
+          ['dc-univ-enabled', 'dc-daily-enabled', 'dc-daily-pct', 'dc-daily-hedge-90'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.dataset.dirty = '';
           });

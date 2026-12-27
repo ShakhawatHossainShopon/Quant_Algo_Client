@@ -3187,6 +3187,7 @@ class Database
             return [
                 'universal_enabled' => true,
                 'daily_enabled' => true,
+                'daily_limit_pct' => 5.0,
                 'daily_limit_usd' => 100.0,
                 'daily_hedge_90_enabled' => true,
             ];
@@ -3194,6 +3195,9 @@ class Database
         return [
             'universal_enabled' => array_key_exists('universal_enabled', $decoded) ? !empty($decoded['universal_enabled']) : true,
             'daily_enabled' => array_key_exists('daily_enabled', $decoded) ? !empty($decoded['daily_enabled']) : true,
+            'daily_limit_pct' => isset($decoded['daily_limit_pct']) && is_numeric($decoded['daily_limit_pct'])
+                ? round(max(0.0, min(100.0, (float)$decoded['daily_limit_pct'])), 2)
+                : 5.0,
             'daily_limit_usd' => round(max(0.0, (float)($decoded['daily_limit_usd'] ?? 100.0)), 2),
             'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $decoded) ? !empty($decoded['daily_hedge_90_enabled']) : true,
         ];
@@ -3204,6 +3208,9 @@ class Database
         $clean = [
             'universal_enabled' => array_key_exists('universal_enabled', $cfg) ? !empty($cfg['universal_enabled']) : true,
             'daily_enabled' => array_key_exists('daily_enabled', $cfg) ? !empty($cfg['daily_enabled']) : true,
+            'daily_limit_pct' => isset($cfg['daily_limit_pct']) && is_numeric($cfg['daily_limit_pct'])
+                ? round(max(0.0, min(100.0, (float)$cfg['daily_limit_pct'])), 2)
+                : 5.0,
             'daily_limit_usd' => round(max(0.0, (float)($cfg['daily_limit_usd'] ?? 100.0)), 2),
             'daily_hedge_90_enabled' => array_key_exists('daily_hedge_90_enabled', $cfg) ? !empty($cfg['daily_hedge_90_enabled']) : true,
         ];
