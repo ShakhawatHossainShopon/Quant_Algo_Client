@@ -113,7 +113,10 @@
     const tot = Math.round((safeA + safeM + safeInv + safeH + safeMg) * 100) / 100;
     const pb = (ui.data && ui.data.profit_bucket) || {};
     const bucketHeld = Math.max(0, Number(pb.available_usd || 0) + Number(pb.pending_payouts || 0));
-    const tradingCap = Math.max(0, Math.round((mt5Bal - bucketHeld) * 100) / 100);
+    const appSetup = (ui.data && ui.data.app_setup) || {};
+    const tradingCap = appSetup.effective_trading_capital_usd !== undefined
+      ? Math.max(0, Number(appSetup.effective_trading_capital_usd || 0))
+      : Math.max(0, Math.round((mt5Bal - bucketHeld) * 100) / 100);
     const free = Math.max(0, Math.round((tradingCap - tot) * 100) / 100);
 
     // Live stacked bar preview as user edits (uses Trading Capital = MT5 - Profit Bucket)
@@ -276,16 +279,76 @@
     const updTxt = `Updated ${new Date().toLocaleTimeString()}`;
     document.querySelectorAll('[data-cap-updated]').forEach((el) => { el.textContent = updTxt; });
 
-    // ---------- 1) Capital Allocation Page ----------
+    // ---------- 1) Capital Allocation & App Setup Pages ----------
     const pbTop = d.profit_bucket || {};
     const bucketHeldTop = Math.max(0, Number(pbTop.available_usd || 0) + Number(pbTop.pending_payouts || 0));
-    const tradingCapTop = Math.max(0, Math.round((mt5Bal - bucketHeldTop) * 100) / 100);
+    const appSetup = d.app_setup || {};
+    const isFixedCap = !!appSetup.is_fixed_active;
+    const tradingCapTop = appSetup.effective_trading_capital_usd !== undefined
+      ? Math.max(0, Number(appSetup.effective_trading_capital_usd || 0))
+      : Math.max(0, Math.round((mt5Bal - bucketHeldTop) * 100) / 100);
     const utilPct = tradingCapTop > 0 ? Math.min(100, (totalBudgeted / tradingCapTop) * 100) : 0;
-    setText('ca-kpi-balance', fmtUsd(mt5Bal));
-    setText('ca-kpi-equity', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
+    setText('ca-kpi-balance-title', isFixedCap ? 'App Trading Capital (Fixed)' : 'Live MT5 Balance');
+    setText('ca-kpi-balance', fmtUsd(isFixedCap ? tradingCapTop : mt5Bal));
+    setText('ca-kpi-equity', isFixedCap
+      ? `Live MT5: ${fmtUsd(mt5Bal)} · Equity: ${fmtUsd(mt5Eq)}`
+      : `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
     setText('ca-kpi-budgeted', fmtUsd(totalBudgeted));
     setText('ca-kpi-util', `${utilPct.toFixed(1)}% of Trading Capital`);
     setText('ca-kpi-free', fmtUsd(freePool));
+
+    const caSetupPill = document.getElementById('ca-app-setup-pill');
+    if (caSetupPill) {
+      if (isFixedCap) {
+        const notSize = Number((d.prop_hypothesis && d.prop_hypothesis.virtual_account_size) || 0);
+        caSetupPill.textContent = `Fixed: ${fmtUsd(appSetup.base_app_capital_usd || 0)} · Notional: ${fmtUsd(notSize)}`;
+        caSetupPill.className = 'px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-[10px] font-bold';
+      } else {
+        caSetupPill.textContent = 'App Cap: Auto (MT5)';
+        caSetupPill.className = 'px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-bold';
+      }
+    }
+
+    // App Setup page KPIs & Open-Positions Reset Guard
+    setText('app-setup-mt5-bal', fmtUsd(mt5Bal));
+    setText('app-setup-mt5-eq', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
+    setText('app-setup-fixed-cap', fmtUsd(tradingCapTop));
+    setText('app-setup-fixed-sub', isFixedCap
+      ? `Base: ${fmtUsd(appSetup.base_app_capital_usd || 0)} · Reserve Added: ${fmtUsd(appSetup.bucket_to_reserve_usd || 0)}`
+      : `Using full Live MT5 Balance (Profit Bucket held: ${fmtUsd(bucketHeldTop)})`);
+    const modePill = document.getElementById('app-setup-mode-pill');
+    if (modePill) {
+      modePill.textContent = isFixedCap ? 'FIXED CAP' : 'AUTO (MT5)';
+      modePill.className = isFixedCap
+        ? 'px-2 py-0.5 rounded bg-indigo-100 border border-indigo-300 text-[10px] font-mono font-bold text-indigo-800'
+        : 'px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-700';
+    }
+    setText('app-setup-reserve', fmtUsd(appSetup.mt5_reserve_unallocated_usd ?? Math.max(0, mt5Bal - tradingCapTop)));
+    setText('app-setup-reserve-sub', isFixedCap ? 'Held outside App Capital in MT5' : 'Full MT5 Balance active');
+
+    const appCapInp = document.getElementById('app-setup-capital-input');
+    if (appCapInp && document.activeElement !== appCapInp && appCapInp.dataset.dirty !== '1') {
+      appCapInp.value = isFixedCap && appSetup.fixed_app_capital_usd !== null ? String(appSetup.fixed_app_capital_usd) : '';
+    }
+
+    const openPosCount = Number(appSetup.open_positions_count ?? ((d.drawdown_control && d.drawdown_control.live_mt5_positions_count) || 0));
+    const openPosBadge = document.getElementById('app-setup-open-pos-badge');
+    if (openPosBadge) {
+      if (openPosCount > 0) {
+        openPosBadge.textContent = `${openPosCount} Open Position${openPosCount === 1 ? '' : 's'} — Close trades before Reset`;
+        openPosBadge.className = 'px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 font-mono text-[11px] font-bold text-rose-700';
+      } else {
+        openPosBadge.textContent = '0 Open Positions — Safe to Reset';
+        openPosBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-bold text-emerald-700';
+      }
+    }
+    const freshResetBtn = document.getElementById('btn-ca-fresh-reset');
+    if (freshResetBtn) {
+      freshResetBtn.disabled = openPosCount > 0;
+      freshResetBtn.title = openPosCount > 0
+        ? `Blocked: ${openPosCount} open position(s) must be closed first`
+        : 'Lock current Live MT5 Balance as new Starting Baseline and reset PnL & ledger to $0.00';
+    }
 
     // Starting Balance Baseline & Balance-Aligned MT5 PnL (v10.1.3)
     const bl = d.baseline || {};
@@ -376,6 +439,8 @@
     const propDdPct = Number(prop.dd_pct || 10);
     const propReal = Number(prop.real_capital_usd ?? mt5Bal);
     const propVirtual = Number(prop.virtual_account_size || 0);
+    setText('app-setup-notional', fmtUsd(propVirtual));
+    setText('app-setup-notional-sub', `Max DD: ${propDdPct.toFixed(1)}% · Risk Pool: ${fmtUsd(propReal)}`);
     const propNetPct = Number(prop.net_pnl_pct || 0);
     const propMaxDdPct = Number(prop.max_dd_used_pct || 0);
     const propRemDdPct = Number(prop.remaining_dd_pct ?? propDdPct);
@@ -1698,11 +1763,126 @@
       });
     }
 
+    const btnGotoSetup = document.getElementById('btn-ca-goto-app-setup');
+    if (btnGotoSetup) {
+      btnGotoSetup.addEventListener('click', () => {
+        const navBtn = document.querySelector('[data-tab="capital-app-setup"]');
+        if (navBtn) navBtn.click();
+      });
+    }
+
+    const updateAppSetupLivePreview = () => {
+      const capEl = document.getElementById('app-setup-capital-input');
+      const ddEl = document.getElementById('prop-hyp-dd-pct');
+      const prevEl = document.getElementById('app-setup-live-preview');
+      const hintEl = document.getElementById('app-setup-cap-hint');
+      const saveBtn = document.getElementById('btn-app-setup-save');
+      if (!capEl || !ddEl || !prevEl) return;
+
+      const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
+      const rawCap = capEl.value.trim();
+      const capVal = rawCap === '' ? 0 : parseFloat(rawCap);
+      const ddPct = parseFloat(ddEl.value) || 10;
+      const validCap = Number.isFinite(capVal) && capVal >= 0 && (capVal === 0 || mt5Bal <= 0 || capVal <= mt5Bal + 0.01);
+      const effectiveBase = capVal > 0 ? capVal : mt5Bal;
+      const notional = ddPct > 0 ? effectiveBase / (ddPct / 100) : 0;
+
+      if (!validCap) {
+        prevEl.textContent = `Invalid: Fixed App Capital (${fmtUsd(capVal)}) exceeds Live MT5 Balance (${fmtUsd(mt5Bal)})`;
+        prevEl.className = 'text-[11px] font-mono font-bold text-rose-700';
+        if (hintEl) hintEl.className = 'text-[11px] font-mono font-bold text-rose-700';
+        if (saveBtn) saveBtn.disabled = true;
+      } else {
+        prevEl.textContent = `Preview: Risk Capital ${fmtUsd(effectiveBase)} @ ${ddPct.toFixed(1)}% Max DD -> Notional Account Size ${fmtUsd(notional)}`;
+        prevEl.className = 'text-[11px] font-mono font-semibold text-indigo-700';
+        if (hintEl) hintEl.className = 'text-[11px] font-mono text-slate-500';
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    };
+
+    const appCapInputEl = document.getElementById('app-setup-capital-input');
+    if (appCapInputEl) {
+      appCapInputEl.addEventListener('input', () => {
+        appCapInputEl.dataset.dirty = '1';
+        updateAppSetupLivePreview();
+      });
+    }
+    const setQuickCap = (ratio) => {
+      const capEl = document.getElementById('app-setup-capital-input');
+      if (!capEl) return;
+      const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
+      capEl.dataset.dirty = '1';
+      capEl.value = ratio === null ? '' : (Math.round(mt5Bal * ratio * 100) / 100).toFixed(2);
+      updateAppSetupLivePreview();
+    };
+    const btn50 = document.getElementById('btn-app-cap-50');
+    const btn100 = document.getElementById('btn-app-cap-100');
+    const btnClear = document.getElementById('btn-app-cap-clear');
+    if (btn50) btn50.addEventListener('click', () => setQuickCap(0.5));
+    if (btn100) btn100.addEventListener('click', () => setQuickCap(1.0));
+    if (btnClear) btnClear.addEventListener('click', () => setQuickCap(null));
+
+    const formAppSetup = document.getElementById('form-app-setup');
+    if (formAppSetup) {
+      formAppSetup.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const capEl = document.getElementById('app-setup-capital-input');
+        const ddEl = document.getElementById('prop-hyp-dd-pct');
+        const minWdEl = document.getElementById('prop-hyp-min-withdraw');
+        const enEl = document.getElementById('prop-hyp-enabled');
+        const btn = document.getElementById('btn-app-setup-save');
+
+        const rawCap = capEl ? capEl.value.trim() : '';
+        const fixedCap = rawCap === '' ? null : parseFloat(rawCap);
+        const ddPct = parseFloat(ddEl ? ddEl.value : '10') || 10;
+        const minWd = parseFloat(minWdEl ? minWdEl.value : '0') || 0;
+        const enabled = enEl ? !!enEl.checked : true;
+
+        if (fixedCap !== null && (!Number.isFinite(fixedCap) || fixedCap < 0)) {
+          S().showToast('Fixed App Capital must be a valid non-negative number', true);
+          return;
+        }
+        if (ddPct < 1 || ddPct > 100) {
+          S().showToast('Max DD Limit % must be between 1% and 100%', true);
+          return;
+        }
+        if (minWd < 0) {
+          S().showToast('Min Withdraw Amount must be >= $0', true);
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        try {
+          const res = await S().api('/capital/app-setup', {
+            method: 'POST',
+            body: {
+              fixed_app_capital_usd: fixedCap,
+              dd_pct: ddPct,
+              min_withdraw_usd: minWd,
+              enabled,
+            },
+          });
+          if (capEl) capEl.dataset.dirty = '';
+          if (ddEl) ddEl.dataset.dirty = '';
+          if (minWdEl) minWdEl.dataset.dirty = '';
+          S().showToast((res && res.message) || 'App Setup saved');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed to save App Setup', true);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    }
+
     const propDdEl = document.getElementById('prop-hyp-dd-pct');
     const propMinWdEl = document.getElementById('prop-hyp-min-withdraw');
     [propDdEl, propMinWdEl].forEach((el) => {
       if (el) {
-        const markDirty = () => { el.dataset.dirty = '1'; };
+        const markDirty = () => {
+          el.dataset.dirty = '1';
+          if (el.id === 'prop-hyp-dd-pct') updateAppSetupLivePreview();
+        };
         el.addEventListener('input', markDirty);
         el.addEventListener('change', markDirty);
       }

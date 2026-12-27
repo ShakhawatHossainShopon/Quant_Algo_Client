@@ -71,6 +71,53 @@ class CapitalController
         ];
     }
 
+    /**
+     * Count all currently open positions across MT5 snapshot, Manual desk, and Algo clients.
+     */
+    private function countTotalOpenPositions(?array $algoSnap = null, ?array $mSum = null): int
+    {
+        $snapRow = $this->db->getSnapshot();
+        $livePositions = !empty($snapRow['positions_json']) ? json_decode((string)$snapRow['positions_json'], true) : [];
+        $liveCount = is_array($livePositions) ? count($livePositions) : 0;
+
+        $mSum = $mSum ?? ($this->db->getManualDeskSnapshot()['desk_summary'] ?? []);
+        $manualCount = is_array($mSum['open_positions'] ?? null) ? count($mSum['open_positions']) : 0;
+
+        $algoCount = 0;
+        $algoSnap = $algoSnap ?? $this->db->getAlgoSnapshot();
+        foreach (($algoSnap['clients'] ?? []) as $ac) {
+            $tel = is_array($ac['telemetry'] ?? null) ? $ac['telemetry'] : [];
+            $algoCount += is_array($tel['open_positions'] ?? null) ? count($tel['open_positions']) : 0;
+        }
+
+        return max($liveCount, $manualCount + $algoCount);
+    }
+
+    /**
+     * Resolve App Trading Capital ceiling from Fixed App Capital Setup (if enabled) or Live MT5 Balance.
+     */
+    private function resolveAppTradingCapital(float $mt5Balance, array $ledgerTotals, float $bucketHeldUsd): array
+    {
+        $cfg = $this->db->getAppCapitalSetup();
+        $fixed = $cfg['fixed_app_capital_usd'];
+        $isFixed = ($fixed !== null && $fixed > 0.0);
+        $baseCap = $isFixed ? round(min($fixed, $mt5Balance), 2) : round($mt5Balance, 2);
+        $bucketToReserve = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
+        $effectiveCap = $isFixed
+            ? round(min($mt5Balance, $baseCap + $bucketToReserve), 2)
+            : round(max(0.0, $mt5Balance - $bucketHeldUsd), 2);
+
+        return [
+            'fixed_app_capital_usd' => $fixed,
+            'is_fixed_active' => $isFixed,
+            'base_app_capital_usd' => $baseCap,
+            'bucket_to_reserve_usd' => $bucketToReserve,
+            'effective_trading_capital_usd' => $effectiveCap,
+            'mt5_reserve_unallocated_usd' => round(max(0.0, $mt5Balance - $effectiveCap), 2),
+            'updated_at' => $cfg['updated_at'],
+        ];
+    }
+
     public function overview(): void
     {
         $mt5 = $this->readMt5AccountDetails();
@@ -425,12 +472,17 @@ class CapitalController
         }
         $propCfg = $this->db->getPropHypothesisSettings();
         $propDdPct = (float)($propCfg['dd_pct'] ?? 10.0);
-        $realCapitalForProp = ($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance;
+        $appSetupPreview = $this->resolveAppTradingCapital($mt5Balance, $ledgerTotals, 0.0);
+        $realCapitalForProp = $appSetupPreview['is_fixed_active']
+            ? (float)$appSetupPreview['base_app_capital_usd']
+            : (($baselineBal !== null && $baselineBal > 0) ? (float)$baselineBal : $mt5Balance);
         $virtualAccountSize = $propDdPct > 0 ? round($realCapitalForProp / ($propDdPct / 100.0), 2) : 0.0;
         $pnlTimeline = $this->buildTimeBasedPnl($rawTradeEvents, $entries, $algoFloatingPnl + $manualFloating + $invFloating + $hedgeFloating, $mt5Balance, $virtualAccountSize);
         $profitBucket = $this->computeProfitBucketSummary($algoRealizedPnl, $manualRealized, $pnlTimeline, $totalPayouts, $ledgerTotals, $alignedRealizedPnl);
         $bucketHeldUsd = round((float)$profitBucket['available_usd'] + (float)$profitBucket['pending_payouts'], 2);
-        $unbudgetedFreePool = round(max(0.0, $mt5Balance - $totalBudgeted - $bucketHeldUsd), 2);
+        $appSetupInfo = $this->resolveAppTradingCapital($mt5Balance, $ledgerTotals, $bucketHeldUsd);
+        $appSetupInfo['open_positions_count'] = $this->countTotalOpenPositions($algoSnap, $mSum);
+        $unbudgetedFreePool = round(max(0.0, $appSetupInfo['effective_trading_capital_usd'] - $totalBudgeted), 2);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
         $hedgeRealized = round($hedgeRealized, 2);
@@ -794,6 +846,7 @@ class CapitalController
                 'entry_count' => (int)$ledgerTotals['entry_count'],
             ],
             'profit_bucket' => $profitBucket,
+            'app_setup' => $appSetupInfo,
             'entries' => $entries,
         ], 'Capital overview retrieved');
     }
@@ -803,6 +856,18 @@ class CapitalController
         $mt5 = $this->readMt5AccountDetails();
         $mt5Balance = $mt5['balance'];
         $freshReset = !empty($body['fresh_reset']);
+
+        if ($freshReset) {
+            $openCount = $this->countTotalOpenPositions();
+            if ($openCount > 0) {
+                json_response(
+                    false,
+                    ['open_positions_count' => $openCount],
+                    "Cannot run Fresh Start Reset while {$openCount} position(s) are open. Close all open trades first.",
+                    400
+                );
+            }
+        }
 
         if (isset($body['baseline_balance_usd']) && is_numeric($body['baseline_balance_usd'])) {
             $bal = round((float)$body['baseline_balance_usd'], 2);
@@ -818,6 +883,57 @@ class CapitalController
             ? "Fresh Start complete! Baseline locked at $" . number_format($bal, 2) . " (PnL & ledger reset to $0.00)"
             : "Account Starting Baseline set to $" . number_format($bal, 2);
         json_response(true, ['baseline' => $saved], $msg);
+    }
+
+    public function saveAppSetup(array $body): void
+    {
+        $mt5 = $this->readMt5AccountDetails();
+        $mt5Balance = $mt5['balance'];
+
+        $rawCap = $body['fixed_app_capital_usd'] ?? null;
+        $fixedCap = null;
+        if ($rawCap !== null && $rawCap !== '' && is_numeric($rawCap)) {
+            $val = round((float)$rawCap, 2);
+            if ($val < 0.0) {
+                json_response(false, null, 'Fixed App Capital must be >= $0', 400);
+            }
+            if ($val > 0.0) {
+                if ($mt5Balance > 0.0 && $val > ($mt5Balance + 0.01)) {
+                    json_response(
+                        false,
+                        ['fixed_app_capital_usd' => $val, 'mt5_balance_usd' => $mt5Balance],
+                        "Fixed App Capital ($" . number_format($val, 2) . ") cannot exceed Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
+                        400
+                    );
+                }
+                $fixedCap = $val;
+            }
+        }
+
+        $savedCap = $this->db->saveAppCapitalSetup($fixedCap);
+
+        $propSaved = null;
+        if (array_key_exists('dd_pct', $body) || array_key_exists('enabled', $body) || array_key_exists('min_withdraw_usd', $body)) {
+            $curProp = $this->db->getPropHypothesisSettings();
+            $enabled = array_key_exists('enabled', $body) ? (bool)$body['enabled'] : (bool)$curProp['enabled'];
+            $ddPct = isset($body['dd_pct']) && is_numeric($body['dd_pct']) ? (float)$body['dd_pct'] : (float)$curProp['dd_pct'];
+            $minWd = isset($body['min_withdraw_usd']) && is_numeric($body['min_withdraw_usd']) ? (float)$body['min_withdraw_usd'] : (float)$curProp['min_withdraw_usd'];
+            if ($ddPct < 1.0 || $ddPct > 100.0) {
+                json_response(false, null, 'Max DD Limit % must be between 1% and 100%', 400);
+            }
+            if ($minWd < 0.0) {
+                json_response(false, null, 'Min Withdraw Amount must be >= $0', 400);
+            }
+            $propSaved = $this->db->savePropHypothesisSettings($enabled, $ddPct, $minWd);
+        }
+
+        $msg = $fixedCap !== null
+            ? "App Setup saved: Fixed App Capital locked at $" . number_format($fixedCap, 2)
+            : "App Setup saved: Using full Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")";
+        json_response(true, [
+            'app_setup' => $savedCap,
+            'prop_hypothesis' => $propSaved,
+        ], $msg);
     }
 
     public function savePropHypothesis(array $body): void
@@ -881,12 +997,21 @@ class CapitalController
             );
         }
 
+        $pbAvail = $this->getCurrentProfitBucketAvailable();
+        $ledgerTotals = $this->db->getCapitalLedgerTotals();
+        $bucketHeld = round($pbAvail + (float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
+        $appSetupInfo = $this->resolveAppTradingCapital($mt5Balance, $ledgerTotals, $bucketHeld);
+        $maxBudgetCeiling = $appSetupInfo['is_fixed_active']
+            ? $appSetupInfo['effective_trading_capital_usd']
+            : $mt5Balance;
+
         $totalBudgeted = round($algo + $manual + $investment + $hedge + $margin, 2);
-        if ($totalBudgeted > ($mt5Balance + 0.01)) {
+        if ($totalBudgeted > ($maxBudgetCeiling + 0.01)) {
+            $capLbl = $appSetupInfo['is_fixed_active'] ? 'App Trading Capital' : 'Live MT5 Balance';
             json_response(
                 false,
-                ['total_budgeted' => $totalBudgeted, 'mt5_balance_usd' => $mt5Balance],
-                "Total Department Budgets ($" . number_format($totalBudgeted, 2) . ") exceed Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
+                ['total_budgeted' => $totalBudgeted, 'max_ceiling_usd' => $maxBudgetCeiling, 'mt5_balance_usd' => $mt5Balance],
+                "Total Department Budgets ($" . number_format($totalBudgeted, 2) . ") exceed {$capLbl} ($" . number_format($maxBudgetCeiling, 2) . ")",
                 400
             );
         }
@@ -909,13 +1034,10 @@ class CapitalController
         $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $investment]);
         $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $hedge]);
 
-        $pbAvail = $this->getCurrentProfitBucketAvailable();
-        $ledgerTotals = $this->db->getCapitalLedgerTotals();
-        $bucketHeld = round($pbAvail + (float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
         json_response(true, [
             'budgets' => $newBudgets,
             'total_budgeted' => $totalBudgeted,
-            'unbudgeted_free_pool' => round(max(0.0, $mt5Balance - $totalBudgeted - $bucketHeld), 2),
+            'unbudgeted_free_pool' => round(max(0.0, $appSetupInfo['effective_trading_capital_usd'] - $totalBudgeted), 2),
             'manual_sync_command' => $manualSyncCmd,
         ], 'Department budgets saved');
     }

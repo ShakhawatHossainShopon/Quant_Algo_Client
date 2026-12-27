@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 $routeToTab = [
     ''                      => 'noc',
+    'capital-app-setup'     => 'capital-app-setup',
     'capital-allocation'    => 'capital-allocation',
     'capital-pnl'           => 'capital-pnl',
     'capital-forecast'      => 'capital-forecast',
@@ -50,6 +51,7 @@ if ($rawPage === '' && isset($_SERVER['REQUEST_URI'])) {
 $activeTab = $routeToTab[$rawPage] ?? 'noc';
 
 $tabTitles = [
+    'capital-app-setup'     => 'App Setup',
     'capital-allocation'    => 'Capital Allocation',
     'capital-pnl'           => 'Time-Based PnL',
     'capital-forecast'      => 'PnL % & Forecast',
@@ -86,6 +88,7 @@ $tabTitles = [
     'admins'                => 'Admin Access Control',
 ];
 $tabToWorkspace = [
+    'capital-app-setup'     => 'capital',
     'capital-allocation'    => 'capital',
     'capital-pnl'           => 'capital',
     'capital-forecast'      => 'capital',
@@ -200,6 +203,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <div data-nav-group="treasury">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Capital &amp; Treasury</div>
         <div class="space-y-1">
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-app-setup') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-app-setup">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" /></svg>
+            <span>App Setup</span>
+          </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-allocation') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-allocation">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
             <span>Capital Allocation</span>
@@ -657,6 +664,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       </section>
 
       <!-- Modular Page Views (Each Page Lives in public/pages/*.php) -->
+      <?php require __DIR__ . '/pages/capital-app-setup.php'; ?>
       <?php require __DIR__ . '/pages/capital-allocation.php'; ?>
       <?php require __DIR__ . '/pages/capital-pnl.php'; ?>
       <?php require __DIR__ . '/pages/capital-forecast.php'; ?>
@@ -773,8 +781,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=61"></script>
-  <script src="/assets/capital_analytics.js?v=41"></script>
+  <script src="/assets/app.js?v=62"></script>
+  <script src="/assets/capital_analytics.js?v=42"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>

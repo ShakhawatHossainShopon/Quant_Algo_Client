@@ -3257,6 +3257,42 @@ class Database
         return $next;
     }
 
+    // ---------- App Setup: Fixed Risk Capital Ceiling (v10.3.18) ----------
+    public function getAppCapitalSetup(): array
+    {
+        $raw = $this->getSetting('app_capital_setup_json', '');
+        $decoded = $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            return [
+                'fixed_app_capital_usd' => null,
+                'updated_at' => null,
+            ];
+        }
+        $cap = isset($decoded['fixed_app_capital_usd']) && is_numeric($decoded['fixed_app_capital_usd'])
+            ? round(max(0.0, (float)$decoded['fixed_app_capital_usd']), 2)
+            : null;
+        if ($cap !== null && $cap <= 0.0) {
+            $cap = null;
+        }
+        return [
+            'fixed_app_capital_usd' => $cap,
+            'updated_at' => !empty($decoded['updated_at']) ? (string)$decoded['updated_at'] : null,
+        ];
+    }
+
+    public function saveAppCapitalSetup(?float $fixedAppCapitalUsd): array
+    {
+        $cap = ($fixedAppCapitalUsd !== null && $fixedAppCapitalUsd > 0.0)
+            ? round($fixedAppCapitalUsd, 2)
+            : null;
+        $next = [
+            'fixed_app_capital_usd' => $cap,
+            'updated_at' => gmdate('c'),
+        ];
+        $this->setSetting('app_capital_setup_json', json_encode($next, JSON_UNESCAPED_SLASHES));
+        return $next;
+    }
+
     // ---------- Portfolio Investment Module (Snapshots & Command Queue) ----------
     public function saveInvestmentSnapshot(array $snapshot): void
     {
