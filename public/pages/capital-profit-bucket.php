@@ -44,7 +44,6 @@
     <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/70 space-y-1.5">
       <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
         <span class="font-bold text-slate-700">Bucket Source &amp; Allocation Mix</span>
-        <span id="pb-gross-lbl" class="text-slate-500">Gross Realized Profit: $0.00</span>
       </div>
       <div class="h-2.5 w-full rounded-full bg-slate-200 overflow-hidden flex">
         <div id="pb-bar-avail" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%" title="Available in Bucket"></div>

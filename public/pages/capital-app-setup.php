@@ -7,7 +7,7 @@
         <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">App Setup</h2>
         <span data-cap-account-badge class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-mono font-bold">MT5 · —</span>
       </div>
-      <p class="text-xs text-slate-500 mt-0.5">Set the App Capital from your Live MT5 Balance — all allocations &amp; budgets will run on this amount.</p>
+      <p class="text-xs text-slate-500 mt-0.5">Start fresh by choosing your Running App Capital from Live MT5 Balance.</p>
     </div>
     <div class="flex items-center gap-2">
       <span data-cap-updated class="text-[11px] font-mono text-slate-400">Updated —</span>
@@ -25,58 +25,26 @@
 
     <div class="bg-white rounded-xl border border-indigo-200/90 p-4 shadow-xs">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">App Capital</span>
-        <span id="app-setup-mode-pill" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-mono font-bold text-indigo-700">AUTO (MT5)</span>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Running App Capital</span>
+        <span id="app-setup-mode-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600">NOT SET</span>
       </div>
-      <div id="app-setup-fixed-cap" class="mt-1 text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">$0.00</div>
-      <div id="app-setup-fixed-sub" class="mt-1 text-[11px] font-mono text-slate-500">Base: $0.00 · Reserve Added: $0.00</div>
+      <div id="app-setup-fixed-cap" class="mt-1 text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">Not Set</div>
+      <div id="app-setup-fixed-sub" class="mt-1 text-[11px] font-mono text-slate-500">Click Start From Fresh to begin</div>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs">
       <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">MT5 Unallocated Reserve</div>
       <div id="app-setup-reserve" class="mt-1 text-2xl font-extrabold font-mono text-slate-900 tabular-nums">$0.00</div>
-      <div id="app-setup-reserve-sub" class="mt-1 text-[11px] font-mono text-slate-500">Held outside App Capital</div>
+      <div id="app-setup-reserve-sub" class="mt-1 text-[11px] font-mono text-slate-500">Held outside Running Capital</div>
     </div>
   </div>
 
-  <!-- 1. Simple App Capital Input -->
-  <section class="bg-white rounded-xl border border-indigo-200/90 shadow-xs overflow-hidden">
-    <div class="px-4 py-3 border-b border-indigo-100 bg-indigo-50/40">
-      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Set App Capital</h3>
-      <p class="text-[11px] text-slate-500 mt-0.5">Enter how much of your MT5 Balance you want to allocate to this app (e.g. $1,000 out of $4,000).</p>
-    </div>
-
-    <form id="form-app-setup" class="p-4 space-y-4">
-      <div class="max-w-lg space-y-2">
-        <div class="flex items-center justify-between">
-          <label for="app-setup-capital-input" class="text-[11px] font-bold uppercase tracking-wider text-slate-600">App Capital (USD)</label>
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="btn-app-cap-50" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-bold text-slate-700 transition">50% MT5</button>
-            <button type="button" id="btn-app-cap-100" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-bold text-slate-700 transition">100% MT5</button>
-            <button type="button" id="btn-app-cap-clear" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-rose-100 text-[10px] font-mono font-bold text-slate-600 hover:text-rose-700 transition">Auto</button>
-          </div>
-        </div>
-        <div class="flex items-center gap-2.5">
-          <div class="relative flex-1">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono font-bold text-slate-400">$</span>
-            <input id="app-setup-capital-input" type="number" step="0.01" min="0" placeholder="e.g. 1000 (blank = Full MT5)" class="w-full pl-7 pr-3 py-2.5 rounded-lg border border-slate-300 bg-white font-mono text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <button type="submit" id="btn-app-setup-save" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition whitespace-nowrap">Save App Capital</button>
-        </div>
-        <p id="app-setup-cap-hint" class="text-[11px] font-mono text-slate-500">Must be &le; Live MT5 Balance. Leave blank or 0 to use full MT5 Balance.</p>
-      </div>
-      <div id="app-setup-ratio-preview" class="rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-[11px] font-mono text-indigo-900">
-        Default Reset Ratio (30/20/30/10/5 + 5% Free): Enter App Capital (e.g. $1,000) to preview
-      </div>
-    </form>
-  </section>
-
-  <!-- 2. Safe Fresh Reset -->
+  <!-- Start From Fresh Card -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Full Fresh Reset</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Wipes all old profits, trade history, ledger &amp; budgets to $0.00 and starts fresh with your App Capital above. Requires 0 Algo Clients &amp; 0 Open Positions.</p>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Start From Fresh</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Wipes all old profits, trade history &amp; ledger to $0.00, sets your new Running Capital, and applies your default Capital Allocation ratio.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span id="app-setup-algo-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Algo Clients: —</span>
@@ -86,7 +54,47 @@
 
     <div class="p-4 flex flex-wrap items-center justify-between gap-3">
       <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Actual MT5 PnL: —</span>
-      <button type="button" id="btn-ca-fresh-reset" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition">Reset &amp; Start Fresh</button>
+      <button type="button" id="btn-open-fresh-modal" class="px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition">Start From Fresh</button>
     </div>
   </section>
+
+  <!-- Start From Fresh Capital Modal -->
+  <div id="modal-start-fresh" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Start From Fresh</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Enter the Running Capital for your fresh cycle</p>
+        </div>
+        <button type="button" id="btn-close-fresh-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">&times;</button>
+      </div>
+
+      <form id="form-start-fresh-modal" class="p-5 space-y-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="fresh-modal-capital" class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Running Capital (USD)</label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-fresh-cap-50" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-bold text-slate-700 transition">50% MT5</button>
+              <button type="button" id="btn-fresh-cap-100" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-bold text-slate-700 transition">100% MT5</button>
+            </div>
+          </div>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono font-bold text-slate-400">$</span>
+            <input id="fresh-modal-capital" type="number" step="0.01" min="0.01" required placeholder="e.g. 1000" class="w-full pl-7 pr-3 py-2.5 rounded-lg border border-slate-300 bg-white font-mono text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <p id="fresh-modal-hint" class="text-[11px] font-mono text-slate-500">Must be &gt; $0 and &le; Live MT5 Balance.</p>
+        </div>
+
+        <div class="rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2.5 text-[11px] text-rose-900 space-y-1">
+          <div class="font-bold">This will reset everything to $0.00:</div>
+          <div>All previous profits, trade history, ledger &amp; Profit Bucket will be cleared, and Capital Allocation will be set automatically using your default ratio.</div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="btn-cancel-fresh-modal" class="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Cancel</button>
+          <button type="submit" id="btn-confirm-fresh-modal" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold shadow-xs transition">Confirm &amp; Start Fresh</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>

@@ -1182,7 +1182,7 @@ class CapitalController
 
         $algoP = round(max(0.0, $algoVal), 2);
         $manP = round(max(0.0, $manVal), 2);
-        $gross = round(max(0.0, max($algoVal + $manVal, $heroTotal, $alignedVal)), 2);
+        $gross = round(max(0.0, max($algoVal + $manVal, $heroTotal)), 2);
         $pending = round((float)($ledgerTotals['pending_payouts'] ?? 0.0), 2);
         $moved = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
         $avail = round(max(0.0, $gross - $totalPayouts - $pending - $moved), 2);

@@ -311,30 +311,19 @@
     // App Setup page KPIs & Open-Positions Reset Guard
     setText('app-setup-mt5-bal', fmtUsd(mt5Bal));
     setText('app-setup-mt5-eq', `Equity: ${fmtUsd(mt5Eq)} (${fmtSignedUsd(mt5Eq - mt5Bal)})`);
-    setText('app-setup-fixed-cap', fmtUsd(tradingCapTop));
+    setText('app-setup-fixed-cap', isFixedCap ? fmtUsd(tradingCapTop) : 'Not Set');
     setText('app-setup-fixed-sub', isFixedCap
       ? `Base: ${fmtUsd(appSetup.base_app_capital_usd || 0)} · Reserve Added: ${fmtUsd(appSetup.bucket_to_reserve_usd || 0)}`
-      : `Using full Live MT5 Balance (Profit Bucket held: ${fmtUsd(bucketHeldTop)})`);
+      : 'Click Start From Fresh to begin');
     const modePill = document.getElementById('app-setup-mode-pill');
     if (modePill) {
-      modePill.textContent = isFixedCap ? 'FIXED CAP' : 'AUTO (MT5)';
+      modePill.textContent = isFixedCap ? 'ACTIVE' : 'NOT SET';
       modePill.className = isFixedCap
-        ? 'px-2 py-0.5 rounded bg-indigo-100 border border-indigo-300 text-[10px] font-mono font-bold text-indigo-800'
-        : 'px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-700';
+        ? 'px-2 py-0.5 rounded bg-emerald-100 border border-emerald-300 text-[10px] font-mono font-bold text-emerald-800'
+        : 'px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600';
     }
-    setText('app-setup-reserve', fmtUsd(appSetup.mt5_reserve_unallocated_usd ?? Math.max(0, mt5Bal - tradingCapTop)));
-    setText('app-setup-reserve-sub', isFixedCap ? 'Held outside App Capital in MT5' : 'Full MT5 Balance active');
-
-    const appCapInp = document.getElementById('app-setup-capital-input');
-    if (appCapInp && document.activeElement !== appCapInp && appCapInp.dataset.dirty !== '1') {
-      appCapInp.value = isFixedCap && appSetup.fixed_app_capital_usd !== null ? String(appSetup.fixed_app_capital_usd) : '';
-    }
-    const ratioPrevEl = document.getElementById('app-setup-ratio-preview');
-    if (ratioPrevEl) {
-      const inpVal = appCapInp ? parseFloat(appCapInp.value) : 0;
-      const ratioBase = (Number.isFinite(inpVal) && inpVal > 0) ? inpVal : tradingCapTop;
-      ratioPrevEl.textContent = `Default Reset Ratio on ${fmtUsd(ratioBase)}: Algo ${fmtUsd(ratioBase * 0.30)} (30%) · Manual ${fmtUsd(ratioBase * 0.20)} (20%) · Invest ${fmtUsd(ratioBase * 0.30)} (30%) · Hedge ${fmtUsd(ratioBase * 0.10)} (10%) · Margin ${fmtUsd(ratioBase * 0.05)} (5%) · Free ${fmtUsd(ratioBase * 0.05)} (5%)`;
-    }
+    setText('app-setup-reserve', fmtUsd(isFixedCap ? (appSetup.mt5_reserve_unallocated_usd ?? Math.max(0, mt5Bal - tradingCapTop)) : mt5Bal));
+    setText('app-setup-reserve-sub', isFixedCap ? 'Held outside Running Capital in MT5' : 'Full MT5 Balance available');
 
     const algoCount = Number(appSetup.algo_clients_count ?? ((d.algo && Array.isArray(d.algo.breakdown) ? d.algo.breakdown.length : 0)));
     const algoBadge = document.getElementById('app-setup-algo-badge');
@@ -360,14 +349,14 @@
       }
     }
     const freshResetBlocked = algoCount > 0 || openPosCount > 0;
-    const freshResetBtn = document.getElementById('btn-ca-fresh-reset');
-    if (freshResetBtn) {
-      freshResetBtn.disabled = freshResetBlocked;
-      freshResetBtn.title = algoCount > 0
+    const openFreshBtn = document.getElementById('btn-open-fresh-modal');
+    if (openFreshBtn) {
+      openFreshBtn.disabled = freshResetBlocked;
+      openFreshBtn.title = algoCount > 0
         ? `Blocked: ${algoCount} Algo client(s) exist — delete all Algo clients first`
         : (openPosCount > 0
           ? `Blocked: ${openPosCount} open position(s) must be closed first`
-          : 'Lock App Capital, wipe all profits, history & budgets, and start fresh from $0.00');
+          : 'Start fresh with a new Running Capital and wipe all previous profits & history');
     }
 
     // Starting Balance Baseline & Balance-Aligned MT5 PnL (v10.1.3)
@@ -1709,45 +1698,100 @@
       });
     }
 
-    const runFreshReset = async (btn) => {
+    const freshModal = document.getElementById('modal-start-fresh');
+    const freshCapInp = document.getElementById('fresh-modal-capital');
+    const freshHintEl = document.getElementById('fresh-modal-hint');
+    const freshConfirmBtn = document.getElementById('btn-confirm-fresh-modal');
+    const validateFreshModalCap = () => {
+      if (!freshCapInp) return true;
       const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
-      const capEl = document.getElementById('app-setup-capital-input');
-      const rawCap = capEl ? capEl.value.trim() : '';
-      const fixedCap = rawCap === '' ? 0 : parseFloat(rawCap);
-      if (capEl && (!Number.isFinite(fixedCap) || fixedCap <= 0)) {
-        S().showToast('Please enter an App Capital amount (e.g. 1000) before running Reset & Start Fresh', true);
-        capEl.focus();
-        return;
+      const val = parseFloat(freshCapInp.value);
+      const ok = Number.isFinite(val) && val > 0 && (mt5Bal <= 0 || val <= mt5Bal + 0.01);
+      if (freshHintEl) {
+        if (!Number.isFinite(val) || val <= 0) {
+          freshHintEl.textContent = `Enter a valid Running Capital > $0 (Max: ${fmtUsd(mt5Bal)}).`;
+          freshHintEl.className = 'text-[11px] font-mono text-slate-500';
+        } else if (mt5Bal > 0 && val > mt5Bal + 0.01) {
+          freshHintEl.textContent = `Invalid: ${fmtUsd(val)} exceeds Live MT5 Balance (${fmtUsd(mt5Bal)}).`;
+          freshHintEl.className = 'text-[11px] font-mono font-bold text-rose-700';
+        } else {
+          freshHintEl.textContent = `Running Capital: ${fmtUsd(val)} · MT5 Reserve: ${fmtUsd(Math.max(0, mt5Bal - val))}`;
+          freshHintEl.className = 'text-[11px] font-mono font-semibold text-emerald-700';
+        }
       }
-      if (capEl && mt5Bal > 0 && fixedCap > mt5Bal + 0.01) {
-        S().showToast(`App Capital (${fmtUsd(fixedCap)}) cannot exceed Live MT5 Balance (${fmtUsd(mt5Bal)})`, true);
-        return;
-      }
-      const capLabel = capEl ? fmtUsd(fixedCap) : `Full MT5 (${fmtUsd(mt5Bal)})`;
-      if (!confirm(`Full Fresh Reset with App Capital = ${capLabel}?\n\nThis will:\n- Wipe ALL previous profits, trade history & ledger to $0.00\n- Apply Default Ratio (30% Algo, 20% Manual, 30% Invest, 10% Hedge, 5% Margin, 5% Free)\n\nContinue?`)) {
-        return;
-      }
-      if (btn) btn.disabled = true;
-      try {
-        const body = { fresh_reset: true };
-        if (capEl) body.fixed_app_capital_usd = fixedCap;
-        const res = await S().api('/capital/baseline', {
-          method: 'POST',
-          body,
-        });
-        if (capEl) capEl.dataset.dirty = '';
-        S().showToast((res && res.message) || 'Fresh start complete');
-        await loadOverview(true);
-      } catch (err) {
-        S().showToast(err.message || 'Failed fresh reset', true);
-      } finally {
-        if (btn) btn.disabled = false;
-      }
+      if (freshConfirmBtn) freshConfirmBtn.disabled = !ok;
+      return ok;
     };
-    const caFreshBtn = document.getElementById('btn-ca-fresh-reset');
-    if (caFreshBtn) caFreshBtn.addEventListener('click', () => runFreshReset(caFreshBtn));
+
+    const openFreshModalBtn = document.getElementById('btn-open-fresh-modal');
+    if (openFreshModalBtn && freshModal) {
+      openFreshModalBtn.addEventListener('click', () => {
+        const curCap = ui.data && ui.data.app_setup && ui.data.app_setup.fixed_app_capital_usd;
+        if (freshCapInp) {
+          freshCapInp.value = (curCap && Number(curCap) > 0) ? String(curCap) : '';
+        }
+        validateFreshModalCap();
+        freshModal.classList.remove('hidden');
+        if (freshCapInp) setTimeout(() => freshCapInp.focus(), 50);
+      });
+    }
+    const closeFreshModal = () => {
+      if (freshModal) freshModal.classList.add('hidden');
+    };
+    const closeFreshBtn = document.getElementById('btn-close-fresh-modal');
+    const cancelFreshBtn = document.getElementById('btn-cancel-fresh-modal');
+    if (closeFreshBtn) closeFreshBtn.addEventListener('click', closeFreshModal);
+    if (cancelFreshBtn) cancelFreshBtn.addEventListener('click', closeFreshModal);
+    if (freshModal) {
+      freshModal.addEventListener('click', (e) => {
+        if (e.target === freshModal) closeFreshModal();
+      });
+    }
+    if (freshCapInp) freshCapInp.addEventListener('input', validateFreshModalCap);
+    const btnFresh50 = document.getElementById('btn-fresh-cap-50');
+    const btnFresh100 = document.getElementById('btn-fresh-cap-100');
+    if (btnFresh50 && freshCapInp) {
+      btnFresh50.addEventListener('click', () => {
+        const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
+        freshCapInp.value = (Math.round(mt5Bal * 0.5 * 100) / 100).toFixed(2);
+        validateFreshModalCap();
+      });
+    }
+    if (btnFresh100 && freshCapInp) {
+      btnFresh100.addEventListener('click', () => {
+        const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
+        freshCapInp.value = (Math.round(mt5Bal * 100) / 100).toFixed(2);
+        validateFreshModalCap();
+      });
+    }
+
+    const formFreshModal = document.getElementById('form-start-fresh-modal');
+    if (formFreshModal) {
+      formFreshModal.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!validateFreshModalCap()) return;
+        const fixedCap = parseFloat(freshCapInp ? freshCapInp.value : '0');
+        if (freshConfirmBtn) freshConfirmBtn.disabled = true;
+        try {
+          const res = await S().api('/capital/baseline', {
+            method: 'POST',
+            body: { fresh_reset: true, fixed_app_capital_usd: fixedCap },
+          });
+          closeFreshModal();
+          S().showToast((res && res.message) || 'Fresh start complete');
+          await loadOverview(true);
+        } catch (err) {
+          S().showToast(err.message || 'Failed fresh reset', true);
+        } finally {
+          if (freshConfirmBtn) freshConfirmBtn.disabled = false;
+        }
+      });
+    }
+
     const pnlFreshBtn = document.getElementById('btn-pnl-fresh-reset');
-    if (pnlFreshBtn) pnlFreshBtn.addEventListener('click', () => runFreshReset(pnlFreshBtn));
+    if (pnlFreshBtn && openFreshModalBtn) {
+      pnlFreshBtn.addEventListener('click', () => openFreshModalBtn.click());
+    }
     const pnlTblWrap = document.getElementById('pnl-period-table');
     if (pnlTblWrap) {
       pnlTblWrap.addEventListener('click', (e) => {
