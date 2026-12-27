@@ -999,24 +999,35 @@ class CapitalController
             $tel = is_array($c['telemetry'] ?? null) ? $c['telemetry'] : [];
             $algoRealizedPnl += isset($tel['realized_pnl']) && is_numeric($tel['realized_pnl']) ? (float)$tel['realized_pnl'] : 0.0;
             foreach ((is_array($tel['trades'] ?? null) ? $tel['trades'] : []) as $tr) {
-                $tkt = (string)($tr['deal_ticket'] ?? $tr['ticket'] ?? '');
-                if ($tkt !== '' && isset($seenAlgoTickets[$tkt])) continue;
-                if ($tkt !== '') $seenAlgoTickets[$tkt] = true;
-                $rawTradeEvents[] = [
-                    'desk' => 'algo',
-                    'time' => (string)($tr['closed_at'] ?? $tr['opened_at'] ?? ''),
-                    'pnl' => (float)($tr['pnl'] ?? 0.0),
-                ];
+                $tkt = (int)($tr['deal_ticket'] ?? $tr['ticket'] ?? 0);
+                if ($tkt > 0 && isset($seenAlgoTickets[$tkt])) continue;
+                if ($tkt > 0) $seenAlgoTickets[$tkt] = true;
+                $ts = strtotime((string)($tr['closed_at'] ?? $tr['opened_at'] ?? ''));
+                if ($ts !== false) {
+                    $rawTradeEvents[] = ['ts' => $ts, 'pnl' => (float)($tr['pnl'] ?? 0.0), 'source' => 'ALGO'];
+                }
+            }
+        }
+        foreach ($this->db->listArchivedAlgoTrades() as $archTr) {
+            $tk = (int)($archTr['deal_ticket'] ?? 0);
+            if ($tk > 0 && isset($seenAlgoTickets[$tk])) continue;
+            if ($tk > 0) $seenAlgoTickets[$tk] = true;
+            $apnl = (float)($archTr['pnl'] ?? 0.0);
+            $algoRealizedPnl += $apnl;
+            $ts = strtotime((string)($archTr['closed_at'] ?? ''));
+            if ($ts !== false) {
+                $rawTradeEvents[] = ['ts' => $ts, 'pnl' => $apnl, 'source' => 'ALGO'];
             }
         }
         $mSnap = $this->db->getManualDeskSnapshot();
-        $manualRealized = (float)($mSnap['desk_summary']['realized_pnl'] ?? 0.0);
-        foreach ((is_array($mSnap['trades'] ?? null) ? $mSnap['trades'] : []) as $tr) {
-            $rawTradeEvents[] = [
-                'desk' => 'manual',
-                'time' => (string)($tr['closed_at'] ?? $tr['opened_at'] ?? ''),
-                'pnl' => (float)($tr['pnl'] ?? 0.0),
-            ];
+        $mSum = is_array($mSnap['desk_summary'] ?? null) ? $mSnap['desk_summary'] : [];
+        $manualRealized = (float)($mSum['realized_pnl'] ?? 0.0);
+        foreach ((is_array($mSum['recent_trades'] ?? null) ? $mSum['recent_trades'] : []) as $tr) {
+            if (!is_array($tr)) continue;
+            $ts = strtotime((string)($tr['closed_at'] ?? ''));
+            if ($ts !== false) {
+                $rawTradeEvents[] = ['ts' => $ts, 'pnl' => (float)($tr['pnl'] ?? 0.0), 'source' => 'MANUAL'];
+            }
         }
         $mt5 = $this->readMt5AccountDetails();
         $ledgerTotals = $this->db->getCapitalLedgerTotals();
