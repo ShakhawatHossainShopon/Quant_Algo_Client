@@ -300,8 +300,7 @@
     const caSetupPill = document.getElementById('ca-app-setup-pill');
     if (caSetupPill) {
       if (isFixedCap) {
-        const notSize = Number((d.prop_hypothesis && d.prop_hypothesis.virtual_account_size) || 0);
-        caSetupPill.textContent = `Fixed: ${fmtUsd(appSetup.base_app_capital_usd || 0)} · Notional: ${fmtUsd(notSize)}`;
+        caSetupPill.textContent = `App Cap: ${fmtUsd(appSetup.base_app_capital_usd || 0)}`;
         caSetupPill.className = 'px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-[10px] font-bold';
       } else {
         caSetupPill.textContent = 'App Cap: Auto (MT5)';
@@ -1773,29 +1772,28 @@
 
     const updateAppSetupLivePreview = () => {
       const capEl = document.getElementById('app-setup-capital-input');
-      const ddEl = document.getElementById('prop-hyp-dd-pct');
-      const prevEl = document.getElementById('app-setup-live-preview');
       const hintEl = document.getElementById('app-setup-cap-hint');
       const saveBtn = document.getElementById('btn-app-setup-save');
-      if (!capEl || !ddEl || !prevEl) return;
+      if (!capEl) return;
 
       const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
       const rawCap = capEl.value.trim();
       const capVal = rawCap === '' ? 0 : parseFloat(rawCap);
-      const ddPct = parseFloat(ddEl.value) || 10;
       const validCap = Number.isFinite(capVal) && capVal >= 0 && (capVal === 0 || mt5Bal <= 0 || capVal <= mt5Bal + 0.01);
-      const effectiveBase = capVal > 0 ? capVal : mt5Bal;
-      const notional = ddPct > 0 ? effectiveBase / (ddPct / 100) : 0;
 
       if (!validCap) {
-        prevEl.textContent = `Invalid: Fixed App Capital (${fmtUsd(capVal)}) exceeds Live MT5 Balance (${fmtUsd(mt5Bal)})`;
-        prevEl.className = 'text-[11px] font-mono font-bold text-rose-700';
-        if (hintEl) hintEl.className = 'text-[11px] font-mono font-bold text-rose-700';
+        if (hintEl) {
+          hintEl.textContent = `Invalid: App Capital (${fmtUsd(capVal)}) exceeds Live MT5 Balance (${fmtUsd(mt5Bal)})`;
+          hintEl.className = 'text-[11px] font-mono font-bold text-rose-700';
+        }
         if (saveBtn) saveBtn.disabled = true;
       } else {
-        prevEl.textContent = `Preview: Risk Capital ${fmtUsd(effectiveBase)} @ ${ddPct.toFixed(1)}% Max DD -> Notional Account Size ${fmtUsd(notional)}`;
-        prevEl.className = 'text-[11px] font-mono font-semibold text-indigo-700';
-        if (hintEl) hintEl.className = 'text-[11px] font-mono text-slate-500';
+        if (hintEl) {
+          hintEl.textContent = capVal > 0
+            ? `Will run all allocations on ${fmtUsd(capVal)} (MT5 Reserve: ${fmtUsd(Math.max(0, mt5Bal - capVal))})`
+            : 'Must be ≤ Live MT5 Balance. Leave blank or 0 to use full MT5 Balance.';
+          hintEl.className = 'text-[11px] font-mono text-slate-500';
+        }
         if (saveBtn) saveBtn.disabled = false;
       }
     };
@@ -1827,27 +1825,13 @@
       formAppSetup.addEventListener('submit', async (e) => {
         e.preventDefault();
         const capEl = document.getElementById('app-setup-capital-input');
-        const ddEl = document.getElementById('prop-hyp-dd-pct');
-        const minWdEl = document.getElementById('prop-hyp-min-withdraw');
-        const enEl = document.getElementById('prop-hyp-enabled');
         const btn = document.getElementById('btn-app-setup-save');
 
         const rawCap = capEl ? capEl.value.trim() : '';
         const fixedCap = rawCap === '' ? null : parseFloat(rawCap);
-        const ddPct = parseFloat(ddEl ? ddEl.value : '10') || 10;
-        const minWd = parseFloat(minWdEl ? minWdEl.value : '0') || 0;
-        const enabled = enEl ? !!enEl.checked : true;
 
         if (fixedCap !== null && (!Number.isFinite(fixedCap) || fixedCap < 0)) {
-          S().showToast('Fixed App Capital must be a valid non-negative number', true);
-          return;
-        }
-        if (ddPct < 1 || ddPct > 100) {
-          S().showToast('Max DD Limit % must be between 1% and 100%', true);
-          return;
-        }
-        if (minWd < 0) {
-          S().showToast('Min Withdraw Amount must be >= $0', true);
+          S().showToast('App Capital must be a valid non-negative number', true);
           return;
         }
 
@@ -1855,20 +1839,13 @@
         try {
           const res = await S().api('/capital/app-setup', {
             method: 'POST',
-            body: {
-              fixed_app_capital_usd: fixedCap,
-              dd_pct: ddPct,
-              min_withdraw_usd: minWd,
-              enabled,
-            },
+            body: { fixed_app_capital_usd: fixedCap },
           });
           if (capEl) capEl.dataset.dirty = '';
-          if (ddEl) ddEl.dataset.dirty = '';
-          if (minWdEl) minWdEl.dataset.dirty = '';
-          S().showToast((res && res.message) || 'App Setup saved');
+          S().showToast((res && res.message) || 'App Capital saved');
           await loadOverview(true);
         } catch (err) {
-          S().showToast(err.message || 'Failed to save App Setup', true);
+          S().showToast(err.message || 'Failed to save App Capital', true);
         } finally {
           if (btn) btn.disabled = false;
         }
