@@ -330,23 +330,38 @@
       appCapInp.value = isFixedCap && appSetup.fixed_app_capital_usd !== null ? String(appSetup.fixed_app_capital_usd) : '';
     }
 
+    const algoCount = Number(appSetup.algo_clients_count ?? ((d.algo && Array.isArray(d.algo.breakdown) ? d.algo.breakdown.length : 0)));
+    const algoBadge = document.getElementById('app-setup-algo-badge');
+    if (algoBadge) {
+      if (algoCount > 0) {
+        algoBadge.textContent = `${algoCount} Algo Client${algoCount === 1 ? '' : 's'} — Delete first`;
+        algoBadge.className = 'px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 font-mono text-[11px] font-bold text-rose-700';
+      } else {
+        algoBadge.textContent = '0 Algo Clients';
+        algoBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-bold text-emerald-700';
+      }
+    }
+
     const openPosCount = Number(appSetup.open_positions_count ?? ((d.drawdown_control && d.drawdown_control.live_mt5_positions_count) || 0));
     const openPosBadge = document.getElementById('app-setup-open-pos-badge');
     if (openPosBadge) {
       if (openPosCount > 0) {
-        openPosBadge.textContent = `${openPosCount} Open Position${openPosCount === 1 ? '' : 's'} — Close trades before Reset`;
+        openPosBadge.textContent = `${openPosCount} Open Position${openPosCount === 1 ? '' : 's'} — Close trades`;
         openPosBadge.className = 'px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 font-mono text-[11px] font-bold text-rose-700';
       } else {
-        openPosBadge.textContent = '0 Open Positions — Safe to Reset';
+        openPosBadge.textContent = '0 Open Positions';
         openPosBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-bold text-emerald-700';
       }
     }
+    const freshResetBlocked = algoCount > 0 || openPosCount > 0;
     const freshResetBtn = document.getElementById('btn-ca-fresh-reset');
     if (freshResetBtn) {
-      freshResetBtn.disabled = openPosCount > 0;
-      freshResetBtn.title = openPosCount > 0
-        ? `Blocked: ${openPosCount} open position(s) must be closed first`
-        : 'Lock current Live MT5 Balance as new Starting Baseline and reset PnL & ledger to $0.00';
+      freshResetBtn.disabled = freshResetBlocked;
+      freshResetBtn.title = algoCount > 0
+        ? `Blocked: ${algoCount} Algo client(s) exist — delete all Algo clients first`
+        : (openPosCount > 0
+          ? `Blocked: ${openPosCount} open position(s) must be closed first`
+          : 'Lock App Capital, wipe all profits, history & budgets, and start fresh from $0.00');
     }
 
     // Starting Balance Baseline & Balance-Aligned MT5 PnL (v10.1.3)
@@ -1690,15 +1705,26 @@
 
     const runFreshReset = async (btn) => {
       const mt5Bal = Number((ui.data && ui.data.mt5_balance_usd) || 0);
-      if (!confirm(`Start Fresh from current Live MT5 Balance (${fmtUsd(mt5Bal)})?\n\nThis locks ${fmtUsd(mt5Bal)} as your new Starting Baseline and resets PnL & Payout Ledger to $0.00 from now.`)) {
+      const capEl = document.getElementById('app-setup-capital-input');
+      const rawCap = capEl ? capEl.value.trim() : '';
+      const fixedCap = rawCap === '' ? null : parseFloat(rawCap);
+      if (fixedCap !== null && (!Number.isFinite(fixedCap) || fixedCap < 0)) {
+        S().showToast('App Capital must be a valid non-negative number', true);
+        return;
+      }
+      const capLabel = (fixedCap !== null && fixedCap > 0) ? fmtUsd(fixedCap) : `Full MT5 (${fmtUsd(mt5Bal)})`;
+      if (!confirm(`Full Fresh Reset with App Capital = ${capLabel}?\n\nThis will:\n- Wipe ALL previous profits, trade history, ledger & department budgets to $0.00\n- Start completely fresh on ${capLabel}\n\nContinue?`)) {
         return;
       }
       if (btn) btn.disabled = true;
       try {
+        const body = { fresh_reset: true };
+        if (capEl) body.fixed_app_capital_usd = fixedCap;
         const res = await S().api('/capital/baseline', {
           method: 'POST',
-          body: { fresh_reset: true },
+          body,
         });
+        if (capEl) capEl.dataset.dirty = '';
         S().showToast((res && res.message) || 'Fresh start complete');
         await loadOverview(true);
       } catch (err) {
@@ -1767,6 +1793,33 @@
       btnGotoSetup.addEventListener('click', () => {
         const navBtn = document.querySelector('[data-tab="capital-app-setup"]');
         if (navBtn) navBtn.click();
+      });
+    }
+
+    const btnDefaultRatio = document.getElementById('btn-cap-default-ratio');
+    if (btnDefaultRatio) {
+      btnDefaultRatio.addEventListener('click', () => {
+        if (!ui.data) return;
+        const appSetup = ui.data.app_setup || {};
+        const mt5Bal = Number(ui.data.mt5_balance_usd || 0);
+        const pb = ui.data.profit_bucket || {};
+        const bucketHeld = Math.max(0, Number(pb.available_usd || 0) + Number(pb.pending_payouts || 0));
+        const cap = appSetup.effective_trading_capital_usd !== undefined
+          ? Math.max(0, Number(appSetup.effective_trading_capital_usd || 0))
+          : Math.max(0, mt5Bal - bucketHeld);
+        const setRatioVal = (id, pct) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = (Math.round(cap * pct * 100) / 100).toFixed(2);
+            el.dataset.dirty = '1';
+          }
+        };
+        setRatioVal('cap-budget-algo', 0.30);
+        setRatioVal('cap-budget-manual', 0.20);
+        setRatioVal('cap-budget-investment', 0.30);
+        setRatioVal('cap-budget-hedge', 0.10);
+        setRatioVal('cap-budget-margin', 0.05);
+        updateBudgetLivePreview();
       });
     }
 

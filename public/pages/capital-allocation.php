@@ -157,7 +157,10 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
         <span id="cap-budget-live-check" class="text-[11px] font-mono text-slate-500">Total must be &le; Live MT5 Balance</span>
-        <button type="submit" id="btn-cap-save-budgets" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">Save Department Budgets</button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-cap-default-ratio" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition" title="30% Algo · 20% Manual · 30% Invest · 10% Hedge · 5% Margin · 5% Free">Apply Default Ratio</button>
+          <button type="submit" id="btn-cap-save-budgets" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition">Save Department Budgets</button>
+        </div>
       </div>
     </form>
   </section>

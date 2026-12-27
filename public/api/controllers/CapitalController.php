@@ -307,6 +307,22 @@ class CapitalController
 
         if ($resetCutoffTs > 0) {
             $rawTradeEvents = array_values(array_filter($rawTradeEvents, static fn($ev) => ((int)($ev['ts'] ?? 0)) >= $resetCutoffTs));
+            $manualRealized = 0.0;
+            $manualTotalTrades = 0;
+            $manualWins = 0;
+            foreach ($rawTradeEvents as $ev) {
+                if (($ev['source'] ?? '') === 'MANUAL') {
+                    $p = (float)($ev['pnl'] ?? 0.0);
+                    $manualRealized += $p;
+                    $manualTotalTrades++;
+                    if ($p > 0) {
+                        $manualWins++;
+                    }
+                }
+            }
+            $manualRealized = round($manualRealized, 2);
+            $manualNet = round($manualRealized + $manualFloating, 2);
+            $manualWinRate = $manualTotalTrades > 0 ? round(($manualWins / $manualTotalTrades) * 100.0, 1) : 0.0;
         }
         $deskRealizedSinceCutoff = 0.0;
         foreach ($rawTradeEvents as $ev) {
@@ -482,6 +498,7 @@ class CapitalController
         $bucketHeldUsd = round((float)$profitBucket['available_usd'] + (float)$profitBucket['pending_payouts'], 2);
         $appSetupInfo = $this->resolveAppTradingCapital($mt5Balance, $ledgerTotals, $bucketHeldUsd);
         $appSetupInfo['open_positions_count'] = $this->countTotalOpenPositions($clients, $mSum);
+        $appSetupInfo['algo_clients_count'] = count($clients);
         $unbudgetedFreePool = round(max(0.0, $appSetupInfo['effective_trading_capital_usd'] - $totalBudgeted), 2);
         $hedgeHeldRisk = round($hedgeHeldRisk, 2);
         $hedgeFloating = round($hedgeFloating, 2);
@@ -857,7 +874,17 @@ class CapitalController
         $mt5Balance = $mt5['balance'];
         $freshReset = !empty($body['fresh_reset']);
 
+        $resetBudgets = null;
         if ($freshReset) {
+            $algoCount = count($this->db->listAlgoClients());
+            if ($algoCount > 0) {
+                json_response(
+                    false,
+                    ['algo_clients_count' => $algoCount],
+                    "Cannot reset while {$algoCount} Algo client(s) exist. Delete all Algo clients first.",
+                    400
+                );
+            }
             $openCount = $this->countTotalOpenPositions();
             if ($openCount > 0) {
                 json_response(
@@ -867,6 +894,39 @@ class CapitalController
                     400
                 );
             }
+            $capForRatio = $mt5Balance;
+            if (array_key_exists('fixed_app_capital_usd', $body)) {
+                $rawCap = $body['fixed_app_capital_usd'];
+                $fixedCap = ($rawCap !== null && $rawCap !== '' && is_numeric($rawCap) && (float)$rawCap > 0)
+                    ? round((float)$rawCap, 2)
+                    : null;
+                if ($fixedCap !== null && $mt5Balance > 0.0 && $fixedCap > ($mt5Balance + 0.01)) {
+                    json_response(
+                        false,
+                        ['fixed_app_capital_usd' => $fixedCap, 'mt5_balance_usd' => $mt5Balance],
+                        "App Capital ($" . number_format($fixedCap, 2) . ") cannot exceed Live MT5 Balance ($" . number_format($mt5Balance, 2) . ")",
+                        400
+                    );
+                }
+                $this->db->saveAppCapitalSetup($fixedCap);
+                if ($fixedCap !== null) {
+                    $capForRatio = $fixedCap;
+                }
+            } else {
+                $curSetup = $this->db->getAppCapitalSetup();
+                if (!empty($curSetup['fixed_app_capital_usd'])) {
+                    $capForRatio = min((float)$curSetup['fixed_app_capital_usd'], $mt5Balance);
+                }
+            }
+
+            // Default allocation ratio: 30% Algo, 20% Manual, 30% Investment, 10% Hedge, 5% Margin, 5% Free
+            $resetBudgets = [
+                'algo' => round($capForRatio * 0.30, 2),
+                'manual' => round($capForRatio * 0.20, 2),
+                'investment' => round($capForRatio * 0.30, 2),
+                'hedge' => round($capForRatio * 0.10, 2),
+                'margin' => round($capForRatio * 0.05, 2),
+            ];
         }
 
         if (isset($body['baseline_balance_usd']) && is_numeric($body['baseline_balance_usd'])) {
@@ -878,11 +938,18 @@ class CapitalController
             $bal = $mt5Balance;
         }
 
-        $saved = $this->db->saveAccountBaseline($bal, $freshReset);
+        $saved = $this->db->saveAccountBaseline($bal, $freshReset, $resetBudgets);
+        if ($freshReset && $resetBudgets !== null) {
+            if ($resetBudgets['manual'] > 0) {
+                $this->db->enqueueManualCommand('CONFIGURE_DESK', ['allocated_capital' => $resetBudgets['manual']]);
+            }
+            $this->db->enqueueInvestmentCommand('sync_budget', ['investment_budget_usd' => $resetBudgets['investment']]);
+            $this->db->enqueueHedgeCommand('sync_budget', ['hedge_budget_usd' => $resetBudgets['hedge']]);
+        }
         $msg = $freshReset
-            ? "Fresh Start complete! Baseline locked at $" . number_format($bal, 2) . " (PnL & ledger reset to $0.00)"
+            ? "Fresh Start complete! App Capital budgets applied by default ratio (30/20/30/10/5 + 5% Free) and all PnL & history reset to $0.00"
             : "Account Starting Baseline set to $" . number_format($bal, 2);
-        json_response(true, ['baseline' => $saved], $msg);
+        json_response(true, ['baseline' => $saved, 'budgets' => $resetBudgets], $msg);
     }
 
     public function saveAppSetup(array $body): void

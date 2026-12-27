@@ -72,15 +72,18 @@
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
       <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Fresh Start Reset</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Reset old PnL &amp; ledger history to $0.00 and start fresh (requires 0 open positions).</p>
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Full Fresh Reset</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">Wipes all old profits, trade history, ledger &amp; budgets to $0.00 and starts fresh with your App Capital above. Requires 0 Algo Clients &amp; 0 Open Positions.</p>
       </div>
-      <span id="app-setup-open-pos-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Checking open positions…</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="app-setup-algo-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Algo Clients: —</span>
+        <span id="app-setup-open-pos-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Open Positions: —</span>
+      </div>
     </div>
 
     <div class="p-4 flex flex-wrap items-center justify-between gap-3">
       <span id="ca-aligned-pnl-badge" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">Actual MT5 PnL: —</span>
-      <button type="button" id="btn-ca-fresh-reset" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition">Fresh Start Reset</button>
+      <button type="button" id="btn-ca-fresh-reset" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition">Reset &amp; Start Fresh</button>
     </div>
   </section>
 </div>

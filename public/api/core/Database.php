@@ -3232,7 +3232,7 @@ class Database
         ];
     }
 
-    public function saveAccountBaseline(float $balanceUsd, bool $freshReset = false): array
+    public function saveAccountBaseline(float $balanceUsd, bool $freshReset = false, ?array $resetBudgets = null): array
     {
         $cur = $this->getAccountBaseline();
         $nowIso = gmdate('c');
@@ -3247,12 +3247,24 @@ class Database
             if ($this->isSqlite()) {
                 $this->pdo->exec("DELETE FROM algo_trade_archive");
                 $this->pdo->exec("DELETE FROM capital_ledger");
+                $this->pdo->exec("DELETE FROM monthly_pnl_statements");
             } else {
                 $data = $this->loadJson();
                 $data['algo_trade_archive'] = [];
                 $data['capital_ledger'] = [];
+                $data['monthly_pnl_statements'] = [];
                 $this->saveJson($data);
             }
+            $this->setSetting('manual_desk_snapshot_json', '');
+            $this->setSetting('investment_snapshot_json', '');
+            $this->setSetting('hedge_live_json', '');
+            $this->saveDepartmentBudgets($resetBudgets ?? [
+                'algo' => 0.0,
+                'manual' => 0.0,
+                'investment' => 0.0,
+                'hedge' => 0.0,
+                'margin' => 0.0,
+            ]);
         }
         return $next;
     }
