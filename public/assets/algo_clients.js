@@ -22,7 +22,7 @@
     strategies: [],
     marketAnalysis: [],
     positionSizers: [],
-    ltFilters: { showMs: true, showLiq: true, showStrat: true, showTrades: true, showD1: true, showKillZones: false },
+    ltFilters: { showStrat: true, showTrades: true, showD1: true, showKillZones: false },
     wizardMode: 'single', // 'single' | 'multi'
     multiSymbols: [],
     activeAssetView: 'ALL', // 'ALL' | specific symbol in Multi-Asset detail view
@@ -2111,8 +2111,6 @@
         if (ac.activeClientData) renderLiveTrackingPanel(ac.activeClientData);
       });
     };
-    bindLtFilter('ac-lt-f-ms', 'showMs');
-    bindLtFilter('ac-lt-f-liq', 'showLiq');
     bindLtFilter('ac-lt-f-strat', 'showStrat');
     bindLtFilter('ac-lt-f-d1', 'showD1');
     bindLtFilter('ac-lt-f-trades', 'showTrades');

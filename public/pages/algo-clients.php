@@ -443,17 +443,9 @@
             <div id="ac-lt-headline" class="text-xs sm:text-sm font-bold text-slate-900 mt-1 truncate">Waiting for live MTF market tracking telemetry...</div>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-[11px] shrink-0">
-            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
-              <input type="checkbox" id="ac-lt-f-ms" checked class="accent-indigo-600" />
-              <span class="font-semibold text-slate-700">BOS/CHoCH/HH/LL</span>
-            </label>
-            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
-              <input type="checkbox" id="ac-lt-f-liq" checked class="accent-indigo-600" />
-              <span class="font-semibold text-slate-700">M5/H1 LQ</span>
-            </label>
-            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200" title="Strategy-specific drawings (OR Box, Trade Window, MSS, OB, FVG, Fibo)">
               <input type="checkbox" id="ac-lt-f-strat" checked class="accent-indigo-600" />
-              <span class="font-semibold text-slate-700">MSS / OB</span>
+              <span class="font-semibold text-slate-700">Strategy Drawing</span>
             </label>
             <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
               <input type="checkbox" id="ac-lt-f-d1" checked class="accent-indigo-600" />

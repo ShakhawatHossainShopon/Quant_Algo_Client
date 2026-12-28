@@ -241,7 +241,7 @@
                   const items = computeDrawZones(w);
                   items.forEach(({ z, x1, x2, yHi, yLo, isSwing }) => {
                     if (isSwing) return;
-                    const isKillZone = z.kind === 'kill_zone';
+                    const isKillZone = z.kind === 'kill_zone' || z.kind === 'strategy_box';
                     if (isKillZone) {
                       const top = Math.min(yHi, yLo);
                       const boxH = Math.max(4, Math.abs(yLo - yHi));
@@ -427,7 +427,7 @@
                       ctx.restore();
                       return;
                     }
-                    if (z.kind === 'kill_zone' && z.label) {
+                    if ((z.kind === 'kill_zone' || z.kind === 'strategy_box') && z.label) {
                       const visLeft = Math.max(0, x1);
                       const visRight = Math.min(w, x2);
                       if (visRight - visLeft < 18) return;
@@ -831,6 +831,7 @@
       const isSwing = kind === 'swing_hi' || kind === 'swing_lo';
       const isStruct = kind === 'struct_hh' || kind === 'struct_ll';
       const isFvg = kind === 'bull_fvg' || kind === 'bear_fvg';
+      const isBox = kind === 'kill_zone' || kind === 'strategy_box';
       const isEvent = isSwing || isStruct || kind === 'mss_bull' || kind === 'mss_bear' || String(p.label || '').includes('Sweep');
       const hasEnded = !!(p.end_time && p.end_time <= curTime);
       if (p.retire_on_end && hasEnded) return;
@@ -843,7 +844,10 @@
         label: p.label || '', is_temp: !!p.is_temp, is_internal: !!p.is_internal,
         is_mss_zone: !!p.is_mss_zone, is_poi_mss: !!p.is_poi_mss, is_tapped: !!p.is_tapped,
         fibo_50: p.fibo_50 !== undefined ? Number(p.fibo_50) : null,
-        mitigated: !isEvent && !isFvg && hasEnded,
+        kzBg: p.kzBg || null,
+        kzBorder: p.kzBorder || null,
+        kzFg: p.kzFg || null,
+        mitigated: !isEvent && !isFvg && !isBox && hasEnded,
       });
     });
     return zones;
