@@ -473,8 +473,11 @@
         <!-- Interactive Multi-Timeframe Lightweight Charts Live Tracking (Main TF + M1/H1/D1 Side Rail) -->
         <div class="flex flex-col lg:flex-row gap-3 items-stretch">
           <div class="relative flex-1 min-w-0 rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <div class="flex items-center justify-between px-3 py-1.5 bg-slate-50/90 border-b border-slate-100 text-[11px] font-mono">
-              <span id="ac-lt-main-tf-label" class="font-bold text-slate-700">PRIMARY CHART</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-50/90 border-b border-slate-100 text-[11px] font-mono">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span id="ac-lt-main-tf-label" class="font-bold text-slate-700">PRIMARY CHART</span>
+                <div id="ac-lt-tf-switcher" class="flex flex-wrap items-center gap-1"></div>
+              </div>
               <span id="ac-lt-main-close-label" class="text-slate-500">—</span>
             </div>
             <div id="ac-tracking-chart" class="w-full h-[480px]"></div>
