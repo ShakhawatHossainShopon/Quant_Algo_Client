@@ -701,14 +701,22 @@
     }
     const bal = ac.liveBalanceUsd ?? shared().getLiveBalanceUsd();
     const usedVal = Number(ac.totalAllocatedValuation ?? ac.totalAllocated ?? 0);
-    const remAvail = ac.unallocatedUsd !== null && ac.unallocatedUsd !== undefined
-      ? Number(ac.unallocatedUsd)
-      : (bal !== null ? Math.round(Math.max(0, bal - usedVal) * 100) / 100 : null);
-    if (remAvail !== null && rc.allocated_capital > remAvail + 0.01) {
+    if (ac.algoBudget !== null && ac.algoBudget !== undefined && ac.algoBudgetRemaining !== null && ac.algoBudgetRemaining !== undefined) {
+      const algoRem = Number(ac.algoBudgetRemaining);
+      if (rc.allocated_capital > algoRem + 0.01) {
+        return {
+          step: 2,
+          focusId: 'ac-rm-capital',
+          msg: `Exceeds Remaining Algo Budget (${shared().fmtMoney(algoRem)} of ${shared().fmtMoney(ac.algoBudget)}). Increase Algo Budget in Capital Allocation.`,
+        };
+      }
+    }
+    const mt5Rem = bal !== null ? Math.round(Math.max(0, bal - usedVal) * 100) / 100 : null;
+    if (mt5Rem !== null && rc.allocated_capital > mt5Rem + 0.01) {
       return {
         step: 2,
         focusId: 'ac-rm-capital',
-        msg: `Exceeds Remaining Unallocated (${shared().fmtMoney(remAvail)}). Active Algo Equity: ${shared().fmtMoney(usedVal)} / Live MT5 Balance: ${shared().fmtMoney(bal)}.`,
+        msg: `Exceeds Remaining Live MT5 Balance (${shared().fmtMoney(mt5Rem)}). Active Valuation: ${shared().fmtMoney(usedVal)} / Live MT5 Balance: ${shared().fmtMoney(bal)}.`,
       };
     }
     if (!Number.isFinite(rc.profit_target) || rc.profit_target <= rc.allocated_capital) {
