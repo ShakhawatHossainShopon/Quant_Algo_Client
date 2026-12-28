@@ -52,10 +52,22 @@ class CapitalController
             $mt5Equity = round((float)$acc['equity'], 2);
         }
 
-        $mt5Margin = isset($acc['margin']) && is_numeric($acc['margin']) ? round((float)$acc['margin'], 2) : 0.0;
-        $mt5MarginFree = isset($acc['margin_free']) && is_numeric($acc['margin_free'])
-            ? round((float)$acc['margin_free'], 2)
-            : round(max(0.0, $mt5Equity - $mt5Margin), 2);
+        $isCent = !empty($acc['is_cent']) || in_array(strtoupper((string)($acc['currency'] ?? '')), ['USC', 'CENT', 'EUC', 'GBC', 'USX'], true);
+        $centDiv = $isCent ? 100.0 : 1.0;
+        if (isset($acc['margin_usd']) && is_numeric($acc['margin_usd'])) {
+            $mt5Margin = round((float)$acc['margin_usd'], 2);
+        } elseif (isset($acc['margin']) && is_numeric($acc['margin'])) {
+            $mt5Margin = round((float)$acc['margin'] / $centDiv, 2);
+        } else {
+            $mt5Margin = 0.0;
+        }
+        if (isset($acc['margin_free_usd']) && is_numeric($acc['margin_free_usd'])) {
+            $mt5MarginFree = round((float)$acc['margin_free_usd'], 2);
+        } elseif (!$isCent && isset($acc['margin_free']) && is_numeric($acc['margin_free'])) {
+            $mt5MarginFree = round((float)$acc['margin_free'], 2);
+        } else {
+            $mt5MarginFree = round(max(0.0, $mt5Equity - $mt5Margin), 2);
+        }
 
         $accountMode = (string)$this->db->getSetting('mt5_account_mode', '');
         if ($accountMode === '' || strtoupper($accountMode) === 'UNKNOWN') {
