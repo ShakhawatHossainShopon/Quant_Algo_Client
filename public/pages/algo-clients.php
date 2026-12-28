@@ -443,7 +443,11 @@
             <div id="ac-lt-headline" class="text-xs sm:text-sm font-bold text-slate-900 mt-1 truncate">Waiting for live MTF market tracking telemetry...</div>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-[11px] shrink-0">
-            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200" title="Strategy-specific drawings (OR Box, Trade Window, MSS, OB, FVG, Fibo)">
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-violet-50 border border-violet-200" title="Live Entry Module state & trigger lines (POI/Breakout, Watch MSS, 50% Fibo, Est SL, Est TP, MSS/OB/FVG)">
+              <input type="checkbox" id="ac-lt-f-em" checked class="accent-violet-600" />
+              <span class="font-semibold text-violet-800">Entry Module Visuals</span>
+            </label>
+            <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200" title="Strategy-specific drawings (OR Box, Trade Window, EMAs, etc.)">
               <input type="checkbox" id="ac-lt-f-strat" checked class="accent-indigo-600" />
               <span class="font-semibold text-slate-700">Strategy Drawing</span>
             </label>

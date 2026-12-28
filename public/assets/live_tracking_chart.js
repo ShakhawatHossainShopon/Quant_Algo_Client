@@ -818,9 +818,16 @@
         combinedRaw.push({ ...p, is_poi_mss: true });
       }
     });
-    if (filters.showStrat) {
-      (strategyPrims || []).forEach((p) => combinedRaw.push(p));
-    }
+    const showEm = filters.showEntryMod !== undefined ? Boolean(filters.showEntryMod) : Boolean(filters.showStrat);
+    (strategyPrims || []).forEach((p) => {
+      const k = p.kind || '';
+      const isEmPrim = Boolean(p.is_entry_mod) || k === 'fibo_zone' || k === 'fibo_50' || k === 'fibo_sl';
+      if (isEmPrim) {
+        if (showEm) combinedRaw.push(p);
+      } else if (filters.showStrat) {
+        combinedRaw.push(p);
+      }
+    });
 
     const zones = filters.showKillZones ? buildKillZoneZones(candles, tfSec) : [];
     combinedRaw.forEach((p) => {
@@ -937,6 +944,67 @@
       }
     }
 
+    if (Array.isArray(h._emLines)) {
+      h._emLines.forEach((ln) => { try { h.candleSeries.removePriceLine(ln); } catch (_) {} });
+    }
+    h._emLines = [];
+    const em = opts.entryMod;
+    if (opts.showEntryMod && em && (em.status === 'TOUCHED' || em.status === 'WAIT_FIBO')) {
+      const dir = String(em.direction || '').toUpperCase();
+      const isWaitFibo = em.status === 'WAIT_FIBO';
+      if (!isWaitFibo && Number(em.poi_price) > 0) {
+        h._emLines.push(h.candleSeries.createPriceLine({
+          price: Number(em.poi_price),
+          color: '#d97706',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `${em.poi_label || 'POI'} ${dir}`,
+        }));
+      }
+      if (!isWaitFibo && Number(em.watch_mss_level) > 0) {
+        h._emLines.push(h.candleSeries.createPriceLine({
+          price: Number(em.watch_mss_level),
+          color: '#7c3aed',
+          lineWidth: 2,
+          lineStyle: 0,
+          axisLabelVisible: true,
+          title: `WATCH MSS ${dir}`,
+        }));
+      }
+      if (isWaitFibo && Number(em.fibo_50) > 0) {
+        h._emLines.push(h.candleSeries.createPriceLine({
+          price: Number(em.fibo_50),
+          color: '#7c3aed',
+          lineWidth: 2,
+          lineStyle: 0,
+          axisLabelVisible: true,
+          title: `50% FIBO ${dir}`,
+        }));
+      }
+      if (isWaitFibo && Number(em.sl_price) > 0) {
+        h._emLines.push(h.candleSeries.createPriceLine({
+          price: Number(em.sl_price),
+          color: '#e11d48',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `⇅ EST SL (${em.sl_source || 'FVG'})`,
+        }));
+      }
+      if (isWaitFibo && Number(em.est_tp) > 0) {
+        const rr = Number(em.rr_ratio || 2.0);
+        h._emLines.push(h.candleSeries.createPriceLine({
+          price: Number(em.est_tp),
+          color: '#059669',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
+        }));
+      }
+    }
+
     h.zonesPrim.setZones(opts.zones || []);
     if (h.posPrim) h.posPrim.setPositions(opts.positions || []);
 
@@ -1016,6 +1084,8 @@
         positions: [],
         d1Bias: lt.d1_bias,
         showD1: filters.showD1 && (p.timeframe === 'D1' || p.timeframe === 'H1'),
+        entryMod: (lt.entry_mod && (!lt.entry_mod.mss_tf || p.timeframe === lt.entry_mod.mss_tf)) ? lt.entry_mod : null,
+        showEntryMod: filters.showEntryMod !== undefined ? Boolean(filters.showEntryMod) : Boolean(filters.showStrat),
         digits,
         symbolChanged,
       });
@@ -1056,6 +1126,8 @@
       positions,
       d1Bias: lt.d1_bias,
       showD1: filters.showD1,
+      entryMod: lt.entry_mod || null,
+      showEntryMod: filters.showEntryMod !== undefined ? Boolean(filters.showEntryMod) : Boolean(filters.showStrat),
       digits,
       symbolChanged,
     });
