@@ -4390,7 +4390,9 @@
         const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
         const p = (Array.isArray(sum.open_positions) ? sum.open_positions : [])[idx];
         if (p && LTC().openTradeSnapshotModal) {
-          const mainTf = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes.main && ui.snapshot.panes.main.timeframe) || 'M5';
+          const mssTf = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes.mss && ui.snapshot.panes.mss.timeframe)
+            || (ui.snapshot && ui.snapshot.timeframes && ui.snapshot.timeframes.mss)
+            || 'M1';
           LTC().openTradeSnapshotModal({
             source: 'manual',
             ticket: p.ticket,
@@ -4405,7 +4407,7 @@
             open_time_unix: p.open_time_unix || null,
             reason: p.reason || p.comment || null,
             status: 'OPEN',
-            timeframe: mainTf,
+            timeframe: mssTf,
           });
         }
         return;
@@ -4417,7 +4419,9 @@
         const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
         const tr = (Array.isArray(sum.recent_trades) ? sum.recent_trades : [])[idx];
         if (tr && LTC().openTradeSnapshotModal) {
-          const mainTf = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes.main && ui.snapshot.panes.main.timeframe) || 'M5';
+          const mssTf = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes.mss && ui.snapshot.panes.mss.timeframe)
+            || (ui.snapshot && ui.snapshot.timeframes && ui.snapshot.timeframes.mss)
+            || 'M1';
           LTC().openTradeSnapshotModal({
             source: 'manual',
             ticket: tr.deal_ticket || tr.position_ticket || 0,
@@ -4436,7 +4440,7 @@
             close_time: tr.closed_at || null,
             reason: tr.reason || tr.comment || null,
             status: 'CLOSED',
-            timeframe: mainTf,
+            timeframe: mssTf,
           });
         }
         return;

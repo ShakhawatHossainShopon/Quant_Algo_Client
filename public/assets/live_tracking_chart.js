@@ -1233,6 +1233,7 @@
           <div class="flex items-center gap-1.5 shrink-0">
             <div id="ltc-snap-tfs" class="inline-flex items-center gap-0.5 bg-slate-800 p-0.5 rounded border border-slate-700">
               <button type="button" data-snap-tf="M1"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">M1</button>
+              <button type="button" data-snap-tf="M3"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">M3</button>
               <button type="button" data-snap-tf="M5"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-600 text-white">M5</button>
               <button type="button" data-snap-tf="M15" class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">M15</button>
               <button type="button" data-snap-tf="H1"  class="ltc-snap-tf px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-slate-300 hover:text-white">H1</button>
@@ -1456,7 +1457,10 @@
         tfSec,
         snap.analysis_primitives || [],
         snap.strategy_primitives || [],
-        { showMs: true, showLiq: true, showStrat: true, showEntryMod: true, showMssFvg: true, showKillZones: false }
+        { showMs: true, showLiq: true, showStrat: true, showEntryMod: true, showMssFvg: true, showKillZones: false },
+        [],
+        [],
+        snap.poi_mss_primitives || []
       );
       const posList = buildPositionsList(candles, tfSec, openPos, histTr, true);
       updateChartPane(h, {
@@ -1484,6 +1488,12 @@
         if (tr.close_price) {
           const isWin = Number(tr.pnl || 0) >= 0;
           h.candleSeries.createPriceLine({ price: Number(tr.close_price), color: isWin ? '#059669' : '#E11D48', lineWidth: 2, lineStyle: 3, axisLabelVisible: true, title: isWin ? 'WIN EXIT' : 'SL/EXIT' });
+        }
+        if (tr.fibo_50) {
+          h.candleSeries.createPriceLine({ price: Number(tr.fibo_50), color: '#7C3AED', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '50% FIBO' });
+        }
+        if (tr.mss_level) {
+          h.candleSeries.createPriceLine({ price: Number(tr.mss_level), color: '#D97706', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'MSS' });
         }
         const markers = [];
         const isBuySide = String(tr.side || 'BUY').toUpperCase() === 'BUY';
@@ -1514,8 +1524,9 @@
         }
       }
       if (candles.length && effOpenU) {
-        const i1 = Math.max(0, timeToLogicalIdx(candles, effOpenU, tfSec) - 20);
-        const i2 = Math.min(candles.length + 3, Math.max(i1 + 25, timeToLogicalIdx(candles, effCloseU, tfSec) + 12));
+        const focusStartU = tr.mss_confirmed_unix ? Math.min(effOpenU, Number(tr.mss_confirmed_unix)) : effOpenU;
+        const i1 = Math.max(0, timeToLogicalIdx(candles, focusStartU, tfSec) - 25);
+        const i2 = Math.min(candles.length + 3, Math.max(i1 + 30, timeToLogicalIdx(candles, effCloseU, tfSec) + 12));
         h.chart.timeScale().setVisibleLogicalRange({ from: i1, to: i2 });
       } else {
         h.chart.timeScale().fitContent();
