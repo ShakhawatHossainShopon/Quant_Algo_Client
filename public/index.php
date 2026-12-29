@@ -442,11 +442,19 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <div id="mobile-page-subtitle" class="text-[10px] font-mono text-slate-500 truncate"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> · E40-70</div>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="bw-mob-widget" class="hidden">
+          <span class="inline-flex items-center gap-1">
+            <button type="button" id="bw-mob-jump" class="px-1.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-mono font-bold text-emerald-700 leading-none" title="Open Bar Watch">
+              <span id="bw-mob-label">M5</span> · <span id="bw-mob-pct">0%</span>
+            </button>
+            <button type="button" id="bw-mob-bell" class="w-6 h-6 inline-flex items-center justify-center rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] leading-none" title="Toggle Bar Watch Alarm">🔔</button>
+          </span>
+        </span>
         <span id="mobile-vps-pill" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS</span></span>
-        <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
+        <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700" title="Sign Out">
         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
-        <span>Sign Out</span>
+        <span class="hidden sm:inline">Sign Out</span>
       </button>
       </div>
     </div>
@@ -461,18 +469,9 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <button type="button" data-workspace="vps" class="ws-pill px-0.5 py-1.5 rounded-lg text-[10px] leading-none transition text-center <?= $wsBtnCls('vps') ?>">VPS</button>
       </div>
     </div>
-    <!-- Mobile Bar Watch Live Progress Strip -->
-    <div id="bw-mob-widget" class="hidden px-2.5 pb-2">
-      <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/90 font-mono text-[11px]">
-        <button type="button" id="bw-mob-jump" class="flex-1 min-w-0 flex items-center gap-2 text-left" title="Open Bar Watch">
-          <span id="bw-mob-label" class="font-extrabold text-slate-800 shrink-0">M5 #0</span>
-          <span class="flex-1 h-2.5 rounded-full bg-slate-200 overflow-hidden">
-            <span id="bw-mob-bar" class="block h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></span>
-          </span>
-          <span id="bw-mob-pct" class="font-bold text-emerald-700 shrink-0 tabular-nums">0%</span>
-        </button>
-        <button type="button" id="bw-mob-bell" class="px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] leading-none shrink-0" title="Toggle Bar Watch Alarm">🔔</button>
-      </div>
+    <!-- Sleek 3px Edge Progress Bar (zero extra height) -->
+    <div id="bw-mob-edge" class="hidden w-full h-[3px] bg-slate-100 overflow-hidden">
+      <div id="bw-mob-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
     </div>
   </header>
 
@@ -876,7 +875,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=70"></script>
-  <script src="/assets/bar_watch.js?v=6"></script>
+  <script src="/assets/bar_watch.js?v=7"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

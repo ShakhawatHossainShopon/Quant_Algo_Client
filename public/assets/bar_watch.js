@@ -182,6 +182,7 @@
     const navBar = document.getElementById('bw-nav-bar');
     const navPct = document.getElementById('bw-nav-pct');
     const mobWidget = document.getElementById('bw-mob-widget');
+    const mobEdge = document.getElementById('bw-mob-edge');
     const mobLabel = document.getElementById('bw-mob-label');
     const mobBar = document.getElementById('bw-mob-bar');
     const mobPct = document.getElementById('bw-mob-pct');
@@ -199,6 +200,7 @@
       if (progMeta) progMeta.textContent = '0.0% (0s / 300s)';
       if (navWidget) navWidget.classList.add('hidden');
       if (mobWidget) mobWidget.classList.add('hidden');
+      if (mobEdge) mobEdge.classList.add('hidden');
       state.prevCounts = null;
       return;
     }
@@ -239,6 +241,7 @@
     if (navPct) navPct.textContent = `${Math.round(Number(pct))}%`;
 
     if (mobWidget) mobWidget.classList.remove('hidden');
+    if (mobEdge) mobEdge.classList.remove('hidden');
     if (mobLabel) mobLabel.textContent = `${state.view.toUpperCase()} #${counts[state.view]}`;
     if (mobBar) mobBar.style.width = `${pct}%`;
     if (mobPct) mobPct.textContent = `${Math.round(Number(pct))}%`;
