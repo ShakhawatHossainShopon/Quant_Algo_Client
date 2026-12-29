@@ -40,6 +40,26 @@
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
     poiLines: { draft: null, armed: [] },
+    poiLocked: (function () {
+      try {
+        const raw = localStorage.getItem('quant_mt_poi_ui_v1');
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (typeof p.poiLocked === 'boolean') return p.poiLocked;
+        }
+      } catch (_) {}
+      return true;
+    })(),
+    poiVisible: (function () {
+      try {
+        const raw = localStorage.getItem('quant_mt_poi_ui_v1');
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (typeof p.poiVisible === 'boolean') return p.poiVisible;
+        }
+      } catch (_) {}
+      return true;
+    })(),
     filters: (function () {
       const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false };
       try {
@@ -735,6 +755,39 @@
     return all.filter((t) => String(t.symbol || '').toUpperCase() === actSym);
   }
 
+  function savePoiUiPrefs() {
+    try {
+      localStorage.setItem('quant_mt_poi_ui_v1', JSON.stringify({
+        poiLocked: Boolean(ui.poiLocked),
+        poiVisible: Boolean(ui.poiVisible),
+      }));
+    } catch (_) {}
+  }
+
+  function refreshAllPoiVisuals() {
+    updatePoiPriceLines();
+    renderPoiBar();
+    Object.entries(ui.sideHandles || {}).forEach(([role, h]) => {
+      syncSidePoiLines(h, role);
+    });
+    if (ui.snapshot) renderDeskSummary();
+    if (ui.fullscreen) setFullscreen(true);
+  }
+
+  function togglePoiLock() {
+    ui.poiLocked = !ui.poiLocked;
+    savePoiUiPrefs();
+    refreshAllPoiVisuals();
+    S().showToast(ui.poiLocked ? '🔒 POI & Dead Zone lines LOCKED (safe to zoom/scroll)' : '🔓 POI & Dead Zone Drag UNLOCKED');
+  }
+
+  function togglePoiVisible() {
+    ui.poiVisible = !ui.poiVisible;
+    savePoiUiPrefs();
+    refreshAllPoiVisuals();
+    S().showToast(ui.poiVisible ? '👁️ Armed POI & Dead Zone lines shown' : '🙈 Armed POI & Dead Zone lines hidden (triggers stay active)');
+  }
+
   function clearPoiLines() {
     if (ui.primaryHandle && ui.primaryHandle.candleSeries) {
       const cs = ui.primaryHandle.candleSeries;
@@ -854,7 +907,7 @@
       h._sidePoiLines.forEach((ln) => { try { h.candleSeries.removePriceLine(ln); } catch (_) {} });
     }
     h._sidePoiLines = [];
-    if (role !== 'mss') return;
+    if (role !== 'mss' || !ui.poiVisible) return;
     getActiveSymbolPoiTriggers().forEach((tr) => {
       const st = String(tr.status || '').toUpperCase();
       const isWaitFibo = st === 'WAIT_FIBO';
@@ -925,72 +978,75 @@
     const cs = ui.primaryHandle.candleSeries;
     const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
 
-    // 1) Armed / Touched / Wait-Fibo VPS triggers on active symbol (draggable -> UPDATE_MSS_TRIGGER)
-    getActiveSymbolPoiTriggers().forEach((tr) => {
-      const st = String(tr.status || '').toUpperCase();
-      const isWaitFibo = st === 'WAIT_FIBO';
-      const px = Number((isWaitFibo && tr.fibo_50) ? tr.fibo_50 : (tr.poi_price || 0));
-      if (!Number.isFinite(px) || px <= 0) return;
-      const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
-      const isTouched = st === 'TOUCHED';
-      const line = cs.createPriceLine({
-        price: px,
-        color: isWaitFibo ? '#7c3aed' : (isDirect ? '#7c3aed' : (isTouched ? '#7c3aed' : '#d97706')),
-        lineWidth: 2,
-        lineStyle: (isTouched || isWaitFibo) ? 0 : 2,
-        axisLabelVisible: true,
-        title: isWaitFibo
-          ? `⇅ WAIT 50% FIBO ${tr.direction} (${tr.mss_timeframe})`
-          : isDirect
-            ? `⇅ MSS TRIGGER ${tr.direction} (${tr.mss_timeframe})`
-            : isTouched
-              ? `⇅ TOUCHED · WAIT ${tr.mss_timeframe} ${tr.direction} MSS`
-              : `⇅ ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
-      });
-      ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
-      if (Number(tr.dead_zone_price) > 0) {
-        const dzPx = Number(tr.dead_zone_price);
-        const dzLine = cs.createPriceLine({
-          price: dzPx,
-          color: '#c2410c',
+    // 1) Armed / Touched / Wait-Fibo VPS triggers on active symbol (locked by default unless unlocked!)
+    if (ui.poiVisible) {
+      const dragIco = ui.poiLocked ? '🔒' : '⇅';
+      getActiveSymbolPoiTriggers().forEach((tr) => {
+        const st = String(tr.status || '').toUpperCase();
+        const isWaitFibo = st === 'WAIT_FIBO';
+        const px = Number((isWaitFibo && tr.fibo_50) ? tr.fibo_50 : (tr.poi_price || 0));
+        if (!Number.isFinite(px) || px <= 0) return;
+        const isDirect = String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS';
+        const isTouched = st === 'TOUCHED';
+        const line = cs.createPriceLine({
+          price: px,
+          color: isWaitFibo ? '#7c3aed' : (isDirect ? '#7c3aed' : (isTouched ? '#7c3aed' : '#d97706')),
           lineWidth: 2,
-          lineStyle: 3,
+          lineStyle: (isTouched || isWaitFibo) ? 0 : 2,
           axisLabelVisible: true,
-          title: `⇅ DEAD ZONE ${tr.direction} (#${tr.id})`,
+          title: isWaitFibo
+            ? `${dragIco} WAIT 50% FIBO ${tr.direction} (${tr.mss_timeframe})`
+            : isDirect
+              ? `${dragIco} MSS TRIGGER ${tr.direction} (${tr.mss_timeframe})`
+              : isTouched
+                ? `${dragIco} TOUCHED · WAIT ${tr.mss_timeframe} ${tr.direction} MSS`
+                : `${dragIco} ARMED ${tr.direction} POI (${tr.mss_timeframe} MSS)`,
         });
-        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: dzPx, line: dzLine, isDeadZone: true });
-      }
-      if (isWaitFibo && Number(tr.sl_price) > 0) {
-        const slPx = Number(tr.sl_price);
-        const fibo50 = Number(tr.fibo_50 || 0);
-        const rr = Number(tr.rr_ratio || 2.0);
-        const isBuyTr = String(tr.direction || '').toUpperCase() === 'BUY';
-        const slDist = isBuyTr ? (fibo50 - slPx) : (slPx - fibo50);
-        let estTpLine = null;
-        if (fibo50 > 0 && slDist > 0 && rr > 0) {
-          const estTp = roundPx(isBuyTr ? (fibo50 + slDist * rr) : (fibo50 - slDist * rr), getDigits());
-          estTpLine = cs.createPriceLine({
-            price: estTp,
-            color: '#059669',
+        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: px, line });
+        if (Number(tr.dead_zone_price) > 0) {
+          const dzPx = Number(tr.dead_zone_price);
+          const dzLine = cs.createPriceLine({
+            price: dzPx,
+            color: '#c2410c',
+            lineWidth: 2,
+            lineStyle: 3,
+            axisLabelVisible: true,
+            title: `${dragIco} DEAD ZONE ${tr.direction} (#${tr.id})`,
+          });
+          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: dzPx, line: dzLine, isDeadZone: true });
+        }
+        if (isWaitFibo && Number(tr.sl_price) > 0) {
+          const slPx = Number(tr.sl_price);
+          const fibo50 = Number(tr.fibo_50 || 0);
+          const rr = Number(tr.rr_ratio || 2.0);
+          const isBuyTr = String(tr.direction || '').toUpperCase() === 'BUY';
+          const slDist = isBuyTr ? (fibo50 - slPx) : (slPx - fibo50);
+          let estTpLine = null;
+          if (fibo50 > 0 && slDist > 0 && rr > 0) {
+            const estTp = roundPx(isBuyTr ? (fibo50 + slDist * rr) : (fibo50 - slDist * rr), getDigits());
+            estTpLine = cs.createPriceLine({
+              price: estTp,
+              color: '#059669',
+              lineWidth: 2,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
+            });
+            ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: estTp, line: estTpLine, isPreviewTp: true });
+          }
+          const estSlLine = cs.createPriceLine({
+            price: slPx,
+            color: '#e11d48',
             lineWidth: 2,
             lineStyle: 2,
             axisLabelVisible: true,
-            title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
+            title: `${dragIco} EST SL (${tr.sl_source || 'FVG'})`,
           });
-          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: estTp, line: estTpLine, isPreviewTp: true });
+          const extLvl = Number((isBuyTr ? tr.fibo_high : tr.fibo_low) || tr.mss_level || 0);
+          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: slPx, line: estSlLine, isPreviewSl: true, fiboLine: line, mssLvl: extLvl, tpLine: estTpLine, rr });
         }
-        const estSlLine = cs.createPriceLine({
-          price: slPx,
-          color: '#e11d48',
-          lineWidth: 2,
-          lineStyle: 2,
-          axisLabelVisible: true,
-          title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
-        });
-        const extLvl = Number((isBuyTr ? tr.fibo_high : tr.fibo_low) || tr.mss_level || 0);
-        ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: slPx, line: estSlLine, isPreviewSl: true, fiboLine: line, mssLvl: extLvl, tpLine: estTpLine, rr });
-      }
-    });
+      });
+    }
 
     // 2) Draft POI / Direct MSS trigger (before clicking Arm)
     if (ui.poiDraft && String(ui.poiDraft.symbol || '').toUpperCase() === actSym && Number(ui.poiDraft.price) > 0) {
@@ -1036,6 +1092,18 @@
       mssBtn.className = activeDirect
         ? 'mt-touch-btn h-[26px] px-1.5 rounded border border-violet-600 bg-violet-600 text-white text-[10px] font-bold shrink-0'
         : 'mt-touch-btn h-[26px] px-1.5 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-800 shrink-0';
+    }
+    const lockBtn = document.getElementById('btn-mt-poi-lock');
+    if (lockBtn) {
+      lockBtn.classList.toggle('hidden', armedList.length === 0);
+      lockBtn.textContent = ui.poiLocked ? '🔒 Locked' : '🔓 Drag ON';
+      lockBtn.className = `${armedList.length === 0 ? 'hidden ' : ''}mt-touch-btn h-[26px] px-1.5 rounded border text-[10px] font-bold shrink-0 ${ui.poiLocked ? 'border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700' : 'border-amber-500 bg-amber-500 hover:bg-amber-600 text-white'}`;
+    }
+    const visBtn = document.getElementById('btn-mt-poi-vis');
+    if (visBtn) {
+      visBtn.classList.toggle('hidden', armedList.length === 0);
+      visBtn.textContent = ui.poiVisible ? '👁️ Lines' : '🙈 Hidden';
+      visBtn.className = `${armedList.length === 0 ? 'hidden ' : ''}mt-touch-btn h-[26px] px-1.5 rounded border text-[10px] font-bold shrink-0 ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 hover:bg-slate-300 text-slate-600'}`;
     }
 
     if (ui.poiDraft && String(ui.poiDraft.symbol || '').toUpperCase() === actSym.toUpperCase()) {
@@ -1101,6 +1169,8 @@
           <span class="text-slate-600 truncate">${descTxt}</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-6 px-2 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700' : 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'} font-bold text-[10px]" title="Toggle Drag Lock on Armed POI & Dead Zone">${ui.poiLocked ? '🔒 Locked' : '🔓 Drag ON'}</button>
+          <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-6 px-2 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} font-bold text-[10px]" title="Hide/Show Armed POI & Dead Zone lines on chart">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
           <button type="button" data-mt-dead-zone="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} font-bold text-[10px]">${hasDz ? '✕ Dead Zone' : 'Dead Zone'}</button>
           <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">✕ Disarm</button>
         </div>`;
@@ -1116,35 +1186,37 @@
   function getDraggableTargets() {
     const targets = [];
 
-    // 0) Draggable Auto POI -> MSS lines (draft + armed/touched — always draggable!)
+    // 0) Draggable Auto POI -> MSS lines (draft always draggable; armed lines respect poiLocked & poiVisible)
     if (ui.poiDraft && ui.poiLines.draft && Number(ui.poiDraft.price) > 0) {
       targets.push({ mode: 'poi_draft', field: 'poi', price: Number(ui.poiDraft.price), line: ui.poiLines.draft });
     }
-    (ui.poiLines.armed || []).forEach((it) => {
-      if (!it || !it.line || !(Number(it.price) > 0)) return;
-      if (it.isPreviewTp) return;
-      if (it.isDeadZone) {
-        targets.push({ mode: 'poi_dead_zone', field: 'dead zone', triggerId: it.id, price: Number(it.price), line: it.line });
-        return;
-      }
-      if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
-        targets.push({
-          mode: 'poi_wait_sl',
-          field: 'sl',
-          triggerId: it.id,
-          direction: String((it.trigger && it.trigger.direction) || 'BUY').toUpperCase(),
-          fibo50: Number((it.trigger && it.trigger.fibo_50) || 0),
-          mssLvl: Number(it.mssLvl || (it.trigger && it.trigger.mss_level) || 0),
-          fiboLine: it.fiboLine || null,
-          rr: Number(it.rr || (it.trigger && it.trigger.rr_ratio) || 2.0),
-          tpLine: it.tpLine || null,
-          price: Number(it.price),
-          line: it.line,
-        });
-      } else if (!it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() !== 'WAIT_FIBO') {
-        targets.push({ mode: 'poi_armed', field: 'poi', triggerId: it.id, price: Number(it.price), line: it.line });
-      }
-    });
+    if (ui.poiVisible && !ui.poiLocked) {
+      (ui.poiLines.armed || []).forEach((it) => {
+        if (!it || !it.line || !(Number(it.price) > 0)) return;
+        if (it.isPreviewTp) return;
+        if (it.isDeadZone) {
+          targets.push({ mode: 'poi_dead_zone', field: 'dead zone', triggerId: it.id, price: Number(it.price), line: it.line });
+          return;
+        }
+        if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
+          targets.push({
+            mode: 'poi_wait_sl',
+            field: 'sl',
+            triggerId: it.id,
+            direction: String((it.trigger && it.trigger.direction) || 'BUY').toUpperCase(),
+            fibo50: Number((it.trigger && it.trigger.fibo_50) || 0),
+            mssLvl: Number(it.mssLvl || (it.trigger && it.trigger.mss_level) || 0),
+            fiboLine: it.fiboLine || null,
+            rr: Number(it.rr || (it.trigger && it.trigger.rr_ratio) || 2.0),
+            tpLine: it.tpLine || null,
+            price: Number(it.price),
+            line: it.line,
+          });
+        } else if (!it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() !== 'WAIT_FIBO') {
+          targets.push({ mode: 'poi_armed', field: 'poi', triggerId: it.id, price: Number(it.price), line: it.line });
+        }
+      });
+    }
 
     if (!ui.linesVisible) return targets;
 
@@ -3080,7 +3152,9 @@
                   <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
                   <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.solidCls}">${esc(stMeta.label)}</span>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="flex items-center gap-1 flex-wrap shrink-0">
+                  <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-7 px-2 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white text-slate-700' : 'border-amber-500 bg-amber-500 text-white'} text-[10px] font-extrabold">${ui.poiLocked ? '🔒 Lock' : '🔓 Drag'}</button>
+                  <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-7 px-2 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} text-[10px] font-extrabold">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
                   <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-7 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white' : 'border-orange-300 bg-orange-50 active:bg-orange-100 text-orange-800'} text-[10px] font-extrabold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
                   <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-[10px] font-extrabold text-rose-700">✕ Disarm</button>
                 </div>
@@ -3129,6 +3203,8 @@
                       <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.softCls}" title="${esc(tr.note || '')}">${esc(stMeta.label)}</span></td>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
+                          <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-6 px-1.5 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700' : 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'} text-[10px] font-bold" title="Lock/Unlock Drag">${ui.poiLocked ? '🔒 Lock' : '🔓 Drag'}</button>
+                          <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-6 px-1.5 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} text-[10px] font-bold" title="Hide/Show on Chart">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
                           <button type="button" data-mt-view-sym="${esc(tr.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
                           <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} text-[10px] font-bold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
                           <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Disarm</button>
@@ -4170,6 +4246,10 @@
     if (poiBtn) poiBtn.addEventListener('click', () => startTriggerDraft('POI_MSS'));
     const directMssBtn = document.getElementById('btn-mt-direct-mss');
     if (directMssBtn) directMssBtn.addEventListener('click', () => startTriggerDraft('DIRECT_MSS'));
+    const poiLockBtn = document.getElementById('btn-mt-poi-lock');
+    if (poiLockBtn) poiLockBtn.addEventListener('click', togglePoiLock);
+    const poiVisBtn = document.getElementById('btn-mt-poi-vis');
+    if (poiVisBtn) poiVisBtn.addEventListener('click', togglePoiVisible);
 
     const poiBarEl = document.getElementById('mt-poi-bar');
     if (poiBarEl) {
@@ -4217,6 +4297,14 @@
             renderPoiBar();
             if (ui.fullscreen) setFullscreen(true);
           }
+          return;
+        }
+        if (e.target.closest('[data-mt-poi-lock-toggle]')) {
+          togglePoiLock();
+          return;
+        }
+        if (e.target.closest('[data-mt-poi-vis-toggle]')) {
+          togglePoiVisible();
           return;
         }
         const dzBtn = e.target.closest('[data-mt-dead-zone]');
@@ -4467,6 +4555,14 @@
           }
           if (sym) S().showToast(`Viewing ${sym}${tk > 0 ? ' · #' + tk : ''}`);
         }
+        return;
+      }
+      if (e.target.closest('[data-mt-poi-lock-toggle]') && !e.target.closest('#mt-poi-bar')) {
+        togglePoiLock();
+        return;
+      }
+      if (e.target.closest('[data-mt-poi-vis-toggle]') && !e.target.closest('#mt-poi-bar')) {
+        togglePoiVisible();
         return;
       }
       const dzPoi = e.target.closest('[data-mt-dead-zone]');

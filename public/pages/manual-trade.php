@@ -181,6 +181,8 @@
           <button type="button" id="btn-mt-tap-sl" class="mt-touch-btn h-[26px] px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700 shrink-0">Tap SL</button>
           <button type="button" id="btn-mt-poi-mss" class="mt-touch-btn h-[26px] px-1.5 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 shrink-0" title="Draggable POI -> Wait Touch -> Auto MSS -> Origin OB SL + Auto R:R">⚡ POI</button>
           <button type="button" id="btn-mt-direct-mss" class="mt-touch-btn h-[26px] px-1.5 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] font-bold text-violet-800 shrink-0" title="Set exact Draggable MSS Level on ANY timeframe (M1/M3/M5/M15/H1/H4) -> Auto Trade on close break">MSS Trigger</button>
+          <button type="button" id="btn-mt-poi-lock" class="hidden mt-touch-btn h-[26px] px-1.5 rounded border border-slate-300 bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700 shrink-0" title="Lock/Unlock armed POI & Dead Zone line dragging (prevents accidental mobile touch drags)">🔒 Locked</button>
+          <button type="button" id="btn-mt-poi-vis" class="hidden mt-touch-btn h-[26px] px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700 shrink-0" title="Temporarily hide/show armed POI & Dead Zone lines on chart without disarming">👁️ Lines</button>
         </div>
       </div>
 
