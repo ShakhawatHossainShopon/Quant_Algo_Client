@@ -119,6 +119,15 @@
       case 'RISK_HALTED': return { label: 'Risk Model Halted', short: 'Risk Halted', cls: 'pill-rose' };
       case 'MT5_DISCONNECTED': return { label: 'MT5 Disconnected', short: 'MT5 Off', cls: 'pill-rose' };
       case 'CLIENT_PAUSED': return { label: 'Client Paused', short: 'Paused', cls: 'pill-neutral' };
+      case 'TP_ALREADY_PASSED': return { label: 'Guard: TP Already Passed', short: 'TP Passed', cls: 'pill-amber' };
+      case 'SL_ALREADY_BREACHED': return { label: 'Guard: SL Breached', short: 'SL Breached', cls: 'pill-rose' };
+      case 'PRICE_SLIPPAGE_EXCEEDED': return { label: 'Guard: Slippage Exceeded', short: 'Slippage', cls: 'pill-amber' };
+      case 'STALE_SIGNAL_EXPIRED': return { label: 'Guard: Stale Signal', short: 'Stale Sig', cls: 'pill-amber' };
+      case 'INVALID_SIGNAL_GEOMETRY': return { label: 'Guard: Invalid Geometry', short: 'Bad Setup', cls: 'pill-rose' };
+      case 'INVALID_LIVE_STOPS':
+      case 'SL_TOO_CLOSE_TO_MARKET':
+      case 'TP_TOO_CLOSE_TO_MARKET':
+      case 'RR_DEGRADED_BELOW_MIN': return { label: 'Guard: Invalid Live Stops', short: 'Bad Stops', cls: 'pill-rose' };
       default: return { label: c || 'Skipped', short: c || 'Other', cls: 'pill-neutral' };
     }
   }
