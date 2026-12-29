@@ -1486,14 +1486,13 @@
           h.candleSeries.createPriceLine({ price: Number(effTp), color: '#059669', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP' });
         }
         if (tr.close_price) {
-          const isWin = Number(tr.pnl || 0) >= 0;
-          h.candleSeries.createPriceLine({ price: Number(tr.close_price), color: isWin ? '#059669' : '#E11D48', lineWidth: 2, lineStyle: 3, axisLabelVisible: true, title: isWin ? 'WIN EXIT' : 'SL/EXIT' });
-        }
-        if (tr.fibo_50) {
-          h.candleSeries.createPriceLine({ price: Number(tr.fibo_50), color: '#7C3AED', lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '50% FIBO' });
-        }
-        if (tr.mss_level) {
-          h.candleSeries.createPriceLine({ price: Number(tr.mss_level), color: '#D97706', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'MSS' });
+          const cp = Number(tr.close_price);
+          const sameAsSl = effSl && Math.abs(cp - Number(effSl)) < 1e-8;
+          const sameAsTp = effTp && Math.abs(cp - Number(effTp)) < 1e-8;
+          if (!sameAsSl && !sameAsTp) {
+            const isWin = Number(tr.pnl || 0) >= 0;
+            h.candleSeries.createPriceLine({ price: cp, color: isWin ? '#059669' : '#E11D48', lineWidth: 2, lineStyle: 3, axisLabelVisible: true, title: 'EXIT' });
+          }
         }
         const markers = [];
         const isBuySide = String(tr.side || 'BUY').toUpperCase() === 'BUY';
