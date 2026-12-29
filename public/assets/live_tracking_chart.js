@@ -1406,8 +1406,8 @@
       };
       const effOpenU = Number(tr.open_time_unix || (candles[0] ? candles[0].time : 0));
       const effCloseU = Number(tr.close_time_unix || (candles[candles.length - 1] ? candles[candles.length - 1].time : effOpenU));
-      const effSl = tr.sl_price || (Number(tr.pnl || 0) < 0 && tr.close_price ? tr.close_price : null);
-      const effTp = tr.tp_price || (Number(tr.pnl || 0) >= 0 && tr.close_price ? tr.close_price : null);
+      const effSl = (tr.sl_price !== null && tr.sl_price !== undefined && Number(tr.sl_price) > 0) ? Number(tr.sl_price) : null;
+      const effTp = (tr.tp_price !== null && tr.tp_price !== undefined && Number(tr.tp_price) > 0) ? Number(tr.tp_price) : null;
 
       const lv2 = [];
       if (tr.lot) lv2.push(`Lot ${tr.lot}`);
