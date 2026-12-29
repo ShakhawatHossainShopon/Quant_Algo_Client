@@ -1526,7 +1526,7 @@
       if (candles.length && effOpenU) {
         const focusStartU = tr.mss_confirmed_unix ? Math.min(effOpenU, Number(tr.mss_confirmed_unix)) : effOpenU;
         const i1 = Math.max(0, timeToLogicalIdx(candles, focusStartU, tfSec) - 25);
-        const i2 = Math.min(candles.length + 3, Math.max(i1 + 30, timeToLogicalIdx(candles, effCloseU, tfSec) + 12));
+        const i2 = Math.min(candles.length + 2, Math.max(i1 + 30, timeToLogicalIdx(candles, effCloseU, tfSec) + 2));
         h.chart.timeScale().setVisibleLogicalRange({ from: i1, to: i2 });
       } else {
         h.chart.timeScale().fitContent();
