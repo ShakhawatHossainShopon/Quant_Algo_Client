@@ -284,8 +284,24 @@
       clearTimeout(el._t);
       el._t = setTimeout(() => el.classList.add('hidden'), 3500);
     }
-    if (window.QuantApp && typeof window.QuantApp.showToast === 'function') {
-      window.QuantApp.showToast(msg, !!isError);
+    if (window.QuantShared && typeof window.QuantShared.showToast === 'function') {
+      window.QuantShared.showToast(msg, !!isError);
+    }
+  }
+
+  async function withBtnLoader(btn, loadingText, fn) {
+    if (!btn) return fn();
+    if (btn.disabled) return;
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add('opacity-70', 'cursor-wait');
+    btn.innerHTML = `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>${loadingText}</span></span>`;
+    try {
+      return await fn();
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('opacity-70', 'cursor-wait');
+      btn.innerHTML = origHtml;
     }
   }
 
@@ -320,7 +336,7 @@
         state.view = tf;
         renderTfButtons();
         tick();
-        pushToServer({ view: tf });
+        pushToServer({ view: tf }, `✓ Switched to ${tf.toUpperCase()} view`);
       });
     });
 
@@ -330,41 +346,53 @@
         e.preventDefault();
         const inp = document.getElementById('bw-custom-time');
         const val = inp ? String(inp.value || '').trim() : '';
-        if (!val || !val.includes(':')) return;
+        if (!val || !val.includes(':')) {
+          showFeedback('Please select a valid BDT time', true);
+          return;
+        }
         const [hh] = val.split(':').map((x) => parseInt(x, 10));
         if (!Number.isFinite(hh)) return;
-        state.checkInUnix = alignToBdtHourStart(hh);
-        state.prevCounts = null;
-        tick();
-        pushToServer({ checkin_unix: state.checkInUnix }, `✓ Running from ${fmtBdtTime12(state.checkInUnix)} BDT`);
+        const submitBtn = form.querySelector('button[type="submit"]');
+        withBtnLoader(submitBtn, 'Saving…', async () => {
+          const targetUnix = alignToBdtHourStart(hh);
+          state.checkInUnix = targetUnix;
+          state.prevCounts = null;
+          tick();
+          await pushToServer({ checkin_unix: targetUnix }, `✓ Running from ${fmtBdtTime12(targetUnix)} BDT`);
+        });
       });
     }
 
     const btnNow = document.getElementById('bw-btn-now');
     if (btnNow) {
       btnNow.addEventListener('click', () => {
-        const nowSec = Math.floor(Date.now() / 1000);
-        state.checkInUnix = Math.floor(nowSec / 3600) * 3600;
-        state.prevCounts = null;
-        tick();
-        pushToServer({ checkin_unix: state.checkInUnix }, `✓ Checked in · Running from ${fmtBdtTime12(state.checkInUnix)} BDT`);
+        withBtnLoader(btnNow, 'Checking in…', async () => {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const targetUnix = Math.floor(nowSec / 3600) * 3600;
+          state.checkInUnix = targetUnix;
+          state.prevCounts = null;
+          tick();
+          await pushToServer({ checkin_unix: targetUnix }, `✓ Checked in · Running from ${fmtBdtTime12(targetUnix)} BDT`);
+        });
       });
     }
 
     const btnClear = document.getElementById('bw-btn-clear');
     if (btnClear) {
       btnClear.addEventListener('click', () => {
-        state.checkInUnix = null;
-        state.prevCounts = null;
-        tick();
-        pushToServer({ checkin_unix: null }, 'Bar Watch cleared');
+        withBtnLoader(btnClear, 'Clearing…', async () => {
+          state.checkInUnix = null;
+          state.prevCounts = null;
+          tick();
+          await pushToServer({ checkin_unix: null }, 'Bar Watch cleared');
+        });
       });
     }
 
     const toggleBell = () => {
       state.bellEnabled = !state.bellEnabled;
       renderBellUI();
-      pushToServer({ bell_enabled: state.bellEnabled });
+      pushToServer({ bell_enabled: state.bellEnabled }, state.bellEnabled ? '🔔 Bar Watch 15x Bell: ON' : '🔕 Bar Watch Bell: Muted');
     };
 
     const btnBell = document.getElementById('bw-btn-bell-toggle');
@@ -381,13 +409,20 @@
     ['bw-nav-jump', 'bw-mob-jump'].forEach((id) => {
       const nj = document.getElementById(id);
       if (nj) nj.addEventListener('click', () => {
-        const sideBtn = document.querySelector('[data-tab="bar-watch"]');
-        if (sideBtn) sideBtn.click();
+        if (window.QuantShared && typeof window.QuantShared.switchToTab === 'function') {
+          window.QuantShared.switchToTab('bar-watch');
+        } else {
+          const sideBtn = document.querySelector('[data-tab="bar-watch"]');
+          if (sideBtn) sideBtn.click();
+        }
       });
     });
 
     const btnTestBell = document.getElementById('bw-btn-test-bell');
-    if (btnTestBell) btnTestBell.addEventListener('click', () => playBellSound());
+    if (btnTestBell) btnTestBell.addEventListener('click', () => {
+      playBellSound();
+      showFeedback('🔔 Playing 15x Bell chime test', false);
+    });
 
     setInterval(tick, 1000);
     setInterval(syncFromServer, 15000);
