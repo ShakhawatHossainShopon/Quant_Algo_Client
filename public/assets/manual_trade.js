@@ -60,6 +60,7 @@
       } catch (_) {}
       return true;
     })(),
+    radarHistoryOpen: false,
     filters: (function () {
       const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false };
       try {
@@ -3308,6 +3309,42 @@
     renderDailyDrawdownPanel();
   }
 
+  function getTriggerProximity(tr, snap) {
+    const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+    const st = String(tr.status || '').toUpperCase();
+    const isWaitFibo = st === 'WAIT_FIBO';
+    const targetPx = Number((isWaitFibo && tr.fibo_50) ? tr.fibo_50 : (tr.poi_price || 0));
+    const actSym = String((snap && snap.active_symbol) || '').toUpperCase();
+    const sameSym = String(tr.symbol || '').toUpperCase() === actSym;
+    const spec = sameSym ? ((snap && snap.symbol_spec) || {}) : {};
+    const liveBid = Number(tr.live_bid || spec.bid || 0);
+    const liveAsk = Number(tr.live_ask || spec.ask || 0);
+    const curPx = (isBuy && liveAsk > 0) ? liveAsk : (liveBid > 0 ? liveBid : liveAsk);
+    const d = Number.isFinite(Number(tr.digits)) ? Number(tr.digits) : (sameSym ? getDigits() : 2);
+    if (!(curPx > 0) || !(targetPx > 0)) return null;
+    const diff = Math.abs(curPx - targetPx);
+    const pct = (diff / curPx) * 100;
+    let badge = 'FAR';
+    let badgeCls = 'bg-slate-100 border-slate-200 text-slate-600';
+    if (pct <= 0.15) {
+      badge = '🔥 VERY NEAR';
+      badgeCls = 'bg-emerald-50 border-emerald-300 text-emerald-700';
+    } else if (pct <= 0.40) {
+      badge = '⚡ NEAR';
+      badgeCls = 'bg-amber-50 border-amber-300 text-amber-800';
+    }
+    return {
+      curPx,
+      diff,
+      pct,
+      digits: d,
+      badge,
+      badgeCls,
+      distTxt: `${diff.toFixed(Math.min(5, Math.max(2, d)))} (${pct.toFixed(2)}%)`,
+      liveTxt: fmtNum(curPx, d),
+    };
+  }
+
   function renderTriggerRadar() {
     const esc = S().esc || ((x) => String(x ?? ''));
     const snap = ui.snapshot || {};
@@ -3380,6 +3417,7 @@
               const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
               const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
               const hasDz = Number(tr.dead_zone_price) > 0;
+              const prox = getTriggerProximity(tr, snap);
               return `
                 <div class="rounded-lg border ${isDirect || isWaitFibo ? 'border-violet-200 bg-violet-50/35' : 'border-amber-200 bg-amber-50/35'} p-2.5 space-y-2 font-mono text-[11px]">
                   <div class="flex items-center justify-between gap-2">
@@ -3388,6 +3426,7 @@
                       <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span>
                       <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span>
                       <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${stMeta.solidCls}">${esc(stMeta.label)}</span>
+                      ${prox ? `<span class="px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${prox.badgeCls}">${prox.badge}</span>` : ''}
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                       <button type="button" data-tr-dead-zone="${Number(tr.id)}" class="mt-touch-btn h-7 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white' : 'border-orange-300 bg-orange-50 active:bg-orange-100 text-orange-800'} font-extrabold text-[10px]">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
@@ -3396,9 +3435,10 @@
                   </div>
                   <div class="grid grid-cols-3 gap-1.5 bg-white rounded border border-slate-200/80 px-2 py-1.5 text-[10px]">
                     <div><span class="text-slate-400 block text-[9px]">${isWaitFibo ? '50% FIBO' : 'LEVEL'}</span><strong class="text-slate-900">${esc(fmtPxClean(lvlPx))}</strong></div>
-                    <div><span class="text-slate-400 block text-[9px]">${hasDz ? 'DEAD ZONE' : 'EST SL'}</span><strong class="${hasDz ? 'text-orange-700' : 'text-rose-600'}">${hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : esc(slTxt)}</strong></div>
-                    <div><span class="text-slate-400 block text-[9px]">TF / R:R</span><strong class="text-indigo-700">${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</strong></div>
+                    <div><span class="text-slate-400 block text-[9px]">DISTANCE</span><strong class="${prox && prox.pct <= 0.15 ? 'text-emerald-700' : (prox && prox.pct <= 0.40 ? 'text-amber-700' : 'text-slate-700')}">${prox ? esc(prox.distTxt) : '—'}</strong></div>
+                    <div><span class="text-slate-400 block text-[9px]">${hasDz ? 'DEAD ZONE' : 'TF / R:R'}</span><strong class="${hasDz ? 'text-orange-700' : 'text-indigo-700'}">${hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : `${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}`}</strong></div>
                   </div>
+                  ${prox ? `<div class="text-[10px] text-slate-500 flex items-center justify-between gap-2"><span>Live: <strong class="text-slate-800">${esc(prox.liveTxt)}</strong> · ${esc(tr.mss_timeframe)} · 1:${esc(tr.rr_ratio)}</span>${slTxt !== '—' ? `<span class="text-rose-600 font-bold">SL ${esc(slTxt)}</span>` : ''}</div>` : ''}
                   ${tr.note ? `<div class="text-[10px] text-slate-500 leading-snug">${esc(tr.note)}</div>` : ''}
                 </div>`;
             }).join('')}</div>`
@@ -3415,6 +3455,7 @@
                     <th>Type</th>
                     <th>Side</th>
                     <th>Level / 50% Fibo</th>
+                    <th>Distance (Live)</th>
                     <th>EST SL</th>
                     <th>Dead Zone</th>
                     <th>TF</th>
@@ -3434,12 +3475,14 @@
                     const lvlPx = (isWaitFibo && tr.fibo_50) ? tr.fibo_50 : tr.poi_price;
                     const slTxt = (isWaitFibo && tr.sl_price) ? `${fmtPxClean(tr.sl_price)} (${tr.sl_source || 'FVG'})` : '—';
                     const hasDz = Number(tr.dead_zone_price) > 0;
+                    const prox = getTriggerProximity(tr, snap);
                     return `
                       <tr>
                         <td class="text-slate-500">#${esc(tr.id)}</td>
                         <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isDirect ? 'bg-violet-50 border border-violet-200 text-violet-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}">${isDirect ? 'MSS TRIG' : 'POI'}</span></td>
                         <td><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${esc(tr.direction)}</span></td>
                         <td class="font-bold text-slate-900">${esc(fmtPxClean(lvlPx))}</td>
+                        <td>${prox ? `<div class="inline-flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${prox.badgeCls}">${prox.badge}</span><span class="text-[10px] font-bold text-slate-700" title="Live ${esc(prox.liveTxt)}">${esc(prox.distTxt)}</span></div>` : '<span class="text-slate-400">—</span>'}</td>
                         <td class="font-bold text-rose-600">${esc(slTxt)}</td>
                         <td class="font-bold ${hasDz ? 'text-orange-700' : 'text-slate-400'}">${hasDz ? esc(fmtPxClean(tr.dead_zone_price)) : '—'}</td>
                         <td class="font-bold text-indigo-700">${esc(tr.mss_timeframe)}</td>
@@ -3474,12 +3517,20 @@
       }).join('');
     }
 
-    // 24-Hour Trigger History Memory (responsive mobile cards + PC table)
+    // 24-Hour Trigger History Memory (Hidden by default; lazy-rendered only when expanded!)
     const histWrap = document.getElementById('tr-radar-history');
     const histCntEl = document.getElementById('tr-history-count');
+    const histToggleBtn = document.getElementById('btn-tr-toggle-history');
     const recentHist = Array.isArray(sum.recent_mss_triggers) ? sum.recent_mss_triggers : [];
     if (histCntEl) histCntEl.textContent = String(recentHist.length);
+    if (histToggleBtn) {
+      histToggleBtn.textContent = ui.radarHistoryOpen ? 'Hide History ▴' : `Show History (${recentHist.length}) ▾`;
+    }
     if (histWrap) {
+      histWrap.classList.toggle('hidden', !ui.radarHistoryOpen);
+      if (!ui.radarHistoryOpen) {
+        return;
+      }
       if (!recentHist.length) {
         histWrap.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 font-mono">No trigger history in the last 24 hours.</div>`;
       } else {
@@ -4872,6 +4923,13 @@
     const radarRefresh = document.getElementById('btn-tr-radar-refresh');
     if (radarRefresh) {
       radarRefresh.addEventListener('click', () => fetchSnapshot());
+    }
+    const radarHistToggle = document.getElementById('btn-tr-toggle-history');
+    if (radarHistToggle) {
+      radarHistToggle.addEventListener('click', () => {
+        ui.radarHistoryOpen = !ui.radarHistoryOpen;
+        renderTriggerRadar();
+      });
     }
     const radarTab = document.getElementById('tab-trigger-radar');
     if (radarTab) {
