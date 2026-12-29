@@ -25,9 +25,66 @@ class InvestmentController
         'offset_close_hedge',
     ];
 
+    private const REVIEW_TIERS = [
+        'long_term' => 30,
+        'mid_term' => 15,
+        'short_term' => 7,
+    ];
+
     public function __construct(Database $db)
     {
         $this->db = $db;
+    }
+
+    private function readReviewCheckins(): array
+    {
+        $raw = (string)$this->db->getSetting('investment_review_checkins', '');
+        $saved = $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($saved)) {
+            $saved = [];
+        }
+        $tiers = [];
+        foreach (self::REVIEW_TIERS as $key => $intervalDays) {
+            $row = is_array($saved[$key] ?? null) ? $saved[$key] : [];
+            $ts = isset($row['last_checkin_unix']) && is_numeric($row['last_checkin_unix']) && (int)$row['last_checkin_unix'] > 0
+                ? (int)$row['last_checkin_unix']
+                : null;
+            $cnt = isset($row['checkin_count']) && is_numeric($row['checkin_count'])
+                ? max(0, (int)$row['checkin_count'])
+                : 0;
+            $tiers[$key] = [
+                'tier' => $key,
+                'interval_days' => $intervalDays,
+                'last_checkin_unix' => $ts,
+                'checkin_count' => $cnt,
+            ];
+        }
+        return [
+            'tiers' => $tiers,
+            'server_now_unix' => time(),
+        ];
+    }
+
+    public function reviewCheckin(array $body): void
+    {
+        $tier = strtolower(trim((string)($body['tier'] ?? '')));
+        if (!array_key_exists($tier, self::REVIEW_TIERS)) {
+            json_response(false, null, 'Invalid tier. Expected long_term, mid_term, or short_term', 400);
+        }
+        $state = $this->readReviewCheckins();
+        $tiers = $state['tiers'];
+        $now = time();
+        $tiers[$tier]['last_checkin_unix'] = $now;
+        $tiers[$tier]['checkin_count'] = ((int)$tiers[$tier]['checkin_count']) + 1;
+
+        $this->db->setSetting('investment_review_checkins', json_encode($tiers));
+        json_response(true, [
+            'tier' => $tier,
+            'review_checkins' => [
+                'tiers' => $tiers,
+                'server_now_unix' => $now,
+            ],
+        ], 'Portfolio review check-in recorded');
     }
 
     public function snapshot(): void
@@ -139,6 +196,7 @@ class InvestmentController
             'snapshot' => $invSnap,
             'investment_budget_usd' => $invBudget,
             'recent_commands' => $this->db->listRecentInvestmentCommands(15),
+            'review_checkins' => $this->readReviewCheckins(),
         ], 'Investment snapshot retrieved');
     }
 

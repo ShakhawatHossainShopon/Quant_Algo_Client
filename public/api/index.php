@@ -348,6 +348,9 @@ try {
         case 'POST /investment/command':
             require_admin($db, $body);
             $invCtrl->enqueueCommand($body);
+        case 'POST /investment/review-checkin':
+            require_admin($db, $body);
+            $invCtrl->reviewCheckin($body);
         case 'POST /investment/simulate':
             require_admin($db, $body);
             $invCtrl->simulate($body);

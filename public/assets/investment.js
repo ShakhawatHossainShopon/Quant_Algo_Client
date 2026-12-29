@@ -12,6 +12,8 @@
     simSeries: {},
     pollTimer: null,
     eventsBound: false,
+    reviewCheckins: null,
+    reviewClockOffsetSec: 0,
   };
 
   function S() {
@@ -72,6 +74,174 @@
       const suffix = el.getAttribute('data-elapsed-suffix') || '';
       el.textContent = iso ? `${prefix}${fmtElapsedIso(iso)}${suffix}` : `${prefix}0s${suffix}`;
     });
+    renderReviewCheckins();
+  }
+
+  function syncReviewCheckinsData(rc) {
+    if (!rc || typeof rc !== 'object') return;
+    ui.reviewCheckins = rc;
+    const srvNow = Number(rc.server_now_unix || 0);
+    if (srvNow > 0) {
+      ui.reviewClockOffsetSec = srvNow - (Date.now() / 1000);
+    }
+  }
+
+  function fmtReviewDur(totalSec) {
+    const sec = Math.max(0, Math.floor(Number(totalSec || 0)));
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${s}s`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
+  function fmtBdtShort(unixSec) {
+    try {
+      return new Date(Number(unixSec) * 1000).toLocaleString('en-US', {
+        timeZone: 'Asia/Dhaka',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    } catch (_) {
+      return new Date(Number(unixSec) * 1000).toLocaleString();
+    }
+  }
+
+  function renderReviewCheckins() {
+    const overallEl = document.getElementById('inv-review-overall-pill');
+    if (!overallEl) return;
+    const tiers = (ui.reviewCheckins && ui.reviewCheckins.tiers) || {};
+    const nowUnix = Math.floor((Date.now() / 1000) + (ui.reviewClockOffsetSec || 0));
+    const defs = [
+      { key: 'long_term', days: 30, barCls: 'bg-indigo-600', textCls: 'text-indigo-700' },
+      { key: 'mid_term', days: 15, barCls: 'bg-emerald-600', textCls: 'text-emerald-700' },
+      { key: 'short_term', days: 7, barCls: 'bg-amber-500', textCls: 'text-amber-700' },
+    ];
+    let dueCount = 0;
+    let startedCount = 0;
+
+    defs.forEach((def) => {
+      const row = tiers[def.key] || {};
+      const intervalDays = Number(row.interval_days || def.days);
+      const lastUnix = Number(row.last_checkin_unix || 0);
+      const count = Number(row.checkin_count || 0);
+      const badgeEl = document.getElementById(`inv-rev-badge-${def.key}`);
+      const elapsedEl = document.getElementById(`inv-rev-elapsed-${def.key}`);
+      const nextEl = document.getElementById(`inv-rev-next-${def.key}`);
+      const dateEl = document.getElementById(`inv-rev-date-${def.key}`);
+      const countEl = document.getElementById(`inv-rev-count-${def.key}`);
+      const barEl = document.getElementById(`inv-rev-bar-${def.key}`);
+
+      if (countEl) countEl.textContent = `#${count} check-in${count === 1 ? '' : 's'}`;
+
+      if (!lastUnix) {
+        if (badgeEl) {
+          badgeEl.textContent = 'Not Started';
+          badgeEl.className = 'px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600';
+        }
+        if (elapsedEl) elapsedEl.textContent = 'Not checked yet';
+        if (nextEl) {
+          nextEl.textContent = `Every ${intervalDays}d cycle`;
+          nextEl.className = 'text-slate-500';
+        }
+        if (dateEl) dateEl.textContent = 'Last: Never';
+        if (barEl) {
+          barEl.style.width = '0%';
+          barEl.className = `h-full rounded-full ${def.barCls} transition-all duration-300`;
+        }
+        return;
+      }
+
+      startedCount += 1;
+      const elapsedSec = Math.max(0, nowUnix - lastUnix);
+      const intervalSec = Math.max(86400, intervalDays * 86400);
+      const remSec = intervalSec - elapsedSec;
+      const pct = Math.min(100, Math.max(0, (elapsedSec / intervalSec) * 100));
+
+      if (elapsedEl) elapsedEl.textContent = `${fmtReviewDur(elapsedSec)} ago`;
+      if (dateEl) dateEl.textContent = `Last: ${fmtBdtShort(lastUnix)} BDT`;
+
+      if (remSec <= 0) {
+        dueCount += 1;
+        if (badgeEl) {
+          badgeEl.textContent = 'Review Due';
+          badgeEl.className = 'px-2 py-0.5 rounded bg-rose-100 border border-rose-300 font-mono text-[9px] font-bold uppercase text-rose-700';
+        }
+        if (nextEl) {
+          nextEl.textContent = `Overdue ${fmtReviewDur(Math.abs(remSec))}`;
+          nextEl.className = 'text-rose-600';
+        }
+        if (barEl) {
+          barEl.style.width = '100%';
+          barEl.className = 'h-full rounded-full bg-rose-600 transition-all duration-300';
+        }
+      } else if (pct >= 80) {
+        if (badgeEl) {
+          badgeEl.textContent = 'Due Soon';
+          badgeEl.className = 'px-2 py-0.5 rounded bg-amber-100 border border-amber-300 font-mono text-[9px] font-bold uppercase text-amber-800';
+        }
+        if (nextEl) {
+          nextEl.textContent = `In ${fmtReviewDur(remSec)}`;
+          nextEl.className = 'text-amber-700';
+        }
+        if (barEl) {
+          barEl.style.width = `${pct.toFixed(1)}%`;
+          barEl.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
+        }
+      } else {
+        if (badgeEl) {
+          badgeEl.textContent = 'On Track';
+          badgeEl.className = 'px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[9px] font-bold uppercase text-emerald-700';
+        }
+        if (nextEl) {
+          nextEl.textContent = `In ${fmtReviewDur(remSec)}`;
+          nextEl.className = def.textCls;
+        }
+        if (barEl) {
+          barEl.style.width = `${pct.toFixed(1)}%`;
+          barEl.className = `h-full rounded-full ${def.barCls} transition-all duration-300`;
+        }
+      }
+    });
+
+    if (dueCount > 0) {
+      overallEl.textContent = `${dueCount} Review Due`;
+      overallEl.className = 'px-2 py-0.5 rounded bg-rose-100 border border-rose-300 font-mono text-[10px] font-bold text-rose-700';
+    } else if (startedCount === 0) {
+      overallEl.textContent = 'Click Check In to Start';
+      overallEl.className = 'px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600';
+    } else {
+      overallEl.textContent = `All On Track (${startedCount}/3)`;
+      overallEl.className = 'px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-700';
+    }
+  }
+
+  async function submitReviewCheckin(tier, triggerBtn) {
+    if (!S().api) return;
+    const labels = { long_term: 'Long-Term (30d)', mid_term: 'Mid-Term (15d)', short_term: 'Short-Term (7d)' };
+    return withBtnLoader(triggerBtn, async () => {
+      try {
+        const res = await S().api('/investment/review-checkin', {
+          method: 'POST',
+          body: { tier },
+        });
+        if (res && res.data && res.data.review_checkins) {
+          syncReviewCheckinsData(res.data.review_checkins);
+          renderReviewCheckins();
+        }
+        if (S().showToast) {
+          S().showToast(`${labels[tier] || tier} review checked in!`);
+        }
+      } catch (err) {
+        if (S().showToast) S().showToast(err.message || 'Check-in failed', true);
+      }
+    }, 'Saving…');
   }
 
   function fmtEtaDays(days) {
@@ -189,6 +359,7 @@
         const res = await S().api('/investment/snapshot');
         if (res && res.data) {
           ui.snapshot = res.data.snapshot || {};
+          if (res.data.review_checkins) syncReviewCheckinsData(res.data.review_checkins);
           renderAll();
         }
       } catch (err) {
@@ -301,6 +472,7 @@
     renderTierTimingAndEvents(snap, 'LONG_TERM', 'lt');
     renderAnalysisAndBuilder(snap);
     renderPhase23AndAnalytics(snap);
+    renderReviewCheckins();
   }
 
   function updateTierPreview() {
@@ -768,6 +940,14 @@
 
     document.querySelectorAll('[data-inv-refresh]').forEach((b) => b.addEventListener('click', () => loadSnapshot(false)));
     document.querySelectorAll('[data-inv-go-lt]').forEach((b) => b.addEventListener('click', () => S().switchToTab && S().switchToTab('investment-long-term')));
+    document.querySelectorAll('[data-inv-go-tab]').forEach((b) => b.addEventListener('click', () => {
+      const targetTab = b.getAttribute('data-inv-go-tab');
+      if (targetTab && S().switchToTab) S().switchToTab(targetTab);
+    }));
+    document.querySelectorAll('[data-inv-checkin]').forEach((b) => b.addEventListener('click', () => {
+      const tier = b.getAttribute('data-inv-checkin');
+      if (tier) submitReviewCheckin(tier, b);
+    }));
     document.querySelectorAll('[data-inv-go-sim]').forEach((b) => b.addEventListener('click', () => S().switchToTab && S().switchToTab('investment-analysis-long')));
     document.querySelectorAll('[data-inv-run-analysis]').forEach((b) => b.addEventListener('click', () => sendCmd('analyze_long_term', {}, 'Quant + ML scan queued...')));
 
