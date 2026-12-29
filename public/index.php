@@ -442,7 +442,17 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <div id="mobile-page-subtitle" class="text-[10px] font-mono text-slate-500 truncate"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?> · E40-70</div>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="bw-mob-widget" class="hidden flex items-center gap-1 px-1.5 py-1 rounded-md bg-slate-50 border border-slate-200 font-mono text-[10px]">
+          <button type="button" id="bw-mob-jump" class="inline-flex items-center gap-1 text-slate-700 font-bold" title="Open Bar Watch">
+            <span id="bw-mob-label">M5</span>
+            <span class="w-7 h-1.5 rounded-full bg-slate-200 overflow-hidden inline-block">
+              <span id="bw-mob-bar" class="block h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></span>
+            </span>
+            <span id="bw-mob-pct" class="text-emerald-700">0%</span>
+          </button>
+          <button type="button" id="bw-mob-bell" class="px-1 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] leading-none" title="Toggle Bar Watch Alarm">🔔</button>
+        </div>
         <span id="mobile-vps-pill" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS</span></span>
         <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700">
         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
@@ -708,7 +718,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <span id="workspace-page-title" class="font-bold text-slate-900"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?></span>
       </div>
       <div class="flex items-center gap-2.5 text-[11px] font-mono text-slate-500">
-        <div id="bw-nav-widget" class="hidden items-center gap-1.5 px-2 py-1 rounded-md bg-slate-50 border border-slate-200/90">
+        <div id="bw-nav-widget" class="hidden flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-50 border border-slate-200/90">
           <button type="button" id="bw-nav-jump" class="inline-flex items-center gap-1.5 hover:opacity-80 transition" title="Open Bar Watch">
             <span id="bw-nav-label" class="font-bold text-slate-700">M5 #0</span>
             <span class="w-14 h-1.5 rounded-full bg-slate-200 overflow-hidden inline-block">
@@ -861,7 +871,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=70"></script>
-  <script src="/assets/bar_watch.js?v=3"></script>
+  <script src="/assets/bar_watch.js?v=4"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

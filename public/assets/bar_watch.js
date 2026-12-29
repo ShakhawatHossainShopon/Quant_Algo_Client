@@ -139,14 +139,15 @@
         btn.className = 'px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-[11px] font-bold transition';
       }
     }
-    const navBell = document.getElementById('bw-nav-bell');
-    if (navBell) {
-      navBell.textContent = state.bellEnabled ? '🔔' : '🔕';
-      navBell.title = state.bellEnabled ? 'Bar Watch Alarm: ON (Click to Mute)' : 'Bar Watch Alarm: OFF (Click to Enable)';
-      navBell.className = state.bellEnabled
+    ['bw-nav-bell', 'bw-mob-bell'].forEach((id) => {
+      const nb = document.getElementById(id);
+      if (!nb) return;
+      nb.textContent = state.bellEnabled ? '🔔' : '🔕';
+      nb.title = state.bellEnabled ? 'Bar Watch Alarm: ON (Click to Mute)' : 'Bar Watch Alarm: OFF (Click to Enable)';
+      nb.className = state.bellEnabled
         ? 'px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] leading-none hover:bg-emerald-100 transition'
         : 'px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-400 text-[11px] leading-none hover:bg-slate-200 transition';
-    }
+    });
   }
 
   function renderTfButtons() {
@@ -180,6 +181,10 @@
     const navLabel = document.getElementById('bw-nav-label');
     const navBar = document.getElementById('bw-nav-bar');
     const navPct = document.getElementById('bw-nav-pct');
+    const mobWidget = document.getElementById('bw-mob-widget');
+    const mobLabel = document.getElementById('bw-mob-label');
+    const mobBar = document.getElementById('bw-mob-bar');
+    const mobPct = document.getElementById('bw-mob-pct');
 
     if (!state.checkInUnix) {
       if (activePanel) activePanel.classList.add('hidden');
@@ -193,6 +198,7 @@
       if (progBar) progBar.style.width = '0%';
       if (progMeta) progMeta.textContent = '0.0% (0s / 300s)';
       if (navWidget) navWidget.classList.add('hidden');
+      if (mobWidget) mobWidget.classList.add('hidden');
       state.prevCounts = null;
       return;
     }
@@ -231,6 +237,11 @@
     if (navLabel) navLabel.textContent = `${state.view.toUpperCase()} #${counts[state.view]}`;
     if (navBar) navBar.style.width = `${pct}%`;
     if (navPct) navPct.textContent = `${Math.round(Number(pct))}%`;
+
+    if (mobWidget) mobWidget.classList.remove('hidden');
+    if (mobLabel) mobLabel.textContent = `${state.view.toUpperCase()} #${counts[state.view]}`;
+    if (mobBar) mobBar.style.width = `${pct}%`;
+    if (mobPct) mobPct.textContent = `${Math.round(Number(pct))}%`;
 
     if (matrixGrid) {
       matrixGrid.innerHTML = TF_ORDER.map((k) => {
@@ -359,19 +370,21 @@
     const btnBell = document.getElementById('bw-btn-bell-toggle');
     if (btnBell) btnBell.addEventListener('click', toggleBell);
 
-    const navBell = document.getElementById('bw-nav-bell');
-    if (navBell) navBell.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleBell();
+    ['bw-nav-bell', 'bw-mob-bell'].forEach((id) => {
+      const nb = document.getElementById(id);
+      if (nb) nb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleBell();
+      });
     });
 
-    const navJump = document.getElementById('bw-nav-jump');
-    if (navJump) {
-      navJump.addEventListener('click', () => {
+    ['bw-nav-jump', 'bw-mob-jump'].forEach((id) => {
+      const nj = document.getElementById(id);
+      if (nj) nj.addEventListener('click', () => {
         const sideBtn = document.querySelector('[data-tab="bar-watch"]');
         if (sideBtn) sideBtn.click();
       });
-    }
+    });
 
     const btnTestBell = document.getElementById('bw-btn-test-bell');
     if (btnTestBell) btnTestBell.addEventListener('click', () => playBellSound());
