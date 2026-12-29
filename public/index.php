@@ -13,6 +13,7 @@ $routeToTab = [
     'capital-account'       => 'capital-account',
     'capital-analytics'        => 'capital-analytics',
     'drawdown-control'         => 'drawdown-control',
+    'bar-watch'                => 'bar-watch',
     'investment-home'           => 'investment-home',
     'investment-long-term'      => 'investment-long-term',
     'investment-analysis-long'  => 'investment-analysis-long',
@@ -65,6 +66,7 @@ $tabTitles = [
     'capital-account'       => 'Account & Balance Health',
     'capital-analytics'        => 'Account Analytics',
     'drawdown-control'         => 'Drawdown Control',
+    'bar-watch'                => 'Bar Watch',
     'investment-home'           => 'Investment Home',
     'investment-long-term'      => 'Long-Term Portfolio',
     'investment-analysis-long'  => 'Long-Term Analysis & Simulator',
@@ -102,6 +104,7 @@ $tabToWorkspace = [
     'capital-account'       => 'capital',
     'capital-analytics'     => 'capital',
     'drawdown-control'      => 'capital',
+    'bar-watch'             => 'capital',
     'algo-clients'          => 'algo',
     'algo-analytics'        => 'algo',
     'backtest'              => 'algo',
@@ -253,6 +256,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('drawdown-control') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="drawdown-control">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" /></svg>
             <span>Drawdown Control</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('bar-watch') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="bar-watch">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span>Bar Watch</span>
           </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-app-setup') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-app-setup">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -701,6 +708,16 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <span id="workspace-page-title" class="font-bold text-slate-900"><?= htmlspecialchars($activeTitle, ENT_QUOTES, 'UTF-8') ?></span>
       </div>
       <div class="flex items-center gap-2.5 text-[11px] font-mono text-slate-500">
+        <div id="bw-nav-widget" class="hidden items-center gap-1.5 px-2 py-1 rounded-md bg-slate-50 border border-slate-200/90">
+          <button type="button" id="bw-nav-jump" class="inline-flex items-center gap-1.5 hover:opacity-80 transition" title="Open Bar Watch">
+            <span id="bw-nav-label" class="font-bold text-slate-700">M5 #0</span>
+            <span class="w-14 h-1.5 rounded-full bg-slate-200 overflow-hidden inline-block">
+              <span id="bw-nav-bar" class="block h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></span>
+            </span>
+            <span id="bw-nav-pct" class="text-[10px] font-bold text-emerald-700">0%</span>
+          </button>
+          <button type="button" id="bw-nav-bell" class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] leading-none hover:bg-emerald-100 transition" title="Toggle Bar Watch Alarm">🔔</button>
+        </div>
         <span id="desktop-vps-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 font-semibold">
           <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS: —</span>
         </span>
@@ -735,6 +752,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/capital-account.php'; ?>
       <?php require __DIR__ . '/pages/capital-analytics.php'; ?>
       <?php require __DIR__ . '/pages/drawdown-control.php'; ?>
+      <?php require __DIR__ . '/pages/bar-watch.php'; ?>
       <?php require __DIR__ . '/pages/investment-home.php'; ?>
       <?php require __DIR__ . '/pages/investment-long-term.php'; ?>
       <?php require __DIR__ . '/pages/investment-analysis-long.php'; ?>
@@ -842,7 +860,8 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=69"></script>
+  <script src="/assets/app.js?v=70"></script>
+  <script src="/assets/bar_watch.js?v=1"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>
