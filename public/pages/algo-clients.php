@@ -503,6 +503,7 @@
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <span id="ac-can-trade-pill" class="pill pill-neutral">Can Trade: —</span>
             <span id="ac-next-candle-pill" class="pill pill-indigo font-mono">Next Candle: —</span>
+            <span id="ac-next-session-pill" class="pill pill-amber font-mono hidden">Next Session: —</span>
           </div>
         </div>
 

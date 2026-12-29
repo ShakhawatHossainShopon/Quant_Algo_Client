@@ -156,6 +156,23 @@
     const mm = String(Math.floor(rem / 60)).padStart(2, '0');
     const ss = String(rem % 60).padStart(2, '0');
     pill.textContent = `Next Close: ${mm}:${ss}`;
+
+    const sessPill = document.getElementById('ac-next-session-pill');
+    if (sessPill) {
+      if (!ac.nextSessionUnix || !ac.nextSessionLabel) {
+        sessPill.classList.add('hidden');
+      } else {
+        sessPill.classList.remove('hidden');
+        const sRem = Math.max(0, ac.nextSessionUnix - Math.floor(Date.now() / 1000));
+        const d = Math.floor(sRem / 86400);
+        const h = Math.floor((sRem % 86400) / 3600);
+        const m = Math.floor((sRem % 3600) / 60);
+        const s = sRem % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        const txt = d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m` : `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+        sessPill.textContent = `Next ${ac.nextSessionLabel}: ${txt}`;
+      }
+    }
   }
 
   function setView(v) {
@@ -919,6 +936,8 @@
       (sup && sup.waiting_for) || (rg && rg.master_reason) || 'Syncing live MT5 closed bars...';
 
     ac.nextCandleCloseUnix = sup && sup.next_candle_close_unix ? Number(sup.next_candle_close_unix) : 0;
+    ac.nextSessionLabel = sup && sup.next_session_label ? String(sup.next_session_label) : '';
+    ac.nextSessionUnix = sup && sup.next_session_unix ? Number(sup.next_session_unix) : 0;
     updateNextCandleCountdown();
 
     const canPill = document.getElementById('ac-can-trade-pill');
