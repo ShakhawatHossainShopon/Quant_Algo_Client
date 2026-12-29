@@ -947,6 +947,21 @@
       }
     }
 
+    if (h.askLine) {
+      try { h.candleSeries.removePriceLine(h.askLine); } catch (_) {}
+      h.askLine = null;
+    }
+    if (opts.liveAsk !== null && opts.liveAsk !== undefined && Number.isFinite(Number(opts.liveAsk)) && Number(opts.liveAsk) > 0) {
+      h.askLine = h.candleSeries.createPriceLine({
+        price: Number(opts.liveAsk),
+        color: 'rgba(244, 63, 94, 0.85)',
+        lineWidth: 1,
+        lineStyle: 1,
+        axisLabelVisible: true,
+        title: 'ASK',
+      });
+    }
+
     if (Array.isArray(h._emLines)) {
       h._emLines.forEach((ln) => { try { h.candleSeries.removePriceLine(ln); } catch (_) {} });
     }
@@ -1089,6 +1104,7 @@
         showD1: filters.showD1 && (p.timeframe === 'D1' || p.timeframe === 'H1'),
         entryMod: (lt.entry_mod && (!lt.entry_mod.mss_tf || p.timeframe === lt.entry_mod.mss_tf)) ? lt.entry_mod : null,
         showEntryMod: filters.showEntryMod !== undefined ? Boolean(filters.showEntryMod) : Boolean(filters.showStrat),
+        liveAsk: Number(lt.live_ask) > 0 ? Number(lt.live_ask) : null,
         digits,
         symbolChanged,
       });
@@ -1178,6 +1194,7 @@
       showD1: filters.showD1,
       entryMod: lt.entry_mod || null,
       showEntryMod: filters.showEntryMod !== undefined ? Boolean(filters.showEntryMod) : Boolean(filters.showStrat),
+      liveAsk: Number(lt.live_ask) > 0 ? Number(lt.live_ask) : null,
       digits,
       symbolChanged: tfViewChanged,
     });

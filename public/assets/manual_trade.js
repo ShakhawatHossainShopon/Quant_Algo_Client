@@ -1599,6 +1599,7 @@
       ? LTC().buildPositionsList(pane.candles, tfSec, openPos, closedTr)
       : [];
 
+    const liveAsk = (snap.symbol_spec && Number(snap.symbol_spec.ask) > 0) ? Number(snap.symbol_spec.ask) : null;
     LTC().updateChartPane(ui.primaryHandle, {
       candles: pane.candles,
       series: pane.series || [],
@@ -1606,6 +1607,7 @@
       positions,
       biasLevels: snap.bias_state,
       showD1: ui.filters.showBias,
+      liveAsk,
       digits,
       symbolChanged,
     });
@@ -1732,6 +1734,9 @@
       );
       const ovEl = document.getElementById(`mt-side-ov-${r}`);
       if (ovEl) ovEl.textContent = `${zones.length} ov`;
+      const sideAsk = (r === 'mss' || r === 'main') && snap.symbol_spec && Number(snap.symbol_spec.ask) > 0
+        ? Number(snap.symbol_spec.ask)
+        : null;
       LTC().updateChartPane(h, {
         candles: p.candles,
         series: p.series || [],
@@ -1739,6 +1744,7 @@
         positions: [],
         biasLevels: snap.bias_state,
         showD1: ui.filters.showBias && (r === 'bias' || r === 'htf'),
+        liveAsk: sideAsk,
         digits,
         symbolChanged,
       });
