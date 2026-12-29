@@ -4382,8 +4382,8 @@
       });
     });
 
-    // Open positions & pending orders action buttons in Blotter
-    root.addEventListener('click', async (e) => {
+    // Open positions & pending orders action buttons in Blotter (both Manual Trade & Manual Analytics)
+    const handleBlotterActionClick = async (e) => {
       const snapOpenBtn = e.target.closest('[data-mt-snap-open]');
       if (snapOpenBtn) {
         const idx = Number(snapOpenBtn.dataset.mtSnapOpen);
@@ -4401,7 +4401,9 @@
             sl_price: p.sl,
             tp_price: p.tp,
             pnl: p.floating_pnl,
+            open_risk_usd: p.open_risk_usd ?? null,
             open_time_unix: p.open_time_unix || null,
+            reason: p.reason || p.comment || null,
             status: 'OPEN',
             timeframe: mainTf,
           });
@@ -4432,6 +4434,7 @@
             close_time_unix: tr.closed_at_unix || null,
             open_time: tr.opened_at || null,
             close_time: tr.closed_at || null,
+            reason: tr.reason || tr.comment || null,
             status: 'CLOSED',
             timeframe: mainTf,
           });
@@ -4510,7 +4513,10 @@
       if (editPend) {
         openModifyModal(Number(editPend.dataset.mtEditPend), true, editPend.dataset.sym, editPend.dataset.entry, editPend.dataset.sl, editPend.dataset.tp);
       }
-    });
+    };
+    root.addEventListener('click', handleBlotterActionClick);
+    const analyticsRoot = document.getElementById('tab-manual-analytics');
+    if (analyticsRoot) analyticsRoot.addEventListener('click', handleBlotterActionClick);
 
     // Quick Edit Risk, Reset Risk Cycle & Reset Daily Safeguard actions
     const runQuickReset = async (resetCycle, resetDaily) => {

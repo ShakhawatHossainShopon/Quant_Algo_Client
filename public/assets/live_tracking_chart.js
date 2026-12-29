@@ -1387,19 +1387,48 @@
       const candles = snap.candles || [];
       const tfSec = Number(snap.timeframe_seconds || 300);
 
-      // Update header levels with any SL/TP recovered from MT5 by PC backend
-      const lv2 = [];
-      if (tr.lot) lv2.push(`Lot ${tr.lot}`);
-      if (tr.entry_price) lv2.push(`Entry ${tr.entry_price}`);
-      if (tr.sl_price) lv2.push(`SL ${tr.sl_price}`);
-      if (tr.tp_price) lv2.push(`TP ${tr.tp_price}`);
-      if (tr.close_price) lv2.push(`Exit ${tr.close_price}`);
-      el.querySelector('#ltc-snap-levels').textContent = lv2.join(' · ') || '—';
-
+      // Update header levels & Trade Journal details with recovered SL/TP/Times/Conditions
+      const fmtSnapBdt = (u) => {
+        if (!u || !Number.isFinite(Number(u))) return '—';
+        try {
+          return new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Dhaka',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }).format(new Date(Number(u) * 1000));
+        } catch (_) {
+          return '—';
+        }
+      };
       const effOpenU = Number(tr.open_time_unix || (candles[0] ? candles[0].time : 0));
       const effCloseU = Number(tr.close_time_unix || (candles[candles.length - 1] ? candles[candles.length - 1].time : effOpenU));
       const effSl = tr.sl_price || (Number(tr.pnl || 0) < 0 && tr.close_price ? tr.close_price : null);
       const effTp = tr.tp_price || (Number(tr.pnl || 0) >= 0 && tr.close_price ? tr.close_price : null);
+
+      const lv2 = [];
+      if (tr.lot) lv2.push(`Lot ${tr.lot}`);
+      if (tr.entry_price) lv2.push(`Entry ${tr.entry_price}`);
+      if (effSl) lv2.push(`SL ${effSl}`);
+      if (effTp) lv2.push(`TP ${effTp}`);
+      if (tr.close_price) lv2.push(`Exit ${tr.close_price}`);
+      if (tr.entry_price && effSl && effTp) {
+        const slD = Math.abs(Number(tr.entry_price) - Number(effSl));
+        const tpD = Math.abs(Number(effTp) - Number(tr.entry_price));
+        if (slD > 0) lv2.push(`R:R 1:${(tpD / slD).toFixed(2)}`);
+      }
+      if (tr.open_time_unix) {
+        const tStr = tr.status === 'OPEN'
+          ? `Open ${fmtSnapBdt(tr.open_time_unix)} BDT`
+          : `${fmtSnapBdt(tr.open_time_unix)} → ${fmtSnapBdt(tr.close_time_unix)} BDT`;
+        lv2.push(tStr);
+      }
+      if (tr.condition || tr.reason) {
+        lv2.push(`Setup: ${tr.condition || tr.reason}`);
+      }
+      el.querySelector('#ltc-snap-levels').textContent = lv2.join(' · ') || '—';
 
       const openPos = tr.status === 'OPEN' ? [{
         ticket: tr.ticket,
@@ -1422,11 +1451,18 @@
         pnl: tr.pnl,
       }] : [];
 
+      const snapZones = buildZonesList(
+        candles,
+        tfSec,
+        snap.analysis_primitives || [],
+        snap.strategy_primitives || [],
+        { showMs: true, showLiq: true, showStrat: true, showEntryMod: true, showMssFvg: true, showKillZones: false }
+      );
       const posList = buildPositionsList(candles, tfSec, openPos, histTr, true);
       updateChartPane(h, {
         candles,
         series: [],
-        zones: [],
+        zones: snapZones,
         positions: posList,
         digits,
         symbolChanged: true,
