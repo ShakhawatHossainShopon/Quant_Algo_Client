@@ -29,6 +29,7 @@ require_once __DIR__ . '/controllers/CapitalController.php';
 require_once __DIR__ . '/controllers/InvestmentController.php';
 require_once __DIR__ . '/controllers/HedgeController.php';
 require_once __DIR__ . '/controllers/BarWatchController.php';
+require_once __DIR__ . '/controllers/NotificationController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -116,6 +117,7 @@ try {
     $invCtrl = new InvestmentController($db);
     $hedgeCtrl = new HedgeController($db);
     $barWatchCtrl = new BarWatchController($db);
+    $notifCtrl = new NotificationController($db);
 
     if (preg_match('#^/capital/ledger/(\d+)/confirm$#', $path, $m)) {
         if ($method === 'POST') {
@@ -321,6 +323,15 @@ try {
         case 'POST /bar-watch':
             require_admin($db, $body);
             $barWatchCtrl->saveState($body);
+        case 'GET /notifications':
+            require_admin($db);
+            $notifCtrl->listAll();
+        case 'POST /notifications/read':
+            require_admin($db, $body);
+            $notifCtrl->markRead($body);
+        case 'POST /notifications/clear':
+            require_admin($db, $body);
+            $notifCtrl->clear($body);
 
         // Portfolio Investment routes (Phase 1, 2, 3 & Analytics)
         case 'GET /investment/snapshot':

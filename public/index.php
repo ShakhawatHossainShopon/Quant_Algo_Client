@@ -452,6 +452,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           </span>
         </span>
         <span id="mobile-vps-pill" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS</span></span>
+        <button id="btn-notif-mob" type="button" class="relative w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-50 border border-slate-200 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition" title="Notifications">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
+          <span id="notif-badge-mob" class="hidden absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono font-extrabold inline-flex items-center justify-center leading-none">0</span>
+        </button>
         <button id="btn-mobile-logout" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:text-rose-700" title="Sign Out">
         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" /></svg>
         <span class="hidden sm:inline">Sign Out</span>
@@ -735,6 +739,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
         <span id="desktop-vps-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 font-semibold">
           <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>VPS: —</span>
         </span>
+        <button id="btn-notif-desk" type="button" class="relative w-8 h-7 inline-flex items-center justify-center rounded-md bg-slate-100 hover:bg-indigo-50 border border-slate-200/80 text-slate-700 hover:text-indigo-700 transition" title="Universal Notifications">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
+          <span id="notif-badge-desk" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono font-extrabold inline-flex items-center justify-center leading-none">0</span>
+        </button>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-700 font-semibold">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Exness MT5 Node
         </span>
@@ -876,6 +884,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/assets/app.js?v=70"></script>
   <script src="/assets/bar_watch.js?v=7"></script>
+  <script src="/assets/notifications.js?v=1"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

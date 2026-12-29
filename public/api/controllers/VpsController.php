@@ -261,6 +261,13 @@ class VpsController
         $pendingInvestmentCommands = $this->db->getPendingInvestmentCommands(15);
         $pendingHedgeCommands = $this->db->getPendingHedgeCommands(15);
 
+        try {
+            require_once __DIR__ . '/../core/NotificationService.php';
+            (new NotificationService($this->db))->ingestVpsSync($body);
+        } catch (\Throwable $e) {
+            // Never impact VPS sync loop
+        }
+
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
             'php_version' => PHP_VERSION,
