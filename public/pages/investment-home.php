@@ -96,123 +96,87 @@
 
   <!-- Portfolio Review Routine & Check-In Tracker (Synced Server-Side) -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-      <div>
-        <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Portfolio Review Routine &amp; Check-In Tracker</h3>
-        <p class="text-[11px] text-slate-500 mt-0.5">Follow your disciplined check-in schedule — click <strong>Check In</strong> after reviewing a tier to reset its cycle counter</p>
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-100 bg-slate-50/70">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-xs font-extrabold text-slate-900">Review Routine &amp; Check-In</h3>
+        <span class="text-[10px] text-slate-500 hidden sm:inline">Long 30d · Mid 15d · Short 7d</span>
       </div>
       <span id="inv-review-overall-pill" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-600">Syncing…</span>
     </div>
 
-    <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-      <!-- Long-Term Routine (Every 30 Days) -->
-      <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/25 p-3.5 flex flex-col justify-between gap-3">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-extrabold text-slate-900">Long-Term (3M+)</div>
-              <div class="text-[10px] font-mono font-bold text-indigo-700">Every 30 Days · Monthly</div>
-            </div>
-            <span id="inv-rev-badge-long_term" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600">Not Checked</span>
+    <div class="p-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+      <!-- Long-Term (30d) -->
+      <div class="rounded-lg border border-indigo-200/80 bg-indigo-50/20 p-2.5 flex flex-col justify-between gap-2">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="text-[11px] font-extrabold text-slate-900">Long-Term <span class="font-mono font-bold text-indigo-700">· 30d</span></div>
+            <span id="inv-rev-badge-long_term" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600">Not Started</span>
           </div>
-          <p class="text-[11px] leading-relaxed text-slate-600 bg-white/80 border border-indigo-100 rounded-lg px-2.5 py-2">
-            মাসে ১ বার রিভিউ করুন — রোজ হাত দেবেন না, ধৈর্য ধরে কম্পাউন্ড হতে দিন। বড় প্রফিটে (+15–20%) <strong>Trim 50%</strong> এবং হেজ হিট করলে Dry Powder দিয়ে রিকভারি প্ল্যান করুন।
-          </p>
-          <div class="rounded-lg bg-white border border-slate-200/80 p-2.5 space-y-1 text-[11px] font-mono">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Checked Ago:</span>
-              <strong id="inv-rev-elapsed-long_term" class="text-slate-900">—</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Next Review:</span>
-              <strong id="inv-rev-next-long_term" class="text-indigo-700">—</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 pt-0.5 border-t border-slate-100">
-              <span id="inv-rev-date-long_term">Last: Never</span>
-              <span id="inv-rev-count-long_term" class="font-bold text-slate-600">#0</span>
-            </div>
+          <p class="text-[10.5px] leading-snug text-slate-600">মাসে ১ বার রিভিউ · রোজ হাত দেবেন না, বড় প্রফিটে <strong>Trim 50%</strong>।</p>
+          <div class="grid grid-cols-2 gap-1.5 rounded bg-white border border-slate-200/70 px-2 py-1.5 text-[10px] font-mono">
+            <div><span class="text-slate-400 block text-[9px]">Checked Ago</span><strong id="inv-rev-elapsed-long_term" class="text-slate-900">—</strong></div>
+            <div class="text-right"><span class="text-slate-400 block text-[9px]">Next Review</span><strong id="inv-rev-next-long_term" class="text-indigo-700">—</strong></div>
           </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+          <div class="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden">
             <div id="inv-rev-bar-long_term" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
           </div>
         </div>
-        <div class="flex items-center gap-2 pt-0.5">
-          <button type="button" data-inv-checkin="long_term" class="flex-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs">&#10003; Check In</button>
-          <button type="button" data-inv-go-tab="investment-long-term" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Open &rarr;</button>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[9.5px] font-mono text-slate-500 truncate"><span id="inv-rev-date-long_term">Last: Never</span> · <strong id="inv-rev-count-long_term">#0</strong></span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-inv-checkin="long_term" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold transition">&#10003; Check In</button>
+            <button type="button" data-inv-go-tab="investment-long-term" class="px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-semibold text-slate-600 transition">&rarr;</button>
+          </div>
         </div>
       </div>
 
-      <!-- Mid-Term Routine (Every 15 Days) -->
-      <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/25 p-3.5 flex flex-col justify-between gap-3">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-extrabold text-slate-900">Mid-Term (1M–3M)</div>
-              <div class="text-[10px] font-mono font-bold text-emerald-700">Every 15 Days · Bi-Weekly</div>
-            </div>
-            <span id="inv-rev-badge-mid_term" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600">Not Checked</span>
+      <!-- Mid-Term (15d) -->
+      <div class="rounded-lg border border-emerald-200/80 bg-emerald-50/20 p-2.5 flex flex-col justify-between gap-2">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="text-[11px] font-extrabold text-slate-900">Mid-Term <span class="font-mono font-bold text-emerald-700">· 15d</span></div>
+            <span id="inv-rev-badge-mid_term" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600">Not Started</span>
           </div>
-          <p class="text-[11px] leading-relaxed text-slate-600 bg-white/80 border border-emerald-100 rounded-lg px-2.5 py-2">
-            ১৫ দিনে ১ বার রিভিউ করুন — ম্যাক্রো ডাইভারজেন্স ঠিক আছে কি না দেখুন, এবং ভালো প্রফিটে <strong>Trim 50%</strong> করে প্রফিট লক করুন।
-          </p>
-          <div class="rounded-lg bg-white border border-slate-200/80 p-2.5 space-y-1 text-[11px] font-mono">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Checked Ago:</span>
-              <strong id="inv-rev-elapsed-mid_term" class="text-slate-900">—</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Next Review:</span>
-              <strong id="inv-rev-next-mid_term" class="text-emerald-700">—</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 pt-0.5 border-t border-slate-100">
-              <span id="inv-rev-date-mid_term">Last: Never</span>
-              <span id="inv-rev-count-mid_term" class="font-bold text-slate-600">#0</span>
-            </div>
+          <p class="text-[10.5px] leading-snug text-slate-600">১৫ দিনে ১ বার রিভিউ · ভালো প্রফিটে <strong>Trim 50%</strong> করে লক করুন।</p>
+          <div class="grid grid-cols-2 gap-1.5 rounded bg-white border border-slate-200/70 px-2 py-1.5 text-[10px] font-mono">
+            <div><span class="text-slate-400 block text-[9px]">Checked Ago</span><strong id="inv-rev-elapsed-mid_term" class="text-slate-900">—</strong></div>
+            <div class="text-right"><span class="text-slate-400 block text-[9px]">Next Review</span><strong id="inv-rev-next-mid_term" class="text-emerald-700">—</strong></div>
           </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+          <div class="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden">
             <div id="inv-rev-bar-mid_term" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
           </div>
         </div>
-        <div class="flex items-center gap-2 pt-0.5">
-          <button type="button" data-inv-checkin="mid_term" class="flex-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">&#10003; Check In</button>
-          <button type="button" data-inv-go-tab="investment-mid-term" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Open &rarr;</button>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[9.5px] font-mono text-slate-500 truncate"><span id="inv-rev-date-mid_term">Last: Never</span> · <strong id="inv-rev-count-mid_term">#0</strong></span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-inv-checkin="mid_term" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold transition">&#10003; Check In</button>
+            <button type="button" data-inv-go-tab="investment-mid-term" class="px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-semibold text-slate-600 transition">&rarr;</button>
+          </div>
         </div>
       </div>
 
-      <!-- Short-Term Routine (Every 7 Days) -->
-      <div class="rounded-xl border border-amber-200/80 bg-amber-50/25 p-3.5 flex flex-col justify-between gap-3">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-extrabold text-slate-900">Short-Term (1W–1M)</div>
-              <div class="text-[10px] font-mono font-bold text-amber-700">Every 7 Days · Weekly</div>
-            </div>
-            <span id="inv-rev-badge-short_term" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600">Not Checked</span>
+      <!-- Short-Term (7d) -->
+      <div class="rounded-lg border border-amber-200/80 bg-amber-50/20 p-2.5 flex flex-col justify-between gap-2">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="text-[11px] font-extrabold text-slate-900">Short-Term <span class="font-mono font-bold text-amber-700">· 7d</span></div>
+            <span id="inv-rev-badge-short_term" class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[9px] font-bold uppercase text-slate-600">Not Started</span>
           </div>
-          <p class="text-[11px] leading-relaxed text-slate-600 bg-white/80 border border-amber-100 rounded-lg px-2.5 py-2">
-            সপ্তাহে ১ বার রিভিউ করুন — ভালো প্রফিট (+$10–$20 বা টার্গেট) এলে ক্লোজ করে নতুন টপ মোমেন্টাম অ্যাসেটে রোটেট করুন।
-          </p>
-          <div class="rounded-lg bg-white border border-slate-200/80 p-2.5 space-y-1 text-[11px] font-mono">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Checked Ago:</span>
-              <strong id="inv-rev-elapsed-short_term" class="text-slate-900">—</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Next Review:</span>
-              <strong id="inv-rev-next-short_term" class="text-amber-700">—</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 pt-0.5 border-t border-slate-100">
-              <span id="inv-rev-date-short_term">Last: Never</span>
-              <span id="inv-rev-count-short_term" class="font-bold text-slate-600">#0</span>
-            </div>
+          <p class="text-[10.5px] leading-snug text-slate-600">সপ্তাহে ১ বার রিভিউ · ভালো প্রফিট (+$10–$20) এলে ক্লোজ/রোটেট করুন।</p>
+          <div class="grid grid-cols-2 gap-1.5 rounded bg-white border border-slate-200/70 px-2 py-1.5 text-[10px] font-mono">
+            <div><span class="text-slate-400 block text-[9px]">Checked Ago</span><strong id="inv-rev-elapsed-short_term" class="text-slate-900">—</strong></div>
+            <div class="text-right"><span class="text-slate-400 block text-[9px]">Next Review</span><strong id="inv-rev-next-short_term" class="text-amber-700">—</strong></div>
           </div>
-          <div class="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+          <div class="h-1 w-full rounded-full bg-slate-200/80 overflow-hidden">
             <div id="inv-rev-bar-short_term" class="h-full rounded-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
           </div>
         </div>
-        <div class="flex items-center gap-2 pt-0.5">
-          <button type="button" data-inv-checkin="short_term" class="flex-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-xs">&#10003; Check In</button>
-          <button type="button" data-inv-go-tab="investment-short-term" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Open &rarr;</button>
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[9.5px] font-mono text-slate-500 truncate"><span id="inv-rev-date-short_term">Last: Never</span> · <strong id="inv-rev-count-short_term">#0</strong></span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-inv-checkin="short_term" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold transition">&#10003; Check In</button>
+            <button type="button" data-inv-go-tab="investment-short-term" class="px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10.5px] font-semibold text-slate-600 transition">&rarr;</button>
+          </div>
         </div>
       </div>
     </div>
