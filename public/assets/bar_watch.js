@@ -20,10 +20,14 @@
   };
 
   function apiReq(method, body) {
+    const token = (window.localStorage && window.localStorage.getItem('quant_token')) || '';
     const opts = {
       method,
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     };
     if (body !== undefined) opts.body = JSON.stringify(body);
     return fetch('/api/bar-watch', opts).then((r) => r.json());
@@ -114,18 +118,10 @@
   }
 
   function alignToBdtHourStart(hh) {
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Dhaka',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour12: false,
-    }).formatToParts(now).reduce((acc, p) => { acc[p.type] = p.value; return acc; }, {});
-
-    const targetIso = `${parts.year}-${parts.month}-${parts.day}T${String(hh).padStart(2, '0')}:00:00+06:00`;
-    let startSec = Math.floor(new Date(targetIso).getTime() / 1000);
-    const nowSec = Math.floor(now.getTime() / 1000);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const bdtOffset = 6 * 3600;
+    const bdtMidnight = Math.floor((nowSec + bdtOffset) / 86400) * 86400 - bdtOffset;
+    let startSec = bdtMidnight + (Number(hh) * 3600);
     if (startSec > nowSec) {
       startSec -= 86400;
     }
@@ -317,12 +313,8 @@
     const btnNow = document.getElementById('bw-btn-now');
     if (btnNow) {
       btnNow.addEventListener('click', () => {
-        const bdtHour = parseInt(new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Dhaka',
-          hour: '2-digit',
-          hour12: false,
-        }).format(new Date()), 10);
-        state.checkInUnix = alignToBdtHourStart(Number.isFinite(bdtHour) ? bdtHour % 24 : new Date().getHours());
+        const nowSec = Math.floor(Date.now() / 1000);
+        state.checkInUnix = Math.floor(nowSec / 3600) * 3600;
         state.prevCounts = null;
         tick();
         pushToServer({ checkin_unix: state.checkInUnix });

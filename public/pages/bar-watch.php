@@ -73,7 +73,7 @@
       </form>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="bw-btn-now" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Check-In Now (Hour Start)</button>
+        <button type="button" id="bw-btn-now" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Check-In Now</button>
         <button type="button" id="bw-btn-clear" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition">Clear</button>
       </div>
     </div>
