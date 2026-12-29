@@ -7,7 +7,8 @@
       <div class="flex flex-wrap items-center gap-2.5 min-w-0">
         <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-mono text-[10px] font-extrabold uppercase tracking-wider">Bar Watch</span>
         <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">Real-Time Time &amp; Candle Matrix</h2>
-        <span id="bw-status-badge" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold uppercase text-slate-500">NO ACTIVE CHECK-IN</span>
+        <span id="bw-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold uppercase text-slate-500">STOPPED · NO CHECK-IN</span>
+        <span id="bw-save-feedback" class="hidden text-[11px] font-semibold text-emerald-700"></span>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
         <span id="bw-clock-bdt" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 font-mono text-[11px] font-semibold text-slate-700">BDT —</span>

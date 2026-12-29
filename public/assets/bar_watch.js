@@ -184,8 +184,8 @@
     if (!state.checkInUnix) {
       if (activePanel) activePanel.classList.add('hidden');
       if (statusBadge) {
-        statusBadge.textContent = 'NO ACTIVE CHECK-IN';
-        statusBadge.className = 'px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold uppercase text-slate-500';
+        statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>STOPPED · NO CHECK-IN</span>';
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold uppercase text-slate-500';
       }
       if (liveCandlesEl) liveCandlesEl.textContent = '—';
       if (liveElapsedEl) liveElapsedEl.textContent = '—';
@@ -199,8 +199,8 @@
 
     if (activePanel) activePanel.classList.remove('hidden');
     if (statusBadge) {
-      statusBadge.textContent = 'ACTIVE FEED ONLINE';
-      statusBadge.className = 'px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold uppercase text-emerald-700';
+      statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>RUNNING · SINCE ${fmtBdtTime12(state.checkInUnix)}</span>`;
+      statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold uppercase text-emerald-700';
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
@@ -264,7 +264,21 @@
     } catch (_) {}
   }
 
-  async function pushToServer(patch) {
+  function showFeedback(msg, isError) {
+    const el = document.getElementById('bw-save-feedback');
+    if (el) {
+      el.textContent = msg;
+      el.className = `text-[11px] font-semibold ${isError ? 'text-rose-600' : 'text-emerald-700'}`;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+    if (window.QuantApp && typeof window.QuantApp.showToast === 'function') {
+      window.QuantApp.showToast(msg, !!isError);
+    }
+  }
+
+  async function pushToServer(patch, feedbackMsg) {
     try {
       const res = await apiReq('POST', patch);
       if (res && res.success && res.data) {
@@ -274,8 +288,13 @@
         renderBellUI();
         renderTfButtons();
         tick();
+        if (feedbackMsg) showFeedback(feedbackMsg, false);
+      } else {
+        showFeedback((res && res.message) || 'Failed to save Bar Watch state', true);
       }
-    } catch (_) {}
+    } catch (err) {
+      showFeedback((err && err.message) || 'Network error saving Bar Watch', true);
+    }
   }
 
   function init() {
@@ -306,7 +325,7 @@
         state.checkInUnix = alignToBdtHourStart(hh);
         state.prevCounts = null;
         tick();
-        pushToServer({ checkin_unix: state.checkInUnix });
+        pushToServer({ checkin_unix: state.checkInUnix }, `✓ Running from ${fmtBdtTime12(state.checkInUnix)} BDT`);
       });
     }
 
@@ -317,7 +336,7 @@
         state.checkInUnix = Math.floor(nowSec / 3600) * 3600;
         state.prevCounts = null;
         tick();
-        pushToServer({ checkin_unix: state.checkInUnix });
+        pushToServer({ checkin_unix: state.checkInUnix }, `✓ Checked in · Running from ${fmtBdtTime12(state.checkInUnix)} BDT`);
       });
     }
 
@@ -327,7 +346,7 @@
         state.checkInUnix = null;
         state.prevCounts = null;
         tick();
-        pushToServer({ checkin_unix: null });
+        pushToServer({ checkin_unix: null }, 'Bar Watch cleared');
       });
     }
 
