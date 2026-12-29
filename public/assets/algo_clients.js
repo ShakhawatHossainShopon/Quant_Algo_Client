@@ -1697,10 +1697,14 @@
         const p = (ctx.openPos || [])[Number(b.dataset.acSnapOpen)];
         const c = ctx.client || {};
         if (!p) return;
+        const cTf = String(c.timeframe || 'M5').toUpperCase();
+        const emTf = (c.telemetry && c.telemetry.live_tracking && c.telemetry.live_tracking.entry_mod && c.telemetry.live_tracking.entry_mod.mss_tf)
+          || (cTf === 'M5' ? 'M1' : (cTf === 'M15' ? 'M3' : (cTf === 'H1' ? 'M15' : cTf)));
         window.LiveTrackingChart.openTradeSnapshotModal({
           source: 'algo',
           client_name: c.name || '',
           ticket: p.ticket,
+          position_ticket: p.ticket,
           symbol: p.symbol || c.symbol,
           side: p.direction,
           lot: p.lot,
@@ -1708,9 +1712,10 @@
           sl_price: p.sl,
           tp_price: p.tp,
           pnl: p.floating_pnl,
-          open_time_unix: p.open_time_unix || null,
+          open_time_unix: Number.isFinite(Number(p.open_time_unix)) ? Number(p.open_time_unix) : null,
+          reason: c.strategy_id || 'ALGO',
           status: 'OPEN',
-          timeframe: c.timeframe || 'M5',
+          timeframe: emTf,
         });
       });
     }
@@ -1783,22 +1788,30 @@
         const tr = (ctx.trades || [])[Number(b.dataset.acSnapHist)];
         const c = ctx.client || {};
         if (!tr) return;
+        const cTf = String(c.timeframe || 'M5').toUpperCase();
+        const emTf = (c.telemetry && c.telemetry.live_tracking && c.telemetry.live_tracking.entry_mod && c.telemetry.live_tracking.entry_mod.mss_tf)
+          || (cTf === 'M5' ? 'M1' : (cTf === 'M15' ? 'M3' : (cTf === 'H1' ? 'M15' : cTf)));
+        const posTk = tr.position_ticket || tr.position_id || 0;
         window.LiveTrackingChart.openTradeSnapshotModal({
           source: 'algo',
           client_name: c.name || '',
-          ticket: tr.deal_ticket || tr.position_id || 0,
+          ticket: tr.deal_ticket || posTk || 0,
+          position_ticket: posTk,
           symbol: tr.symbol || c.symbol,
           side: tr.direction,
           lot: tr.lot,
           entry_price: tr.entry_price,
-          sl_price: tr.sl,
-          tp_price: tr.tp,
+          sl_price: tr.sl_price ?? tr.sl ?? null,
+          tp_price: tr.tp_price ?? tr.tp ?? null,
           close_price: tr.exit_price,
           pnl: tr.pnl,
-          open_time_unix: tr.open_time_unix || tr.opened_at || null,
-          close_time_unix: tr.closed_at_unix || tr.closed_at || null,
+          open_time_unix: Number.isFinite(Number(tr.open_time_unix)) ? Number(tr.open_time_unix) : null,
+          close_time_unix: Number.isFinite(Number(tr.closed_at_unix)) ? Number(tr.closed_at_unix) : null,
+          open_time: tr.opened_at || null,
+          close_time: tr.closed_at || null,
+          reason: tr.reason || c.strategy_id || 'ALGO',
           status: 'CLOSED',
-          timeframe: c.timeframe || 'M5',
+          timeframe: emTf,
         });
       });
     }
