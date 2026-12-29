@@ -14,6 +14,7 @@ $routeToTab = [
     'capital-analytics'        => 'capital-analytics',
     'drawdown-control'         => 'drawdown-control',
     'bar-watch'                => 'bar-watch',
+    'notifications'            => 'notifications',
     'investment-home'           => 'investment-home',
     'investment-long-term'      => 'investment-long-term',
     'investment-analysis-long'  => 'investment-analysis-long',
@@ -67,6 +68,7 @@ $tabTitles = [
     'capital-analytics'        => 'Account Analytics',
     'drawdown-control'         => 'Drawdown Control',
     'bar-watch'                => 'Bar Watch',
+    'notifications'            => 'Notifications',
     'investment-home'           => 'Investment Home',
     'investment-long-term'      => 'Long-Term Portfolio',
     'investment-analysis-long'  => 'Long-Term Analysis & Simulator',
@@ -105,6 +107,7 @@ $tabToWorkspace = [
     'capital-analytics'     => 'capital',
     'drawdown-control'      => 'capital',
     'bar-watch'             => 'capital',
+    'notifications'         => 'capital',
     'algo-clients'          => 'algo',
     'algo-analytics'        => 'algo',
     'backtest'              => 'algo',
@@ -260,6 +263,11 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('bar-watch') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="bar-watch">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             <span>Bar Watch</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('notifications') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="notifications">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
+            <span>Notifications</span>
+            <span id="nav-notif-cnt" class="hidden ml-auto px-1.5 py-0.5 rounded-full bg-rose-600 text-white font-mono text-[9px] font-extrabold leading-none">0</span>
           </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-app-setup') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-app-setup">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -775,6 +783,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/capital-analytics.php'; ?>
       <?php require __DIR__ . '/pages/drawdown-control.php'; ?>
       <?php require __DIR__ . '/pages/bar-watch.php'; ?>
+      <?php require __DIR__ . '/pages/notifications.php'; ?>
       <?php require __DIR__ . '/pages/investment-home.php'; ?>
       <?php require __DIR__ . '/pages/investment-long-term.php'; ?>
       <?php require __DIR__ . '/pages/investment-analysis-long.php'; ?>
@@ -882,9 +891,9 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=70"></script>
+  <script src="/assets/app.js?v=71"></script>
   <script src="/assets/bar_watch.js?v=7"></script>
-  <script src="/assets/notifications.js?v=1"></script>
+  <script src="/assets/notifications.js?v=2"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>

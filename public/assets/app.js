@@ -1353,8 +1353,8 @@
     capital: {
       label: 'Capital',
       primaryTab: 'capital-allocation',
-      tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'capital-app-setup'],
-      sheetTabs: ['capital-forecast', 'capital-yearly', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'capital-app-setup'],
+      tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
+      sheetTabs: ['capital-forecast', 'capital-yearly', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
     },
     algo: {
       label: 'Algo',
@@ -1400,6 +1400,7 @@
     'capital-analytics': '/capital-analytics',
     'drawdown-control': '/drawdown-control',
     'bar-watch': '/bar-watch',
+    'notifications': '/notifications',
     'investment-home': '/investment-home',
     'investment-long-term': '/investment-long-term',
     'investment-analysis-long': '/investment-analysis-long',
@@ -1438,6 +1439,7 @@
     'capital-analytics': 'Account Analytics',
     'drawdown-control': 'Drawdown Control',
     'bar-watch': 'Bar Watch',
+    'notifications': 'Notifications',
     'investment-home': 'Investment Home',
     'investment-long-term': 'Long-Term Portfolio',
     'investment-analysis-long': 'Long-Term Analysis & Simulator',
@@ -1476,6 +1478,7 @@
     'capital-analytics',
     'drawdown-control',
     'bar-watch',
+    'notifications',
   ]);
   const INVEST_TABS = new Set([
     'investment-home',
@@ -1625,7 +1628,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — LyQuant`;
 
-    ['capital-app-setup', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
+    ['capital-app-setup', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });
