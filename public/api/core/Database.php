@@ -3356,11 +3356,11 @@ class Database
         $appCfg = $this->getAppCapitalSetup();
         $fixed = $appCfg['fixed_app_capital_usd'];
         $isFixed = ($fixed !== null && $fixed > 0.0);
-        $baseCap = $isFixed ? round(min($fixed, $mt5Balance), 2) : round($mt5Balance, 2);
+        $baseCap = $isFixed ? round($fixed, 2) : round($mt5Balance, 2);
         $ledgerTotals = $this->getCapitalLedgerTotals();
         $bucketToReserve = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
         $effectiveCap = $isFixed
-            ? round(min($mt5Balance, $baseCap + $bucketToReserve), 2)
+            ? round($baseCap + $bucketToReserve, 2)
             : round($mt5Balance, 2);
         $budgets = $this->getDepartmentBudgets();
         $totalBudgeted = round(

@@ -113,10 +113,10 @@ class CapitalController
         $cfg = $this->db->getAppCapitalSetup();
         $fixed = $cfg['fixed_app_capital_usd'];
         $isFixed = ($fixed !== null && $fixed > 0.0);
-        $baseCap = $isFixed ? round(min($fixed, $mt5Balance), 2) : round($mt5Balance, 2);
+        $baseCap = $isFixed ? round($fixed, 2) : round($mt5Balance, 2);
         $bucketToReserve = round((float)($ledgerTotals['bucket_to_reserve'] ?? 0.0), 2);
         $effectiveCap = $isFixed
-            ? round(min($mt5Balance, $baseCap + $bucketToReserve), 2)
+            ? round($baseCap + $bucketToReserve, 2)
             : round(max(0.0, $mt5Balance - $bucketHeldUsd), 2);
 
         return [
@@ -527,7 +527,8 @@ class CapitalController
         $marginUsagePct = $mt5Equity > 0 ? round(($mt5['margin'] / $mt5Equity) * 100.0, 2) : 0.0;
         $marginLevelPct = $mt5['margin'] > 0 ? round(($mt5Equity / $mt5['margin']) * 100.0, 1) : null;
         $floatingDdPct = ($mt5Balance > 0 && $mt5Floating < 0) ? round((abs($mt5Floating) / $mt5Balance) * 100.0, 2) : 0.0;
-        $overBudgetUsd = round(max(0.0, $totalBudgeted - $mt5Balance), 2);
+        $overBudgetCap = $appSetupInfo['is_fixed_active'] ? (float)$appSetupInfo['effective_trading_capital_usd'] : $mt5Balance;
+        $overBudgetUsd = round(max(0.0, $totalBudgeted - $overBudgetCap), 2);
         $totalActiveRiskUsd = round($algoUsedValuation + $invHeldRisk + $hedgeHeldRisk + max(0.0, $manualAllocated - max(0.0, $manualBudget - $manualAllocated)), 2);
         $totalHeldAcrossDesks = round($algoUsedValuation + $manualValEq + $invHeldRisk + $hedgeHeldRisk, 2);
         $totalExposurePct = $mt5Equity > 0 ? round(min(200.0, ($totalHeldAcrossDesks / $mt5Equity) * 100.0), 1) : 0.0;
@@ -941,7 +942,7 @@ class CapitalController
             } else {
                 $curSetup = $this->db->getAppCapitalSetup();
                 if (!empty($curSetup['fixed_app_capital_usd'])) {
-                    $capForRatio = min((float)$curSetup['fixed_app_capital_usd'], $mt5Balance);
+                    $capForRatio = (float)$curSetup['fixed_app_capital_usd'];
                 }
             }
 
@@ -1095,7 +1096,7 @@ class CapitalController
         $propCfg = $this->db->getPropHypothesisSettings();
         $propDdPct = (float)($propCfg['dd_pct'] ?? 10.0);
         $riskBase = !empty($appSetup['fixed_app_capital_usd'])
-            ? min((float)$appSetup['fixed_app_capital_usd'], $mt5['balance'])
+            ? (float)$appSetup['fixed_app_capital_usd']
             : $mt5['balance'];
         $notionalSize = $propDdPct > 0 ? round($riskBase / ($propDdPct / 100.0), 2) : 0.0;
 
