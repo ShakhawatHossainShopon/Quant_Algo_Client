@@ -4,7 +4,7 @@
   const st = {
     open: false,
     eventsBound: false,
-    filter: 'all',
+    filter: 'interested',
     tradingDay: '',
     nextResetUnix: 0,
     clockOffsetSec: 0,
@@ -90,7 +90,8 @@
     if (!sec || !grid) return;
 
     const interested = st.assets.filter((a) => a.daily_status === 'interested');
-    if (!interested.length) {
+    // Avoid duplicate cards when already viewing the Interested tab directly
+    if (!interested.length || st.filter === 'interested') {
       sec.classList.add('hidden');
       grid.innerHTML = '';
       return;
@@ -119,15 +120,16 @@
   }
 
   function renderFilterButtons(counts) {
+    const activeAllCount = Math.max(0, counts.total - counts.not_interested);
     const labels = {
-      all: `All (${counts.total})`,
-      pending: `Pending (${counts.pending})`,
       interested: `Interested (${counts.interested})`,
+      all: `All (${activeAllCount})`,
+      pending: `Pending (${counts.pending})`,
       traded: `Traded (${counts.traded})`,
       not_interested: `Not Interested Today (${counts.not_interested})`,
     };
     document.querySelectorAll('.mw-flt-btn').forEach((btn) => {
-      const f = btn.getAttribute('data-mw-filter') || 'all';
+      const f = btn.getAttribute('data-mw-filter') || 'interested';
       btn.textContent = labels[f] || f;
       if (f === st.filter) {
         btn.className = 'mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-900 text-white transition';
@@ -142,8 +144,9 @@
     if (!wrap) return;
 
     const total = st.assets.length;
+    // In "All", exclude "not_interested" assets (show Interested, Pending & Traded only)
     const filtered = st.filter === 'all'
-      ? st.assets
+      ? st.assets.filter((a) => a.daily_status !== 'not_interested')
       : st.assets.filter((a) => a.daily_status === st.filter);
 
     if (!total) {
@@ -157,7 +160,17 @@
     }
 
     if (!filtered.length) {
-      wrap.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 font-mono">No assets in this filter.</div>`;
+      const activeCnt = st.assets.filter((a) => a.daily_status !== 'not_interested').length;
+      if (st.filter === 'interested' && activeCnt > 0) {
+        wrap.innerHTML = `
+          <div class="p-7 text-center space-y-2.5">
+            <div class="text-xs font-bold text-slate-600">No assets marked Interested yet today</div>
+            <button type="button" data-mw-filter="all" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">View All Active Assets (${activeCnt}) &rarr;</button>
+          </div>
+        `;
+      } else {
+        wrap.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 font-mono">No assets in this filter.</div>`;
+      }
       return;
     }
 

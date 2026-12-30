@@ -75,13 +75,13 @@
     <div id="mw-focus-grid" class="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
   </section>
 
-  <!-- Section 2: All My Assets — Daily Scan Board -->
+  <!-- Section 2: Daily Scan Board -->
   <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70">
       <div class="flex flex-wrap items-center gap-1" id="mw-filter-bar">
-        <button type="button" data-mw-filter="all" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-900 text-white transition">All</button>
+        <button type="button" data-mw-filter="interested" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-900 text-white transition">Interested</button>
+        <button type="button" data-mw-filter="all" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 transition">All</button>
         <button type="button" data-mw-filter="pending" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 transition">Pending</button>
-        <button type="button" data-mw-filter="interested" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 transition">Interested</button>
         <button type="button" data-mw-filter="traded" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 transition">Traded</button>
         <button type="button" data-mw-filter="not_interested" class="mw-flt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 transition">Not Interested Today</button>
       </div>
