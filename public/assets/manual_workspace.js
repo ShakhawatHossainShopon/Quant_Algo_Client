@@ -99,6 +99,7 @@
     sec.classList.remove('hidden');
     if (pill) pill.textContent = `${interested.length} Selected`;
 
+    const isAllTab = st.filter === 'all';
     grid.innerHTML = interested.map((a) => {
       const hasTv = Boolean(a.tv_url);
       return `
@@ -111,9 +112,8 @@
             <button type="button" data-mw-view-sym="${esc(a.symbol)}" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10.5px] font-bold transition">View Now</button>
             ${hasTv
               ? `<a href="${esc(a.tv_url)}" target="_blank" rel="noopener noreferrer" data-mw-tv="${esc(a.id)}" class="px-2 py-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition">TV &#8599;</a>`
-              : `<button type="button" data-mw-tv-edit="${esc(a.symbol)}" class="px-2 py-1 rounded-md border border-dashed border-sky-300 bg-sky-50/50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition" title="Add TradingView link">+ TV</button>`}
+              : (isAllTab ? `<button type="button" data-mw-tv-edit="${esc(a.symbol)}" class="px-2 py-1 rounded-md border border-dashed border-sky-300 bg-sky-50/50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition" title="Add TradingView link">+ TV</button>` : '')}
             <button type="button" data-mw-status-sym="${esc(a.symbol)}" data-mw-status-val="traded" class="px-2 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold transition">&#10003; Traded</button>
-            <button type="button" data-mw-status-sym="${esc(a.symbol)}" data-mw-status-val="pending" class="px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10.5px] font-bold transition" title="Back to Pending">&times;</button>
           </div>
         </div>
       `;
@@ -182,6 +182,7 @@
       ? [...filtered].sort((a, b) => (orderRank[a.daily_status] ?? 9) - (orderRank[b.daily_status] ?? 9))
       : filtered;
 
+    const isAllTab = st.filter === 'all';
     wrap.innerHTML = sorted.map((a) => {
       const ds = a.daily_status || 'pending';
       const isNot = ds === 'not_interested';
@@ -209,6 +210,16 @@
         ? 'bg-emerald-50/30'
         : (isTrd ? 'bg-indigo-50/25' : (isNot ? 'bg-slate-50/70 opacity-65 hover:opacity-100' : 'bg-white'));
 
+      const tvControls = a.tv_url
+        ? `<a href="${esc(a.tv_url)}" target="_blank" rel="noopener noreferrer" data-mw-tv="${esc(a.id)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition">TV &#8599;</a>${
+            isAllTab
+              ? `<button type="button" data-mw-tv-edit="${esc(a.symbol)}" class="px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold transition" title="Edit TradingView link">&#9998;</button>`
+              : ''
+          }`
+        : (isAllTab
+            ? `<button type="button" data-mw-tv-edit="${esc(a.symbol)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-dashed border-sky-300 bg-sky-50/50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition" title="Add TradingView chart link">+ TV Link</button>`
+            : '');
+
       return `
         <div class="px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 transition ${rowBg}">
           <!-- Asset, Manual Chart & TradingView Link -->
@@ -219,10 +230,7 @@
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <button type="button" data-mw-view-sym="${esc(a.symbol)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10.5px] font-bold transition" title="Open ${esc(a.symbol)} in Manual Trade chart">View Now</button>
-              ${a.tv_url
-                ? `<a href="${esc(a.tv_url)}" target="_blank" rel="noopener noreferrer" data-mw-tv="${esc(a.id)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition">TV &#8599;</a>
-                   <button type="button" data-mw-tv-edit="${esc(a.symbol)}" class="px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[10px] font-bold transition" title="Edit TradingView link">&#9998;</button>`
-                : `<button type="button" data-mw-tv-edit="${esc(a.symbol)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-dashed border-sky-300 bg-sky-50/50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition" title="Add TradingView chart link">+ TV Link</button>`}
+              ${tvControls}
             </div>
           </div>
 
@@ -420,6 +428,7 @@
       const fltBtn = e.target.closest('[data-mw-filter]');
       if (fltBtn) {
         st.filter = fltBtn.getAttribute('data-mw-filter') || 'interested';
+        if (st.filter !== 'all') closeTvForm();
         renderAll();
         return;
       }
