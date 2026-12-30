@@ -1365,8 +1365,8 @@
     manual: {
       label: 'Manual',
       primaryTab: 'manual-trade',
-      tabs: ['manual-trade', 'manual-analytics', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
-      sheetTabs: ['trigger-radar', 'risk-models', 'daily-drawdown'],
+      tabs: ['manual-trade', 'manual-analytics', 'trigger-radar', 'manual-workspace', 'market-analysis', 'risk-models', 'daily-drawdown'],
+      sheetTabs: ['trigger-radar', 'manual-workspace', 'risk-models', 'daily-drawdown'],
     },
     invest: {
       label: 'Invest',
@@ -1417,6 +1417,7 @@
     'manual-trade': '/manual-trade',
     'manual-analytics': '/manual-analytics',
     'trigger-radar': '/trigger-radar',
+    'manual-workspace': '/manual-workspace',
     'algo-clients': '/algo-clients',
     'algo-analytics': '/algo-analytics',
     'backtest': '/backtest',
@@ -1456,6 +1457,7 @@
     'manual-trade': 'Manual Trade',
     'manual-analytics': 'Manual Analytics',
     'trigger-radar': 'Trigger Radar',
+    'manual-workspace': 'Daily Workspace',
     'algo-clients': 'Algo Clients',
     'algo-analytics': 'Algo Analytics',
     'backtest': 'Backtest Engine',
@@ -1595,6 +1597,7 @@
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualOpen === 'function') window.CapitalAnalyticsUI.onManualOpen();
     }
     if (tab === 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarOpen === 'function') window.ManualTradeUI.onRadarOpen();
+    if (tab === 'manual-workspace' && window.ManualWorkspaceUI && typeof window.ManualWorkspaceUI.onOpen === 'function') window.ManualWorkspaceUI.onOpen();
     if (tab === 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onOpen();
     if (tab === 'algo-analytics' && window.AlgoAnalyticsUI) window.AlgoAnalyticsUI.onOpen();
     if (tab === 'backtest' && window.BacktestUI) window.BacktestUI.onOpen();
@@ -1641,6 +1644,8 @@
     if (mtaTabEl) mtaTabEl.classList.toggle('hidden', validTab !== 'manual-analytics');
     const trTabEl = document.getElementById('tab-trigger-radar');
     if (trTabEl) trTabEl.classList.toggle('hidden', validTab !== 'trigger-radar');
+    const mwTabEl = document.getElementById('tab-manual-workspace');
+    if (mwTabEl) mwTabEl.classList.toggle('hidden', validTab !== 'manual-workspace');
     document.getElementById('tab-algo-clients').classList.toggle('hidden', validTab !== 'algo-clients');
     const aaTabEl = document.getElementById('tab-algo-analytics');
     if (aaTabEl) aaTabEl.classList.toggle('hidden', validTab !== 'algo-analytics');
@@ -1660,6 +1665,7 @@
       if (window.CapitalAnalyticsUI && typeof window.CapitalAnalyticsUI.onManualLeave === 'function') window.CapitalAnalyticsUI.onManualLeave();
     }
     if (validTab !== 'trigger-radar' && window.ManualTradeUI && typeof window.ManualTradeUI.onRadarLeave === 'function') window.ManualTradeUI.onRadarLeave();
+    if (validTab !== 'manual-workspace' && window.ManualWorkspaceUI && typeof window.ManualWorkspaceUI.onLeave === 'function') window.ManualWorkspaceUI.onLeave();
     if (validTab !== 'algo-clients' && window.AlgoClientsUI) window.AlgoClientsUI.onLeave();
     if (validTab !== 'algo-analytics' && window.AlgoAnalyticsUI) window.AlgoAnalyticsUI.onLeave();
     if (validTab !== 'console' && window.ConsoleUI) window.ConsoleUI.onLeave();

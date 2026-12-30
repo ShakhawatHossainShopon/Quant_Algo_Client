@@ -30,6 +30,7 @@ require_once __DIR__ . '/controllers/InvestmentController.php';
 require_once __DIR__ . '/controllers/HedgeController.php';
 require_once __DIR__ . '/controllers/BarWatchController.php';
 require_once __DIR__ . '/controllers/NotificationController.php';
+require_once __DIR__ . '/controllers/ManualWorkspaceController.php';
 
 function json_response(bool $success, $data = null, string $message = 'OK', int $statusCode = 200): void {
     http_response_code($statusCode);
@@ -118,6 +119,7 @@ try {
     $hedgeCtrl = new HedgeController($db);
     $barWatchCtrl = new BarWatchController($db);
     $notifCtrl = new NotificationController($db);
+    $manualWsCtrl = new ManualWorkspaceController($db);
 
     if (preg_match('#^/capital/ledger/(\d+)/confirm$#', $path, $m)) {
         if ($method === 'POST') {
@@ -351,6 +353,23 @@ try {
         case 'POST /investment/review-checkin':
             require_admin($db, $body);
             $invCtrl->reviewCheckin($body);
+
+        // Manual Daily Workspace (3:00 AM BDT auto-reset, Bias preserved)
+        case 'GET /manual-workspace':
+            require_admin($db, $body);
+            $manualWsCtrl->getWorkspace();
+        case 'POST /manual-workspace/asset':
+            require_admin($db, $body);
+            $manualWsCtrl->saveAsset($body);
+        case 'POST /manual-workspace/status':
+            require_admin($db, $body);
+            $manualWsCtrl->updateStatus($body);
+        case 'POST /manual-workspace/delete':
+            require_admin($db, $body);
+            $manualWsCtrl->deleteAsset($body);
+        case 'POST /manual-workspace/reset-today':
+            require_admin($db, $body);
+            $manualWsCtrl->resetToday();
         case 'POST /investment/simulate':
             require_admin($db, $body);
             $invCtrl->simulate($body);
