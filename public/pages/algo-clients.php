@@ -456,7 +456,7 @@
               <span class="font-semibold text-slate-700">PDH/PDL</span>
             </label>
             <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">
-              <input type="checkbox" id="ac-lt-f-trades" class="accent-indigo-600" />
+              <input type="checkbox" id="ac-lt-f-trades" class="accent-indigo-600" checked />
               <span class="font-semibold text-slate-700">Trades</span>
             </label>
             <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200" title="NY Time Kill Zones High/Low (Asian, London, NY, London Close)">

@@ -534,27 +534,34 @@
                 const ts = self._chart.timeScale();
                 const series = self._series;
                 self._positions.forEach((prim) => {
-                  const x1 = ts.logicalToCoordinate(prim.idx1);
+                  const x1Raw = ts.logicalToCoordinate(prim.idx1);
                   const x2Raw = ts.logicalToCoordinate(prim.idx2);
                   const yEntry = series.priceToCoordinate(prim.entry);
-                  const ySl = series.priceToCoordinate(prim.sl);
-                  const yTp = series.priceToCoordinate(prim.tp);
-                  if (x1 === null || x2Raw === null || yEntry === null || ySl === null || yTp === null) return;
-                  const spanW = Math.max(16, x2Raw - x1);
-                  const xEnd = x1 + spanW;
-                  if (xEnd < -10 || x1 > w + 10) return;
+                  const ySl = prim.sl > 0 ? series.priceToCoordinate(prim.sl) : null;
+                  const yTp = prim.tp > 0 ? series.priceToCoordinate(prim.tp) : null;
+                  if (x1Raw === null || x2Raw === null || yEntry === null) return;
+                  if (ySl === null && yTp === null) return;
+                  const spanRaw = Math.max(18, x2Raw - x1Raw);
+                  const xEndRaw = x1Raw + spanRaw;
+                  if (xEndRaw < -10 || x1Raw > w + 10) return;
+                  const x1 = Math.max(0, x1Raw);
+                  const xEnd = Math.min(w, xEndRaw);
+                  const spanW = Math.max(6, xEnd - x1);
 
                   ctx.save();
-                  ctx.fillStyle = 'rgba(8, 153, 129, 0.16)';
-                  ctx.fillRect(x1, Math.min(yEntry, yTp), spanW, Math.max(2, Math.abs(yTp - yEntry)));
-                  ctx.fillStyle = 'rgba(242, 54, 69, 0.16)';
-                  ctx.fillRect(x1, Math.min(yEntry, ySl), spanW, Math.max(2, Math.abs(ySl - yEntry)));
+                  if (yTp !== null) {
+                    ctx.fillStyle = 'rgba(8, 153, 129, 0.16)';
+                    ctx.fillRect(x1, Math.min(yEntry, yTp), spanW, Math.max(2, Math.abs(yTp - yEntry)));
+                  }
+                  if (ySl !== null) {
+                    ctx.fillStyle = 'rgba(242, 54, 69, 0.16)';
+                    ctx.fillRect(x1, Math.min(yEntry, ySl), spanW, Math.max(2, Math.abs(ySl - yEntry)));
+                  }
 
-                  [
-                    [yTp, 'rgba(8, 153, 129, 0.85)'],
-                    [ySl, 'rgba(242, 54, 69, 0.85)'],
-                    [yEntry, 'rgba(79, 70, 229, 0.85)'],
-                  ].forEach(([yy, col]) => {
+                  const hLines = [[yEntry, 'rgba(79, 70, 229, 0.85)']];
+                  if (yTp !== null) hLines.push([yTp, 'rgba(8, 153, 129, 0.85)']);
+                  if (ySl !== null) hLines.push([ySl, 'rgba(242, 54, 69, 0.85)']);
+                  hLines.forEach(([yy, col]) => {
                     ctx.strokeStyle = col;
                     ctx.lineWidth = 1.2;
                     ctx.beginPath();
@@ -569,14 +576,16 @@
                     : `${dirLabel} ${prim.pnl >= 0 ? '+' : ''}$${Number(prim.pnl || 0).toFixed(2)}`;
                   ctx.font = 'bold 10px JetBrains Mono, monospace';
                   const tw = ctx.measureText(tag).width + 10;
-                  const rawBadgeY = prim.direction === 'BUY' ? (yTp - 19) : (yTp + 4);
+                  const anchorY = yTp !== null ? yTp : yEntry;
+                  const rawBadgeY = prim.direction === 'BUY' ? (anchorY - 19) : (anchorY + 4);
                   const badgeY = Math.max(4, Math.min(h - 21, rawBadgeY));
+                  const badgeX = Math.max(2, Math.min(w - tw - 2, x1));
                   ctx.fillStyle = prim.isOpen ? 'rgba(79, 70, 229, 0.92)' : ((prim.pnl ?? 1) >= 0 ? 'rgba(8, 153, 129, 0.90)' : 'rgba(242, 54, 69, 0.90)');
                   ctx.beginPath();
-                  ctx.roundRect(x1, badgeY, tw, 16, 3);
+                  ctx.roundRect(badgeX, badgeY, tw, 16, 3);
                   ctx.fill();
                   ctx.fillStyle = '#ffffff';
-                  ctx.fillText(tag, x1 + 5, badgeY + 11.5);
+                  ctx.fillText(tag, badgeX + 5, badgeY + 11.5);
                   ctx.restore();
                 });
               });
@@ -869,32 +878,42 @@
     const curTime = candles[lastIdx].time;
     const posList = [];
     (openPositions || []).forEach((op) => {
-      if (!op.entry_price || !op.sl || !op.tp) return;
-      const tUnix = Number(op.open_time_unix || curTime);
+      const entry = Number(op.entry_price ?? op.entry ?? 0);
+      const sl = Number(op.sl ?? op.sl_price ?? 0);
+      const tp = Number(op.tp ?? op.tp_price ?? 0);
+      if (!(entry > 0) || (!(sl > 0) && !(tp > 0))) return;
+      const rawOpenU = Number(op.open_time_unix || 0);
+      const parsedIsoU = op.opened_at ? Math.floor(Date.parse(op.opened_at) / 1000) : 0;
+      const tUnix = (Number.isFinite(rawOpenU) && rawOpenU > 0)
+        ? rawOpenU
+        : ((Number.isFinite(parsedIsoU) && parsedIsoU > 0) ? parsedIsoU : curTime);
       posList.push({
         idx1: Math.max(0, timeToLogicalIdx(candles, tUnix, tfSec)),
         idx2: lastIdx + 4,
-        entry: Number(op.entry_price),
-        sl: Number(op.sl),
-        tp: Number(op.tp),
-        direction: op.direction,
-        pnl: Number(op.floating_pnl || 0),
+        entry,
+        sl,
+        tp,
+        direction: String(op.direction || '').toUpperCase(),
+        pnl: Number(op.floating_pnl ?? op.pnl ?? 0),
         isOpen: true,
       });
     });
     const minT = candles[0].time;
     (closedTrades || []).slice(0, 15).forEach((tr) => {
-      if (!tr.entry_price || !tr.sl_price || !tr.tp_price) return;
+      const entry = Number(tr.entry_price ?? tr.entry ?? 0);
+      const sl = Number(tr.sl_price ?? tr.sl ?? 0);
+      const tp = Number(tr.tp_price ?? tr.tp ?? 0);
+      if (!(entry > 0) || (!(sl > 0) && !(tp > 0))) return;
       const tOpen = Math.floor(Date.parse(tr.opened_at || tr.closed_at) / 1000);
       const tClose = Math.floor(Date.parse(tr.closed_at) / 1000);
       if (!Number.isFinite(tOpen) || tClose < minT) return;
       posList.push({
         idx1: Math.max(0, timeToLogicalIdx(candles, tOpen, tfSec)),
         idx2: Math.max(1, timeToLogicalIdx(candles, tClose, tfSec)),
-        entry: Number(tr.entry_price),
-        sl: Number(tr.sl_price),
-        tp: Number(tr.tp_price),
-        direction: tr.direction,
+        entry,
+        sl,
+        tp,
+        direction: String(tr.direction || '').toUpperCase(),
         pnl: Number(tr.pnl || 0),
         isOpen: false,
       });
@@ -1023,6 +1042,48 @@
       }
     }
 
+    if (Array.isArray(h._openPosLines)) {
+      h._openPosLines.forEach((ln) => { try { h.candleSeries.removePriceLine(ln); } catch (_) {} });
+    }
+    h._openPosLines = [];
+    (opts.openPositionLines || []).forEach((op) => {
+      const entryPx = Number(op.entry_price ?? op.entry ?? 0);
+      const slPx = Number(op.sl ?? op.sl_price ?? 0);
+      const tpPx = Number(op.tp ?? op.tp_price ?? 0);
+      const dir = String(op.direction || '').toUpperCase();
+      const tk = op.ticket ? ` #${op.ticket}` : '';
+      if (entryPx > 0) {
+        h._openPosLines.push(h.candleSeries.createPriceLine({
+          price: entryPx,
+          color: '#4f46e5',
+          lineWidth: 2,
+          lineStyle: 0,
+          axisLabelVisible: true,
+          title: `POS${tk} ${dir}`,
+        }));
+      }
+      if (slPx > 0) {
+        h._openPosLines.push(h.candleSeries.createPriceLine({
+          price: slPx,
+          color: '#be123c',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `SL${tk}`,
+        }));
+      }
+      if (tpPx > 0) {
+        h._openPosLines.push(h.candleSeries.createPriceLine({
+          price: tpPx,
+          color: '#047857',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `TP${tk}`,
+        }));
+      }
+    });
+
     h.zonesPrim.setZones(opts.zones || []);
     if (h.posPrim) h.posPrim.setPositions(opts.positions || []);
 
@@ -1044,7 +1105,7 @@
     });
   }
 
-  function renderMtfRail(lt, filters, symbolChanged) {
+  function renderMtfRail(lt, filters, symbolChanged, openPositions) {
     const rail = document.getElementById('ac-tracking-mtf-rail');
     if (!rail) return;
     const panes = Array.isArray(lt.mtf_panes) ? lt.mtf_panes : [];
@@ -1078,7 +1139,7 @@
         .join('');
       panes.forEach((p) => {
         const el = document.getElementById(`ac-lt-mtf-chart-${p.timeframe}`);
-        if (el) ltState.mtf[p.timeframe] = createChartHandle(el, 142, 6, false);
+        if (el) ltState.mtf[p.timeframe] = createChartHandle(el, 142, 6, true);
       });
       ltState.mtfOrderKey = orderKey;
     }
@@ -1093,13 +1154,14 @@
       if (pxEl) pxEl.textContent = fmtPx(lastBar.close);
       const tfSec = Number(p.timeframe_seconds || 300);
       const zones = buildZonesList(cList, tfSec, p.analysis_primitives, p.strategy_primitives, { ...filters, showKillZones: false });
+      const mtfPos = filters.showTrades ? buildPositionsList(cList, tfSec, openPositions, []) : [];
       const badgeEl = document.getElementById(`ac-lt-mtf-badge-${p.timeframe}`);
       if (badgeEl) badgeEl.textContent = `${zones.length} overlay${zones.length === 1 ? '' : 's'}`;
       updateChartPane(h, {
         candles: cList,
         series: p.series || [],
         zones,
-        positions: [],
+        positions: mtfPos,
         d1Bias: lt.d1_bias,
         showD1: filters.showD1 && (p.timeframe === 'D1' || p.timeframe === 'H1'),
         entryMod: (lt.entry_mod && (!lt.entry_mod.mss_tf || p.timeframe === lt.entry_mod.mss_tf)) ? lt.entry_mod : null,
@@ -1182,14 +1244,21 @@
     if (mainTfEl) mainTfEl.textContent = `${lt.symbol || ''} · ${activeTf} ${activeRole}`;
     if (mainCloseEl) mainCloseEl.textContent = `Last ${fmtPx(lastBar.close)} (${activeCandles.length} bars)`;
 
+    const symUpper = String(lt.symbol || '').toUpperCase();
+    const symOpenPos = (openPositions || []).filter(
+      (op) => !symUpper || !op.symbol || String(op.symbol).toUpperCase() === symUpper
+    );
     const zones = buildZonesList(activeCandles, activeTfSec, activeAnalysisPrims, activeStrategyPrims, filters);
-    const positions = filters.showTrades ? buildPositionsList(activeCandles, activeTfSec, openPositions, closedTrades) : [];
+    const positions = filters.showTrades
+      ? buildPositionsList(activeCandles, activeTfSec, symOpenPos, closedTrades)
+      : [];
 
     updateChartPane(ltState.main, {
       candles: activeCandles,
       series: activeSeries,
       zones,
       positions,
+      openPositionLines: filters.showTrades ? symOpenPos : [],
       d1Bias: lt.d1_bias,
       showD1: filters.showD1,
       entryMod: lt.entry_mod || null,
@@ -1199,7 +1268,7 @@
       symbolChanged: tfViewChanged,
     });
 
-    renderMtfRail(lt, filters, symbolChanged);
+    renderMtfRail(lt, filters, symbolChanged, symOpenPos);
 
     ltState.lastSymbol = lt.symbol;
     ltState.lastTf = lt.timeframe;
