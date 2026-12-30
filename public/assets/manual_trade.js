@@ -4995,6 +4995,32 @@
     onTick() {
       if ((ui.open || ui.radarOpen) && !ui.drag) fetchSnapshot();
     },
+    async openSymbol(rawSym) {
+      const clean = String(rawSym || '').trim().toUpperCase();
+      if (window.QuantShared && typeof window.QuantShared.switchToTab === 'function') {
+        window.QuantShared.switchToTab('manual-trade');
+      } else {
+        const navBtn = document.querySelector('[data-tab="manual-trade"]');
+        if (navBtn) navBtn.click();
+      }
+      if (!clean) return;
+      const snap = ui.snapshot || {};
+      const wl = Array.isArray(snap.watchlist) ? snap.watchlist : [];
+      const baseOf = (s) => {
+        const u = String(s || '').trim().toUpperCase();
+        return (u.length > 4 && (u.endsWith('M') || u.endsWith('C'))) ? u.slice(0, -1) : u;
+      };
+      const cleanBase = baseOf(clean);
+      const matched =
+        wl.find((w) => String(w).toUpperCase() === clean) ||
+        wl.find((w) => baseOf(w) === cleanBase) ||
+        wl.find((w) => baseOf(w).startsWith(cleanBase) || cleanBase.startsWith(baseOf(w))) ||
+        clean;
+      const curSym = String(snap.active_symbol || '').toUpperCase();
+      if (String(matched).toUpperCase() !== curSym) {
+        await triggerActiveSwitch(matched, snap.active_mode || 'intraday', true);
+      }
+    },
     _debugState: () => ui,
   };
 })();

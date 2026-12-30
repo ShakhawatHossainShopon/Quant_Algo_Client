@@ -913,7 +913,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="/assets/app.js?v=72"></script>
   <script src="/assets/bar_watch.js?v=7"></script>
   <script src="/assets/notifications.js?v=2"></script>
-  <script src="/assets/manual_workspace.js?v=2"></script>
+  <script src="/assets/manual_workspace.js?v=3"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>
@@ -922,7 +922,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="/assets/hedge.js?v=8"></script>
   <script src="/assets/backtest.js?v=42"></script>
   <script src="/assets/live_tracking_chart.js?v=32"></script>
-  <script src="/assets/manual_trade.js?v=54"></script>
+  <script src="/assets/manual_trade.js?v=55"></script>
   <script src="/assets/algo_clients.js?v=54"></script>
   <script src="/assets/console.js?v=35"></script>
   <script>

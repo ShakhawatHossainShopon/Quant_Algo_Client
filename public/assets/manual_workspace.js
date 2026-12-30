@@ -108,6 +108,7 @@
             ${biasBadgeHtml(a.bias)}
           </div>
           <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-mw-view-sym="${esc(a.symbol)}" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10.5px] font-bold transition">View Now</button>
             ${hasTv
               ? `<a href="${esc(a.tv_url)}" target="_blank" rel="noopener noreferrer" data-mw-tv="${esc(a.id)}" class="px-2 py-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition">TV &#8599;</a>`
               : ''}
@@ -209,15 +210,18 @@
 
       return `
         <div class="px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 transition ${rowBg}">
-          <!-- Asset & TradingView Link -->
-          <div class="flex items-center justify-between lg:justify-start gap-2.5 min-w-0 lg:w-52 shrink-0">
-            <div class="flex items-center gap-2 min-w-0">
+          <!-- Asset, Manual Chart & TradingView Link -->
+          <div class="flex items-center justify-between lg:justify-start gap-2 min-w-0 lg:w-72 shrink-0">
+            <div class="flex items-center gap-1.5 min-w-0">
               <strong class="font-mono text-xs sm:text-sm font-extrabold text-slate-900 truncate">${esc(a.symbol)}</strong>
               ${viewed ? '<span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[9px] font-mono font-bold text-sky-700">Viewed</span>' : ''}
             </div>
-            ${a.tv_url
-              ? `<a href="${esc(a.tv_url)}" target="_blank" rel="noopener noreferrer" data-mw-tv="${esc(a.id)}" class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition">TradingView &#8599;</a>`
-              : `<span class="shrink-0 text-[10px] font-mono text-slate-400">No TV link</span>`}
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-mw-view-sym="${esc(a.symbol)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10.5px] font-bold transition" title="Open ${esc(a.symbol)} in Manual Trade chart">View Now</button>
+              ${a.tv_url
+                ? `<a href="${esc(a.tv_url)}" target="_blank" rel="noopener noreferrer" data-mw-tv="${esc(a.id)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10.5px] font-bold transition">TV &#8599;</a>`
+                : ''}
+            </div>
           </div>
 
           <!-- Persistent Bias (Never resets at 3 AM) -->
@@ -392,6 +396,17 @@
       if (fltBtn) {
         st.filter = fltBtn.getAttribute('data-mw-filter') || 'all';
         renderAll();
+        return;
+      }
+
+      const viewBtn = e.target.closest('[data-mw-view-sym]');
+      if (viewBtn) {
+        const sym = viewBtn.getAttribute('data-mw-view-sym') || '';
+        if (window.ManualTradeUI && typeof window.ManualTradeUI.openSymbol === 'function') {
+          window.ManualTradeUI.openSymbol(sym);
+        } else if (S().switchToTab) {
+          S().switchToTab('manual-trade');
+        }
         return;
       }
 
