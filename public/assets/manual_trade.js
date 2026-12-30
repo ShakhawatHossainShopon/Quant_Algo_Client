@@ -6,7 +6,7 @@
     loading: false,
     apiData: null,        // Full response data from GET /api/manual-trade/snapshot
     snapshot: null,       // manual_desk_live object
-    focusedRole: 'main',  // 'main' | 'mss' | 'htf' | 'bias'
+    focusedRole: 'htf',   // 'main' | 'mss' | 'htf' | 'bias' (always defaults to HTF)
     pendingSwitch: null,  // { symbol, mode, expiresAt, seq }
     switchSeq: 0,
     paneCache: {},        // key "SYM|mode" -> { timeframes, bias_state, panes, symbol_spec }
@@ -3830,6 +3830,8 @@
     );
 
     if (symbolChanged) {
+      ui.focusedRole = 'htf';
+      renderTfTabs();
       clearPreviewLines();
       ui.poiDraft = null;
       if (ui.tapMode === 'poi') setTapMode(null);
@@ -4966,9 +4968,13 @@
   window.ManualTradeUI = {
     onOpen() {
       ui.open = true;
+      ui.focusedRole = 'htf';
       bindEvents();
+      renderTfTabs();
       if (!ui.snapshot) {
         setChartLoader(true, 'Connecting to MT5 Manual Desk…', 'Loading live bars & market structure');
+      } else {
+        renderCharts();
       }
       fetchSnapshot();
     },
