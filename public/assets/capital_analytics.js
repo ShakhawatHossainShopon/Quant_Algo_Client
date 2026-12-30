@@ -2472,7 +2472,7 @@
   window.CapitalAnalyticsUI = {
     onOpen(tabName) {
       ui.open = true;
-      ui.activeTab = tabName || ui.activeTab || 'capital-allocation';
+      ui.activeTab = tabName || ui.activeTab || 'capital-weekly';
       bindEvents();
       loadOverview(false);
       clearInterval(ui.pollTimer);
