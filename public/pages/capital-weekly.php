@@ -73,12 +73,12 @@
     <div class="xl:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
         <div>
-          <h3 id="cw-grid-title" class="text-sm font-extrabold text-slate-900">7-Day Breakdown (Mon – Sun)</h3>
-          <p class="text-[11px] text-slate-500">Real Notional return %, realized PnL ($), and trade count per day</p>
+          <h3 id="cw-grid-title" class="text-sm font-extrabold text-slate-900">Weekly Breakdown (Mon – Fri)</h3>
+          <p class="text-[11px] text-slate-500">Mon–Fri primary sessions · Sat–Sun optional weekend (Crypto/BTC, still counted if traded)</p>
         </div>
         <span id="cw-week-extremes" class="text-[11px] font-mono text-slate-500">Best: — · Worst: —</span>
       </div>
-      <div id="cw-days-grid" class="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      <div id="cw-days-grid" class="p-4 space-y-3"></div>
     </div>
 
     <div class="xl:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col">

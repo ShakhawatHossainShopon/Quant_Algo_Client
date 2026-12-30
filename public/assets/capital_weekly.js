@@ -98,7 +98,7 @@
 
     if (el('cw-notional-pill')) el('cw-notional-pill').textContent = `Notional: ${fmtMoney(notionalSize)}`;
     if (el('cw-hero-title')) el('cw-hero-title').textContent = `Weekly PnL % — ${weekTitleLbl}`;
-    if (el('cw-grid-title')) el('cw-grid-title').textContent = `${selRow ? (selRow.week_range || selRow.key) : 'Current Week'} · Daily Breakdown (Mon – Sun)`;
+    if (el('cw-grid-title')) el('cw-grid-title').textContent = `${selRow ? (selRow.week_range || selRow.key) : 'Current Week'} · Mon – Fri Sessions`;
 
     const selRealizedUsd = selRow ? Number(selRow.realized_pnl || 0) : 0;
     const selWeekPct = selRow ? Number(selRow.prop_pnl_pct ?? calcPct(selRealizedUsd, notionalSize)) : 0;
@@ -109,13 +109,20 @@
     let redSum = 0, redCnt = 0;
     let bestDay = null, worstDay = null;
 
-    const cardsHtml = weekDays.map((wd) => {
+    const isWeekendDay = (wd) => {
+      const dn = String(wd.day_name || '').toLowerCase();
+      return dn === 'sat' || dn === 'sun';
+    };
+
+    const weekdays = [];
+    const weekends = [];
+    weekDays.forEach((wd) => {
       const tr = Number(wd.trades || 0);
       const pnl = Number(wd.pnl || 0);
-      const wr = Number(wd.win_rate_pct || 0);
       const dayPct = Number(wd.prop_pnl_pct ?? calcPct(pnl, notionalSize));
       const hasData = tr > 0 || Math.abs(pnl) > 0;
 
+      // Both weekday & weekend trades count into weekly stats
       if (hasData) {
         activeDays++;
         if (dayPct > 0) { greenSum += dayPct; greenCnt++; }
@@ -123,6 +130,16 @@
         if (!bestDay || dayPct > bestDay.pct) bestDay = { label: `${wd.day_name} ${wd.day}`, pct: dayPct };
         if (!worstDay || dayPct < worstDay.pct) worstDay = { label: `${wd.day_name} ${wd.day}`, pct: dayPct };
       }
+      if (isWeekendDay(wd)) weekends.push(wd);
+      else weekdays.push(wd);
+    });
+
+    const renderWeekdayCard = (wd) => {
+      const tr = Number(wd.trades || 0);
+      const pnl = Number(wd.pnl || 0);
+      const wr = Number(wd.win_rate_pct || 0);
+      const dayPct = Number(wd.prop_pnl_pct ?? calcPct(pnl, notionalSize));
+      const hasData = tr > 0 || Math.abs(pnl) > 0;
 
       let cls = 'bg-slate-50/70 border-slate-200/80 text-slate-400';
       let pctCls = 'text-slate-400';
@@ -139,22 +156,77 @@
         : (wd.is_future ? 'Upcoming' : 'No trades');
 
       return `
-        <div class="rounded-xl border p-3 flex flex-col justify-between min-h-[104px] ${cls} ${ring}" title="${esc(wd.date)}: ${fmtSignedPct(dayPct)} (${fmtSignedMoney(pnl)}) · ${tr} trades">
-          <div class="flex items-center justify-between text-[11px] font-mono">
+        <div class="rounded-xl border p-2.5 flex flex-col justify-between min-h-[106px] ${cls} ${ring}" title="${esc(wd.date)}: ${fmtSignedPct(dayPct)} (${fmtSignedMoney(pnl)}) · ${tr} trades">
+          <div class="flex items-center justify-between gap-1 text-[10.5px] font-mono">
             <span class="font-extrabold text-slate-800">${esc(wd.day_name)} <span class="font-semibold text-slate-500">${wd.day} ${esc(wd.month_short || '')}</span></span>
-            ${hasData ? `<span class="opacity-75">${tr}T · ${wr.toFixed(0)}%</span>` : '<span class="opacity-50">—</span>'}
+            ${hasData ? `<span class="opacity-75 text-[10px]">${tr}T</span>` : '<span class="opacity-45">—</span>'}
           </div>
-          <div class="my-1.5 text-xl font-extrabold font-mono text-center tabular-nums ${pctCls}">
+          <div class="my-1.5 text-lg sm:text-xl font-extrabold font-mono text-center tabular-nums ${pctCls}">
             ${hasData ? fmtSignedPct(dayPct) : '0.00%'}
           </div>
-          <div class="text-[11px] font-mono text-center font-semibold opacity-85 truncate">
-            ${subText}
+          <div class="text-[10.5px] font-mono text-center font-semibold opacity-85 truncate">
+            ${subText}${hasData && wr > 0 ? ` · ${wr.toFixed(0)}%` : ''}
           </div>
         </div>`;
-    }).join('');
+    };
 
-    if (el('cw-days-grid')) {
-      el('cw-days-grid').innerHTML = cardsHtml || '<div class="col-span-full py-8 text-center text-xs text-slate-400 font-mono">No weekly data available yet.</div>';
+    const renderWeekendRow = (wd) => {
+      const tr = Number(wd.trades || 0);
+      const pnl = Number(wd.pnl || 0);
+      const dayPct = Number(wd.prop_pnl_pct ?? calcPct(pnl, notionalSize));
+      const hasData = tr > 0 || Math.abs(pnl) > 0;
+
+      let cls = 'bg-slate-50/50 border-slate-200/80 text-slate-400';
+      let pctCls = 'text-slate-400';
+      if (hasData) {
+        if (dayPct > 0) { cls = 'bg-emerald-50/45 border-emerald-200/80 text-emerald-800'; pctCls = 'text-emerald-700'; }
+        else if (dayPct < 0) { cls = 'bg-rose-50/45 border-rose-200/80 text-rose-800'; pctCls = 'text-rose-700'; }
+        else { cls = 'bg-slate-100/70 border-slate-300/80 text-slate-700'; pctCls = 'text-slate-700'; }
+      } else if (wd.is_future) {
+        cls = 'bg-slate-50/30 border-slate-100 text-slate-300';
+      }
+      const ring = wd.is_today ? 'ring-1 ring-indigo-400 ring-offset-1' : '';
+
+      return `
+        <div class="rounded-lg border border-dashed px-3 py-2 flex items-center justify-between gap-2 ${cls} ${ring}" title="Optional Weekend (${esc(wd.date)}): ${fmtSignedPct(dayPct)} (${fmtSignedMoney(pnl)}) · ${tr} trades">
+          <div class="flex items-center gap-1.5 min-w-0 font-mono text-[11px]">
+            <span class="font-bold text-slate-600">${esc(wd.day_name)}</span>
+            <span class="text-slate-400 text-[10px]">${wd.day} ${esc(wd.month_short || '')}</span>
+            ${hasData
+              ? `<span class="px-1.5 py-0.5 rounded bg-white/80 border border-slate-200/80 text-[9px] font-bold text-slate-600">${tr}T</span>`
+              : `<span class="text-[9.5px] text-slate-400">${wd.is_future ? 'Optional' : 'Off'}</span>`}
+          </div>
+          <div class="flex items-center gap-2 font-mono shrink-0 tabular-nums">
+            <span class="text-xs font-extrabold ${pctCls}">${hasData ? fmtSignedPct(dayPct) : '—'}</span>
+            ${hasData ? `<span class="text-[10.5px] font-semibold opacity-80">${fmtSignedMoney(pnl)}</span>` : ''}
+          </div>
+        </div>`;
+    };
+
+    const gridEl = el('cw-days-grid');
+    if (gridEl) {
+      if (!weekDays.length) {
+        gridEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400 font-mono">No weekly data available yet.</div>';
+      } else {
+        const wkTradesCnt = weekends.reduce((s, x) => s + Number(x.trades || 0), 0);
+        const wkNote = wkTradesCnt > 0 ? `${wkTradesCnt} weekend trade(s) included` : 'Markets mostly closed · BTC optional';
+        gridEl.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+            ${weekdays.map(renderWeekdayCard).join('')}
+          </div>
+          ${weekends.length ? `
+            <div class="pt-2.5 border-t border-dashed border-slate-200/90 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono text-slate-400">
+                <span class="uppercase font-bold tracking-wider">Weekend · Optional (Sat – Sun)</span>
+                <span>${esc(wkNote)}</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${weekends.map(renderWeekendRow).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
     }
 
     const dailyAvgPct = activeDays > 0 ? (selWeekPct / activeDays) : 0;
