@@ -10,11 +10,12 @@
           <span id="mw-trading-day" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Day —</span>
           <span id="mw-reset-countdown" class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-800">Resets 3:00 AM BDT</span>
         </div>
-        <p class="text-[11px] text-slate-500 mt-0.5">Manual pre-session scanner · Daily statuses reset at <strong>3:00 AM BDT</strong> · <strong>Bias (UP / DOWN)</strong> stays saved permanently</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Synced with <strong>Manual Trade</strong> watchlist · Daily statuses reset at <strong>3:00 AM BDT</strong> · <strong>Bias (UP / DOWN)</strong> &amp; <strong>TradingView links</strong> stay saved permanently</p>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" id="btn-mw-reset-today" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-600 transition" title="Reset today's daily statuses without changing Bias">Reset Today</button>
-        <button type="button" id="btn-mw-toggle-add" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs">+ Add Asset</button>
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button type="button" id="btn-mw-refresh" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-600 transition" title="Sync latest watchlist from Manual Trade">Refresh</button>
+        <button type="button" id="btn-mw-reset-today" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-600 transition" title="Reset today's daily statuses without changing Bias or TV links">Reset Today</button>
+        <button type="button" id="btn-mw-manage-assets" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs" title="Add or remove assets inside Manual Trade">Manage Assets &rarr;</button>
       </div>
     </div>
 
@@ -37,27 +38,18 @@
       </div>
     </div>
 
-    <!-- Collapsible Add / Edit Asset Drawer -->
+    <!-- Collapsible TradingView Link Editor (Assets auto-sync from Manual Trade) -->
     <form id="form-mw-asset" class="hidden pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-      <input type="hidden" id="mw-form-id" value="" />
-      <label class="sm:col-span-3 block">
-        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Asset Symbol</span>
-        <input id="mw-form-symbol" type="text" maxlength="32" required placeholder="e.g. XAUUSD, BTCUSD, US30" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold uppercase text-slate-900 focus:border-slate-900 focus:outline-none" />
-      </label>
-      <label class="sm:col-span-5 block">
-        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">TradingView Chart Link</span>
+      <input type="hidden" id="mw-form-symbol" value="" />
+      <label class="sm:col-span-8 block">
+        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+          TradingView Chart Link for <strong id="mw-form-symbol-lbl" class="font-mono text-slate-900">—</strong>
+        </span>
         <input id="mw-form-tv" type="text" maxlength="1000" placeholder="https://www.tradingview.com/chart/..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:border-slate-900 focus:outline-none" />
       </label>
-      <label class="sm:col-span-2 block">
-        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Bias (Permanent)</span>
-        <select id="mw-form-bias" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none">
-          <option value="neutral">— Neutral</option>
-          <option value="up">&#9650; UP (Bullish)</option>
-          <option value="down">&#9660; DOWN (Bearish)</option>
-        </select>
-      </label>
-      <div class="sm:col-span-2 flex items-center gap-1.5">
-        <button type="submit" id="btn-mw-save" class="flex-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Save</button>
+      <div class="sm:col-span-4 flex items-center gap-1.5">
+        <button type="submit" id="btn-mw-save" class="flex-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Save Link</button>
+        <button type="button" id="btn-mw-clear-tv" class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition" title="Remove saved TradingView link">Clear</button>
         <button type="button" id="btn-mw-cancel" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition">Cancel</button>
       </div>
     </form>

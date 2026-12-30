@@ -913,7 +913,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   <script src="/assets/app.js?v=73"></script>
   <script src="/assets/bar_watch.js?v=7"></script>
   <script src="/assets/notifications.js?v=2"></script>
-  <script src="/assets/manual_workspace.js?v=3"></script>
+  <script src="/assets/manual_workspace.js?v=4"></script>
   <script src="/assets/capital_analytics.js?v=48"></script>
   <script src="/assets/capital_forecast.js?v=4"></script>
   <script src="/assets/capital_yearly.js?v=2"></script>
