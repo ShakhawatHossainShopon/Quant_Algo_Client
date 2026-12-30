@@ -49,7 +49,9 @@
     const pt = d.pnl_timeline || {};
     const hero = pt.current_month_hero || {};
     const calDays = Array.isArray(pt.calendar_days) ? pt.calendar_days : [];
-    const monthlyRows = Array.isArray(pt.monthly) ? pt.monthly : [];
+    const monthlyRows = Array.isArray(pt.monthly_rows)
+      ? pt.monthly_rows
+      : (Array.isArray(pt.monthly) ? pt.monthly : []);
 
     if (el('cf-hero-title')) el('cf-hero-title').textContent = `PnL % & Threshold Meter — ${hero.month_label || 'Current Month'}`;
     if (el('cf-cal-title')) el('cf-cal-title').textContent = `${hero.month_label || 'Current Month'} Daily % Calendar`;

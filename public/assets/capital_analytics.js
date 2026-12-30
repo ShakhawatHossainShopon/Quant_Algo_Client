@@ -836,6 +836,9 @@
     if (window.CapitalForecastUI && typeof window.CapitalForecastUI.onCapitalData === 'function') {
       window.CapitalForecastUI.onCapitalData(d);
     }
+    if (window.CapitalWeeklyUI && typeof window.CapitalWeeklyUI.onCapitalData === 'function') {
+      window.CapitalWeeklyUI.onCapitalData(d);
+    }
     if (window.CapitalYearlyUI && typeof window.CapitalYearlyUI.onCapitalData === 'function') {
       window.CapitalYearlyUI.onCapitalData(d);
     }

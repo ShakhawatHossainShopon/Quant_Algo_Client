@@ -1353,8 +1353,8 @@
     capital: {
       label: 'Capital',
       primaryTab: 'capital-allocation',
-      tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
-      sheetTabs: ['capital-forecast', 'capital-yearly', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
+      tabs: ['capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-weekly', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
+      sheetTabs: ['capital-forecast', 'capital-weekly', 'capital-yearly', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
     },
     algo: {
       label: 'Algo',
@@ -1393,6 +1393,7 @@
     'capital-allocation': '/capital-allocation',
     'capital-pnl': '/capital-pnl',
     'capital-forecast': '/capital-forecast',
+    'capital-weekly': '/capital-weekly',
     'capital-yearly': '/capital-yearly',
     'capital-profit-bucket': '/capital-profit-bucket',
     'capital-profit-payout': '/capital-profit-payout',
@@ -1433,6 +1434,7 @@
     'capital-allocation': 'Capital Allocation',
     'capital-pnl': 'Time-Based PnL',
     'capital-forecast': 'PnL % & Forecast',
+    'capital-weekly': 'Weekly PnL %',
     'capital-yearly': 'Yearly PnL %',
     'capital-profit-bucket': 'Profit Bucket',
     'capital-profit-payout': 'Payouts',
@@ -1473,6 +1475,7 @@
     'capital-allocation',
     'capital-pnl',
     'capital-forecast',
+    'capital-weekly',
     'capital-yearly',
     'capital-profit-bucket',
     'capital-profit-payout',
@@ -1631,7 +1634,7 @@
     if (mobSubEl) mobSubEl.textContent = `${title} · E40-70`;
     document.title = `${title} — LyQuant`;
 
-    ['capital-app-setup', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
+    ['capital-app-setup', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-weekly', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'investment-home', 'investment-long-term', 'investment-analysis-long', 'investment-mid-term', 'investment-analysis-mid', 'investment-short-term', 'investment-analysis-short', 'investment-analytics', 'investment-history', 'hedge-home', 'hedge-strategies', 'hedge-analytics'].forEach((id) => {
       const el = document.getElementById(`tab-${id}`);
       if (el) el.classList.toggle('hidden', validTab !== id);
     });

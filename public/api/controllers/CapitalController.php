@@ -1540,14 +1540,66 @@ class CapitalController
             $dailyRows[] = array_merge(['key' => $dk, 'label' => gmdate('d M Y', $ts)], $finD);
         }
 
+        $buildWeekDays = function (string $wk) use ($dailyMap, $curDayKey, $toPropPct): array {
+            $days = [];
+            $weekStart = '';
+            $weekEnd = '';
+            if (preg_match('/^(\d{4})-W(\d{2})$/', $wk, $m)) {
+                $mon = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+                    ->setISODate((int)$m[1], (int)$m[2], 1)
+                    ->setTime(0, 0, 0);
+                for ($i = 0; $i < 7; $i++) {
+                    $dt = $mon->modify("+{$i} days");
+                    $dk = $dt->format('Y-m-d');
+                    if ($i === 0) $weekStart = $dk;
+                    if ($i === 6) $weekEnd = $dk;
+                    $raw = $dailyMap[$dk] ?? null;
+                    $fin = $raw ? $this->finalizePnlBucket($raw) : $this->finalizePnlBucket($this->emptyPnlBucket());
+                    $pnl = (float)$fin['realized_pnl'];
+                    $days[] = [
+                        'day_name' => $dt->format('D'),
+                        'day' => (int)$dt->format('j'),
+                        'month_short' => $dt->format('M'),
+                        'date' => $dk,
+                        'is_today' => ($dk === $curDayKey),
+                        'is_future' => ($dk > $curDayKey),
+                        'pnl' => $pnl,
+                        'prop_pnl_pct' => $toPropPct($pnl),
+                        'trades' => $fin['trades'],
+                        'wins' => $fin['wins'],
+                        'losses' => $fin['losses'],
+                        'win_rate_pct' => $fin['win_rate_pct'],
+                    ];
+                }
+            }
+            return [
+                'week_start' => $weekStart,
+                'week_end' => $weekEnd,
+                'week_days' => $days,
+            ];
+        };
+
         $weeklyRows = [];
+        $currentWeekDays = [];
         foreach (array_slice($weeklyMap, 0, 26, true) as $wk => $b) {
             $finW = $this->finalizePnlBucket($b);
             $finW['prop_pnl_pct'] = $toPropPct((float)$finW['realized_pnl']);
+            $wInfo = $buildWeekDays((string)$wk);
+            if ((string)$wk === $curWeekKey) {
+                $currentWeekDays = $wInfo['week_days'];
+            }
             $weeklyRows[] = array_merge([
                 'key' => $wk,
                 'label' => ($weekLabels[$wk] ?? $wk) . " ({$wk})",
+                'week_range' => $weekLabels[$wk] ?? $wk,
+                'week_start' => $wInfo['week_start'],
+                'week_end' => $wInfo['week_end'],
+                'is_current_week' => ((string)$wk === $curWeekKey),
+                'week_days' => $wInfo['week_days'],
             ], $finW);
+        }
+        if (empty($currentWeekDays)) {
+            $currentWeekDays = $buildWeekDays($curWeekKey)['week_days'];
         }
 
         // Group daily rows by month_key so each monthly statement carries its exact daily ledger
@@ -1692,6 +1744,8 @@ class CapitalController
                 'this_month' => array_merge(['label' => gmdate('F Y', $bdtNow)], $curMonthFin),
                 'this_year' => array_merge(['label' => $curYearKey . ' YTD'], $curYearFin),
             ],
+            'current_week_key' => $curWeekKey,
+            'current_week_days' => $currentWeekDays,
             'calendar_days' => $calendarDays,
             'daily_rows' => $dailyRows,
             'weekly_rows' => $weeklyRows,

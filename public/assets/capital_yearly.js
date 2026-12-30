@@ -52,8 +52,12 @@
 
     const pt = d.pnl_timeline || {};
     const hero = pt.current_month_hero || {};
-    const monthlyRows = Array.isArray(pt.monthly) ? pt.monthly : [];
-    const yearlyRows = Array.isArray(pt.yearly) ? pt.yearly : [];
+    const monthlyRows = Array.isArray(pt.monthly_rows)
+      ? pt.monthly_rows
+      : (Array.isArray(pt.monthly) ? pt.monthly : []);
+    const yearlyRows = Array.isArray(pt.yearly_rows)
+      ? pt.yearly_rows
+      : (Array.isArray(pt.yearly) ? pt.yearly : []);
 
     // Map YYYY-MM -> monthlyRow (and ensure current_month_hero is always included)
     const byMonthKey = {};

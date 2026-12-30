@@ -7,6 +7,7 @@ $routeToTab = [
     'capital-allocation'    => 'capital-allocation',
     'capital-pnl'           => 'capital-pnl',
     'capital-forecast'      => 'capital-forecast',
+    'capital-weekly'        => 'capital-weekly',
     'capital-yearly'        => 'capital-yearly',
     'capital-profit-bucket' => 'capital-profit-bucket',
     'capital-profit-payout' => 'capital-profit-payout',
@@ -62,6 +63,7 @@ $tabTitles = [
     'capital-allocation'    => 'Capital Allocation',
     'capital-pnl'           => 'Time-Based PnL',
     'capital-forecast'      => 'PnL % & Forecast',
+    'capital-weekly'        => 'Weekly PnL %',
     'capital-yearly'        => 'Yearly PnL %',
     'capital-profit-bucket' => 'Profit Bucket',
     'capital-profit-payout' => 'Payouts',
@@ -102,6 +104,7 @@ $tabToWorkspace = [
     'capital-allocation'    => 'capital',
     'capital-pnl'           => 'capital',
     'capital-forecast'      => 'capital',
+    'capital-weekly'        => 'capital',
     'capital-yearly'        => 'capital',
     'capital-profit-bucket' => 'capital',
     'capital-profit-payout' => 'capital',
@@ -238,6 +241,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-forecast') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-forecast">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75M9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25M16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75" /></svg>
             <span>PnL % &amp; Forecast</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-weekly') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-weekly">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5M8.25 13.5h7.5m-7.5 3h4.5" /></svg>
+            <span>Weekly PnL %</span>
           </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-yearly') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-yearly">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4.5h14.25M3 9h9.75M3 13.5h9.75m4.5-4.5v12m0 0l-3.75-3.75M17.25 21L21 17.25" /></svg>
@@ -660,6 +667,10 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75M9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25M16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75" /></svg>
           <span>PnL % &amp; Forecast</span>
         </button>
+        <button type="button" data-sheet-workspaces="capital" class="tw-sheet-item<?= $navCls('capital-weekly') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="capital-weekly">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5M8.25 13.5h7.5m-7.5 3h4.5" /></svg>
+          <span>Weekly PnL %</span>
+        </button>
         <button type="button" data-sheet-workspaces="capital" class="tw-sheet-item<?= $navCls('capital-yearly') ?> flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-700 text-left" data-tab="capital-yearly">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4.5h14.25M3 9h9.75M3 13.5h9.75m4.5-4.5v12m0 0l-3.75-3.75M17.25 21L21 17.25" /></svg>
           <span>Yearly PnL % (12M)</span>
@@ -794,6 +805,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <?php require __DIR__ . '/pages/capital-allocation.php'; ?>
       <?php require __DIR__ . '/pages/capital-pnl.php'; ?>
       <?php require __DIR__ . '/pages/capital-forecast.php'; ?>
+      <?php require __DIR__ . '/pages/capital-weekly.php'; ?>
       <?php require __DIR__ . '/pages/capital-yearly.php'; ?>
       <?php require __DIR__ . '/pages/capital-profit-bucket.php'; ?>
       <?php require __DIR__ . '/pages/capital-profit-payout.php'; ?>
@@ -910,13 +922,14 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=73"></script>
+  <script src="/assets/app.js?v=74"></script>
   <script src="/assets/bar_watch.js?v=7"></script>
   <script src="/assets/notifications.js?v=2"></script>
   <script src="/assets/manual_workspace.js?v=5"></script>
-  <script src="/assets/capital_analytics.js?v=48"></script>
-  <script src="/assets/capital_forecast.js?v=4"></script>
-  <script src="/assets/capital_yearly.js?v=2"></script>
+  <script src="/assets/capital_analytics.js?v=49"></script>
+  <script src="/assets/capital_forecast.js?v=5"></script>
+  <script src="/assets/capital_weekly.js?v=1"></script>
+  <script src="/assets/capital_yearly.js?v=3"></script>
   <script src="/assets/algo_analytics.js?v=1"></script>
   <script src="/assets/investment.js?v=19"></script>
   <script src="/assets/hedge.js?v=8"></script>
