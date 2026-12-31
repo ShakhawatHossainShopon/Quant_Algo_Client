@@ -489,18 +489,42 @@ class VpsController
             : (isset($power['estimated_watts']) ? round((float)$power['estimated_watts'], 1) : 0.0));
         $powerSource = (string)($power['power_source'] ?? 'Load-Calibrated');
 
+        // Accurate 30-day projection from actual active runtime (e.g. ৳18 in 4d 20h -> ৳18 / 116h * 720h = ৳111.72 for 24/7)
+        $rateBdt = (float)($energySummary['kwh_rate_bdt'] ?? 0.0);
+        $monthKwhReal = (float)($energySummary['this_month']['kwh'] ?? 0.0);
+        $activeHoursReal = ((int)($monthAgg['active_sec'] ?? 0)) / 3600.0;
+        $isScheduledMode = in_array($mode, ['SCHEDULED_10_22', 'SCHEDULED_12_21', 'SCHEDULED_12_20', 'SCHEDULED_11_20'], true);
+        $targetActiveHrs30 = $isScheduledMode ? 360.0 : 720.0; // 12h/day vs 24h/day over 30 days
+        $targetSleepHrs30 = $isScheduledMode ? 360.0 : 0.0;
+
+        $avgActiveWatts = 0.0;
+        if ($activeHoursReal >= 0.25 && $monthKwhReal > 0.0) {
+            $avgActiveWatts = ($monthKwhReal * 1000.0) / $activeHoursReal;
+        } elseif ((float)($energySummary['avg_watts_30d'] ?? 0.0) > 0.0) {
+            $avgActiveWatts = (float)$energySummary['avg_watts_30d'];
+        } elseif ($liveWatts > 0.0) {
+            $avgActiveWatts = $liveWatts;
+        }
+
+        $pred30Kwh = $avgActiveWatts > 0.0
+            ? round((($avgActiveWatts * $targetActiveHrs30) + (NIGHT_SLEEP_WATTS * $targetSleepHrs30)) / 1000.0, 2)
+            : 0.0;
+        $pred30CostBdt = round($pred30Kwh * $rateBdt, 2);
+
         $energyPayload = [
             'live_watts' => $liveWatts,
             'power_source' => $powerSource,
-            'kwh_rate_bdt' => $energySummary['kwh_rate_bdt'],
+            'kwh_rate_bdt' => $rateBdt,
             'today' => $energySummary['today'],
             'this_week' => $energySummary['this_week'],
             'this_month' => $energySummary['this_month'],
-            'prediction_30d' => $energySummary['prediction_30d'] ?? [
-                'kwh' => 0.0,
-                'cost_bdt' => 0.0,
-                'daily_avg_kwh' => 0.0,
-                'tracked_days' => 0.0,
+            'prediction_30d' => [
+                'kwh' => $pred30Kwh,
+                'cost_bdt' => $pred30CostBdt,
+                'avg_watts' => round($avgActiveWatts, 1),
+                'daily_avg_kwh' => round($pred30Kwh / 30.0, 3),
+                'mode_label' => $isScheduledMode ? '12h/d' : '24/7',
+                'active_hours_basis' => round($activeHoursReal, 1),
             ],
         ];
 

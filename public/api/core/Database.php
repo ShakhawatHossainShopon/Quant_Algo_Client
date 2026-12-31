@@ -873,8 +873,8 @@ class Database
         $todayWh = 0.0;
         $weekWh = 0.0;
         $monthWh = 0.0;
-        $win30Wh = 0.0;
-        $first30DayKey = '';
+        $sampleWattsSum30 = 0.0;
+        $sampleCount30 = 0;
         $win30StartKey = self::bdtDayKey($nowUnix - (29 * 86400));
 
         if ($this->isSqlite()) {
@@ -890,33 +890,23 @@ class Database
             $s3->execute([':mk' => $monthKey]);
             $monthWh = (float)($s3->fetchColumn() ?: 0);
 
-            $s4 = $this->pdo->prepare("SELECT COALESCE(SUM(total_wh), 0) AS sum_wh, MIN(day_key) AS first_dk FROM energy_daily WHERE day_key >= :sk AND day_key <= :tk AND total_wh > 0");
+            $s4 = $this->pdo->prepare("SELECT COALESCE(SUM(sample_watts_sum), 0) AS w_sum, COALESCE(SUM(sample_count), 0) AS w_cnt FROM energy_daily WHERE day_key >= :sk AND day_key <= :tk");
             $s4->execute([':sk' => $win30StartKey, ':tk' => $todayKey]);
             $r4 = $s4->fetch(PDO::FETCH_ASSOC);
             if (is_array($r4)) {
-                $win30Wh = (float)($r4['sum_wh'] ?? 0);
-                $first30DayKey = (string)($r4['first_dk'] ?? '');
+                $sampleWattsSum30 = (float)($r4['w_sum'] ?? 0);
+                $sampleCount30 = (int)($r4['w_cnt'] ?? 0);
             }
         }
 
         $todayKwh = round($todayWh / 1000.0, 3);
         $weekKwh = round($weekWh / 1000.0, 3);
         $monthKwh = round($monthWh / 1000.0, 3);
-
-        // 30-day rolling average prediction (continuous across month resets)
-        $trackedDays30 = 0.0;
-        $dailyAvgKwh = 0.0;
-        $pred30Kwh = 0.0;
-        if ($win30Wh > 0.0 && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $first30DayKey, $fm)) {
-            $firstStartUnix = gmmktime(0, 0, 0, (int)$fm[2], (int)$fm[3], (int)$fm[1]) - 21600;
-            $spanDays = ($nowUnix - $firstStartUnix) / 86400.0;
-            $trackedDays30 = max(1.0 / 24.0, min(30.0, $spanDays));
-            $dailyAvgKwh = ($win30Wh / 1000.0) / $trackedDays30;
-            $pred30Kwh = round($dailyAvgKwh * 30.0, 2);
-        }
+        $avgWatts30 = $sampleCount30 > 0 ? round($sampleWattsSum30 / $sampleCount30, 1) : 0.0;
 
         return [
             'kwh_rate_bdt' => $rate,
+            'avg_watts_30d' => $avgWatts30,
             'today' => [
                 'kwh' => $todayKwh,
                 'cost_bdt' => round($todayKwh * $rate, 2),
@@ -929,12 +919,6 @@ class Database
                 'month_key' => $monthKey,
                 'kwh' => $monthKwh,
                 'cost_bdt' => round($monthKwh * $rate, 2),
-            ],
-            'prediction_30d' => [
-                'kwh' => $pred30Kwh,
-                'cost_bdt' => round($pred30Kwh * $rate, 2),
-                'daily_avg_kwh' => round($dailyAvgKwh, 3),
-                'tracked_days' => round($trackedDays30, 1),
             ],
         ];
     }
