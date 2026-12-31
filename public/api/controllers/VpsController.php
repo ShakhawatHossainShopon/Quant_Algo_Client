@@ -496,6 +496,12 @@ class VpsController
             'today' => $energySummary['today'],
             'this_week' => $energySummary['this_week'],
             'this_month' => $energySummary['this_month'],
+            'prediction_30d' => $energySummary['prediction_30d'] ?? [
+                'kwh' => 0.0,
+                'cost_bdt' => 0.0,
+                'daily_avg_kwh' => 0.0,
+                'tracked_days' => 0.0,
+            ],
         ];
 
         $schedulePayload = $this->computeSchedule($mode, $now);

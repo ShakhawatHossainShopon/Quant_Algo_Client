@@ -264,6 +264,7 @@
                 <span id="energy-live-watts-pill" class="pill pill-indigo real-content font-mono-num">0.0 W · Load-Calibrated</span>
               </div>
               <span id="energy-header-summary" class="pill pill-emerald real-content font-mono-num">Month: ৳0.00</span>
+              <span id="energy-pred30-pill" class="pill pill-amber real-content font-mono-num" title="30-day projected bill based on rolling average usage">30d Est: ~৳0.00</span>
               <button type="button" id="btn-toggle-energy" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition" aria-label="Toggle Estimated Bill">
                 <span id="energy-chevron">▾</span> Details
               </button>
@@ -279,7 +280,7 @@
               </form>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div class="rounded-xl bg-white border border-slate-200/80 p-3.5">
                 <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Today</div>
                 <div class="skel-wrap mt-1.5">
@@ -313,6 +314,18 @@
                 <div class="skel-wrap mt-1">
                   <div class="skeleton skel-meta"></div>
                   <div id="energy-month-kwh" class="real-content text-xs font-mono-num text-slate-500">0.000 kWh</div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-amber-50/50 border border-amber-200/80 p-3.5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">30-Day Prediction</div>
+                <div class="skel-wrap mt-1.5">
+                  <div class="skeleton skel-kpi"></div>
+                  <div id="energy-pred30-cost" class="real-content text-xl font-bold font-mono-num text-amber-900">~৳0.00</div>
+                </div>
+                <div class="skel-wrap mt-1">
+                  <div class="skeleton skel-meta"></div>
+                  <div id="energy-pred30-kwh" class="real-content text-xs font-mono-num text-amber-700/80">0.00 kWh · 0.000/day</div>
                 </div>
               </div>
             </div>

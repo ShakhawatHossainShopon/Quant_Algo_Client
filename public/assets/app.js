@@ -310,13 +310,25 @@
     const enToday = en.today || {};
     const enWeek = en.this_week || {};
     const enMonth = en.this_month || {};
+    const enPred30 = en.prediction_30d || {};
     document.getElementById('energy-header-summary').textContent = `Month: ৳${Number(enMonth.cost_bdt || 0).toFixed(2)}`;
+    const pred30Pill = document.getElementById('energy-pred30-pill');
+    if (pred30Pill) {
+      pred30Pill.textContent = `30d Est: ~৳${Number(enPred30.cost_bdt || 0).toFixed(2)}`;
+      pred30Pill.title = `30-day average prediction (${Number(enPred30.kwh || 0).toFixed(2)} kWh · based on ${Number(enPred30.tracked_days || 0).toFixed(1)}d tracked)`;
+    }
     document.getElementById('energy-today-cost').textContent = `৳${Number(enToday.cost_bdt || 0).toFixed(2)}`;
     document.getElementById('energy-today-kwh').textContent = `${Number(enToday.kwh || 0).toFixed(3)} kWh`;
     document.getElementById('energy-week-cost').textContent = `৳${Number(enWeek.cost_bdt || 0).toFixed(2)}`;
     document.getElementById('energy-week-kwh').textContent = `${Number(enWeek.kwh || 0).toFixed(3)} kWh`;
     document.getElementById('energy-month-cost').textContent = `৳${Number(enMonth.cost_bdt || 0).toFixed(2)}`;
     document.getElementById('energy-month-kwh').textContent = `${Number(enMonth.kwh || 0).toFixed(3)} kWh`;
+    const pred30CostEl = document.getElementById('energy-pred30-cost');
+    if (pred30CostEl) pred30CostEl.textContent = `~৳${Number(enPred30.cost_bdt || 0).toFixed(2)}`;
+    const pred30KwhEl = document.getElementById('energy-pred30-kwh');
+    if (pred30KwhEl) {
+      pred30KwhEl.textContent = `${Number(enPred30.kwh || 0).toFixed(2)} kWh · ${Number(enPred30.daily_avg_kwh || 0).toFixed(3)}/day (${Number(enPred30.tracked_days || 0).toFixed(1)}d avg)`;
+    }
 
     // 2. Pure-Time KPI Cards (ZERO Percentages!)
     const g = s.gaps_and_uptime || {};
