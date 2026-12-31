@@ -543,6 +543,17 @@ class VpsController
         $coreVps = $rawCoreVpsJson ? json_decode($rawCoreVpsJson, true) : null;
         $rawTradingDetailsJson = $this->db->getSetting('trading_engine_details_json', '');
         $tradingEngineDetails = $rawTradingDetailsJson ? json_decode($rawTradingDetailsJson, true) : null;
+        $savedSchedRaw = $this->db->getSetting('vps_schedule_json', '');
+        $savedSched = $savedSchedRaw ? json_decode($savedSchedRaw, true) : null;
+        $vpsSchedule = (is_array($coreVps) && is_array($coreVps['schedule'] ?? null))
+            ? $coreVps['schedule']
+            : (is_array($savedSched) ? $savedSched : [
+                'start_min' => 600,
+                'end_min' => 1320,
+                'start_label' => '10:00 AM',
+                'end_label' => '10:00 PM',
+                'window_label' => '10:00 AM–10:00 PM',
+            ]);
 
         json_response(true, [
             'storage_engine' => $this->db->getEngine(),
@@ -564,6 +575,7 @@ class VpsController
             'action_required' => ($computedState === 'ACTION_REQUIRED'),
             'continuous_uptime_sec' => $continuousUptimeSec,
             'schedule' => $schedulePayload,
+            'vps_schedule' => $vpsSchedule,
             'energy' => $energyPayload,
             'power' => $power,
             'system_health' => $systemHealth,
@@ -661,6 +673,73 @@ class VpsController
         $this->db->setVpsMode($mode);
         $cmd = $this->db->enqueueCommand('SET_MODE', ['mode' => $mode]);
         json_response(true, ['vps_mode' => $mode, 'command' => $cmd], "Mode switched to {$mode}");
+    }
+
+    private function parseScheduleTimeToMin(string $raw): ?int
+    {
+        $s = strtoupper(trim($raw));
+        if (preg_match('/^(\d{1,2}):(\d{2})\s*(AM|PM)$/', $s, $m)) {
+            $hh = (int)$m[1];
+            $mm = (int)$m[2];
+            $ap = $m[3];
+            if ($hh < 1 || $hh > 12 || $mm < 0 || $mm > 59) return null;
+            if ($ap === 'AM') $hh = ($hh === 12) ? 0 : $hh;
+            else $hh = ($hh === 12) ? 12 : ($hh + 12);
+            return $hh * 60 + $mm;
+        }
+        if (preg_match('/^(\d{1,2}):(\d{2})$/', $s, $m)) {
+            $hh = (int)$m[1];
+            $mm = (int)$m[2];
+            if ($hh < 0 || $hh > 23 || $mm < 0 || $mm > 59) return null;
+            return $hh * 60 + $mm;
+        }
+        return null;
+    }
+
+    private function formatMinToAmPm(int $mins): string
+    {
+        $m = (($mins % 1440) + 1440) % 1440;
+        $h24 = intdiv($m, 60);
+        $mm = $m % 60;
+        $ap = $h24 < 12 ? 'AM' : 'PM';
+        $h12 = $h24 % 12;
+        if ($h12 === 0) $h12 = 12;
+        return sprintf('%d:%02d %s', $h12, $mm, $ap);
+    }
+
+    public function setSchedule(array $body): void
+    {
+        $startRaw = trim((string)($body['start_time'] ?? ''));
+        $endRaw = trim((string)($body['end_time'] ?? ''));
+        $sMin = $this->parseScheduleTimeToMin($startRaw);
+        $eMin = $this->parseScheduleTimeToMin($endRaw);
+        if ($sMin === null || $eMin === null) {
+            json_response(false, null, 'Invalid time format. Use HH:MM or HH:MM AM/PM', 400);
+        }
+        if ($sMin === $eMin) {
+            json_response(false, null, 'Start time and End time cannot be identical. Use 24/7 Full VPS mode instead.', 400);
+        }
+        $switchSched = array_key_exists('switch_to_scheduled', $body) ? !empty($body['switch_to_scheduled']) : true;
+        $sLbl = $this->formatMinToAmPm($sMin);
+        $eLbl = $this->formatMinToAmPm($eMin);
+        $winLbl = "{$sLbl}–{$eLbl}";
+        $sched = [
+            'start_min' => $sMin,
+            'end_min' => $eMin,
+            'start_label' => $sLbl,
+            'end_label' => $eLbl,
+            'window_label' => $winLbl,
+        ];
+        $this->db->setSetting('vps_schedule_json', json_encode($sched, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        if ($switchSched) {
+            $this->db->setVpsMode('SCHEDULED_10_22');
+        }
+        $cmd = $this->db->enqueueCommand('SET_SCHEDULE', [
+            'start_time' => $sLbl,
+            'end_time' => $eLbl,
+            'switch_to_scheduled' => $switchSched,
+        ]);
+        json_response(true, ['vps_schedule' => $sched, 'command' => $cmd], "Schedule queued: {$winLbl} BDT");
     }
 
     public function setTariff(array $body): void

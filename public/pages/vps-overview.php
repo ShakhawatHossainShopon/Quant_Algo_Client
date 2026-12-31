@@ -37,13 +37,63 @@
             <div class="flex flex-col sm:items-start xl:items-end gap-2 shrink-0">
               <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Operating Mode (1-Click)</div>
               <div class="inline-flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 w-full sm:w-auto">
-                <button id="btn-mode-day" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="SCHEDULED_10_22">☀️ Fixed (10 AM – 10 PM BDT)</button>
+                <button id="btn-mode-day" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="SCHEDULED_10_22">☀️ Scheduled (10:00 AM–10:00 PM)</button>
                 <button id="btn-mode-247" type="button" class="btn-seg tw-seg flex-1 sm:flex-initial px-3 py-2 rounded-lg text-xs font-medium text-slate-600 border border-transparent hover:text-slate-900 transition" data-mode="FULL_24_7">🔥 24/7 Full VPS</button>
               </div>
-              <div id="sleep-countdown-card" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-mono font-semibold text-indigo-700">
-                <span id="sleep-countdown-text">⏳ Sleep in —</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <div id="sleep-countdown-card" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-mono font-semibold text-indigo-700">
+                  <span id="sleep-countdown-text">⏳ Sleep in —</span>
+                </div>
+                <button id="btn-vps-edit-sched" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition">Edit Schedule ▾</button>
               </div>
             </div>
+          </div>
+
+          <!-- Collapsible Manual Schedule Editor (AM/PM · Synced with Core-VPS) -->
+          <div id="vps-sched-editor" class="hidden mt-3.5 pt-3.5 border-t border-slate-100 flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-4">
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Start / Wake Time (BDT)</label>
+                <div class="inline-flex items-center gap-1.5">
+                  <select id="vps-sched-start-hr" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold font-mono bg-white text-slate-800">
+                    <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
+                    <option value="5">05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                    <option value="9">09</option><option value="10" selected>10</option><option value="11">11</option><option value="12">12</option>
+                  </select>
+                  <span class="font-bold text-slate-400">:</span>
+                  <select id="vps-sched-start-min" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold font-mono bg-white text-slate-800">
+                    <option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
+                  </select>
+                  <select id="vps-sched-start-ap" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold font-mono bg-slate-50 text-slate-800">
+                    <option value="AM" selected>AM</option><option value="PM">PM</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">End / Sleep Time (BDT)</label>
+                <div class="inline-flex items-center gap-1.5">
+                  <select id="vps-sched-end-hr" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold font-mono bg-white text-slate-800">
+                    <option value="1">01</option><option value="2">02</option><option value="3">03</option><option value="4">04</option>
+                    <option value="5">05</option><option value="6">06</option><option value="7">07</option><option value="8">08</option>
+                    <option value="9">09</option><option value="10" selected>10</option><option value="11">11</option><option value="12">12</option>
+                  </select>
+                  <span class="font-bold text-slate-400">:</span>
+                  <select id="vps-sched-end-min" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold font-mono bg-white text-slate-800">
+                    <option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
+                  </select>
+                  <select id="vps-sched-end-ap" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold font-mono bg-slate-50 text-slate-800">
+                    <option value="AM">AM</option><option value="PM" selected>PM</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pb-0.5">
+                <span class="text-[11px] text-slate-400 font-semibold">Presets:</span>
+                <button type="button" data-vps-sched-preset="10:00 AM|10:00 PM" class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700">10 AM–10 PM</button>
+                <button type="button" data-vps-sched-preset="12:00 PM|12:00 AM" class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700">12 PM–12 AM</button>
+                <button type="button" data-vps-sched-preset="9:00 AM|11:00 PM" class="px-2 py-1 text-[11px] font-semibold rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700">9 AM–11 PM</button>
+              </div>
+            </div>
+            <button id="btn-vps-save-sched" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition shrink-0">Save Schedule</button>
           </div>
 
           <!-- Monthly Auto-Reset & Archive Timeline (Resets on 1st of Every Month 00:00 BDT) -->

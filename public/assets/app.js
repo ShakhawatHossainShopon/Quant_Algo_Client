@@ -200,28 +200,46 @@
     const dbKb = s.sqlite_size_bytes ? `${(s.sqlite_size_bytes / 1024).toFixed(1)} KB` : '—';
     metaEl.textContent = `Last sync: ${lastText} · Engine: ${s.storage_engine || '—'} (${dbKb}) · Mode: ${s.vps_mode || '—'}`;
 
-    // Conditional Remaining Time Until Sleep Card (HIDDEN completely in FULL_24_7 mode!)
+    // Conditional Remaining Time Until Sleep / Wake Card (HIDDEN completely in FULL_24_7 mode!)
     const cdCard = document.getElementById('sleep-countdown-card');
     const cdText = document.getElementById('sleep-countdown-text');
     const mode = (s.vps_mode || '').toUpperCase();
+    const vs = s.vps_schedule || (s.core_vps && s.core_vps.schedule) || {
+      start_min: 600,
+      end_min: 1320,
+      start_label: '10:00 AM',
+      end_label: '10:00 PM',
+      window_label: '10:00 AM–10:00 PM',
+    };
+    const dayBtn = document.getElementById('btn-mode-day');
+    if (dayBtn && vs.window_label) {
+      dayBtn.textContent = `☀️ Scheduled (${vs.window_label})`;
+    }
     if (mode === 'SCHEDULED_10_22' || mode === 'SCHEDULED_12_21' || mode === 'SCHEDULED_12_20' || mode === 'SCHEDULED_11_20') {
+      const sMin = ((Number(vs.start_min ?? 600) % 1440) + 1440) % 1440;
+      const eMin = ((Number(vs.end_min ?? 1320) % 1440) + 1440) % 1440;
       const bdtNow = new Date((serverNow + 21600) * 1000);
       const y = bdtNow.getUTCFullYear();
       const m = bdtNow.getUTCMonth();
       const d = bdtNow.getUTCDate();
-      const h = bdtNow.getUTCHours();
+      const curMin = bdtNow.getUTCHours() * 60 + bdtNow.getUTCMinutes();
+      const nextTsForMin = (tMin) => {
+        const hh = Math.floor(tMin / 60);
+        const mm = tMin % 60;
+        let ts = Math.floor(Date.UTC(y, m, d, hh, mm, 0) / 1000) - 21600;
+        if (ts <= serverNow) ts += 86400;
+        return ts;
+      };
+      const inActive = sMin < eMin
+        ? (curMin >= sMin && curMin < eMin)
+        : (curMin >= sMin || curMin < eMin);
 
-      const today10 = Math.floor(Date.UTC(y, m, d, 10, 0, 0) / 1000) - 21600;
-      const today22 = Math.floor(Date.UTC(y, m, d, 22, 0, 0) / 1000) - 21600;
-      const tomorrow10 = today10 + 86400;
-
-      if (h >= 10 && h < 22) {
-        const rem = Math.max(0, today22 - serverNow);
-        cdText.textContent = `⏳ Sleep at 10 PM · ${fmtLiveTimer(rem)} left`;
+      if (inActive) {
+        const rem = Math.max(0, nextTsForMin(eMin) - serverNow);
+        cdText.textContent = `⏳ Sleep at ${vs.end_label || '10:00 PM'} · ${fmtLiveTimer(rem)} left`;
       } else {
-        const targetWake = h >= 22 ? tomorrow10 : today10;
-        const rem = Math.max(0, targetWake - serverNow);
-        cdText.textContent = `⏳ Wake at 10 AM · ${fmtLiveTimer(rem)} left`;
+        const rem = Math.max(0, nextTsForMin(sMin) - serverNow);
+        cdText.textContent = `⏳ Wake at ${vs.start_label || '10:00 AM'} · ${fmtLiveTimer(rem)} left`;
       }
       cdCard.classList.remove('hidden');
     } else {
@@ -1853,6 +1871,91 @@
       }
     });
   });
+
+  // Custom VPS Schedule Editor (AM/PM · synced with Core-VPS v2.1.0)
+  const vpsEditSchedBtn = document.getElementById('btn-vps-edit-sched');
+  const vpsSchedEditor = document.getElementById('vps-sched-editor');
+  const setVpsPickerFromMin = (prefix, mins) => {
+    const m = ((Number(mins) || 0) % 1440 + 1440) % 1440;
+    const h24 = Math.floor(m / 60);
+    const mm = m % 60;
+    const ap = h24 < 12 ? 'AM' : 'PM';
+    const h12 = (h24 % 12) || 12;
+    const hrEl = document.getElementById(`vps-sched-${prefix}-hr`);
+    const minEl = document.getElementById(`vps-sched-${prefix}-min`);
+    const apEl = document.getElementById(`vps-sched-${prefix}-ap`);
+    if (hrEl) hrEl.value = String(h12);
+    if (minEl) {
+      const mmStr = String(mm).padStart(2, '0');
+      if (!Array.from(minEl.options).some((o) => o.value === mmStr)) {
+        const opt = document.createElement('option');
+        opt.value = mmStr;
+        opt.textContent = mmStr;
+        minEl.appendChild(opt);
+      }
+      minEl.value = mmStr;
+    }
+    if (apEl) apEl.value = ap;
+  };
+  if (vpsEditSchedBtn && vpsSchedEditor) {
+    vpsEditSchedBtn.addEventListener('click', () => {
+      const hidden = vpsSchedEditor.classList.toggle('hidden');
+      vpsEditSchedBtn.textContent = hidden ? 'Edit Schedule ▾' : 'Edit Schedule ▴';
+      if (!hidden && state.vps) {
+        const vs = state.vps.vps_schedule || (state.vps.core_vps && state.vps.core_vps.schedule) || { start_min: 600, end_min: 1320 };
+        setVpsPickerFromMin('start', vs.start_min);
+        setVpsPickerFromMin('end', vs.end_min);
+      }
+    });
+  }
+  document.querySelectorAll('[data-vps-sched-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const parts = String(btn.dataset.vpsSchedPreset || '').split('|');
+      const applyP = (prefix, str) => {
+        const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (!m) return;
+        const hrEl = document.getElementById(`vps-sched-${prefix}-hr`);
+        const minEl = document.getElementById(`vps-sched-${prefix}-min`);
+        const apEl = document.getElementById(`vps-sched-${prefix}-ap`);
+        if (hrEl) hrEl.value = String(Number(m[1]));
+        if (minEl) minEl.value = m[2];
+        if (apEl) apEl.value = m[3].toUpperCase();
+      };
+      applyP('start', parts[0]);
+      applyP('end', parts[1]);
+    });
+  });
+  const vpsSaveSchedBtn = document.getElementById('btn-vps-save-sched');
+  if (vpsSaveSchedBtn) {
+    vpsSaveSchedBtn.addEventListener('click', async () => {
+      const readP = (prefix) => `${document.getElementById(`vps-sched-${prefix}-hr`).value}:${document.getElementById(`vps-sched-${prefix}-min`).value} ${document.getElementById(`vps-sched-${prefix}-ap`).value}`;
+      const start_time = readP('start');
+      const end_time = readP('end');
+      vpsSaveSchedBtn.disabled = true;
+      const origTxt = vpsSaveSchedBtn.textContent;
+      vpsSaveSchedBtn.textContent = 'Saving...';
+      try {
+        const res = await api('/vps/schedule', {
+          method: 'POST',
+          body: { start_time, end_time, switch_to_scheduled: true },
+        });
+        showToast((res && res.message) || `Schedule saved (${start_time}–${end_time})`);
+        if (vpsSchedEditor && !vpsSchedEditor.classList.contains('hidden')) {
+          vpsSchedEditor.classList.add('hidden');
+          if (vpsEditSchedBtn) vpsEditSchedBtn.textContent = 'Edit Schedule ▾';
+        }
+        pollStatus();
+        if (res && res.data && res.data.command && res.data.command.id) {
+          trackCommand(res.data.command.id);
+        }
+      } catch (err) {
+        showToast(err.message || 'Failed to save schedule', true);
+      } finally {
+        vpsSaveSchedBtn.disabled = false;
+        vpsSaveSchedBtn.textContent = origTxt;
+      }
+    });
+  }
 
   // Collapsible Estimated Bill toggle
   const energyCard = document.getElementById('energy-card');

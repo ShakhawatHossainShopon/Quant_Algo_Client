@@ -187,6 +187,9 @@ try {
         case 'POST /vps/mode':
             require_admin($db, $body);
             $vpsCtrl->setMode($body);
+        case 'POST /vps/schedule':
+            require_admin($db, $body);
+            $vpsCtrl->setSchedule($body);
         case 'POST /vps/tariff':
             require_admin($db, $body);
             $vpsCtrl->setTariff($body);
