@@ -444,11 +444,11 @@
           </div>
           <div class="flex flex-wrap items-center gap-2 text-[11px] shrink-0">
             <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-violet-50 border border-violet-200" title="Live Entry Module state & trigger lines (POI/Breakout, Watch MSS, 50% Fibo, Est SL, Est TP, MSS/OB/FVG)">
-              <input type="checkbox" id="ac-lt-f-em" class="accent-violet-600" />
+              <input type="checkbox" id="ac-lt-f-em" class="accent-violet-600" checked />
               <span class="font-semibold text-violet-800">Entry Module Visuals</span>
             </label>
             <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200" title="Strategy-specific drawings (OR Box, Trade Window, EMAs, etc.)">
-              <input type="checkbox" id="ac-lt-f-strat" class="accent-indigo-600" />
+              <input type="checkbox" id="ac-lt-f-strat" class="accent-indigo-600" checked />
               <span class="font-semibold text-slate-700">Strategy Drawing</span>
             </label>
             <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-1 rounded-lg bg-slate-50 border border-slate-200">

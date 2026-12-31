@@ -22,7 +22,7 @@
     strategies: [],
     marketAnalysis: [],
     positionSizers: [],
-    ltFilters: { showEntryMod: false, showStrat: false, showTrades: true, showD1: false, showKillZones: false },
+    ltFilters: { showEntryMod: true, showStrat: true, showTrades: true, showD1: false, showKillZones: false },
     wizardMode: 'single', // 'single' | 'multi'
     multiSymbols: [],
     activeAssetView: 'ALL', // 'ALL' | specific symbol in Multi-Asset detail view
