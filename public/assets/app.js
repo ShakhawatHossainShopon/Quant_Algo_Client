@@ -63,10 +63,16 @@
   function fmtDuration(totalSec) {
     const s = Math.max(0, Math.floor(Number(totalSec) || 0));
     if (s === 0) return '0m';
-    const d = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
+    const y = Math.floor(s / (365 * 86400));
+    const remY = s % (365 * 86400);
+    const mo = Math.floor(remY / (30 * 86400));
+    const remMo = remY % (30 * 86400);
+    const d = Math.floor(remMo / 86400);
+    const h = Math.floor((remMo % 86400) / 3600);
+    const m = Math.floor((remMo % 3600) / 60);
+    const sec = remMo % 60;
+    if (y > 0) return `${y}y ${mo}mo ${d}d`;
+    if (mo > 0) return `${mo}mo ${d}d ${h}h`;
     if (d > 0) return `${d}d ${h}h ${m}m`;
     if (h > 0) return `${h}h ${m}m`;
     if (m > 0) return `${m}m ${sec}s`;
@@ -75,9 +81,17 @@
 
   function fmtLiveTimer(totalSec) {
     const s = Math.max(0, Math.floor(Number(totalSec) || 0));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
+    const y = Math.floor(s / (365 * 86400));
+    const remY = s % (365 * 86400);
+    const mo = Math.floor(remY / (30 * 86400));
+    const remMo = remY % (30 * 86400);
+    const d = Math.floor(remMo / 86400);
+    const h = Math.floor((remMo % 86400) / 3600);
+    const m = Math.floor((remMo % 3600) / 60);
+    const sec = remMo % 60;
+    if (y > 0) return `${y}y ${mo}mo ${d}d ${h}h`;
+    if (mo > 0) return `${mo}mo ${d}d ${h}h ${m}m`;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
     if (h > 0) return `${h}h ${m}m ${sec}s`;
     if (m > 0) return `${m}m ${sec}s`;
     return `${sec}s`;
