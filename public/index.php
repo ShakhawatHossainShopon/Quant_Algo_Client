@@ -365,13 +365,13 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <div data-nav-group="trading">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Trading Engine</div>
         <div class="space-y-1">
-          <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-workspace') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-workspace">
-            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M6 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6A2.25 2.25 0 016 3.75z" /></svg>
-            <span>Daily Workspace</span>
-          </button>
           <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-trade') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-trade">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
             <span>Manual Trade</span>
+          </button>
+          <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-workspace') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-workspace">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M6 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6A2.25 2.25 0 016 3.75z" /></svg>
+            <span>Daily Workspace</span>
           </button>
           <button type="button" data-workspaces="manual" class="tw-nav-item<?= $navCls('manual-analytics') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="manual-analytics">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 15l4-4 3 3 5-6" /></svg>
@@ -580,18 +580,18 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <span>Overview</span>
     </button>
 
-    <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('manual-workspace') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="manual-workspace">
-      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M6 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6A2.25 2.25 0 016 3.75z" /></svg>
-      </span>
-      <span>Workspace</span>
-    </button>
-
     <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('manual-trade') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="manual-trade">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
       </span>
       <span>Manual</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('manual-workspace') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="manual-workspace">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M6 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6A2.25 2.25 0 016 3.75z" /></svg>
+      </span>
+      <span>Workspace</span>
     </button>
 
     <button type="button" data-bnav-workspaces="manual" class="tw-bnav-item<?= $navCls('trigger-radar') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="trigger-radar">
@@ -925,7 +925,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=79"></script>
+  <script src="/assets/app.js?v=80"></script>
   <script src="/assets/bar_watch.js?v=7"></script>
   <script src="/assets/notifications.js?v=2"></script>
   <script src="/assets/manual_workspace.js?v=5"></script>

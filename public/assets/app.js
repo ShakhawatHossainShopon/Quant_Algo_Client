@@ -1408,8 +1408,8 @@
     },
     manual: {
       label: 'Manual',
-      primaryTab: 'manual-workspace',
-      tabs: ['manual-workspace', 'manual-trade', 'manual-analytics', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
+      primaryTab: 'manual-trade',
+      tabs: ['manual-trade', 'manual-workspace', 'manual-analytics', 'trigger-radar', 'market-analysis', 'risk-models', 'daily-drawdown'],
       sheetTabs: ['trigger-radar', 'risk-models', 'daily-drawdown'],
     },
     invest: {
