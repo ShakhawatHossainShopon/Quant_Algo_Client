@@ -157,8 +157,8 @@ class ManualTradeController
         } elseif ($action === 'SET_ACTIVE') {
             $mode = isset($payload['active_mode']) ? strtolower(trim((string)$payload['active_mode']))
                 : (isset($payload['mode']) ? strtolower(trim((string)$payload['mode'])) : '');
-            if ($mode !== '' && !in_array($mode, ['swing', 'intraday', 'scalp'], true)) {
-                json_response(false, null, 'Invalid active_mode. Use swing, intraday, or scalp', 400);
+            if ($mode !== '' && !in_array($mode, ['swing', 'intraday', 'scalp', 'custom'], true)) {
+                json_response(false, null, 'Invalid active_mode. Use swing, intraday, scalp, or custom', 400);
             }
         } elseif (in_array($action, ['MODIFY_SL_TP', 'MOVE_BREAKEVEN', 'TRAIL_TP', 'CLOSE_POSITION', 'CANCEL_ORDER'], true)) {
             $ticket = (int)($payload['ticket'] ?? 0);

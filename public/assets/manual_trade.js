@@ -127,6 +127,7 @@
     swing: 'MN1 · 1D · 1H · 15M',
     intraday: '1W · 4H · 15M · 3M',
     scalp: '1D · 1H · 5M · 1M',
+    custom: '1H · 30M · 15M · 5M',
   };
 
   function setSwitchSpinner(visible) {

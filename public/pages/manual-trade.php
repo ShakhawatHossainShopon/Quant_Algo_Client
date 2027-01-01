@@ -41,6 +41,9 @@
           <button type="button" data-mt-mode="scalp" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition" title="1D·1H·5M·1M">
             <span class="text-[10px] font-extrabold block leading-none">Scalp</span>
           </button>
+          <button type="button" data-mt-mode="custom" class="mt-mode-btn mt-touch-btn px-2 py-0.5 rounded text-center transition" title="1H·30M·15M·5M">
+            <span class="text-[10px] font-extrabold block leading-none">Custom</span>
+          </button>
         </div>
         <span id="mt-switch-spinner" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-mono font-bold text-indigo-700 shrink-0">
           <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-ping"></span>Sync
@@ -78,6 +81,7 @@
         <button type="button" data-mt-fs-mode="swing" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Swg</button>
         <button type="button" data-mt-fs-mode="intraday" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Intra</button>
         <button type="button" data-mt-fs-mode="scalp" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Sclp</button>
+        <button type="button" data-mt-fs-mode="custom" class="mt-fs-mode-btn mt-touch-btn h-5 px-1.5 rounded text-[9px] font-bold">Cust</button>
       </div>
       <button type="button" id="btn-mt-fs-add-sym" class="mt-touch-btn h-5 px-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-[9px] font-bold text-white shrink-0">+ Asset</button>
     </div>
