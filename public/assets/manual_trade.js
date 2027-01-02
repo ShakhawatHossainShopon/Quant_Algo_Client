@@ -6,7 +6,7 @@
     loading: false,
     apiData: null,        // Full response data from GET /api/manual-trade/snapshot
     snapshot: null,       // manual_desk_live object
-    focusedRole: 'htf',   // 'main' | 'mss' | 'htf' | 'bias' (always defaults to HTF)
+    focusedRole: 'main',  // 'main' | 'mss' | 'htf' | 'bias' (always defaults to Main)
     pendingSwitch: null,  // { symbol, mode, expiresAt, seq }
     switchSeq: 0,
     paneCache: {},        // key "SYM|mode" -> { timeframes, bias_state, panes, symbol_spec }
@@ -4687,7 +4687,7 @@
     );
 
     if (symbolChanged) {
-      ui.focusedRole = 'htf';
+      ui.focusedRole = 'main';
       renderTfTabs();
       clearPreviewLines();
       ui.poiDraft = null;
@@ -6044,7 +6044,7 @@
   window.ManualTradeUI = {
     onOpen() {
       ui.open = true;
-      ui.focusedRole = 'htf';
+      ui.focusedRole = 'main';
       bindEvents();
       renderTfTabs();
       if (!ui.snapshot) {
