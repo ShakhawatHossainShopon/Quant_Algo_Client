@@ -48,7 +48,8 @@
     previewLines: { entry: null, sl: null, tp: null },
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
-    poiLines: { draft: null, armed: [] },
+    dzDraft: null,        // { triggerId, symbol, direction, price } | null
+    poiLines: { draft: null, dzDraft: null, armed: [] },
     poiLocked: (function () {
       try {
         const raw = localStorage.getItem('quant_mt_poi_ui_v1');
@@ -841,13 +842,16 @@
       if (ui.poiLines.draft) {
         try { cs.removePriceLine(ui.poiLines.draft); } catch (_) {}
       }
+      if (ui.poiLines.dzDraft) {
+        try { cs.removePriceLine(ui.poiLines.dzDraft); } catch (_) {}
+      }
       (ui.poiLines.armed || []).forEach((it) => {
         if (it && it.line) {
           try { cs.removePriceLine(it.line); } catch (_) {}
         }
       });
     }
-    ui.poiLines = { draft: null, armed: [] };
+    ui.poiLines = { draft: null, dzDraft: null, armed: [] };
   }
 
   function formatTriggerStatus(tr) {
@@ -927,8 +931,8 @@
 
     let offset = Math.max(anchor * 0.002, Math.pow(10, -digits) * 20);
     if (sameSym) {
-      const pane = (ui.snapshot && ui.snapshot.panes && ui.snapshot.panes[ui.activeTf]) || {};
-      const bars = Array.isArray(pane.bars) ? pane.bars : [];
+      const pane = (ui.snapshot && ui.snapshot.panes && (ui.snapshot.panes[ui.focusedRole] || ui.snapshot.panes.main)) || {};
+      const bars = Array.isArray(pane.candles) ? pane.candles : [];
       if (bars.length >= 10) {
         const recent = bars.slice(-30);
         const hiMax = Math.max(...recent.map((b) => Number(b.high || 0)));
@@ -940,9 +944,24 @@
     }
 
     const dzPx = roundPx(isBuy ? Math.max(Math.pow(10, -digits), anchor - offset) : (anchor + offset), digits);
+    if (sameSym && ui.primaryHandle && ui.primaryHandle.candleSeries) {
+      ui.poiDraft = null;
+      ui.dzDraft = {
+        triggerId: Number(tid),
+        symbol: String(tr.symbol || actSym),
+        direction: isBuy ? 'BUY' : 'SELL',
+        price: dzPx,
+      };
+      setTapMode('dz');
+      updatePoiPriceLines();
+      renderPoiBar();
+      S().showToast(`Drag orange Dead Zone line (or tap chart), then click Apply Dead Zone`);
+      return;
+    }
+
     const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), dead_zone_price: dzPx }, { btn: btnEl, busyLabel: 'Setting DZ…' });
     if (res && res.ok) {
-      S().showToast(`Dead Zone set @ ${fmtNum(dzPx, digits)} — drag line on chart to adjust`);
+      S().showToast(`Dead Zone set @ ${fmtNum(dzPx, digits)} — unlock POI to drag on chart`);
       updatePoiPriceLines();
       renderPoiBar();
     }
@@ -1109,6 +1128,18 @@
           : `⇅ DRAG POI ${ui.poiDraft.direction} (${ui.poiDraft.mssTf} MSS)`,
       });
     }
+
+    // 3) Draft Dead Zone line (ALWAYS draggable before clicking Apply, even when armed POI is locked!)
+    if (ui.dzDraft && String(ui.dzDraft.symbol || '').toUpperCase() === actSym && Number(ui.dzDraft.price) > 0) {
+      ui.poiLines.dzDraft = cs.createPriceLine({
+        price: Number(ui.dzDraft.price),
+        color: '#ea580c',
+        lineWidth: 2,
+        lineStyle: 3,
+        axisLabelVisible: true,
+        title: `⇅ DRAG DEAD ZONE #${ui.dzDraft.triggerId}`,
+      });
+    }
   }
 
   function renderPoiBar() {
@@ -1151,6 +1182,25 @@
       visBtn.classList.toggle('hidden', armedList.length === 0);
       visBtn.textContent = ui.poiVisible ? '👁️ Lines' : '🙈 Hidden';
       visBtn.className = `${armedList.length === 0 ? 'hidden ' : ''}mt-touch-btn h-[26px] px-1.5 rounded border text-[10px] font-bold shrink-0 ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 hover:bg-slate-300 text-slate-600'}`;
+    }
+
+    if (ui.dzDraft && String(ui.dzDraft.symbol || '').toUpperCase() === actSym.toUpperCase()) {
+      const d = ui.dzDraft;
+      const isBuy = d.direction === 'BUY';
+      bar.className = 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-orange-500 bg-orange-50 text-[10px] font-mono';
+      bar.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span class="font-extrabold text-orange-900">☣ DRAG DEAD ZONE #${d.triggerId}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${isBuy ? 'bg-blue-600 text-white' : 'bg-slate-900 text-white'}">${d.direction}</span>
+          <span class="font-extrabold text-slate-900">@ ${fmtNum(d.price, digits)}</span>
+          <span class="text-slate-600 truncate">Drag orange line or tap chart, then Apply</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" id="btn-mt-dz-confirm" class="mt-touch-btn h-6 px-2.5 rounded bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-[10px]">✓ Apply Dead Zone</button>
+          <button type="button" id="btn-mt-dz-cancel" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px]">✕</button>
+        </div>`;
+      bar.classList.remove('hidden');
+      return;
     }
 
     if (ui.poiDraft && String(ui.poiDraft.symbol || '').toUpperCase() === actSym.toUpperCase()) {
@@ -1233,9 +1283,12 @@
   function getDraggableTargets() {
     const targets = [];
 
-    // 0) Draggable Auto POI -> MSS lines (draft always draggable; armed lines respect poiLocked & poiVisible)
+    // 0) Draggable Auto POI -> MSS & Dead Zone draft lines (drafts ALWAYS draggable; armed lines respect poiLocked & poiVisible)
     if (ui.poiDraft && ui.poiLines.draft && Number(ui.poiDraft.price) > 0) {
       targets.push({ mode: 'poi_draft', field: 'poi', price: Number(ui.poiDraft.price), line: ui.poiLines.draft });
+    }
+    if (ui.dzDraft && ui.poiLines.dzDraft && Number(ui.dzDraft.price) > 0) {
+      targets.push({ mode: 'dz_draft', field: 'dead zone', triggerId: ui.dzDraft.triggerId, price: Number(ui.dzDraft.price), line: ui.poiLines.dzDraft });
     }
     if (ui.poiVisible && !ui.poiLocked) {
       (ui.poiLines.armed || []).forEach((it) => {
@@ -1381,6 +1434,12 @@
         S().showToast(`POI trigger moved to ${fmtNum(rounded, digits)} — drag or click Arm Auto`);
         setTapMode(null);
         return true;
+      } else if (ui.tapMode === 'dz' && ui.dzDraft) {
+        ui.dzDraft.price = rounded;
+        updatePoiPriceLines();
+        renderPoiBar();
+        S().showToast(`Dead Zone moved to ${fmtNum(rounded, digits)} — drag to fine-tune or click Apply Dead Zone`);
+        return true;
       }
       setTapMode(null);
       recalcOrderPreview();
@@ -1413,6 +1472,14 @@
       if (t.mode === 'poi_draft') {
         if (ui.poiDraft) {
           ui.poiDraft.price = roundPx(d.currentPrice, getDigits());
+          updatePoiPriceLines();
+          renderPoiBar();
+        }
+        return;
+      }
+      if (t.mode === 'dz_draft') {
+        if (ui.dzDraft) {
+          ui.dzDraft.price = roundPx(d.currentPrice, getDigits());
           updatePoiPriceLines();
           renderPoiBar();
         }
@@ -2760,9 +2827,11 @@
         ? 'Tap anywhere on the chart canvas to set Pending Entry Price'
         : mode === 'poi'
           ? 'Drag orange POI line (or tap chart) to set Auto-MSS trigger price'
-          : (ui.side === 'BUY'
-              ? 'Tap chart BELOW live price to set BUY Stop-Loss'
-              : 'Tap chart ABOVE live price to set SELL Stop-Loss');
+          : mode === 'dz'
+            ? 'Drag orange Dead Zone line (or tap chart), then click Apply Dead Zone'
+            : (ui.side === 'BUY'
+                ? 'Tap chart BELOW live price to set BUY Stop-Loss'
+                : 'Tap chart ABOVE live price to set SELL Stop-Loss');
     }
     if (slBtn) {
       slBtn.textContent = mode === 'sl' ? 'Tap SL…' : 'Tap SL';
@@ -4443,7 +4512,8 @@
       renderTfTabs();
       clearPreviewLines();
       ui.poiDraft = null;
-      if (ui.tapMode === 'poi') setTapMode(null);
+      ui.dzDraft = null;
+      if (ui.tapMode === 'poi' || ui.tapMode === 'dz') setTapMode(null);
       const slEl = document.getElementById('mt-input-sl');
       const enEl = document.getElementById('mt-input-entry');
       if (slEl) slEl.value = '';
@@ -5027,6 +5097,31 @@
           ui.poiDraft.direction = ui.poiDraft.direction === 'BUY' ? 'SELL' : 'BUY';
           updatePoiPriceLines();
           renderPoiBar();
+          return;
+        }
+        if (e.target.closest('#btn-mt-dz-cancel')) {
+          ui.dzDraft = null;
+          if (ui.tapMode === 'dz') setTapMode(null);
+          updatePoiPriceLines();
+          renderPoiBar();
+          if (ui.fullscreen) setFullscreen(true);
+          return;
+        }
+        const dzConfirmBtn = e.target.closest('#btn-mt-dz-confirm');
+        if (dzConfirmBtn && ui.dzDraft) {
+          const d = ui.dzDraft;
+          const res = await sendManualCommand('UPDATE_MSS_TRIGGER', {
+            id: Number(d.triggerId),
+            dead_zone_price: Number(d.price),
+          }, { btn: dzConfirmBtn, busyLabel: 'Applying DZ…' });
+          if (res && res.ok) {
+            ui.dzDraft = null;
+            if (ui.tapMode === 'dz') setTapMode(null);
+            updatePoiPriceLines();
+            renderPoiBar();
+            if (ui.fullscreen) setFullscreen(true);
+            S().showToast(`Dead Zone #${d.triggerId} applied & locked @ ${fmtNum(d.price, getDigits())}`);
+          }
           return;
         }
         if (e.target.closest('#btn-mt-poi-cancel-draft')) {
