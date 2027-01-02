@@ -138,7 +138,7 @@
         <!-- Compact Indicator Sub-Panes (Hidden when OFF — zero impact on main chart!) -->
         <div id="mt-ind-rsi-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
           <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
-            <span class="px-1 py-0.2 rounded bg-purple-600/90 text-white font-bold">RSI(14) · 40/60</span>
+            <span id="mt-ind-rsi-lbl" class="px-1 py-0.2 rounded bg-purple-600/90 text-white font-bold">RSI(14) · 40/60</span>
             <span id="mt-ind-rsi-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
           </div>
           <div class="absolute top-0.5 right-16 z-10 flex items-center gap-1">
@@ -148,7 +148,7 @@
         </div>
         <div id="mt-ind-macd-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
           <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
-            <span class="px-1 py-0.2 rounded bg-cyan-600/90 text-white font-bold">MACD</span>
+            <span id="mt-ind-macd-lbl" class="px-1 py-0.2 rounded bg-cyan-600/90 text-white font-bold">MACD(12,26,9)</span>
             <span id="mt-ind-macd-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
           </div>
           <div class="absolute top-0.5 right-16 z-10 flex items-center gap-1">
@@ -159,7 +159,7 @@
         </div>
         <div id="mt-ind-adx-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
           <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
-            <span class="px-1 py-0.2 rounded bg-amber-600/90 text-white font-bold">ADX(14)</span>
+            <span id="mt-ind-adx-lbl" class="px-1 py-0.2 rounded bg-amber-600/90 text-white font-bold">ADX(14)</span>
             <span id="mt-ind-adx-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
           </div>
           <div class="absolute top-0.5 right-16 z-10 flex items-center gap-1">
@@ -631,6 +631,56 @@
               </table>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Chart Indicator Parameters (Supertrend, RSI, MACD, ADX — zero hardcoding!) -->
+      <div class="pt-2 border-t border-slate-200 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-900">Chart Indicator Settings (Supertrend · RSI · MACD · ADX)</span>
+          <button type="button" id="btn-mt-cfg-ind-defaults" class="mt-touch-btn h-6 px-2 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[10px] font-bold text-slate-600">↺ Indicator Defaults</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-emerald-700 block">ST Period</span>
+            <input type="number" step="1" min="2" max="100" id="mt-cfg-st-period" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-emerald-700 block">ST Multiplier</span>
+            <input type="number" step="0.1" min="0.5" max="20" id="mt-cfg-st-mult" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-purple-700 block">RSI Period</span>
+            <input type="number" step="1" min="2" max="100" id="mt-cfg-rsi-period" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-purple-700 block">RSI Low Band</span>
+            <input type="number" step="1" min="5" max="49" id="mt-cfg-rsi-low" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-purple-700 block">RSI High Band</span>
+            <input type="number" step="1" min="51" max="95" id="mt-cfg-rsi-high" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-cyan-700 block">MACD Fast</span>
+            <input type="number" step="1" min="2" max="100" id="mt-cfg-macd-fast" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-cyan-700 block">MACD Slow</span>
+            <input type="number" step="1" min="3" max="200" id="mt-cfg-macd-slow" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-cyan-700 block">MACD Signal</span>
+            <input type="number" step="1" min="2" max="100" id="mt-cfg-macd-sig" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-amber-700 block">ADX Period</span>
+            <input type="number" step="1" min="2" max="100" id="mt-cfg-adx-period" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
+          <label class="space-y-0.5">
+            <span class="text-[10px] font-bold text-amber-700 block">ADX Level</span>
+            <input type="number" step="1" min="5" max="80" id="mt-cfg-adx-lvl" class="w-full h-7 px-2 rounded border border-slate-300 font-mono text-[11px] font-bold" />
+          </label>
         </div>
       </div>
 

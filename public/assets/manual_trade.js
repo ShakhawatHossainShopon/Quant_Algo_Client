@@ -78,6 +78,14 @@
       } catch (_) {}
       return def;
     })(),
+    indCfg: (function () {
+      const def = { stPeriod: 10, stMult: 3.0, rsiPeriod: 14, rsiLow: 40, rsiHigh: 60, macdFast: 12, macdSlow: 26, macdSig: 9, adxPeriod: 14, adxLevel: 25 };
+      try {
+        const raw = localStorage.getItem('quant_mt_ind_cfg_v1');
+        if (raw) return { ...def, ...JSON.parse(raw) };
+      } catch (_) {}
+      return def;
+    })(),
 
     // Interactive chart line drag state
     drag: null,           // { target, currentPrice, moved, pointerId }
@@ -1904,6 +1912,8 @@
         : false,
     });
     if (kind === 'rsi') {
+      const loBand = Number(ui.indCfg.rsiLow || 40);
+      const hiBand = Number(ui.indCfg.rsiHigh || 60);
       const series = chart.addLineSeries({
         color: '#7c3aed',
         lineWidth: 1,
@@ -1912,16 +1922,17 @@
         crosshairMarkerRadius: 3,
         autoscaleInfoProvider: (original) => {
           const res = original();
-          const minV = res && res.priceRange ? Math.min(30, res.priceRange.minValue) : 30;
-          const maxV = res && res.priceRange ? Math.max(70, res.priceRange.maxValue) : 70;
+          const minV = res && res.priceRange ? Math.min(loBand - 10, res.priceRange.minValue) : (loBand - 10);
+          const maxV = res && res.priceRange ? Math.max(hiBand + 10, res.priceRange.maxValue) : (hiBand + 10);
           return { priceRange: { minValue: minV, maxValue: maxV } };
         },
       });
-      series.createPriceLine({ price: 60, color: '#0f172a', lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: '60' });
-      series.createPriceLine({ price: 40, color: '#0f172a', lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: '40' });
-      return { container, chart, series };
+      const hiLine = series.createPriceLine({ price: hiBand, color: '#0f172a', lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: String(hiBand) });
+      const loLine = series.createPriceLine({ price: loBand, color: '#0f172a', lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: String(loBand) });
+      return { container, chart, series, hiLine, loLine, hiBand, loBand };
     }
     if (kind === 'adx') {
+      const adxLvl = Number(ui.indCfg.adxLevel || 25);
       const adxSeries = chart.addLineSeries({
         color: '#d97706',
         lineWidth: 1.5,
@@ -1929,8 +1940,8 @@
         lastValueVisible: false,
         crosshairMarkerRadius: 3,
       });
-      adxSeries.createPriceLine({ price: 25, color: '#0f172a', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: '25' });
-      return { container, chart, adxSeries };
+      const lvlLine = adxSeries.createPriceLine({ price: adxLvl, color: '#0f172a', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: String(adxLvl) });
+      return { container, chart, adxSeries, lvlLine, adxLvl };
     }
     const histSeries = chart.addHistogramSeries({
       priceLineVisible: false,
@@ -1970,12 +1981,16 @@
   }
 
   function renderIndicatorSubPanes(candles, digits) {
+    const ic = ui.indCfg;
     const rsiWrap = document.getElementById('mt-ind-rsi-wrap');
     const rsiEl = document.getElementById('mt-ind-rsi-chart');
     const rsiValEl = document.getElementById('mt-ind-rsi-val');
+    const rsiLblEl = document.getElementById('mt-ind-rsi-lbl');
+    if (rsiLblEl) rsiLblEl.textContent = `RSI(${ic.rsiPeriod}) · ${ic.rsiLow}/${ic.rsiHigh}`;
     if (rsiWrap) rsiWrap.classList.toggle('hidden', !ui.filters.showRsi);
     if (ui.filters.showRsi && rsiEl) {
-      if (!ui.rsiHandle || ui.rsiHandle.container !== rsiEl) {
+      const rsiBandsChanged = ui.rsiHandle && (ui.rsiHandle.loBand !== ic.rsiLow || ui.rsiHandle.hiBand !== ic.rsiHigh);
+      if (!ui.rsiHandle || ui.rsiHandle.container !== rsiEl || rsiBandsChanged) {
         if (ui.rsiHandle && ui.rsiHandle.chart) { try { ui.rsiHandle.chart.remove(); } catch (_) {} }
         ui.rsiHandle = createCompactSubChart(rsiEl, 'rsi');
       }
@@ -1984,11 +1999,11 @@
         rsiEl.style.height = `${hRsi}px`;
         const w = rsiEl.clientWidth || (ui.primaryHandle && ui.primaryHandle.container ? ui.primaryHandle.container.clientWidth : 340);
         if (w > 50) ui.rsiHandle.chart.applyOptions({ width: w, height: hRsi });
-        const rsiRes = computeRsiSeries(candles, 14);
+        const rsiRes = computeRsiSeries(candles, ic.rsiPeriod);
         ui.rsiHandle.series.setData(rsiRes.data);
         if (rsiValEl) {
           rsiValEl.textContent = rsiRes.last !== null ? String(rsiRes.last) : '—';
-          rsiValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${rsiRes.last >= 60 ? 'text-emerald-600' : rsiRes.last <= 40 ? 'text-rose-600' : 'text-slate-700'}`;
+          rsiValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${rsiRes.last >= ic.rsiHigh ? 'text-emerald-600' : rsiRes.last <= ic.rsiLow ? 'text-rose-600' : 'text-slate-700'}`;
         }
       }
     }
@@ -1996,6 +2011,8 @@
     const macdWrap = document.getElementById('mt-ind-macd-wrap');
     const macdEl = document.getElementById('mt-ind-macd-chart');
     const macdValEl = document.getElementById('mt-ind-macd-val');
+    const macdLblEl = document.getElementById('mt-ind-macd-lbl');
+    if (macdLblEl) macdLblEl.textContent = `MACD(${ic.macdFast},${ic.macdSlow},${ic.macdSig})`;
     if (macdWrap) macdWrap.classList.toggle('hidden', !ui.filters.showMacd);
     if (ui.filters.showMacd && macdEl) {
       if (!ui.macdHandle || ui.macdHandle.container !== macdEl) {
@@ -2007,7 +2024,7 @@
         macdEl.style.height = `${hMacd}px`;
         const w = macdEl.clientWidth || (ui.primaryHandle && ui.primaryHandle.container ? ui.primaryHandle.container.clientWidth : 340);
         if (w > 50) ui.macdHandle.chart.applyOptions({ width: w, height: hMacd });
-        const macdRes = computeMacdSeries(candles, 12, 26, 9);
+        const macdRes = computeMacdSeries(candles, ic.macdFast, ic.macdSlow, ic.macdSig);
         ui.macdHandle.histSeries.setData(macdRes.hist);
         ui.macdHandle.macdSeries.setData(macdRes.macd);
         ui.macdHandle.signalSeries.setData(macdRes.signal);
@@ -2025,9 +2042,12 @@
     const adxWrap = document.getElementById('mt-ind-adx-wrap');
     const adxEl = document.getElementById('mt-ind-adx-chart');
     const adxValEl = document.getElementById('mt-ind-adx-val');
+    const adxLblEl = document.getElementById('mt-ind-adx-lbl');
+    if (adxLblEl) adxLblEl.textContent = `ADX(${ic.adxPeriod})`;
     if (adxWrap) adxWrap.classList.toggle('hidden', !ui.filters.showAdx);
     if (ui.filters.showAdx && adxEl) {
-      if (!ui.adxHandle || ui.adxHandle.container !== adxEl) {
+      const adxLvlChanged = ui.adxHandle && ui.adxHandle.adxLvl !== ic.adxLevel;
+      if (!ui.adxHandle || ui.adxHandle.container !== adxEl || adxLvlChanged) {
         if (ui.adxHandle && ui.adxHandle.chart) { try { ui.adxHandle.chart.remove(); } catch (_) {} }
         ui.adxHandle = createCompactSubChart(adxEl, 'adx');
       }
@@ -2036,10 +2056,10 @@
         adxEl.style.height = `${hAdx}px`;
         const w = adxEl.clientWidth || (ui.primaryHandle && ui.primaryHandle.container ? ui.primaryHandle.container.clientWidth : 340);
         if (w > 50) ui.adxHandle.chart.applyOptions({ width: w, height: hAdx });
-        const adxRes = computeAdxSeries(candles, 14);
+        const adxRes = computeAdxSeries(candles, ic.adxPeriod);
         ui.adxHandle.adxSeries.setData(adxRes.adx);
         if (adxValEl) {
-          const strong = adxRes.lastAdx !== null && adxRes.lastAdx >= 25;
+          const strong = adxRes.lastAdx !== null && adxRes.lastAdx >= ic.adxLevel;
           adxValEl.textContent = adxRes.lastAdx !== null ? String(adxRes.lastAdx) : '—';
           adxValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${strong ? 'text-amber-700' : 'text-slate-600'}`;
         }
@@ -2109,7 +2129,7 @@
     const seriesList = [...(pane.series || [])];
     let stMarkers = [];
     if (ui.filters.showSupertrend) {
-      const stData = computeSupertrendExness(pane.candles, 10, 3.0);
+      const stData = computeSupertrendExness(pane.candles, ui.indCfg.stPeriod, ui.indCfg.stMult);
       seriesList.push({ id: 'mt_st_line', color: '#10b981', lineWidth: 2, lineStyle: 0, data: stData.line });
       stMarkers = stData.markers || [];
     }
@@ -4343,6 +4363,20 @@
     const dTiers = Array.isArray(rc.dd_tiers) && rc.dd_tiers.length === 4 ? rc.dd_tiers : fallbackLadders.dd_tiers;
     renderConfigLadders(pTiers, dTiers);
 
+    // Populate Chart Indicator Settings
+    const ic = ui.indCfg;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+    setVal('mt-cfg-st-period', ic.stPeriod);
+    setVal('mt-cfg-st-mult', ic.stMult);
+    setVal('mt-cfg-rsi-period', ic.rsiPeriod);
+    setVal('mt-cfg-rsi-low', ic.rsiLow);
+    setVal('mt-cfg-rsi-high', ic.rsiHigh);
+    setVal('mt-cfg-macd-fast', ic.macdFast);
+    setVal('mt-cfg-macd-slow', ic.macdSlow);
+    setVal('mt-cfg-macd-sig', ic.macdSig);
+    setVal('mt-cfg-adx-period', ic.adxPeriod);
+    setVal('mt-cfg-adx-lvl', ic.adxLevel);
+
     document.getElementById('modal-mt-config').classList.remove('hidden');
   }
 
@@ -5458,7 +5492,23 @@
       });
     });
 
-    // Save Desk Config form (full independent 4-step ladders + daily safeguard + optional resets)
+    const btnIndDef = document.getElementById('btn-mt-cfg-ind-defaults');
+    if (btnIndDef) {
+      btnIndDef.addEventListener('click', () => {
+        const defs = {
+          'mt-cfg-st-period': 10, 'mt-cfg-st-mult': 3.0,
+          'mt-cfg-rsi-period': 14, 'mt-cfg-rsi-low': 40, 'mt-cfg-rsi-high': 60,
+          'mt-cfg-macd-fast': 12, 'mt-cfg-macd-slow': 26, 'mt-cfg-macd-sig': 9,
+          'mt-cfg-adx-period': 14, 'mt-cfg-adx-lvl': 25,
+        };
+        Object.entries(defs).forEach(([id, v]) => {
+          const el = document.getElementById(id);
+          if (el) el.value = String(v);
+        });
+      });
+    }
+
+    // Save Desk Config form (full independent 4-step ladders + daily safeguard + indicator settings + optional resets)
     document.getElementById('form-mt-config').addEventListener('submit', async (e) => {
       e.preventDefault();
       const cap = parseFloat(document.getElementById('mt-cfg-capital').value);
@@ -5526,11 +5576,39 @@
           risk_tolerance: parseFloat(document.getElementById('mt-cfg-tol').value),
         },
       };
+      // Save Chart Indicator Settings locally & re-render immediately
+      const readInt = (id, fb, minV, maxV) => {
+        const v = parseInt((document.getElementById(id) || {}).value, 10);
+        return Number.isFinite(v) ? Math.max(minV, Math.min(maxV, v)) : fb;
+      };
+      const readFlt = (id, fb, minV, maxV) => {
+        const v = parseFloat((document.getElementById(id) || {}).value);
+        return Number.isFinite(v) ? Math.max(minV, Math.min(maxV, v)) : fb;
+      };
+      const rsiLo = readInt('mt-cfg-rsi-low', 40, 5, 49);
+      const rsiHi = Math.max(rsiLo + 2, readInt('mt-cfg-rsi-high', 60, 51, 95));
+      const mFast = readInt('mt-cfg-macd-fast', 12, 2, 100);
+      const mSlow = Math.max(mFast + 1, readInt('mt-cfg-macd-slow', 26, 3, 200));
+      ui.indCfg = {
+        stPeriod: readInt('mt-cfg-st-period', 10, 2, 100),
+        stMult: readFlt('mt-cfg-st-mult', 3.0, 0.5, 20),
+        rsiPeriod: readInt('mt-cfg-rsi-period', 14, 2, 100),
+        rsiLow: rsiLo,
+        rsiHigh: rsiHi,
+        macdFast: mFast,
+        macdSlow: mSlow,
+        macdSig: readInt('mt-cfg-macd-sig', 9, 2, 100),
+        adxPeriod: readInt('mt-cfg-adx-period', 14, 2, 100),
+        adxLevel: readInt('mt-cfg-adx-lvl', 25, 5, 80),
+      };
+      try { localStorage.setItem('quant_mt_ind_cfg_v1', JSON.stringify(ui.indCfg)); } catch (_) {}
+
       document.getElementById('modal-mt-config').classList.add('hidden');
       if (Number.isFinite(rr) && rr > 0) {
         syncDefaultRr(rr, true);
         recalcOrderPreview();
       }
+      renderCharts();
       await sendManualCommand('CONFIGURE_DESK', payload);
     });
 
