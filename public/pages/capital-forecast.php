@@ -21,8 +21,8 @@
       <div class="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Monthly Average Threshold (-10% to +10%)</div>
-            <div id="cf-gauge-avg-sub" class="text-[11px] font-mono text-slate-500">Across 0 real month(s)</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Current Month Threshold (-10% to +10%)</div>
+            <div id="cf-gauge-avg-sub" class="text-[11px] font-mono text-slate-500">Current Month · $0.00 realized</div>
           </div>
           <div id="cf-gauge-avg-val" class="text-2xl font-extrabold font-mono text-slate-900 tabular-nums">+0.00%</div>
         </div>

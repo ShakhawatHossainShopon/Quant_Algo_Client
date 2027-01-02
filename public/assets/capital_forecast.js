@@ -91,16 +91,20 @@
         histCnt++;
       }
     });
-    const histAvgPct = histCnt > 0 ? (histPctSum / histCnt) : curMonthPct;
     const histAvgUsd = histCnt > 0 ? (histUsdSum / histCnt) : curRealizedUsd;
+    const histAvgPct = histCnt > 0
+      ? (notionalSize > 0 ? calcPct(histAvgUsd, notionalSize) : (histPctSum / histCnt))
+      : curMonthPct;
 
-    // Single -10% to +10% Threshold Meter (Monthly Average)
+    // Single -10% to +10% Threshold Meter (Current Month Return %)
     if (el('cf-gauge-avg-val')) {
-      el('cf-gauge-avg-val').textContent = fmtSignedPct(histAvgPct);
-      el('cf-gauge-avg-val').className = `text-2xl font-extrabold font-mono tabular-nums ${histAvgPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
+      el('cf-gauge-avg-val').textContent = fmtSignedPct(curMonthPct);
+      el('cf-gauge-avg-val').className = `text-2xl font-extrabold font-mono tabular-nums ${curMonthPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}`;
     }
-    if (el('cf-gauge-avg-sub')) el('cf-gauge-avg-sub').textContent = `Across ${histCnt || 1} real month(s) · Notional ${fmtMoney(notionalSize)}`;
-    if (el('cf-gauge-avg-pin')) el('cf-gauge-avg-pin').style.left = `${pctToGaugePos(histAvgPct)}%`;
+    if (el('cf-gauge-avg-sub')) {
+      el('cf-gauge-avg-sub').textContent = `${hero.month_label || 'Current Month'} · ${fmtSignedMoney(curRealizedUsd)} realized · ${activeDays} active day(s) · Notional ${fmtMoney(notionalSize)}`;
+    }
+    if (el('cf-gauge-avg-pin')) el('cf-gauge-avg-pin').style.left = `${pctToGaugePos(curMonthPct)}%`;
 
     // 4 Real KPI Cards
     if (el('cf-kpi-actual-pct')) {
