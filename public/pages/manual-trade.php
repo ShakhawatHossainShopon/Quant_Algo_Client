@@ -298,6 +298,10 @@
             <input type="checkbox" id="mt-filter-adx" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-amber-600 peer-checked:border-amber-600 peer-checked:text-white">ADX</span>
           </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Show/Hide Live Preview EST SL Line (where SL would land if MSS breaks now)">
+            <input type="checkbox" id="mt-filter-est-sl" checked class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-rose-600 peer-checked:border-rose-600 peer-checked:text-white">Est SL</span>
+          </label>
         </div>
 
         <div class="inline-flex bg-slate-200/80 p-0.5 rounded border border-slate-300 shrink-0">

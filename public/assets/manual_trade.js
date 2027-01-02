@@ -73,7 +73,7 @@
     })(),
     radarHistoryOpen: false,
     filters: (function () {
-      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false, showSupertrend: false, showRsi: false, showMacd: false, showAdx: false };
+      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false, showSupertrend: false, showRsi: false, showMacd: false, showAdx: false, showEstSl: true };
       try {
         const raw = localStorage.getItem('quant_mt_filters_v7');
         if (raw) return { ...def, ...JSON.parse(raw) };
@@ -1049,7 +1049,7 @@
       const ln = h.candleSeries.createPriceLine({
         price: px,
         color: (isWaitFibo || isDirect || isTouched) ? '#7c3aed' : '#d97706',
-        lineWidth: 2,
+        lineWidth: 1,
         lineStyle: (isTouched || isWaitFibo) ? 0 : 2,
         axisLabelVisible: true,
         title: isWaitFibo
@@ -1065,7 +1065,7 @@
         const dzLn = h.candleSeries.createPriceLine({
           price: Number(tr.dead_zone_price),
           color: '#c2410c',
-          lineWidth: 2,
+          lineWidth: 1,
           lineStyle: 3,
           axisLabelVisible: true,
           title: `DEAD ZONE #${tr.id}`,
@@ -1076,19 +1076,30 @@
         const mmLn = h.candleSeries.createPriceLine({
           price: Number(tr.manual_mss_price),
           color: '#7c3aed',
-          lineWidth: 2,
+          lineWidth: 1,
           lineStyle: 2,
           axisLabelVisible: true,
           title: `MANUAL MSS #${tr.id}`,
         });
         h._sidePoiLines.push(mmLn);
       }
+      if (ui.filters.showEstSl && !isWaitFibo && Number(tr.preview_est_sl) > 0) {
+        const prevSlLn = h.candleSeries.createPriceLine({
+          price: Number(tr.preview_est_sl),
+          color: 'rgba(225, 29, 72, 0.85)',
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: `PREVIEW EST SL (${tr.preview_sl_source || 'AUTO'})`,
+        });
+        h._sidePoiLines.push(prevSlLn);
+      }
       if (isWaitFibo && Number(tr.sl_price) > 0) {
         const slPx = Number(tr.sl_price);
         const slLn = h.candleSeries.createPriceLine({
           price: slPx,
           color: '#e11d48',
-          lineWidth: 2,
+          lineWidth: 1,
           lineStyle: 2,
           axisLabelVisible: true,
           title: `⇅ EST SL (${tr.sl_source || 'FVG'})`,
@@ -1103,7 +1114,7 @@
           const tpLn = h.candleSeries.createPriceLine({
             price: estTp,
             color: '#059669',
-            lineWidth: 2,
+            lineWidth: 1,
             lineStyle: 2,
             axisLabelVisible: true,
             title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
@@ -1133,7 +1144,7 @@
         const line = cs.createPriceLine({
           price: px,
           color: isWaitFibo ? '#7c3aed' : (isDirect ? '#7c3aed' : (isTouched ? '#7c3aed' : '#d97706')),
-          lineWidth: 2,
+          lineWidth: 1,
           lineStyle: (isTouched || isWaitFibo) ? 0 : 2,
           axisLabelVisible: true,
           title: isWaitFibo
@@ -1150,7 +1161,7 @@
           const dzLine = cs.createPriceLine({
             price: dzPx,
             color: '#c2410c',
-            lineWidth: 2,
+            lineWidth: 1,
             lineStyle: 3,
             axisLabelVisible: true,
             title: `${dragIco} DEAD ZONE ${tr.direction} (#${tr.id})`,
@@ -1162,12 +1173,24 @@
           const mmLine = cs.createPriceLine({
             price: mmPx,
             color: '#7c3aed',
-            lineWidth: 2,
+            lineWidth: 1,
             lineStyle: 2,
             axisLabelVisible: true,
             title: `${dragIco} MANUAL MSS ${tr.direction} (#${tr.id})`,
           });
           ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: mmPx, line: mmLine, isManualMss: true });
+        }
+        if (ui.filters.showEstSl && !isWaitFibo && Number(tr.preview_est_sl) > 0) {
+          const pSlPx = Number(tr.preview_est_sl);
+          const pSlLine = cs.createPriceLine({
+            price: pSlPx,
+            color: 'rgba(225, 29, 72, 0.85)',
+            lineWidth: 1,
+            lineStyle: 3,
+            axisLabelVisible: true,
+            title: `PREVIEW EST SL (${tr.preview_sl_source || 'AUTO'} · #${tr.id})`,
+          });
+          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: pSlPx, line: pSlLine, isPreviewTp: true });
         }
         if (isWaitFibo && Number(tr.sl_price) > 0) {
           const slPx = Number(tr.sl_price);
@@ -1181,7 +1204,7 @@
             estTpLine = cs.createPriceLine({
               price: estTp,
               color: '#059669',
-              lineWidth: 2,
+              lineWidth: 1,
               lineStyle: 2,
               axisLabelVisible: true,
               title: `EST TP 1:${rr.toFixed(1).replace(/\.0$/, '')}`,
@@ -1191,7 +1214,7 @@
           const estSlLine = cs.createPriceLine({
             price: slPx,
             color: '#e11d48',
-            lineWidth: 2,
+            lineWidth: 1,
             lineStyle: 2,
             axisLabelVisible: true,
             title: `${dragIco} EST SL (${tr.sl_source || 'FVG'})`,
@@ -1208,7 +1231,7 @@
       ui.poiLines.draft = cs.createPriceLine({
         price: Number(ui.poiDraft.price),
         color: isDirect ? '#7c3aed' : '#ea580c',
-        lineWidth: 2,
+        lineWidth: 1,
         lineStyle: 2,
         axisLabelVisible: true,
         title: isDirect
@@ -1222,7 +1245,7 @@
       ui.poiLines.dzDraft = cs.createPriceLine({
         price: Number(ui.dzDraft.price),
         color: '#ea580c',
-        lineWidth: 2,
+        lineWidth: 1,
         lineStyle: 3,
         axisLabelVisible: true,
         title: `⇅ DRAG DEAD ZONE #${ui.dzDraft.triggerId}`,
@@ -1234,7 +1257,7 @@
       ui.poiLines.mssDraft = cs.createPriceLine({
         price: Number(ui.mssDraft.price),
         color: '#7c3aed',
-        lineWidth: 2,
+        lineWidth: 1,
         lineStyle: 2,
         axisLabelVisible: true,
         title: `⇅ DRAG MSS #${ui.mssDraft.triggerId}`,
@@ -4790,6 +4813,7 @@
         ui.filters.showRsi,
         ui.filters.showMacd,
         ui.filters.showAdx,
+        ui.filters.showEstSl,
       ].filter(Boolean).length;
       if (bar) {
         bar.classList.toggle('mt-layers-open', ui.layersOpen);
@@ -4974,6 +4998,7 @@
       const fRsi = document.getElementById('mt-filter-rsi');
       const fMacd = document.getElementById('mt-filter-macd');
       const fAdx = document.getElementById('mt-filter-adx');
+      const fEstSl = document.getElementById('mt-filter-est-sl');
       if (fTr) fTr.checked = ui.filters.showTrades;
       if (fMs) fMs.checked = ui.filters.showMs;
       if (fHhLl) fHhLl.checked = ui.filters.showHhLl;
@@ -4988,10 +5013,11 @@
       if (fRsi) fRsi.checked = Boolean(ui.filters.showRsi);
       if (fMacd) fMacd.checked = Boolean(ui.filters.showMacd);
       if (fAdx) fAdx.checked = Boolean(ui.filters.showAdx);
+      if (fEstSl) fEstSl.checked = ui.filters.showEstSl !== false;
       syncMobileLayersToggle();
     };
     syncFilterCheckboxes();
-    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-bx', 'mt-filter-sx', 'mt-filter-bias', 'mt-filter-kz', 'mt-filter-st', 'mt-filter-rsi', 'mt-filter-macd', 'mt-filter-adx'].forEach((id) => {
+    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-bx', 'mt-filter-sx', 'mt-filter-bias', 'mt-filter-kz', 'mt-filter-st', 'mt-filter-rsi', 'mt-filter-macd', 'mt-filter-adx', 'mt-filter-est-sl'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
@@ -5009,8 +5035,10 @@
           ui.filters.showRsi = Boolean((document.getElementById('mt-filter-rsi') || {}).checked);
           ui.filters.showMacd = Boolean((document.getElementById('mt-filter-macd') || {}).checked);
           ui.filters.showAdx = Boolean((document.getElementById('mt-filter-adx') || {}).checked);
+          ui.filters.showEstSl = Boolean((document.getElementById('mt-filter-est-sl') || {}).checked);
           try { localStorage.setItem('quant_mt_filters_v7', JSON.stringify(ui.filters)); } catch (_) {}
           syncMobileLayersToggle();
+          updatePoiPriceLines();
           renderCharts();
           if (ui.fullscreen && (id === 'mt-filter-rsi' || id === 'mt-filter-macd' || id === 'mt-filter-adx')) setFullscreen(true);
         });
