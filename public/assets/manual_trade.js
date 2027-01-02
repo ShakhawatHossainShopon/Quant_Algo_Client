@@ -22,6 +22,7 @@
     lastSyncedDefaultRr: null,
     tapMode: null,        // null | 'sl' | 'entry'
     linesVisible: true,   // BTN_LINES ON/OFF
+    slTpLocked: true,     // SL & TP lines locked by default to prevent accidental drags during analysis
     fullscreen: false,
     fsAssetsOpen: false,
     splitMtf: false,
@@ -1256,7 +1257,7 @@
       });
     }
 
-    if (!ui.linesVisible) return targets;
+    if (!ui.linesVisible || ui.slTpLocked) return targets;
 
     // 1) Post-trade open position or pending order on active symbol
     const active = getActiveDeskTrade();
@@ -2777,6 +2778,24 @@
         ? 'mt-touch-btn px-2 py-0.5 rounded border border-indigo-600 bg-indigo-600 text-[10px] font-bold text-white'
         : 'mt-touch-btn px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-[10px] font-bold text-indigo-700';
     }
+  }
+
+  function syncSlTpLockBtn() {
+    const btn = document.getElementById('btn-mt-sltp-lock');
+    if (!btn) return;
+    if (ui.slTpLocked) {
+      btn.textContent = '🔒 SL/TP';
+      btn.className = 'mt-touch-btn h-[26px] px-1.5 rounded border border-slate-300 bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700 shrink-0';
+    } else {
+      btn.textContent = '🔓 SL/TP';
+      btn.className = 'mt-touch-btn h-[26px] px-1.5 rounded border border-amber-400 bg-amber-50 hover:bg-amber-100 text-[10px] font-bold text-amber-800 shrink-0';
+    }
+  }
+
+  function toggleSlTpLock() {
+    ui.slTpLocked = !ui.slTpLocked;
+    syncSlTpLockBtn();
+    S().showToast(ui.slTpLocked ? 'SL & TP locked (safe for chart analysis)' : 'SL & TP unlocked — drag lines on chart to adjust');
   }
 
   function setLinesVisible(vis) {
@@ -4923,6 +4942,9 @@
     document.getElementById('btn-mt-tap-sl').addEventListener('click', () => setTapMode(ui.tapMode === 'sl' ? null : 'sl'));
     const clearSlBtn = document.getElementById('btn-mt-clear-sl');
     if (clearSlBtn) clearSlBtn.addEventListener('click', () => clearSlPreview(false));
+    const slTpLockBtn = document.getElementById('btn-mt-sltp-lock');
+    if (slTpLockBtn) slTpLockBtn.addEventListener('click', toggleSlTpLock);
+    syncSlTpLockBtn();
     document.getElementById('btn-mt-tap-entry').addEventListener('click', () => setTapMode(ui.tapMode === 'entry' ? null : 'entry'));
     document.getElementById('btn-mt-cancel-tap').addEventListener('click', () => setTapMode(null));
 
