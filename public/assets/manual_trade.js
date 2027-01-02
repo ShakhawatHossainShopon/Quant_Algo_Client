@@ -37,8 +37,10 @@
     primaryHandle: null,
     rsiHandle: null,
     macdHandle: null,
+    adxHandle: null,
     rsiExpanded: false,
     macdExpanded: false,
+    adxExpanded: false,
     sideHandles: {},
     sideOrderKey: '',
     lastChartKey: '',
@@ -68,7 +70,7 @@
     })(),
     radarHistoryOpen: false,
     filters: (function () {
-      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false, showRsi: false, showMacd: false };
+      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false, showSupertrend: false, showRsi: false, showMacd: false, showAdx: false };
       try {
         const raw = localStorage.getItem('quant_mt_filters_v7');
         if (raw) return { ...def, ...JSON.parse(raw) };
@@ -1625,7 +1627,166 @@
     }, { passive: false });
   }
 
-  // ---------- Lightweight Indicator Calculations (RSI 14 w/ 40-60 Bands, MACD 12/26/9 Lines + Histogram) ----------
+  // ---------- Lightweight Indicator Calculations (Exness/TV Supertrend 10/3, RSI 14 w/ 40-60, MACD 12/26/9, ADX 14) ----------
+  function computeSupertrendExness(candles, atrPeriod = 10, factor = 3.0) {
+    const n = Array.isArray(candles) ? candles.length : 0;
+    if (n < atrPeriod + 2) return { up: [], dn: [], markers: [], lastDir: 0 };
+    const tr = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const h = Number(candles[i].high);
+      const l = Number(candles[i].low);
+      if (i === 0) {
+        tr[i] = h - l;
+      } else {
+        const pc = Number(candles[i - 1].close);
+        tr[i] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+      }
+    }
+    const atr = new Array(n).fill(NaN);
+    let sTr = 0;
+    for (let i = 0; i < atrPeriod; i++) sTr += tr[i];
+    atr[atrPeriod - 1] = sTr / atrPeriod;
+    for (let i = atrPeriod; i < n; i++) {
+      atr[i] = (atr[i - 1] * (atrPeriod - 1) + tr[i]) / atrPeriod;
+    }
+
+    const upper = new Array(n).fill(NaN);
+    const lower = new Array(n).fill(NaN);
+    const stVal = new Array(n).fill(NaN);
+    const dir = new Array(n).fill(1);
+    const up = [];
+    const dn = [];
+    const markers = [];
+
+    for (let i = atrPeriod - 1; i < n; i++) {
+      const h = Number(candles[i].high);
+      const l = Number(candles[i].low);
+      const c = Number(candles[i].close);
+      const src = (h + l) * 0.5;
+      let uBand = src + factor * atr[i];
+      let lBand = src - factor * atr[i];
+
+      if (i === atrPeriod - 1) {
+        upper[i] = uBand;
+        lower[i] = lBand;
+        dir[i] = c >= src ? 1 : -1;
+        stVal[i] = dir[i] === 1 ? lower[i] : upper[i];
+      } else {
+        const prevC = Number(candles[i - 1].close);
+        const prevU = upper[i - 1];
+        const prevL = lower[i - 1];
+        lBand = (lBand > prevL || prevC < prevL) ? lBand : prevL;
+        uBand = (uBand < prevU || prevC > prevU) ? uBand : prevU;
+        upper[i] = uBand;
+        lower[i] = lBand;
+
+        if (stVal[i - 1] === prevU) {
+          dir[i] = c > uBand ? 1 : -1;
+        } else {
+          dir[i] = c < lBand ? -1 : 1;
+        }
+        stVal[i] = dir[i] === 1 ? lBand : uBand;
+
+        if (dir[i] !== dir[i - 1]) {
+          markers.push({
+            time: candles[i].time,
+            position: dir[i] === 1 ? 'belowBar' : 'aboveBar',
+            color: dir[i] === 1 ? '#10b981' : '#ef4444',
+            shape: dir[i] === 1 ? 'arrowUp' : 'arrowDown',
+            text: dir[i] === 1 ? 'BUY' : 'SELL',
+            size: 1,
+          });
+        }
+      }
+
+      const t = candles[i].time;
+      if (dir[i] === 1) {
+        up.push({ time: t, value: stVal[i] });
+        dn.push({ time: t });
+      } else {
+        dn.push({ time: t, value: stVal[i] });
+        up.push({ time: t });
+      }
+    }
+    return { up, dn, markers, lastDir: dir[n - 1] };
+  }
+
+  function computeAdxSeries(candles, period = 14) {
+    const n = Array.isArray(candles) ? candles.length : 0;
+    if (n < period * 2 + 2) return { adx: [], pdi: [], mdi: [], lastAdx: null, lastPdi: null, lastMdi: null };
+    const tr = new Array(n).fill(0);
+    const dmP = new Array(n).fill(0);
+    const dmM = new Array(n).fill(0);
+    for (let i = 1; i < n; i++) {
+      const h = Number(candles[i].high);
+      const l = Number(candles[i].low);
+      const ph = Number(candles[i - 1].high);
+      const pl = Number(candles[i - 1].low);
+      const pc = Number(candles[i - 1].close);
+      tr[i] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+      const upM = h - ph;
+      const dnM = pl - l;
+      dmP[i] = (upM > dnM && upM > 0) ? upM : 0;
+      dmM[i] = (dnM > upM && dnM > 0) ? dnM : 0;
+    }
+
+    let rTr = 0, rP = 0, rM = 0;
+    for (let i = 1; i <= period; i++) {
+      rTr += tr[i];
+      rP += dmP[i];
+      rM += dmM[i];
+    }
+    const pdiArr = new Array(n).fill(NaN);
+    const mdiArr = new Array(n).fill(NaN);
+    const dxArr = new Array(n).fill(NaN);
+    for (let i = period; i < n; i++) {
+      if (i > period) {
+        rTr = rTr - rTr / period + tr[i];
+        rP = rP - rP / period + dmP[i];
+        rM = rM - rM / period + dmM[i];
+      }
+      const pdi = rTr > 0 ? (100 * rP) / rTr : 0;
+      const mdi = rTr > 0 ? (100 * rM) / rTr : 0;
+      pdiArr[i] = pdi;
+      mdiArr[i] = mdi;
+      const denom = pdi + mdi;
+      dxArr[i] = denom > 0 ? (100 * Math.abs(pdi - mdi)) / denom : 0;
+    }
+
+    const adxArr = new Array(n).fill(NaN);
+    let dxSum = 0;
+    for (let i = period; i < period * 2; i++) dxSum += dxArr[i];
+    adxArr[period * 2 - 1] = dxSum / period;
+    for (let i = period * 2; i < n; i++) {
+      adxArr[i] = (adxArr[i - 1] * (period - 1) + dxArr[i]) / period;
+    }
+
+    const adx = [];
+    const pdi = [];
+    const mdi = [];
+    let lastAdx = null, lastPdi = null, lastMdi = null;
+    for (let i = 0; i < n; i++) {
+      const t = candles[i].time;
+      if (Number.isFinite(adxArr[i])) {
+        const v = Number(adxArr[i].toFixed(2));
+        adx.push({ time: t, value: v });
+        lastAdx = Number(adxArr[i].toFixed(1));
+      } else {
+        adx.push({ time: t });
+      }
+      if (Number.isFinite(pdiArr[i])) {
+        pdi.push({ time: t, value: Number(pdiArr[i].toFixed(2)) });
+        mdi.push({ time: t, value: Number(mdiArr[i].toFixed(2)) });
+        lastPdi = Number(pdiArr[i].toFixed(1));
+        lastMdi = Number(mdiArr[i].toFixed(1));
+      } else {
+        pdi.push({ time: t });
+        mdi.push({ time: t });
+      }
+    }
+    return { adx, pdi, mdi, lastAdx, lastPdi, lastMdi };
+  }
+
   function computeRsiSeries(candles, period = 14) {
     const n = Array.isArray(candles) ? candles.length : 0;
     if (n < period + 2) return { data: [], last: null };
@@ -1703,7 +1864,7 @@
   }
 
   function getSubChartHeight(kind) {
-    const exp = kind === 'rsi' ? ui.rsiExpanded : ui.macdExpanded;
+    const exp = kind === 'rsi' ? ui.rsiExpanded : (kind === 'adx' ? ui.adxExpanded : ui.macdExpanded);
     if (!exp) return 76;
     return window.innerWidth >= 1024 ? 210 : 165;
   }
@@ -1762,6 +1923,31 @@
       series.createPriceLine({ price: 40, color: '#0f172a', lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: '40' });
       return { container, chart, series };
     }
+    if (kind === 'adx') {
+      const adxSeries = chart.addLineSeries({
+        color: '#0f172a',
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerRadius: 3,
+      });
+      adxSeries.createPriceLine({ price: 25, color: '#0f172a', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: '25' });
+      const pdiSeries = chart.addLineSeries({
+        color: 'rgba(16, 185, 129, 0.72)',
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      const mdiSeries = chart.addLineSeries({
+        color: 'rgba(244, 63, 94, 0.72)',
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      return { container, chart, adxSeries, pdiSeries, mdiSeries };
+    }
     const histSeries = chart.addHistogramSeries({
       priceLineVisible: false,
       lastValueVisible: false,
@@ -1793,6 +1979,9 @@
     }
     if (ui.macdHandle && ui.filters.showMacd) {
       try { ui.macdHandle.chart.timeScale().setVisibleLogicalRange(lr); } catch (_) {}
+    }
+    if (ui.adxHandle && ui.filters.showAdx) {
+      try { ui.adxHandle.chart.timeScale().setVisibleLogicalRange(lr); } catch (_) {}
     }
   }
 
@@ -1845,6 +2034,35 @@
             ? `${bull ? '▲' : '▼'} H:${macdRes.lastHist >= 0 ? '+' : ''}${macdRes.lastHist.toFixed(d)}`
             : '—';
           macdValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${bull ? 'text-emerald-600' : 'text-rose-600'}`;
+        }
+      }
+    }
+
+    const adxWrap = document.getElementById('mt-ind-adx-wrap');
+    const adxEl = document.getElementById('mt-ind-adx-chart');
+    const adxValEl = document.getElementById('mt-ind-adx-val');
+    if (adxWrap) adxWrap.classList.toggle('hidden', !ui.filters.showAdx);
+    if (ui.filters.showAdx && adxEl) {
+      if (!ui.adxHandle || ui.adxHandle.container !== adxEl) {
+        if (ui.adxHandle && ui.adxHandle.chart) { try { ui.adxHandle.chart.remove(); } catch (_) {} }
+        ui.adxHandle = createCompactSubChart(adxEl, 'adx');
+      }
+      if (ui.adxHandle) {
+        const hAdx = getSubChartHeight('adx');
+        adxEl.style.height = `${hAdx}px`;
+        const w = adxEl.clientWidth || (ui.primaryHandle && ui.primaryHandle.container ? ui.primaryHandle.container.clientWidth : 340);
+        if (w > 50) ui.adxHandle.chart.applyOptions({ width: w, height: hAdx });
+        const adxRes = computeAdxSeries(candles, 14);
+        ui.adxHandle.adxSeries.setData(adxRes.adx);
+        ui.adxHandle.pdiSeries.setData(adxRes.pdi);
+        ui.adxHandle.mdiSeries.setData(adxRes.mdi);
+        if (adxValEl) {
+          const strong = adxRes.lastAdx !== null && adxRes.lastAdx >= 25;
+          const bull = adxRes.lastPdi !== null && adxRes.lastMdi !== null && adxRes.lastPdi >= adxRes.lastMdi;
+          adxValEl.textContent = adxRes.lastAdx !== null
+            ? `${adxRes.lastAdx} (+${adxRes.lastPdi}/-${adxRes.lastMdi})`
+            : '—';
+          adxValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${strong ? (bull ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-600'}`;
         }
       }
     }
@@ -1909,9 +2127,17 @@
       : [];
 
     const liveAsk = (snap.symbol_spec && Number(snap.symbol_spec.ask) > 0) ? Number(snap.symbol_spec.ask) : null;
+    const seriesList = [...(pane.series || [])];
+    let stMarkers = [];
+    if (ui.filters.showSupertrend) {
+      const stData = computeSupertrendExness(pane.candles, 10, 3.0);
+      seriesList.push({ id: 'mt_st_up', color: '#10b981', lineWidth: 2, lineStyle: 0, data: stData.up });
+      seriesList.push({ id: 'mt_st_dn', color: '#ef4444', lineWidth: 2, lineStyle: 0, data: stData.dn });
+      stMarkers = stData.markers || [];
+    }
     LTC().updateChartPane(ui.primaryHandle, {
       candles: pane.candles,
-      series: pane.series || [],
+      series: seriesList,
       zones,
       positions,
       biasLevels: snap.bias_state,
@@ -1920,6 +2146,9 @@
       digits,
       symbolChanged,
     });
+    if (ui.primaryHandle && ui.primaryHandle.candleSeries && typeof ui.primaryHandle.candleSeries.setMarkers === 'function') {
+      try { ui.primaryHandle.candleSeries.setMarkers(stMarkers); } catch (_) {}
+    }
     renderIndicatorSubPanes(pane.candles, digits);
 
     const lastBar = pane.candles[pane.candles.length - 1];
@@ -2609,6 +2838,11 @@
         const hMacd = getSubChartHeight('macd');
         ui.macdHandle.container.style.height = `${hMacd}px`;
         ui.macdHandle.chart.applyOptions({ width: ui.macdHandle.container.clientWidth, height: hMacd });
+      }
+      if (ui.adxHandle && ui.adxHandle.container && ui.filters.showAdx && ui.adxHandle.container.clientWidth > 50) {
+        const hAdx = getSubChartHeight('adx');
+        ui.adxHandle.container.style.height = `${hAdx}px`;
+        ui.adxHandle.chart.applyOptions({ width: ui.adxHandle.container.clientWidth, height: hAdx });
       }
       syncSubChartRanges();
       Object.values(ui.sideHandles).forEach((h) => {
@@ -4295,8 +4529,10 @@
         ui.filters.showSsl,
         ui.filters.showBias,
         ui.filters.showKillZones,
+        ui.filters.showSupertrend,
         ui.filters.showRsi,
         ui.filters.showMacd,
+        ui.filters.showAdx,
       ].filter(Boolean).length;
       if (bar) {
         bar.classList.toggle('mt-layers-open', ui.layersOpen);
@@ -4477,8 +4713,10 @@
       const fSx = document.getElementById('mt-filter-sx');
       const fBias = document.getElementById('mt-filter-bias');
       const fKz = document.getElementById('mt-filter-kz');
+      const fSt = document.getElementById('mt-filter-st');
       const fRsi = document.getElementById('mt-filter-rsi');
       const fMacd = document.getElementById('mt-filter-macd');
+      const fAdx = document.getElementById('mt-filter-adx');
       if (fTr) fTr.checked = ui.filters.showTrades;
       if (fMs) fMs.checked = ui.filters.showMs;
       if (fHhLl) fHhLl.checked = ui.filters.showHhLl;
@@ -4489,12 +4727,14 @@
       if (fSx) fSx.checked = Boolean(ui.filters.showSsl);
       if (fBias) fBias.checked = ui.filters.showBias;
       if (fKz) fKz.checked = ui.filters.showKillZones;
+      if (fSt) fSt.checked = Boolean(ui.filters.showSupertrend);
       if (fRsi) fRsi.checked = Boolean(ui.filters.showRsi);
       if (fMacd) fMacd.checked = Boolean(ui.filters.showMacd);
+      if (fAdx) fAdx.checked = Boolean(ui.filters.showAdx);
       syncMobileLayersToggle();
     };
     syncFilterCheckboxes();
-    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-bx', 'mt-filter-sx', 'mt-filter-bias', 'mt-filter-kz', 'mt-filter-rsi', 'mt-filter-macd'].forEach((id) => {
+    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-bx', 'mt-filter-sx', 'mt-filter-bias', 'mt-filter-kz', 'mt-filter-st', 'mt-filter-rsi', 'mt-filter-macd', 'mt-filter-adx'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
@@ -4508,12 +4748,14 @@
           ui.filters.showSsl = Boolean((document.getElementById('mt-filter-sx') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
           ui.filters.showKillZones = Boolean((document.getElementById('mt-filter-kz') || {}).checked);
+          ui.filters.showSupertrend = Boolean((document.getElementById('mt-filter-st') || {}).checked);
           ui.filters.showRsi = Boolean((document.getElementById('mt-filter-rsi') || {}).checked);
           ui.filters.showMacd = Boolean((document.getElementById('mt-filter-macd') || {}).checked);
+          ui.filters.showAdx = Boolean((document.getElementById('mt-filter-adx') || {}).checked);
           try { localStorage.setItem('quant_mt_filters_v7', JSON.stringify(ui.filters)); } catch (_) {}
           syncMobileLayersToggle();
           renderCharts();
-          if (ui.fullscreen && (id === 'mt-filter-rsi' || id === 'mt-filter-macd')) setFullscreen(true);
+          if (ui.fullscreen && (id === 'mt-filter-rsi' || id === 'mt-filter-macd' || id === 'mt-filter-adx')) setFullscreen(true);
         });
       }
     });
@@ -4557,6 +4799,21 @@
         }
       });
     }
+    const btnAdxExp = document.getElementById('btn-mt-adx-expand');
+    if (btnAdxExp) {
+      btnAdxExp.addEventListener('click', () => {
+        ui.adxExpanded = !ui.adxExpanded;
+        btnAdxExp.textContent = ui.adxExpanded ? '⤡ Small' : '⤢ Big';
+        const adxEl = document.getElementById('mt-ind-adx-chart');
+        const h = getSubChartHeight('adx');
+        if (adxEl) adxEl.style.height = `${h}px`;
+        if (ui.adxHandle && adxEl && adxEl.clientWidth > 50) {
+          ui.adxHandle.chart.applyOptions({ width: adxEl.clientWidth, height: h });
+        }
+        if (ui.fullscreen) setFullscreen(true);
+        requestAnimationFrame(syncSubChartRanges);
+      });
+    }
 
     document.getElementById('btn-mt-reset-zoom').addEventListener('click', () => {
       if (ui.primaryHandle && ui.primaryHandle.chart) {
@@ -4573,6 +4830,11 @@
         const hMacd = getSubChartHeight('macd');
         ui.macdHandle.container.style.height = `${hMacd}px`;
         ui.macdHandle.chart.applyOptions({ width: ui.macdHandle.container.clientWidth, height: hMacd });
+      }
+      if (ui.adxHandle && ui.adxHandle.container && ui.filters.showAdx && ui.adxHandle.container.clientWidth > 50) {
+        const hAdx = getSubChartHeight('adx');
+        ui.adxHandle.container.style.height = `${hAdx}px`;
+        ui.adxHandle.chart.applyOptions({ width: ui.adxHandle.container.clientWidth, height: hAdx });
       }
       syncSubChartRanges();
       Object.values(ui.sideHandles).forEach((h) => {

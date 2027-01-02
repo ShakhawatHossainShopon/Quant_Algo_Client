@@ -157,6 +157,16 @@
           </div>
           <div id="mt-ind-macd-chart" class="w-full h-[76px] select-none"></div>
         </div>
+        <div id="mt-ind-adx-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
+          <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
+            <span class="px-1 py-0.2 rounded bg-amber-600/90 text-white font-bold">ADX(14)</span>
+            <span id="mt-ind-adx-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
+          </div>
+          <div class="absolute top-0.5 right-16 z-10 flex items-center gap-1">
+            <button type="button" id="btn-mt-adx-expand" class="px-1.5 py-0.5 rounded bg-white/90 hover:bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-700 shadow-xs" title="Expand / Compact ADX Pane">⤢ Big</button>
+          </div>
+          <div id="mt-ind-adx-chart" class="w-full h-[76px] select-none"></div>
+        </div>
       </div>
 
       <!-- Optional Desktop MTF Side Rail (hidden by default; shown when ⊞ Split is enabled on >= lg) -->
@@ -271,6 +281,10 @@
             <input type="checkbox" id="mt-filter-kz" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-slate-800 peer-checked:border-slate-800 peer-checked:text-white">Kill Zones</span>
           </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Exness / TradingView Supertrend (10, 3) with Blast Flip Markers">
+            <input type="checkbox" id="mt-filter-st" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">ST</span>
+          </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="RSI (14) with 40 / 60 Bands Compact Sub-Pane">
             <input type="checkbox" id="mt-filter-rsi" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-purple-600 peer-checked:border-purple-600 peer-checked:text-white">RSI</span>
@@ -278,6 +292,10 @@
           <label class="mt-touch-btn cursor-pointer select-none" title="MACD (12, 26, 9) Lines, Signal Cross &amp; Histogram Sub-Pane">
             <input type="checkbox" id="mt-filter-macd" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-cyan-600 peer-checked:border-cyan-600 peer-checked:text-white">MACD</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="ADX (14) +DI / -DI Trend Strength Compact Sub-Pane">
+            <input type="checkbox" id="mt-filter-adx" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-amber-600 peer-checked:border-amber-600 peer-checked:text-white">ADX</span>
           </label>
         </div>
 
