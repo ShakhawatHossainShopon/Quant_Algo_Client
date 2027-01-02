@@ -134,6 +134,22 @@
             </div>
           </div>
         </div>
+
+        <!-- Compact Indicator Sub-Panes (Hidden when OFF — zero impact on main chart!) -->
+        <div id="mt-ind-rsi-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
+          <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
+            <span class="px-1 py-0.2 rounded bg-purple-600/90 text-white font-bold">RSI(14)</span>
+            <span id="mt-ind-rsi-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
+          </div>
+          <div id="mt-ind-rsi-chart" class="w-full h-[64px] select-none"></div>
+        </div>
+        <div id="mt-ind-macd-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
+          <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
+            <span class="px-1 py-0.2 rounded bg-cyan-600/90 text-white font-bold">MACD Hist</span>
+            <span id="mt-ind-macd-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
+          </div>
+          <div id="mt-ind-macd-chart" class="w-full h-[64px] select-none"></div>
+        </div>
       </div>
 
       <!-- Optional Desktop MTF Side Rail (hidden by default; shown when ⊞ Split is enabled on >= lg) -->
@@ -247,6 +263,18 @@
           <label class="mt-touch-btn cursor-pointer select-none" title="NY Time Kill Zones High/Low (Asian 19-00, London 2-5, NY 7-10, Ldn Close 10-12)">
             <input type="checkbox" id="mt-filter-kz" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-slate-800 peer-checked:border-slate-800 peer-checked:text-white">Kill Zones</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="Supertrend (10, 3) Thin Overlay Line">
+            <input type="checkbox" id="mt-filter-st" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-checked:text-white">ST</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="RSI (14) Compact Sub-Pane">
+            <input type="checkbox" id="mt-filter-rsi" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-purple-600 peer-checked:border-purple-600 peer-checked:text-white">RSI</span>
+          </label>
+          <label class="mt-touch-btn cursor-pointer select-none" title="MACD Histogram (12, 26, 9) Compact Sub-Pane">
+            <input type="checkbox" id="mt-filter-macd" class="peer sr-only" />
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-cyan-600 peer-checked:border-cyan-600 peer-checked:text-white">MACD</span>
           </label>
         </div>
 

@@ -35,6 +35,8 @@
 
     // Chart handles & price lines
     primaryHandle: null,
+    rsiHandle: null,
+    macdHandle: null,
     sideHandles: {},
     sideOrderKey: '',
     lastChartKey: '',
@@ -64,7 +66,7 @@
     })(),
     radarHistoryOpen: false,
     filters: (function () {
-      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false };
+      const def = { showMs: false, showHhLl: false, showInternalMs: false, showInternalHhLl: false, showMssFvg: false, showBsl: false, showSsl: false, showBias: false, showTrades: true, showKillZones: false, showSupertrend: false, showRsi: false, showMacd: false };
       try {
         const raw = localStorage.getItem('quant_mt_filters_v7');
         if (raw) return { ...def, ...JSON.parse(raw) };
@@ -1621,6 +1623,240 @@
     }, { passive: false });
   }
 
+  // ---------- Lightweight Indicator Calculations (Supertrend 10/3, RSI 14, MACD Hist 12/26/9) ----------
+  function computeSupertrendSeries(candles, period = 10, mult = 3.0) {
+    const n = Array.isArray(candles) ? candles.length : 0;
+    if (n < period + 2) return { up: [], dn: [] };
+    const tr = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const h = Number(candles[i].high);
+      const l = Number(candles[i].low);
+      if (i === 0) {
+        tr[i] = h - l;
+      } else {
+        const pc = Number(candles[i - 1].close);
+        tr[i] = Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc));
+      }
+    }
+    const atr = new Array(n).fill(NaN);
+    let sumTr = 0;
+    for (let i = 0; i < period; i++) sumTr += tr[i];
+    atr[period - 1] = sumTr / period;
+    for (let i = period; i < n; i++) {
+      atr[i] = (atr[i - 1] * (period - 1) + tr[i]) / period;
+    }
+
+    const fUpper = new Array(n).fill(NaN);
+    const fLower = new Array(n).fill(NaN);
+    const dir = new Array(n).fill(1);
+    const up = [];
+    const dn = [];
+
+    for (let i = period - 1; i < n; i++) {
+      const h = Number(candles[i].high);
+      const l = Number(candles[i].low);
+      const c = Number(candles[i].close);
+      const hl2 = (h + l) * 0.5;
+      const bUp = hl2 + mult * atr[i];
+      const bLo = hl2 - mult * atr[i];
+      if (i === period - 1) {
+        fUpper[i] = bUp;
+        fLower[i] = bLo;
+        dir[i] = 1;
+      } else {
+        const pc = Number(candles[i - 1].close);
+        fUpper[i] = (bUp < fUpper[i - 1] || pc > fUpper[i - 1]) ? bUp : fUpper[i - 1];
+        fLower[i] = (bLo > fLower[i - 1] || pc < fLower[i - 1]) ? bLo : fLower[i - 1];
+        if (dir[i - 1] === -1 && c > fUpper[i - 1]) dir[i] = 1;
+        else if (dir[i - 1] === 1 && c < fLower[i - 1]) dir[i] = -1;
+        else dir[i] = dir[i - 1];
+      }
+      const t = candles[i].time;
+      if (dir[i] === 1) {
+        up.push({ time: t, value: fLower[i] });
+        dn.push({ time: t });
+      } else {
+        dn.push({ time: t, value: fUpper[i] });
+        up.push({ time: t });
+      }
+    }
+    return { up, dn };
+  }
+
+  function computeRsiSeries(candles, period = 14) {
+    const n = Array.isArray(candles) ? candles.length : 0;
+    if (n < period + 2) return { data: [], last: null };
+    const data = [];
+    let avgG = 0;
+    let avgL = 0;
+    for (let i = 1; i <= period; i++) {
+      const ch = Number(candles[i].close) - Number(candles[i - 1].close);
+      if (ch > 0) avgG += ch;
+      else avgL += -ch;
+    }
+    avgG /= period;
+    avgL /= period;
+    for (let i = 0; i < period; i++) data.push({ time: candles[i].time });
+    let rsi = avgL === 0 ? 100 : (100 - 100 / (1 + avgG / avgL));
+    data.push({ time: candles[period].time, value: Number(rsi.toFixed(2)) });
+    for (let i = period + 1; i < n; i++) {
+      const ch = Number(candles[i].close) - Number(candles[i - 1].close);
+      const g = ch > 0 ? ch : 0;
+      const l = ch < 0 ? -ch : 0;
+      avgG = (avgG * (period - 1) + g) / period;
+      avgL = (avgL * (period - 1) + l) / period;
+      rsi = avgL === 0 ? 100 : (100 - 100 / (1 + avgG / avgL));
+      data.push({ time: candles[i].time, value: Number(rsi.toFixed(2)) });
+    }
+    return { data, last: Number(rsi.toFixed(1)) };
+  }
+
+  function computeMacdHistSeries(candles, fast = 12, slow = 26, sig = 9) {
+    const n = Array.isArray(candles) ? candles.length : 0;
+    if (n < slow + sig) return { data: [], last: null };
+    const kF = 2 / (fast + 1);
+    const kS = 2 / (slow + 1);
+    const kG = 2 / (sig + 1);
+    let emaF = Number(candles[0].close);
+    let emaS = Number(candles[0].close);
+    const macdArr = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const c = Number(candles[i].close);
+      emaF = i === 0 ? c : (c * kF + emaF * (1 - kF));
+      emaS = i === 0 ? c : (c * kS + emaS * (1 - kS));
+      macdArr[i] = emaF - emaS;
+    }
+    let emaSig = macdArr[0];
+    const data = [];
+    let prevHist = 0;
+    let lastHist = null;
+    for (let i = 0; i < n; i++) {
+      emaSig = i === 0 ? macdArr[0] : (macdArr[i] * kG + emaSig * (1 - kG));
+      const h = macdArr[i] - emaSig;
+      if (i < slow - 1) {
+        data.push({ time: candles[i].time });
+      } else {
+        const col = h >= 0
+          ? (h >= prevHist ? '#10b981' : 'rgba(16, 185, 129, 0.45)')
+          : (h <= prevHist ? '#f43f5e' : 'rgba(244, 63, 94, 0.45)');
+        data.push({ time: candles[i].time, value: h, color: col });
+        lastHist = h;
+      }
+      prevHist = h;
+    }
+    return { data, last: lastHist };
+  }
+
+  function createCompactSubChart(container, kind) {
+    if (!container || !window.LightweightCharts) return null;
+    const w = Math.max(220, container.clientWidth || 340);
+    const chart = window.LightweightCharts.createChart(container, {
+      width: w,
+      height: 64,
+      layout: {
+        background: { type: 'solid', color: '#ffffff' },
+        textColor: '#64748b',
+        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+        fontSize: 9,
+      },
+      grid: {
+        vertLines: { color: 'rgba(148, 163, 184, 0.10)' },
+        horzLines: { color: 'rgba(148, 163, 184, 0.12)' },
+      },
+      crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: {
+        borderColor: '#cbd5e1',
+        scaleMargins: { top: 0.14, bottom: 0.14 },
+        minimumWidth: 56,
+      },
+      timeScale: {
+        visible: false,
+        rightOffset: 6,
+        barSpacing: 9,
+      },
+      handleScroll: false,
+      handleScale: false,
+    });
+    let series = null;
+    if (kind === 'rsi') {
+      series = chart.addLineSeries({
+        color: '#7c3aed',
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerRadius: 3,
+      });
+      series.createPriceLine({ price: 70, color: 'rgba(244, 63, 94, 0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+      series.createPriceLine({ price: 30, color: 'rgba(16, 185, 129, 0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+    } else {
+      series = chart.addHistogramSeries({
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      series.createPriceLine({ price: 0, color: 'rgba(148, 163, 184, 0.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+    }
+    return { container, chart, series };
+  }
+
+  function syncSubChartRanges() {
+    if (!ui.primaryHandle || !ui.primaryHandle.chart) return;
+    const lr = ui.primaryHandle.chart.timeScale().getVisibleLogicalRange();
+    if (!lr) return;
+    if (ui.rsiHandle && ui.filters.showRsi) {
+      try { ui.rsiHandle.chart.timeScale().setVisibleLogicalRange(lr); } catch (_) {}
+    }
+    if (ui.macdHandle && ui.filters.showMacd) {
+      try { ui.macdHandle.chart.timeScale().setVisibleLogicalRange(lr); } catch (_) {}
+    }
+  }
+
+  function renderIndicatorSubPanes(candles, digits) {
+    const rsiWrap = document.getElementById('mt-ind-rsi-wrap');
+    const rsiEl = document.getElementById('mt-ind-rsi-chart');
+    const rsiValEl = document.getElementById('mt-ind-rsi-val');
+    if (rsiWrap) rsiWrap.classList.toggle('hidden', !ui.filters.showRsi);
+    if (ui.filters.showRsi && rsiEl) {
+      if (!ui.rsiHandle || ui.rsiHandle.container !== rsiEl) {
+        if (ui.rsiHandle && ui.rsiHandle.chart) { try { ui.rsiHandle.chart.remove(); } catch (_) {} }
+        ui.rsiHandle = createCompactSubChart(rsiEl, 'rsi');
+      }
+      if (ui.rsiHandle) {
+        const w = rsiEl.clientWidth || (ui.primaryHandle && ui.primaryHandle.container ? ui.primaryHandle.container.clientWidth : 340);
+        if (w > 50) ui.rsiHandle.chart.applyOptions({ width: w, height: 64 });
+        const rsiRes = computeRsiSeries(candles, 14);
+        ui.rsiHandle.series.setData(rsiRes.data);
+        if (rsiValEl) {
+          rsiValEl.textContent = rsiRes.last !== null ? String(rsiRes.last) : '—';
+          rsiValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${rsiRes.last >= 70 ? 'text-rose-600' : rsiRes.last <= 30 ? 'text-emerald-600' : 'text-slate-700'}`;
+        }
+      }
+    }
+
+    const macdWrap = document.getElementById('mt-ind-macd-wrap');
+    const macdEl = document.getElementById('mt-ind-macd-chart');
+    const macdValEl = document.getElementById('mt-ind-macd-val');
+    if (macdWrap) macdWrap.classList.toggle('hidden', !ui.filters.showMacd);
+    if (ui.filters.showMacd && macdEl) {
+      if (!ui.macdHandle || ui.macdHandle.container !== macdEl) {
+        if (ui.macdHandle && ui.macdHandle.chart) { try { ui.macdHandle.chart.remove(); } catch (_) {} }
+        ui.macdHandle = createCompactSubChart(macdEl, 'macd');
+      }
+      if (ui.macdHandle) {
+        const w = macdEl.clientWidth || (ui.primaryHandle && ui.primaryHandle.container ? ui.primaryHandle.container.clientWidth : 340);
+        if (w > 50) ui.macdHandle.chart.applyOptions({ width: w, height: 64 });
+        const macdRes = computeMacdHistSeries(candles, 12, 26, 9);
+        ui.macdHandle.series.setData(macdRes.data);
+        if (macdValEl) {
+          const d = Math.min(5, Math.max(2, Number(digits ?? 2)));
+          macdValEl.textContent = macdRes.last !== null ? `${macdRes.last >= 0 ? '+' : ''}${macdRes.last.toFixed(d)}` : '—';
+          macdValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${macdRes.last !== null && macdRes.last >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+        }
+      }
+    }
+
+    requestAnimationFrame(syncSubChartRanges);
+  }
+
   function renderCharts() {
     const snap = ui.snapshot;
     if (!snap || !snap.panes || !window.LightweightCharts || !LTC().createChartHandle) return;
@@ -1640,6 +1876,7 @@
       const h = container.clientHeight || (window.innerWidth >= 1024 ? 520 : 365);
       ui.primaryHandle = LTC().createChartHandle(container, h, 9, true);
       bindChartInteractions(ui.primaryHandle);
+      ui.primaryHandle.chart.timeScale().subscribeVisibleLogicalRangeChange(syncSubChartRanges);
     }
 
     const filters = {
@@ -1677,9 +1914,15 @@
       : [];
 
     const liveAsk = (snap.symbol_spec && Number(snap.symbol_spec.ask) > 0) ? Number(snap.symbol_spec.ask) : null;
+    const seriesList = [...(pane.series || [])];
+    if (ui.filters.showSupertrend) {
+      const stData = computeSupertrendSeries(pane.candles, 10, 3.0);
+      seriesList.push({ id: 'mt_st_up', color: '#10b981', lineWidth: 1.6, lineStyle: 0, data: stData.up });
+      seriesList.push({ id: 'mt_st_dn', color: '#f43f5e', lineWidth: 1.6, lineStyle: 0, data: stData.dn });
+    }
     LTC().updateChartPane(ui.primaryHandle, {
       candles: pane.candles,
-      series: pane.series || [],
+      series: seriesList,
       zones,
       positions,
       biasLevels: snap.bias_state,
@@ -1688,6 +1931,7 @@
       digits,
       symbolChanged,
     });
+    renderIndicatorSubPanes(pane.candles, digits);
 
     const lastBar = pane.candles[pane.candles.length - 1];
     const lblEl = document.getElementById('mt-primary-pane-label');
@@ -2367,6 +2611,13 @@
           ui.primaryHandle.requestRepaint();
         }
       }
+      if (ui.rsiHandle && ui.rsiHandle.container && ui.filters.showRsi && ui.rsiHandle.container.clientWidth > 50) {
+        ui.rsiHandle.chart.applyOptions({ width: ui.rsiHandle.container.clientWidth, height: 64 });
+      }
+      if (ui.macdHandle && ui.macdHandle.container && ui.filters.showMacd && ui.macdHandle.container.clientWidth > 50) {
+        ui.macdHandle.chart.applyOptions({ width: ui.macdHandle.container.clientWidth, height: 64 });
+      }
+      syncSubChartRanges();
       Object.values(ui.sideHandles).forEach((h) => {
         if (h && h.container && h.container.clientWidth > 50) {
           h.chart.applyOptions({ width: h.container.clientWidth, height: h.container.clientHeight || 146 });
@@ -4051,6 +4302,9 @@
         ui.filters.showSsl,
         ui.filters.showBias,
         ui.filters.showKillZones,
+        ui.filters.showSupertrend,
+        ui.filters.showRsi,
+        ui.filters.showMacd,
       ].filter(Boolean).length;
       if (bar) {
         bar.classList.toggle('mt-layers-open', ui.layersOpen);
@@ -4231,6 +4485,9 @@
       const fSx = document.getElementById('mt-filter-sx');
       const fBias = document.getElementById('mt-filter-bias');
       const fKz = document.getElementById('mt-filter-kz');
+      const fSt = document.getElementById('mt-filter-st');
+      const fRsi = document.getElementById('mt-filter-rsi');
+      const fMacd = document.getElementById('mt-filter-macd');
       if (fTr) fTr.checked = ui.filters.showTrades;
       if (fMs) fMs.checked = ui.filters.showMs;
       if (fHhLl) fHhLl.checked = ui.filters.showHhLl;
@@ -4241,10 +4498,13 @@
       if (fSx) fSx.checked = Boolean(ui.filters.showSsl);
       if (fBias) fBias.checked = ui.filters.showBias;
       if (fKz) fKz.checked = ui.filters.showKillZones;
+      if (fSt) fSt.checked = Boolean(ui.filters.showSupertrend);
+      if (fRsi) fRsi.checked = Boolean(ui.filters.showRsi);
+      if (fMacd) fMacd.checked = Boolean(ui.filters.showMacd);
       syncMobileLayersToggle();
     };
     syncFilterCheckboxes();
-    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-bx', 'mt-filter-sx', 'mt-filter-bias', 'mt-filter-kz'].forEach((id) => {
+    ['mt-filter-trades', 'mt-filter-ms', 'mt-filter-hhll', 'mt-filter-int-ms', 'mt-filter-int-hhll', 'mt-filter-mss', 'mt-filter-bx', 'mt-filter-sx', 'mt-filter-bias', 'mt-filter-kz', 'mt-filter-st', 'mt-filter-rsi', 'mt-filter-macd'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
@@ -4258,9 +4518,13 @@
           ui.filters.showSsl = Boolean((document.getElementById('mt-filter-sx') || {}).checked);
           ui.filters.showBias = Boolean((document.getElementById('mt-filter-bias') || {}).checked);
           ui.filters.showKillZones = Boolean((document.getElementById('mt-filter-kz') || {}).checked);
+          ui.filters.showSupertrend = Boolean((document.getElementById('mt-filter-st') || {}).checked);
+          ui.filters.showRsi = Boolean((document.getElementById('mt-filter-rsi') || {}).checked);
+          ui.filters.showMacd = Boolean((document.getElementById('mt-filter-macd') || {}).checked);
           try { localStorage.setItem('quant_mt_filters_v7', JSON.stringify(ui.filters)); } catch (_) {}
           syncMobileLayersToggle();
           renderCharts();
+          if (ui.fullscreen && (id === 'mt-filter-rsi' || id === 'mt-filter-macd')) setFullscreen(true);
         });
       }
     });
@@ -4270,6 +4534,13 @@
         else ui.primaryHandle.chart.timeScale().scrollToRealTime();
         ui.primaryHandle.requestRepaint();
       }
+      if (ui.rsiHandle && ui.rsiHandle.container && ui.filters.showRsi && ui.rsiHandle.container.clientWidth > 50) {
+        ui.rsiHandle.chart.applyOptions({ width: ui.rsiHandle.container.clientWidth, height: 64 });
+      }
+      if (ui.macdHandle && ui.macdHandle.container && ui.filters.showMacd && ui.macdHandle.container.clientWidth > 50) {
+        ui.macdHandle.chart.applyOptions({ width: ui.macdHandle.container.clientWidth, height: 64 });
+      }
+      syncSubChartRanges();
       Object.values(ui.sideHandles).forEach((h) => {
         if (h && h.chart) {
           if (typeof h.resetView === 'function') h.resetView();
