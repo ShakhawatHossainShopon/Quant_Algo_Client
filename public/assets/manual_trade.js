@@ -1926,28 +1926,14 @@
     }
     if (kind === 'adx') {
       const adxSeries = chart.addLineSeries({
-        color: '#0f172a',
+        color: '#d97706',
         lineWidth: 1.5,
         priceLineVisible: false,
         lastValueVisible: false,
         crosshairMarkerRadius: 3,
       });
       adxSeries.createPriceLine({ price: 25, color: '#0f172a', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: '25' });
-      const pdiSeries = chart.addLineSeries({
-        color: 'rgba(16, 185, 129, 0.72)',
-        lineWidth: 1,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        crosshairMarkerVisible: false,
-      });
-      const mdiSeries = chart.addLineSeries({
-        color: 'rgba(244, 63, 94, 0.72)',
-        lineWidth: 1,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        crosshairMarkerVisible: false,
-      });
-      return { container, chart, adxSeries, pdiSeries, mdiSeries };
+      return { container, chart, adxSeries };
     }
     const histSeries = chart.addHistogramSeries({
       priceLineVisible: false,
@@ -2055,15 +2041,10 @@
         if (w > 50) ui.adxHandle.chart.applyOptions({ width: w, height: hAdx });
         const adxRes = computeAdxSeries(candles, 14);
         ui.adxHandle.adxSeries.setData(adxRes.adx);
-        ui.adxHandle.pdiSeries.setData(adxRes.pdi);
-        ui.adxHandle.mdiSeries.setData(adxRes.mdi);
         if (adxValEl) {
           const strong = adxRes.lastAdx !== null && adxRes.lastAdx >= 25;
-          const bull = adxRes.lastPdi !== null && adxRes.lastMdi !== null && adxRes.lastPdi >= adxRes.lastMdi;
-          adxValEl.textContent = adxRes.lastAdx !== null
-            ? `${adxRes.lastAdx} (+${adxRes.lastPdi}/-${adxRes.lastMdi})`
-            : '—';
-          adxValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${strong ? (bull ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-600'}`;
+          adxValEl.textContent = adxRes.lastAdx !== null ? String(adxRes.lastAdx) : '—';
+          adxValEl.className = `px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold ${strong ? 'text-amber-700' : 'text-slate-600'}`;
         }
       }
     }
@@ -2128,17 +2109,14 @@
       : [];
 
     const liveAsk = (snap.symbol_spec && Number(snap.symbol_spec.ask) > 0) ? Number(snap.symbol_spec.ask) : null;
-    const seriesList = [...(pane.series || [])];
     let stMarkers = [];
     if (ui.filters.showSupertrend) {
       const stData = computeSupertrendExness(pane.candles, 10, 3.0);
-      seriesList.push({ id: 'mt_st_up', color: '#10b981', lineWidth: 2, lineStyle: 0, data: stData.up });
-      seriesList.push({ id: 'mt_st_dn', color: '#ef4444', lineWidth: 2, lineStyle: 0, data: stData.dn });
       stMarkers = stData.markers || [];
     }
     LTC().updateChartPane(ui.primaryHandle, {
       candles: pane.candles,
-      series: seriesList,
+      series: pane.series || [],
       zones,
       positions,
       biasLevels: snap.bias_state,
