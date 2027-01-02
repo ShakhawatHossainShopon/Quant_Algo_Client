@@ -1622,10 +1622,12 @@
     if (moreSheet) moreSheet.classList.add('hidden');
     if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
 
-    if (opts.autoNavigate !== false && !WORKSPACES[validWs].tabs.includes(state.activeTab)) {
+    if (opts.autoNavigate !== false) {
       const targetTab = WORKSPACES[validWs].primaryTab;
-      switchToTab(targetTab);
-      loadTabData(targetTab);
+      if (state.activeTab !== targetTab) {
+        switchToTab(targetTab);
+        loadTabData(targetTab);
+      }
     }
   }
 

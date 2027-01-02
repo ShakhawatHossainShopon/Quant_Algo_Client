@@ -7,5 +7,6 @@ public/storage/*.key
 public/storage/*.php
 public/storage/*.log
 .env
+public/VERSION
 .DS_Store
 Thumbs.db

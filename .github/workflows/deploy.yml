@@ -13,6 +13,9 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Sync Single Source of Truth VERSION into public/VERSION
+        run: cp -f VERSION public/VERSION
+
       - name: Sync Public PHP Files to Hosting Subdomain
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
