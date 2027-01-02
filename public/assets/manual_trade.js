@@ -18,6 +18,8 @@
     pendingKind: 'LIMIT', // 'LIMIT' | 'STOP'
     side: 'BUY',          // 'BUY' | 'SELL'
     rrRatio: 2.0,
+    rrOverridden: false,
+    lastSyncedDefaultRr: null,
     tapMode: null,        // null | 'sl' | 'entry'
     linesVisible: true,   // BTN_LINES ON/OFF
     fullscreen: false,
@@ -117,6 +119,31 @@
   function getActiveOrderType() {
     if (ui.orderMode === 'instant') return ui.side;
     return `${ui.side}_${ui.pendingKind}`;
+  }
+
+  function syncRrButtons(val) {
+    const num = Number(val);
+    document.querySelectorAll('#tab-manual-trade .mt-rr-btn').forEach((b) => {
+      const btnVal = parseFloat(b.dataset.mtRr);
+      const act = Number.isFinite(num) && Number.isFinite(btnVal) && Math.abs(btnVal - num) < 1e-6;
+      b.className = act
+        ? 'mt-rr-btn mt-touch-btn h-7 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800'
+        : 'mt-rr-btn mt-touch-btn h-7 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700';
+    });
+  }
+
+  function syncDefaultRr(newRr, force = false) {
+    const val = Number(newRr);
+    if (!Number.isFinite(val) || val <= 0) return;
+    const serverChanged = ui.lastSyncedDefaultRr !== null && Math.abs(ui.lastSyncedDefaultRr - val) > 1e-6;
+    if (force || !ui.rrOverridden || serverChanged) {
+      ui.rrRatio = val;
+      ui.lastSyncedDefaultRr = val;
+      if (force || serverChanged) ui.rrOverridden = false;
+      const rrEl = document.getElementById('mt-input-rr');
+      if (rrEl) rrEl.value = String(val);
+      syncRrButtons(val);
+    }
   }
 
   function cacheKey(sym, mode) {
@@ -441,6 +468,9 @@
     const elCycle = document.getElementById('mt-kpi-cycle');
     if (elTier) elTier.textContent = sum.current_tier || '—';
     if (elCycle) elCycle.textContent = sum.cycle_number ? `Cycle #${sum.cycle_number} · 1:${sum.default_rr || 2}` : '—';
+    if (Number.isFinite(Number(sum.default_rr)) && Number(sum.default_rr) > 0) {
+      syncDefaultRr(Number(sum.default_rr), false);
+    }
 
     const elRisk = document.getElementById('mt-kpi-risk');
     const elBand = document.getElementById('mt-kpi-band');
@@ -1525,8 +1555,10 @@
             if (dist > 0) {
               const newRr = Math.max(0.2, Number((dist / calc.slDist).toFixed(2)));
               ui.rrRatio = newRr;
+              ui.rrOverridden = true;
               const rrEl = document.getElementById('mt-input-rr');
               if (rrEl) rrEl.value = String(newRr);
+              syncRrButtons(newRr);
               recalcOrderPreview();
             }
           }
@@ -4416,13 +4448,9 @@
       btn.addEventListener('click', () => {
         const val = parseFloat(btn.dataset.mtRr);
         ui.rrRatio = val;
+        ui.rrOverridden = true;
         document.getElementById('mt-input-rr').value = String(val);
-        root.querySelectorAll('.mt-rr-btn').forEach((b) => {
-          const act = b === btn;
-          b.className = act
-            ? 'mt-rr-btn mt-touch-btn h-7 rounded border border-indigo-500 bg-indigo-50 text-[10px] font-mono font-bold text-indigo-800'
-            : 'mt-rr-btn mt-touch-btn h-7 rounded border border-slate-300 bg-white text-[10px] font-mono font-bold text-slate-700';
-        });
+        syncRrButtons(val);
         recalcOrderPreview();
       });
     });
@@ -4433,6 +4461,13 @@
           if (id === 'mt-input-sl') {
             ui.activeNCandle = null;
             highlightNCandleButtons();
+          } else if (id === 'mt-input-rr') {
+            ui.rrOverridden = true;
+            const v = parseFloat(el.value);
+            if (Number.isFinite(v) && v > 0) {
+              ui.rrRatio = v;
+              syncRrButtons(v);
+            }
           }
           recalcOrderPreview();
         });
@@ -4856,6 +4891,10 @@
         },
       };
       document.getElementById('modal-mt-config').classList.add('hidden');
+      if (Number.isFinite(rr) && rr > 0) {
+        syncDefaultRr(rr, true);
+        recalcOrderPreview();
+      }
       await sendManualCommand('CONFIGURE_DESK', payload);
     });
 
