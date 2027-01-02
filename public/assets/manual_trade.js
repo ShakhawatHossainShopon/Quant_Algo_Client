@@ -1326,35 +1326,58 @@
     const cs = handle.candleSeries;
     const chart = handle.chart;
 
-    // 1) Tap-to-Set Click (SL / Entry) — suppressed right after dragging
-    chart.subscribeClick((param) => {
-      if (Date.now() < ui.suppressClickUntil) return;
-      if (!ui.tapMode || !param || !param.point) return;
-      const price = cs.coordinateToPrice(param.point.y);
-      if (price === null || price === undefined || !Number.isFinite(Number(price)) || Number(price) <= 0) return;
-      const rounded = roundPx(price);
+    const applyChartTapPrice = (rawPrice) => {
+      if (!ui.tapMode) return false;
+      if (rawPrice === null || rawPrice === undefined || !Number.isFinite(Number(rawPrice)) || Number(rawPrice) <= 0) return false;
+      const digits = getDigits();
+      const rounded = roundPx(rawPrice, digits);
       if (ui.tapMode === 'sl') {
+        const spec = ui.snapshot && ui.snapshot.symbol_spec;
+        const isBuy = ui.side === 'BUY';
+        const enInput = parseFloat((document.getElementById('mt-input-entry') || {}).value);
+        const refEntry = ui.orderMode === 'instant'
+          ? Number(isBuy ? (spec && spec.ask) : (spec && spec.bid))
+          : enInput;
+        if (Number.isFinite(refEntry) && refEntry > 0) {
+          if (isBuy && rounded >= refEntry) {
+            S().showToast(`BUY SL must be below ${fmtNum(refEntry, digits)} — tap below price`, true);
+            return true;
+          }
+          if (!isBuy && rounded <= refEntry) {
+            S().showToast(`SELL SL must be above ${fmtNum(refEntry, digits)} — tap above price`, true);
+            return true;
+          }
+        }
         const slEl = document.getElementById('mt-input-sl');
         if (slEl) slEl.value = String(rounded);
         ui.activeNCandle = null;
         highlightNCandleButtons();
         if (!ui.linesVisible) setLinesVisible(true);
-        S().showToast(`Stop-Loss set to ${rounded} from chart`);
+        S().showToast(`Stop-Loss set to ${fmtNum(rounded, digits)} from chart`);
       } else if (ui.tapMode === 'entry') {
         const enEl = document.getElementById('mt-input-entry');
         if (enEl) enEl.value = String(rounded);
         if (!ui.linesVisible) setLinesVisible(true);
-        S().showToast(`Pending Entry set to ${rounded} from chart`);
+        S().showToast(`Pending Entry set to ${fmtNum(rounded, digits)} from chart`);
       } else if (ui.tapMode === 'poi' && ui.poiDraft) {
         ui.poiDraft.price = rounded;
         updatePoiPriceLines();
         renderPoiBar();
-        S().showToast(`POI trigger moved to ${rounded} — drag or click Arm Auto`);
+        S().showToast(`POI trigger moved to ${fmtNum(rounded, digits)} — drag or click Arm Auto`);
         setTapMode(null);
-        return;
+        return true;
       }
       setTapMode(null);
       recalcOrderPreview();
+      return true;
+    };
+
+    // 1) Tap-to-Set Click (SL / Entry) — suppressed right after dragging or pointerup tap
+    chart.subscribeClick((param) => {
+      if (Date.now() < ui.suppressClickUntil) return;
+      if (!ui.tapMode || !param || !param.point) return;
+      const price = cs.coordinateToPrice(param.point.y);
+      applyChartTapPrice(price);
     });
 
     const getRelY = (clientY) => clientY - container.getBoundingClientRect().top;
@@ -1459,10 +1482,15 @@
       }
     };
 
-    // 2) PointerDown (Mouse + Touch unified)
+    // 2) PointerDown (Mouse + Touch unified) — also handles reliable Tap SL/Entry anywhere on canvas
+    let tapStart = null;
     container.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
       const relY = getRelY(e.clientY);
+      if (ui.tapMode === 'sl' || ui.tapMode === 'entry') {
+        tapStart = { x: e.clientX, y: e.clientY, relY, id: e.pointerId };
+        return;
+      }
       const hit = findHitDragTarget(relY, e.pointerType === 'touch');
       if (!hit) return;
 
@@ -1568,8 +1596,23 @@
       }
     });
 
-    container.addEventListener('pointerup', finishDrag);
-    container.addEventListener('pointercancel', finishDrag);
+    container.addEventListener('pointerup', (e) => {
+      if (tapStart && tapStart.id === e.pointerId) {
+        const dx = Math.abs(e.clientX - tapStart.x);
+        const dy = Math.abs(e.clientY - tapStart.y);
+        const relY = getRelY(e.clientY);
+        tapStart = null;
+        if (dx < 10 && dy < 10 && (ui.tapMode === 'sl' || ui.tapMode === 'entry')) {
+          const price = cs.coordinateToPrice(relY);
+          if (applyChartTapPrice(price)) {
+            ui.suppressClickUntil = Date.now() + 350;
+          }
+          return;
+        }
+      }
+      finishDrag();
+    });
+    container.addEventListener('pointercancel', () => { tapStart = null; finishDrag(); });
     window.addEventListener('pointerup', finishDrag);
 
     // Extra mobile Safari/Chrome touchmove guard so dragging never scrolls the page
@@ -2139,8 +2182,30 @@
       execBtn.className = `flex-1 min-w-0 mt-touch-btn mt-raw-btn text-white ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'} disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed truncate`;
     }
 
+    const clearBtn = document.getElementById('btn-mt-clear-sl');
+    if (clearBtn) {
+      const hasSl = String((document.getElementById('mt-input-sl') || {}).value || '').trim() !== '';
+      const hasPendEn = ui.orderMode === 'pending' && String((document.getElementById('mt-input-entry') || {}).value || '').trim() !== '';
+      clearBtn.classList.toggle('hidden', !hasSl && !hasPendEn);
+    }
+
     updatePreviewPriceLines(calc);
     return calc;
+  }
+
+  function clearSlPreview(silent = false) {
+    const slEl = document.getElementById('mt-input-sl');
+    if (slEl) slEl.value = '';
+    if (ui.orderMode === 'pending') {
+      const enEl = document.getElementById('mt-input-entry');
+      if (enEl) enEl.value = '';
+    }
+    ui.activeNCandle = null;
+    highlightNCandleButtons();
+    if (ui.tapMode === 'sl' || ui.tapMode === 'entry') setTapMode(null);
+    clearPreviewLines();
+    recalcOrderPreview();
+    if (!silent) S().showToast('SL / TP preview cleared');
   }
 
   // ---------- Render: Slim 1-Line Active Trade Bar + Slide-Open Trail Drawer ----------
@@ -2235,9 +2300,12 @@
         ? 'Tap anywhere on the chart canvas to set Pending Entry Price'
         : mode === 'poi'
           ? 'Drag orange POI line (or tap chart) to set Auto-MSS trigger price'
-          : 'Tap anywhere on the chart canvas to set Stop-Loss Price';
+          : (ui.side === 'BUY'
+              ? 'Tap chart BELOW live price to set BUY Stop-Loss'
+              : 'Tap chart ABOVE live price to set SELL Stop-Loss');
     }
     if (slBtn) {
+      slBtn.textContent = mode === 'sl' ? 'Tap SL…' : 'Tap SL';
       slBtn.className = mode === 'sl'
         ? 'mt-touch-btn h-[26px] px-2 rounded border border-rose-600 bg-rose-600 text-[10px] font-bold text-white shrink-0'
         : 'mt-touch-btn h-[26px] px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700 shrink-0';
@@ -4286,6 +4354,8 @@
 
     // Tap-chart toggles & Draggable Auto-MSS POI button
     document.getElementById('btn-mt-tap-sl').addEventListener('click', () => setTapMode(ui.tapMode === 'sl' ? null : 'sl'));
+    const clearSlBtn = document.getElementById('btn-mt-clear-sl');
+    if (clearSlBtn) clearSlBtn.addEventListener('click', () => clearSlPreview(false));
     document.getElementById('btn-mt-tap-entry').addEventListener('click', () => setTapMode(ui.tapMode === 'entry' ? null : 'entry'));
     document.getElementById('btn-mt-cancel-tap').addEventListener('click', () => setTapMode(null));
 
