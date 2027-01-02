@@ -262,9 +262,9 @@
             <input type="checkbox" id="mt-filter-int-hhll" class="peer sr-only" />
             <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-fuchsia-600 peer-checked:border-fuchsia-600 peer-checked:text-white">iHH/iLL</span>
           </label>
-          <label class="mt-touch-btn cursor-pointer select-none" title="Market Structure Shift (MSS) + Displacement FVG &amp; OB Zones (M1/M3/M15)">
+          <label class="mt-touch-btn cursor-pointer select-none" title="Market Structure Shift (MSS) Levels (M1/M3/M5/M15)">
             <input type="checkbox" id="mt-filter-mss" class="peer sr-only" />
-            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-teal-600 peer-checked:border-teal-600 peer-checked:text-white">MSS/FVG</span>
+            <span class="h-[22px] lg:h-[26px] w-full px-0.5 lg:px-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 font-bold inline-flex items-center justify-center transition whitespace-nowrap peer-checked:bg-teal-600 peer-checked:border-teal-600 peer-checked:text-white">MSS</span>
           </label>
           <label class="mt-touch-btn cursor-pointer select-none" title="Buyside Liquidity (Swing Highs / Bearish FVG X)">
             <input type="checkbox" id="mt-filter-bx" class="peer sr-only" />

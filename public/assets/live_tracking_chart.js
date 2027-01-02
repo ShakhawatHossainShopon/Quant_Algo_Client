@@ -823,10 +823,16 @@
       });
     }
     if (filters.showMssFvg) {
-      (mssPrims || []).forEach((p) => combinedRaw.push({ ...p, is_mss_zone: true }));
+      (mssPrims || []).forEach((p) => {
+        const k = p.kind || '';
+        if (k === 'bull_fvg' || k === 'bear_fvg' || k === 'bull_ob' || k === 'bear_ob') return;
+        combinedRaw.push({ ...p, is_mss_zone: true });
+      });
     }
     (poiMssPrims || []).forEach((p) => {
-      if (filters.showMssFvg || p.kind === 'fibo_zone') {
+      const k = p.kind || '';
+      if (k === 'bull_fvg' || k === 'bear_fvg' || k === 'bull_ob' || k === 'bear_ob') return;
+      if (filters.showMssFvg || k === 'fibo_zone') {
         combinedRaw.push({ ...p, is_poi_mss: true });
       }
     });
