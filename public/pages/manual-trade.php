@@ -141,12 +141,19 @@
             <span class="px-1 py-0.2 rounded bg-purple-600/90 text-white font-bold">RSI(14) · 40/60</span>
             <span id="mt-ind-rsi-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
           </div>
+          <div class="absolute top-0.5 right-16 z-10 flex items-center gap-1">
+            <button type="button" id="btn-mt-rsi-expand" class="px-1.5 py-0.5 rounded bg-white/90 hover:bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-700 shadow-xs" title="Expand / Compact RSI Pane">⤢ Big</button>
+          </div>
           <div id="mt-ind-rsi-chart" class="w-full h-[76px] select-none"></div>
         </div>
         <div id="mt-ind-macd-wrap" class="hidden relative w-full border-t border-slate-200/90 bg-white shrink-0">
           <div class="pointer-events-none absolute top-0.5 left-1.5 z-10 flex items-center gap-1 text-[9px] font-mono">
             <span class="px-1 py-0.2 rounded bg-cyan-600/90 text-white font-bold">MACD</span>
             <span id="mt-ind-macd-val" class="px-1 py-0.2 rounded bg-white/90 border border-slate-200/80 font-bold text-slate-700">—</span>
+          </div>
+          <div class="absolute top-0.5 right-16 z-10 flex items-center gap-1">
+            <button type="button" id="btn-mt-macd-reset" class="px-1.5 py-0.5 rounded bg-white/90 hover:bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-600 shadow-xs" title="Reset MACD Zoom">↺</button>
+            <button type="button" id="btn-mt-macd-expand" class="px-1.5 py-0.5 rounded bg-white/90 hover:bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-700 shadow-xs" title="Expand / Compact MACD Pane">⤢ Big</button>
           </div>
           <div id="mt-ind-macd-chart" class="w-full h-[76px] select-none"></div>
         </div>
