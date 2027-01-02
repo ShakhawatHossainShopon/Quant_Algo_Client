@@ -1631,7 +1631,7 @@
   // ---------- Lightweight Indicator Calculations (Exness/TV Supertrend 10/3, RSI 14 w/ 40-60, MACD 12/26/9, ADX 14) ----------
   function computeSupertrendExness(candles, atrPeriod = 10, factor = 3.0) {
     const n = Array.isArray(candles) ? candles.length : 0;
-    if (n < atrPeriod + 2) return { up: [], dn: [], markers: [], lastDir: 0 };
+    if (n < atrPeriod + 2) return { line: [], markers: [], lastDir: 0 };
     const tr = new Array(n).fill(0);
     for (let i = 0; i < n; i++) {
       const h = Number(candles[i].high);
@@ -1655,8 +1655,6 @@
     const lower = new Array(n).fill(NaN);
     const stVal = new Array(n).fill(NaN);
     const dir = new Array(n).fill(1);
-    const up = [];
-    const dn = [];
     const markers = [];
 
     for (let i = atrPeriod - 1; i < n; i++) {
@@ -1699,17 +1697,16 @@
           });
         }
       }
-
-      const t = candles[i].time;
-      if (dir[i] === 1) {
-        up.push({ time: t, value: stVal[i] });
-        dn.push({ time: t });
-      } else {
-        dn.push({ time: t, value: stVal[i] });
-        up.push({ time: t });
-      }
     }
-    return { up, dn, markers, lastDir: dir[n - 1] };
+
+    // Single LineSeries with transparent color on flip bar -> zero diagonal/vertical jump lines!
+    const line = [];
+    for (let i = atrPeriod - 1; i < n; i++) {
+      const nextFlips = (i + 1 < n) && (dir[i + 1] !== dir[i]);
+      const col = nextFlips ? 'rgba(0, 0, 0, 0)' : (dir[i] === 1 ? '#10b981' : '#ef4444');
+      line.push({ time: candles[i].time, value: stVal[i], color: col });
+    }
+    return { line, markers, lastDir: dir[n - 1] };
   }
 
   function computeAdxSeries(candles, period = 14) {
@@ -2109,14 +2106,16 @@
       : [];
 
     const liveAsk = (snap.symbol_spec && Number(snap.symbol_spec.ask) > 0) ? Number(snap.symbol_spec.ask) : null;
+    const seriesList = [...(pane.series || [])];
     let stMarkers = [];
     if (ui.filters.showSupertrend) {
       const stData = computeSupertrendExness(pane.candles, 10, 3.0);
+      seriesList.push({ id: 'mt_st_line', color: '#10b981', lineWidth: 2, lineStyle: 0, data: stData.line });
       stMarkers = stData.markers || [];
     }
     LTC().updateChartPane(ui.primaryHandle, {
       candles: pane.candles,
-      series: pane.series || [],
+      series: seriesList,
       zones,
       positions,
       biasLevels: snap.bias_state,
