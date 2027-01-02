@@ -4,7 +4,7 @@ declare(strict_types=1);
 class BarWatchController
 {
     private Database $db;
-    private const ALLOWED_VIEWS = ['m1', 'm3', 'm5', 'm15', 'h1', 'h4'];
+    private const ALLOWED_VIEWS = ['m1', 'm3', 'm5', 'm15', 'm30', 'h1', 'h4'];
 
     public function __construct(Database $db)
     {

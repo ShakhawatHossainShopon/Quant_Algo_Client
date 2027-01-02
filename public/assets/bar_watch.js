@@ -6,10 +6,11 @@
     m3: 180,
     m5: 300,
     m15: 900,
+    m30: 1800,
     h1: 3600,
     h4: 14400,
   };
-  const TF_ORDER = ['m1', 'm3', 'm5', 'm15', 'h1', 'h4'];
+  const TF_ORDER = ['m1', 'm3', 'm5', 'm15', 'm30', 'h1', 'h4'];
 
   const state = {
     checkInUnix: null,

@@ -54,6 +54,7 @@
           <button type="button" data-bw-tf="m3" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition">3 Min</button>
           <button type="button" data-bw-tf="m5" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition">5 Min</button>
           <button type="button" data-bw-tf="m15" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition">15 Min</button>
+          <button type="button" data-bw-tf="m30" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition">30 Min</button>
           <button type="button" data-bw-tf="h1" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition">1 Hour</button>
           <button type="button" data-bw-tf="h4" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition">4 Hour</button>
         </div>
@@ -62,7 +63,7 @@
         </span>
       </div>
 
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="bw-matrix-grid"></div>
+      <div class="grid grid-cols-3 sm:grid-cols-7 gap-2" id="bw-matrix-grid"></div>
     </div>
 
     <!-- Check-In Settings Controls -->
