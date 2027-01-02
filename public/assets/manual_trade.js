@@ -51,16 +51,7 @@
     dzDraft: null,        // { triggerId, symbol, direction, price } | null
     mssDraft: null,       // { triggerId, symbol, direction, price } | null (Manual MSS override on POI)
     poiLines: { draft: null, dzDraft: null, mssDraft: null, armed: [] },
-    poiLocked: (function () {
-      try {
-        const raw = localStorage.getItem('quant_mt_poi_ui_v1');
-        if (raw) {
-          const p = JSON.parse(raw);
-          if (typeof p.poiLocked === 'boolean') return p.poiLocked;
-        }
-      } catch (_) {}
-      return true;
-    })(),
+    poiLocked: true,      // Always starts Locked (Drag OFF) by default to prevent accidental drags
     poiVisible: (function () {
       try {
         const raw = localStorage.getItem('quant_mt_poi_ui_v1');
@@ -5380,9 +5371,10 @@
           }, { btn: confirmBtn, busyLabel: d.triggerMode === 'DIRECT_MSS' ? 'Arming MSS…' : 'Arming POI…' });
           if (res && res.ok) {
             ui.poiDraft = null;
+            ui.poiLocked = true;
+            savePoiUiPrefs();
             if (ui.tapMode === 'poi') setTapMode(null);
-            updatePoiPriceLines();
-            renderPoiBar();
+            refreshAllPoiVisuals();
             if (ui.fullscreen) setFullscreen(true);
           }
           return;
