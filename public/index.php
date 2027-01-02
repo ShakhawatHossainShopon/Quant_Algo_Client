@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $routeToTab = [
-    ''                      => 'capital-weekly',
+    ''                      => 'capital-allocation',
     'capital-app-setup'     => 'capital-app-setup',
     'capital-allocation'    => 'capital-allocation',
     'capital-pnl'           => 'capital-pnl',
@@ -52,7 +52,7 @@ if ($rawPage === '' && isset($_SERVER['REQUEST_URI'])) {
         $rawPage = $uriPath;
     }
 }
-$activeTab = $routeToTab[$rawPage] ?? 'capital-weekly';
+$activeTab = $routeToTab[$rawPage] ?? 'capital-allocation';
 if ($rawPage === '' && empty($_COOKIE['quant_logged_in'])) {
     require __DIR__ . '/home.php';
     exit;
@@ -230,13 +230,13 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
       <div data-nav-group="treasury">
         <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">Capital &amp; Treasury</div>
         <div class="space-y-1">
-          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-weekly') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-weekly">
-            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5M8.25 13.5h7.5m-7.5 3h4.5" /></svg>
-            <span>Weekly PnL %</span>
-          </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-allocation') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-allocation">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
             <span>Capital Allocation</span>
+          </button>
+          <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-weekly') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-weekly">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5M8.25 13.5h7.5m-7.5 3h4.5" /></svg>
+            <span>Weekly PnL %</span>
           </button>
           <button type="button" data-workspaces="capital" class="tw-nav-item<?= $navCls('capital-pnl') ?> w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent text-left" data-tab="capital-pnl">
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
@@ -503,18 +503,18 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
 
   <!-- Native App-Style Mobile Bottom Navigation (< 1024px, Dynamically Filtered by Active Workspace) -->
   <nav id="mobile-bottom-nav" data-bnav-ready="0" class="mobile-bottom-nav fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] items-stretch justify-around px-0.5 pt-1.5" aria-label="Mobile Navigation">
-    <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-weekly') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-weekly">
-      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
-        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5M8.25 13.5h7.5m-7.5 3h4.5" /></svg>
-      </span>
-      <span>Weekly</span>
-    </button>
-
     <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-allocation') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-allocation">
       <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
         <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75" /></svg>
       </span>
       <span>Allocate</span>
+    </button>
+
+    <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-weekly') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-weekly">
+      <span class="tw-bnav-icon-wrap w-8 h-6 rounded-full flex items-center justify-center transition">
+        <svg class="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5M8.25 13.5h7.5m-7.5 3h4.5" /></svg>
+      </span>
+      <span>Weekly</span>
     </button>
 
     <button type="button" data-bnav-workspaces="capital" class="tw-bnav-item<?= $navCls('capital-pnl') ?> flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-slate-500" data-tab="capital-pnl">
@@ -925,7 +925,7 @@ $wsBtnCls = static fn(string $ws): string => $activeWorkspace === $ws
   </div>
 
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="/assets/app.js?v=82"></script>
+  <script src="/assets/app.js?v=83"></script>
   <script src="/assets/bar_watch.js?v=8"></script>
   <script src="/assets/notifications.js?v=2"></script>
   <script src="/assets/manual_workspace.js?v=5"></script>

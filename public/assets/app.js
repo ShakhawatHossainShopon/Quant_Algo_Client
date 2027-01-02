@@ -11,7 +11,7 @@
 
   const state = {
     loaded: false,
-    activeTab: 'capital-weekly',
+    activeTab: 'capital-allocation',
     activeWorkspace: 'capital',
     vps: null,
     riskModels: [],
@@ -1396,8 +1396,8 @@
   const WORKSPACES = {
     capital: {
       label: 'Capital',
-      primaryTab: 'capital-weekly',
-      tabs: ['capital-weekly', 'capital-allocation', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
+      primaryTab: 'capital-allocation',
+      tabs: ['capital-allocation', 'capital-weekly', 'capital-pnl', 'capital-forecast', 'capital-yearly', 'capital-profit-bucket', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
       sheetTabs: ['capital-forecast', 'capital-yearly', 'capital-profit-payout', 'capital-account', 'capital-analytics', 'drawdown-control', 'bar-watch', 'notifications', 'capital-app-setup'],
     },
     algo: {
@@ -1735,7 +1735,7 @@
     const qsPage = (new URLSearchParams(window.location.search).get('page') || '').toLowerCase();
     if (qsPage && TAB_URL_MAP[qsPage]) return qsPage;
     const bodyInit = (document.body.dataset.initialTab || '').toLowerCase();
-    return TAB_URL_MAP[bodyInit] ? bodyInit : 'capital-weekly';
+    return TAB_URL_MAP[bodyInit] ? bodyInit : 'capital-allocation';
   }
 
   window.addEventListener('popstate', () => {
