@@ -208,8 +208,9 @@ class ManualTradeController
             $hasPoi = isset($payload['poi_price']) && is_numeric($payload['poi_price']) && (float)$payload['poi_price'] > 0;
             $hasSl = isset($payload['sl_price']) && is_numeric($payload['sl_price']) && (float)$payload['sl_price'] > 0;
             $hasDz = isset($payload['dead_zone_price']) && is_numeric($payload['dead_zone_price']) && (float)$payload['dead_zone_price'] >= 0;
-            if (!$hasPoi && !$hasSl && !$hasDz) {
-                json_response(false, null, 'UPDATE_MSS_TRIGGER requires a positive poi_price, sl_price, or non-negative dead_zone_price', 400);
+            $hasManualMss = isset($payload['manual_mss_price']) && is_numeric($payload['manual_mss_price']) && (float)$payload['manual_mss_price'] >= 0;
+            if (!$hasPoi && !$hasSl && !$hasDz && !$hasManualMss) {
+                json_response(false, null, 'UPDATE_MSS_TRIGGER requires a positive poi_price, sl_price, or non-negative dead_zone_price / manual_mss_price', 400);
             }
             if ($hasPoi) {
                 $payload['poi_price'] = (float)$payload['poi_price'];
@@ -219,6 +220,9 @@ class ManualTradeController
             }
             if ($hasDz) {
                 $payload['dead_zone_price'] = (float)$payload['dead_zone_price'];
+            }
+            if ($hasManualMss) {
+                $payload['manual_mss_price'] = (float)$payload['manual_mss_price'];
             }
         } elseif ($action === 'CANCEL_MSS_TRIGGER') {
             $tid = (int)($payload['id'] ?? 0);

@@ -49,7 +49,8 @@
     positionLines: { entry: null, sl: null, tp: null, ticket: null, kind: null },
     poiDraft: null,       // { symbol, direction, price, mssTf } | null
     dzDraft: null,        // { triggerId, symbol, direction, price } | null
-    poiLines: { draft: null, dzDraft: null, armed: [] },
+    mssDraft: null,       // { triggerId, symbol, direction, price } | null (Manual MSS override on POI)
+    poiLines: { draft: null, dzDraft: null, mssDraft: null, armed: [] },
     poiLocked: (function () {
       try {
         const raw = localStorage.getItem('quant_mt_poi_ui_v1');
@@ -845,13 +846,16 @@
       if (ui.poiLines.dzDraft) {
         try { cs.removePriceLine(ui.poiLines.dzDraft); } catch (_) {}
       }
+      if (ui.poiLines.mssDraft) {
+        try { cs.removePriceLine(ui.poiLines.mssDraft); } catch (_) {}
+      }
       (ui.poiLines.armed || []).forEach((it) => {
         if (it && it.line) {
           try { cs.removePriceLine(it.line); } catch (_) {}
         }
       });
     }
-    ui.poiLines = { draft: null, dzDraft: null, armed: [] };
+    ui.poiLines = { draft: null, dzDraft: null, mssDraft: null, armed: [] };
   }
 
   function formatTriggerStatus(tr) {
@@ -967,6 +971,67 @@
     }
   }
 
+  async function toggleTriggerManualMss(tid, btnEl = null) {
+    const sum = (ui.snapshot && ui.snapshot.desk_summary) || {};
+    const allTr = Array.isArray(sum.active_mss_triggers) ? sum.active_mss_triggers : [];
+    const tr = allTr.find((t) => Number(t.id) === Number(tid));
+    if (!tr) return;
+    if (String(tr.trigger_mode || 'POI_MSS').toUpperCase() === 'DIRECT_MSS') return;
+
+    const existingMm = Number(tr.manual_mss_price || 0);
+    if (existingMm > 0) {
+      await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), manual_mss_price: 0 }, { btn: btnEl, busyLabel: 'Clearing MSS…' });
+      updatePoiPriceLines();
+      renderPoiBar();
+      return;
+    }
+
+    const isBuy = String(tr.direction || '').toUpperCase() === 'BUY';
+    const actSym = String((ui.snapshot && ui.snapshot.active_symbol) || '').toUpperCase();
+    const sameSym = String(tr.symbol || '').toUpperCase() === actSym;
+    const spec = sameSym ? ((ui.snapshot && ui.snapshot.symbol_spec) || {}) : {};
+    const digits = sameSym ? getDigits() : 2;
+    const curRef = sameSym ? Number(isBuy ? (spec.ask || spec.bid || tr.poi_price) : (spec.bid || spec.ask || tr.poi_price)) : Number(tr.poi_price || 0);
+
+    let offset = Math.max(curRef * 0.0015, Math.pow(10, -digits) * 15);
+    if (sameSym) {
+      const pane = (ui.snapshot && ui.snapshot.panes && (ui.snapshot.panes[ui.focusedRole] || ui.snapshot.panes.main)) || {};
+      const bars = Array.isArray(pane.candles) ? pane.candles : [];
+      if (bars.length >= 10) {
+        const recent = bars.slice(-30);
+        const hiMax = Math.max(...recent.map((b) => Number(b.high || 0)));
+        const loMin = Math.min(...recent.map((b) => Number(b.low || Infinity)));
+        if (Number.isFinite(hiMax) && Number.isFinite(loMin) && hiMax > loMin) {
+          offset = Math.max((hiMax - loMin) * 0.15, Math.pow(10, -digits) * 10);
+        }
+      }
+    }
+
+    const mmPx = roundPx(isBuy ? (curRef + offset) : Math.max(Math.pow(10, -digits), curRef - offset), digits);
+    if (sameSym && ui.primaryHandle && ui.primaryHandle.candleSeries) {
+      ui.poiDraft = null;
+      ui.dzDraft = null;
+      ui.mssDraft = {
+        triggerId: Number(tid),
+        symbol: String(tr.symbol || actSym),
+        direction: isBuy ? 'BUY' : 'SELL',
+        price: mmPx,
+      };
+      setTapMode('poi_mss');
+      updatePoiPriceLines();
+      renderPoiBar();
+      S().showToast(`Drag purple MSS line (or tap chart), then click Apply MSS`);
+      return;
+    }
+
+    const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: Number(tid), manual_mss_price: mmPx }, { btn: btnEl, busyLabel: 'Setting MSS…' });
+    if (res && res.ok) {
+      S().showToast(`Manual MSS set @ ${fmtNum(mmPx, digits)}`);
+      updatePoiPriceLines();
+      renderPoiBar();
+    }
+  }
+
   function syncSidePoiLines(h, role) {
     if (!h || !h.candleSeries) return;
     if (Array.isArray(h._sidePoiLines)) {
@@ -1006,6 +1071,17 @@
           title: `DEAD ZONE #${tr.id}`,
         });
         h._sidePoiLines.push(dzLn);
+      }
+      if (Number(tr.manual_mss_price) > 0 && !isWaitFibo && String(tr.trigger_mode || 'POI_MSS').toUpperCase() !== 'DIRECT_MSS') {
+        const mmLn = h.candleSeries.createPriceLine({
+          price: Number(tr.manual_mss_price),
+          color: '#7c3aed',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `MANUAL MSS #${tr.id}`,
+        });
+        h._sidePoiLines.push(mmLn);
       }
       if (isWaitFibo && Number(tr.sl_price) > 0) {
         const slPx = Number(tr.sl_price);
@@ -1081,6 +1157,18 @@
           });
           ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: dzPx, line: dzLine, isDeadZone: true });
         }
+        if (Number(tr.manual_mss_price) > 0 && !isWaitFibo && String(tr.trigger_mode || 'POI_MSS').toUpperCase() !== 'DIRECT_MSS') {
+          const mmPx = Number(tr.manual_mss_price);
+          const mmLine = cs.createPriceLine({
+            price: mmPx,
+            color: '#7c3aed',
+            lineWidth: 2,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: `${dragIco} MANUAL MSS ${tr.direction} (#${tr.id})`,
+          });
+          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: mmPx, line: mmLine, isManualMss: true });
+        }
         if (isWaitFibo && Number(tr.sl_price) > 0) {
           const slPx = Number(tr.sl_price);
           const fibo50 = Number(tr.fibo_50 || 0);
@@ -1140,6 +1228,18 @@
         title: `⇅ DRAG DEAD ZONE #${ui.dzDraft.triggerId}`,
       });
     }
+
+    // 4) Draft Manual MSS override line for a POI trigger (ALWAYS draggable before clicking Apply!)
+    if (ui.mssDraft && String(ui.mssDraft.symbol || '').toUpperCase() === actSym && Number(ui.mssDraft.price) > 0) {
+      ui.poiLines.mssDraft = cs.createPriceLine({
+        price: Number(ui.mssDraft.price),
+        color: '#7c3aed',
+        lineWidth: 2,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: `⇅ DRAG MSS #${ui.mssDraft.triggerId}`,
+      });
+    }
   }
 
   function renderPoiBar() {
@@ -1182,6 +1282,25 @@
       visBtn.classList.toggle('hidden', armedList.length === 0);
       visBtn.textContent = ui.poiVisible ? '👁️ Lines' : '🙈 Hidden';
       visBtn.className = `${armedList.length === 0 ? 'hidden ' : ''}mt-touch-btn h-[26px] px-1.5 rounded border text-[10px] font-bold shrink-0 ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 hover:bg-slate-300 text-slate-600'}`;
+    }
+
+    if (ui.mssDraft && String(ui.mssDraft.symbol || '').toUpperCase() === actSym.toUpperCase()) {
+      const d = ui.mssDraft;
+      const isBuy = d.direction === 'BUY';
+      bar.className = 'flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded border border-violet-500 bg-violet-50 text-[10px] font-mono';
+      bar.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span class="font-extrabold text-violet-900">🎯 DRAG POI MSS #${d.triggerId}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${isBuy ? 'bg-blue-600 text-white' : 'bg-slate-900 text-white'}">${d.direction}</span>
+          <span class="font-extrabold text-slate-900">@ ${fmtNum(d.price, digits)}</span>
+          <span class="text-slate-600 truncate">Drag purple line or tap chart, then Apply</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" id="btn-mt-mss-confirm" class="mt-touch-btn h-6 px-2.5 rounded bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-[10px]">✓ Apply MSS</button>
+          <button type="button" id="btn-mt-mss-cancel" class="mt-touch-btn h-6 px-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px]">✕</button>
+        </div>`;
+      bar.classList.remove('hidden');
+      return;
     }
 
     if (ui.dzDraft && String(ui.dzDraft.symbol || '').toUpperCase() === actSym.toUpperCase()) {
@@ -1246,13 +1365,15 @@
       const stMeta = formatTriggerStatus(tr);
       const badgeTxt = stMeta.label;
       const hasDz = Number(tr.dead_zone_price) > 0;
+      const hasMm = !isDirect && Number(tr.manual_mss_price) > 0;
+      const canManualMss = !isDirect && (st === 'ARMED' || st === 'TOUCHED');
       const descTxt = isWaitFibo
         ? esc(tr.note || `MSS Broken · Waiting 50% Retrace @ ${fmtNum(tr.fibo_50, digits)}`)
         : isDirect
           ? `Drag line · Watch <strong>${tr.mss_timeframe} close break</strong> → 50% Fibo (1:${tr.rr_ratio})`
           : isTouched
-            ? `POI Hit · Waiting <strong>${tr.mss_timeframe} MSS</strong> → 50% Fibo (1:${tr.rr_ratio})`
-            : `Drag line · Watch <strong>${tr.mss_timeframe} MSS</strong> → 50% Fibo (1:${tr.rr_ratio})`;
+            ? `POI Hit · Waiting <strong>${tr.mss_timeframe} ${hasMm ? 'Manual MSS' : 'MSS'}</strong> → 50% Fibo (1:${tr.rr_ratio})`
+            : `Drag line · Watch <strong>${tr.mss_timeframe} ${hasMm ? 'Manual MSS' : 'MSS'}</strong> → 50% Fibo (1:${tr.rr_ratio})`;
       const extraBadge = armedList.length > 1
         ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-slate-200 text-slate-800">+${armedList.length - 1} more</span>`
         : '';
@@ -1263,11 +1384,13 @@
           <span class="px-1 py-0.5 rounded text-[9px] font-extrabold ${isBuy ? 'bg-blue-100 text-blue-800' : 'bg-slate-900 text-white'}">${tr.direction}</span>
           <span class="font-extrabold text-slate-900">@ ${fmtNum(isWaitFibo && tr.fibo_50 ? tr.fibo_50 : tr.poi_price, digits)}</span>
           ${hasDz ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-bold text-[9px]">DZ ${fmtNum(tr.dead_zone_price, digits)}</span>` : ''}
+          ${hasMm ? `<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 font-bold text-[9px]">MSS ${fmtNum(tr.manual_mss_price, digits)}</span>` : ''}
           <span class="text-slate-600 truncate">${descTxt}</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-6 px-2 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700' : 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'} font-bold text-[10px]" title="Toggle Drag Lock on Armed POI & Dead Zone">${ui.poiLocked ? '🔒 Locked' : '🔓 Drag ON'}</button>
           <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-6 px-2 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} font-bold text-[10px]" title="Hide/Show Armed POI & Dead Zone lines on chart">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
+          ${canManualMss ? `<button type="button" data-mt-manual-mss="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border ${hasMm ? 'border-violet-600 bg-violet-600 text-white hover:bg-violet-700' : 'border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800'} font-bold text-[10px]" title="Set or Clear Manual MSS level for this POI (empty = Auto MSS)">${hasMm ? '✕ MSS' : 'MSS'}</button>` : ''}
           <button type="button" data-mt-dead-zone="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} font-bold text-[10px]">${hasDz ? '✕ Dead Zone' : 'Dead Zone'}</button>
           <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">✕ Disarm</button>
         </div>`;
@@ -1290,12 +1413,19 @@
     if (ui.dzDraft && ui.poiLines.dzDraft && Number(ui.dzDraft.price) > 0) {
       targets.push({ mode: 'dz_draft', field: 'dead zone', triggerId: ui.dzDraft.triggerId, price: Number(ui.dzDraft.price), line: ui.poiLines.dzDraft });
     }
+    if (ui.mssDraft && ui.poiLines.mssDraft && Number(ui.mssDraft.price) > 0) {
+      targets.push({ mode: 'mss_draft', field: 'manual mss', triggerId: ui.mssDraft.triggerId, price: Number(ui.mssDraft.price), line: ui.poiLines.mssDraft });
+    }
     if (ui.poiVisible && !ui.poiLocked) {
       (ui.poiLines.armed || []).forEach((it) => {
         if (!it || !it.line || !(Number(it.price) > 0)) return;
         if (it.isPreviewTp) return;
         if (it.isDeadZone) {
           targets.push({ mode: 'poi_dead_zone', field: 'dead zone', triggerId: it.id, price: Number(it.price), line: it.line });
+          return;
+        }
+        if (it.isManualMss) {
+          targets.push({ mode: 'poi_manual_mss', field: 'manual mss', triggerId: it.id, price: Number(it.price), line: it.line });
           return;
         }
         if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
@@ -1440,6 +1570,12 @@
         renderPoiBar();
         S().showToast(`Dead Zone moved to ${fmtNum(rounded, digits)} — drag to fine-tune or click Apply Dead Zone`);
         return true;
+      } else if (ui.tapMode === 'poi_mss' && ui.mssDraft) {
+        ui.mssDraft.price = rounded;
+        updatePoiPriceLines();
+        renderPoiBar();
+        S().showToast(`Manual MSS moved to ${fmtNum(rounded, digits)} — drag to fine-tune or click Apply MSS`);
+        return true;
       }
       setTapMode(null);
       recalcOrderPreview();
@@ -1485,6 +1621,14 @@
         }
         return;
       }
+      if (t.mode === 'mss_draft') {
+        if (ui.mssDraft) {
+          ui.mssDraft.price = roundPx(d.currentPrice, getDigits());
+          updatePoiPriceLines();
+          renderPoiBar();
+        }
+        return;
+      }
       if (t.mode === 'poi_armed') {
         const px = roundPx(d.currentPrice, getDigits());
         const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, poi_price: px });
@@ -1496,6 +1640,14 @@
       if (t.mode === 'poi_dead_zone') {
         const px = roundPx(d.currentPrice, getDigits());
         const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, dead_zone_price: px });
+        if (!res || !res.ok) {
+          updatePoiPriceLines();
+        }
+        return;
+      }
+      if (t.mode === 'poi_manual_mss') {
+        const px = roundPx(d.currentPrice, getDigits());
+        const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, manual_mss_price: px });
         if (!res || !res.ok) {
           updatePoiPriceLines();
         }
@@ -2829,9 +2981,11 @@
           ? 'Drag orange POI line (or tap chart) to set Auto-MSS trigger price'
           : mode === 'dz'
             ? 'Drag orange Dead Zone line (or tap chart), then click Apply Dead Zone'
-            : (ui.side === 'BUY'
-                ? 'Tap chart BELOW live price to set BUY Stop-Loss'
-                : 'Tap chart ABOVE live price to set SELL Stop-Loss');
+            : mode === 'poi_mss'
+              ? 'Drag purple MSS line (or tap chart), then click Apply MSS'
+              : (ui.side === 'BUY'
+                  ? 'Tap chart BELOW live price to set BUY Stop-Loss'
+                  : 'Tap chart ABOVE live price to set SELL Stop-Loss');
     }
     if (slBtn) {
       slBtn.textContent = mode === 'sl' ? 'Tap SL…' : 'Tap SL';
@@ -3826,6 +3980,7 @@
                 <div class="flex items-center gap-1 flex-wrap shrink-0">
                   <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-7 px-2 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white text-slate-700' : 'border-amber-500 bg-amber-500 text-white'} text-[10px] font-extrabold">${ui.poiLocked ? '🔒 Lock' : '🔓 Drag'}</button>
                   <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-7 px-2 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} text-[10px] font-extrabold">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
+                  ${(String(tr.trigger_mode || 'POI_MSS').toUpperCase() !== 'DIRECT_MSS' && (String(tr.status || '').toUpperCase() === 'ARMED' || String(tr.status || '').toUpperCase() === 'TOUCHED')) ? `<button type="button" data-mt-manual-mss="${esc(tr.id)}" class="mt-touch-btn h-7 px-2 rounded border ${Number(tr.manual_mss_price) > 0 ? 'border-violet-600 bg-violet-600 text-white' : 'border-violet-300 bg-violet-50 active:bg-violet-100 text-violet-800'} text-[10px] font-extrabold">${Number(tr.manual_mss_price) > 0 ? '✕ MSS' : 'MSS'}</button>` : ''}
                   <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-7 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white' : 'border-orange-300 bg-orange-50 active:bg-orange-100 text-orange-800'} text-[10px] font-extrabold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
                   <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-7 px-2.5 rounded border border-rose-300 bg-rose-50 active:bg-rose-100 text-[10px] font-extrabold text-rose-700">✕ Disarm</button>
                 </div>
@@ -3877,6 +4032,7 @@
                           <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-6 px-1.5 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700' : 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'} text-[10px] font-bold" title="Lock/Unlock Drag">${ui.poiLocked ? '🔒 Lock' : '🔓 Drag'}</button>
                           <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-6 px-1.5 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} text-[10px] font-bold" title="Hide/Show on Chart">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
                           <button type="button" data-mt-view-sym="${esc(tr.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
+                          ${(String(tr.trigger_mode || 'POI_MSS').toUpperCase() !== 'DIRECT_MSS' && (String(tr.status || '').toUpperCase() === 'ARMED' || String(tr.status || '').toUpperCase() === 'TOUCHED')) ? `<button type="button" data-mt-manual-mss="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border ${Number(tr.manual_mss_price) > 0 ? 'border-violet-600 bg-violet-600 text-white hover:bg-violet-700' : 'border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800'} text-[10px] font-bold" title="Manual MSS override (empty = Auto MSS)">${Number(tr.manual_mss_price) > 0 ? '✕ MSS' : 'MSS'}</button>` : ''}
                           <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} text-[10px] font-bold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
                           <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Disarm</button>
                         </div>
@@ -4513,7 +4669,8 @@
       clearPreviewLines();
       ui.poiDraft = null;
       ui.dzDraft = null;
-      if (ui.tapMode === 'poi' || ui.tapMode === 'dz') setTapMode(null);
+      ui.mssDraft = null;
+      if (ui.tapMode === 'poi' || ui.tapMode === 'dz' || ui.tapMode === 'poi_mss') setTapMode(null);
       const slEl = document.getElementById('mt-input-sl');
       const enEl = document.getElementById('mt-input-entry');
       if (slEl) slEl.value = '';
@@ -5099,6 +5256,31 @@
           renderPoiBar();
           return;
         }
+        if (e.target.closest('#btn-mt-mss-cancel')) {
+          ui.mssDraft = null;
+          if (ui.tapMode === 'poi_mss') setTapMode(null);
+          updatePoiPriceLines();
+          renderPoiBar();
+          if (ui.fullscreen) setFullscreen(true);
+          return;
+        }
+        const mssConfirmBtn = e.target.closest('#btn-mt-mss-confirm');
+        if (mssConfirmBtn && ui.mssDraft) {
+          const d = ui.mssDraft;
+          const res = await sendManualCommand('UPDATE_MSS_TRIGGER', {
+            id: Number(d.triggerId),
+            manual_mss_price: Number(d.price),
+          }, { btn: mssConfirmBtn, busyLabel: 'Applying MSS…' });
+          if (res && res.ok) {
+            ui.mssDraft = null;
+            if (ui.tapMode === 'poi_mss') setTapMode(null);
+            updatePoiPriceLines();
+            renderPoiBar();
+            if (ui.fullscreen) setFullscreen(true);
+            S().showToast(`Manual MSS #${d.triggerId} applied @ ${fmtNum(d.price, getDigits())}`);
+          }
+          return;
+        }
         if (e.target.closest('#btn-mt-dz-cancel')) {
           ui.dzDraft = null;
           if (ui.tapMode === 'dz') setTapMode(null);
@@ -5162,6 +5344,15 @@
         }
         if (e.target.closest('[data-mt-poi-vis-toggle]')) {
           togglePoiVisible();
+          return;
+        }
+        const mmBtn = e.target.closest('[data-mt-manual-mss]');
+        if (mmBtn) {
+          const tid = Number(mmBtn.dataset.mtManualMss || 0);
+          if (tid > 0) {
+            await toggleTriggerManualMss(tid, mmBtn);
+            if (ui.fullscreen) setFullscreen(true);
+          }
           return;
         }
         const dzBtn = e.target.closest('[data-mt-dead-zone]');
@@ -5423,6 +5614,14 @@
       }
       if (e.target.closest('[data-mt-poi-vis-toggle]') && !e.target.closest('#mt-poi-bar')) {
         togglePoiVisible();
+        return;
+      }
+      const mmPoi = e.target.closest('[data-mt-manual-mss]');
+      if (mmPoi && !e.target.closest('#mt-poi-bar')) {
+        const tid = Number(mmPoi.dataset.mtManualMss || 0);
+        if (tid > 0) {
+          await toggleTriggerManualMss(tid, mmPoi);
+        }
         return;
       }
       const dzPoi = e.target.closest('[data-mt-dead-zone]');
