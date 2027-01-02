@@ -1188,9 +1188,9 @@
             lineWidth: 1,
             lineStyle: 3,
             axisLabelVisible: true,
-            title: `PREVIEW EST SL (${tr.preview_sl_source || 'AUTO'} · #${tr.id})`,
+            title: `${dragIco} PREVIEW EST SL (${tr.preview_sl_source || 'SWING'} · #${tr.id})`,
           });
-          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: pSlPx, line: pSlLine, isPreviewTp: true });
+          ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: pSlPx, line: pSlLine, isPreviewEstSl: true });
         }
         if (isWaitFibo && Number(tr.sl_price) > 0) {
           const slPx = Number(tr.sl_price);
@@ -1217,7 +1217,7 @@
             lineWidth: 1,
             lineStyle: 2,
             axisLabelVisible: true,
-            title: `${dragIco} EST SL (${tr.sl_source || 'FVG'})`,
+            title: `${dragIco} EST SL (${tr.sl_source || 'SWING'})`,
           });
           const extLvl = Number((isBuyTr ? tr.fibo_high : tr.fibo_low) || tr.mss_level || 0);
           ui.poiLines.armed.push({ id: Number(tr.id), trigger: tr, price: slPx, line: estSlLine, isPreviewSl: true, fiboLine: line, mssLvl: extLvl, tpLine: estTpLine, rr });
@@ -1414,6 +1414,7 @@
           <button type="button" data-mt-poi-lock-toggle class="mt-touch-btn h-6 px-2 rounded border ${ui.poiLocked ? 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700' : 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600'} font-bold text-[10px]" title="Toggle Drag Lock on Armed POI & Dead Zone">${ui.poiLocked ? '🔒 Locked' : '🔓 Drag ON'}</button>
           <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-6 px-2 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} font-bold text-[10px]" title="Hide/Show Armed POI & Dead Zone lines on chart">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
           ${canManualMss ? `<button type="button" data-mt-manual-mss="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border ${hasMm ? 'border-violet-600 bg-violet-600 text-white hover:bg-violet-700' : 'border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800'} font-bold text-[10px]" title="Set or Clear Manual MSS level for this POI (empty = Auto MSS)">${hasMm ? '✕ MSS' : 'MSS'}</button>` : ''}
+          ${(String(tr.sl_source || '').toUpperCase() === 'MANUAL' && !isWaitFibo) ? `<button type="button" data-mt-reset-auto-sl="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-400 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]" title="Reset Manual PREVIEW EST SL back to Auto Main-TF Swing">↺ Auto SL</button>` : ''}
           <button type="button" data-mt-dead-zone="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} font-bold text-[10px]">${hasDz ? '✕ Dead Zone' : 'Dead Zone'}</button>
           <button type="button" data-mt-cancel-poi="${Number(tr.id)}" class="mt-touch-btn h-6 px-2 rounded border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">✕ Disarm</button>
         </div>`;
@@ -1449,6 +1450,17 @@
         }
         if (it.isManualMss) {
           targets.push({ mode: 'poi_manual_mss', field: 'manual mss', triggerId: it.id, price: Number(it.price), line: it.line });
+          return;
+        }
+        if (it.isPreviewEstSl) {
+          targets.push({
+            mode: 'poi_preview_sl',
+            field: 'est sl',
+            triggerId: it.id,
+            direction: String((it.trigger && it.trigger.direction) || 'BUY').toUpperCase(),
+            price: Number(it.price),
+            line: it.line,
+          });
           return;
         }
         if (it.isPreviewSl && String((it.trigger && it.trigger.status) || '').toUpperCase() === 'WAIT_FIBO') {
@@ -1676,6 +1688,14 @@
         }
         return;
       }
+      if (t.mode === 'poi_preview_sl') {
+        const px = roundPx(d.currentPrice, getDigits());
+        const res = await sendManualCommand('UPDATE_MSS_TRIGGER', { id: t.triggerId, sl_price: px });
+        if (!res || !res.ok) {
+          updatePoiPriceLines();
+        }
+        return;
+      }
       if (t.mode === 'poi_wait_sl') {
         const px = roundPx(d.currentPrice, getDigits());
         const isBuy = t.direction === 'BUY';
@@ -1788,9 +1808,9 @@
         ? ''
         : (t.mode === 'poi_draft' || t.mode === 'poi_armed'
             ? 'POI '
-            : t.mode === 'poi_dead_zone'
+            : t.mode === 'poi_dead_zone' || t.mode === 'poi_manual_mss'
               ? `#${t.triggerId} `
-              : t.mode === 'poi_wait_sl'
+              : (t.mode === 'poi_wait_sl' || t.mode === 'poi_preview_sl')
                 ? `#${t.triggerId} EST `
                 : '#' + t.ticket + ' ');
       setDragPill(`Dragging ${dragTag}${t.field.toUpperCase()}: ${fmtNum(px, digits)}`);
@@ -1803,7 +1823,7 @@
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
         }
-      } else if (t.mode === 'poi_armed' || t.mode === 'poi_wait_sl' || t.mode === 'poi_dead_zone') {
+      } else if (t.mode === 'poi_armed' || t.mode === 'poi_wait_sl' || t.mode === 'poi_preview_sl' || t.mode === 'poi_dead_zone' || t.mode === 'poi_manual_mss') {
         if (t.line) {
           try { t.line.applyOptions({ price: px }); } catch (_) {}
         }
@@ -4056,6 +4076,7 @@
                           <button type="button" data-mt-poi-vis-toggle class="mt-touch-btn h-6 px-1.5 rounded border ${ui.poiVisible ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700' : 'border-slate-300 bg-slate-200 text-slate-700'} text-[10px] font-bold" title="Hide/Show on Chart">${ui.poiVisible ? '👁️ Hide' : '👁️ Show'}</button>
                           <button type="button" data-mt-view-sym="${esc(tr.symbol)}" class="mt-touch-btn h-6 px-1.5 rounded border border-sky-200 bg-sky-50 hover:bg-sky-100 text-[10px] font-bold text-sky-700">View</button>
                           ${(String(tr.trigger_mode || 'POI_MSS').toUpperCase() !== 'DIRECT_MSS' && (String(tr.status || '').toUpperCase() === 'ARMED' || String(tr.status || '').toUpperCase() === 'TOUCHED')) ? `<button type="button" data-mt-manual-mss="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border ${Number(tr.manual_mss_price) > 0 ? 'border-violet-600 bg-violet-600 text-white hover:bg-violet-700' : 'border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800'} text-[10px] font-bold" title="Manual MSS override (empty = Auto MSS)">${Number(tr.manual_mss_price) > 0 ? '✕ MSS' : 'MSS'}</button>` : ''}
+                          ${(String(tr.sl_source || '').toUpperCase() === 'MANUAL' && (String(tr.status || '').toUpperCase() === 'ARMED' || String(tr.status || '').toUpperCase() === 'TOUCHED')) ? `<button type="button" data-mt-reset-auto-sl="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-400 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold" title="Reset Manual PREVIEW EST SL to Auto Main-TF Swing">↺ Auto SL</button>` : ''}
                           <button type="button" data-mt-dead-zone="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border ${hasDz ? 'border-orange-500 bg-orange-500 text-white hover:bg-orange-600' : 'border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800'} text-[10px] font-bold">${hasDz ? '✕ DZ' : 'Dead Zone'}</button>
                           <button type="button" data-mt-cancel-poi="${esc(tr.id)}" class="mt-touch-btn h-6 px-1.5 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-bold text-rose-700">Disarm</button>
                         </div>
@@ -5374,6 +5395,14 @@
           togglePoiVisible();
           return;
         }
+        const resetSlBtn = e.target.closest('[data-mt-reset-auto-sl]');
+        if (resetSlBtn) {
+          const tid = Number(resetSlBtn.dataset.mtResetAutoSl || 0);
+          if (tid > 0) {
+            await sendManualCommand('UPDATE_MSS_TRIGGER', { id: tid, sl_price: 0 }, { btn: resetSlBtn, busyLabel: 'Resetting…' });
+          }
+          return;
+        }
         const mmBtn = e.target.closest('[data-mt-manual-mss]');
         if (mmBtn) {
           const tid = Number(mmBtn.dataset.mtManualMss || 0);
@@ -5642,6 +5671,14 @@
       }
       if (e.target.closest('[data-mt-poi-vis-toggle]') && !e.target.closest('#mt-poi-bar')) {
         togglePoiVisible();
+        return;
+      }
+      const resetSlPoi = e.target.closest('[data-mt-reset-auto-sl]');
+      if (resetSlPoi && !e.target.closest('#mt-poi-bar')) {
+        const tid = Number(resetSlPoi.dataset.mtResetAutoSl || 0);
+        if (tid > 0) {
+          await sendManualCommand('UPDATE_MSS_TRIGGER', { id: tid, sl_price: 0 }, { btn: resetSlPoi, busyLabel: 'Resetting…' });
+        }
         return;
       }
       const mmPoi = e.target.closest('[data-mt-manual-mss]');
